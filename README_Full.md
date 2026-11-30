@@ -768,6 +768,14 @@ legendVisible: false
 
 On an entity, `legendVisible: false` leaves only that entity out of the legend: its curve is drawn, the other labels take its room.
 
+`legendPosition: left` (on the card or a graph; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. A label is dragged up or down to reorder the curves:
+
+```yaml
+type: custom:history-explorer-card
+legendPosition: left
+labelAreaWidth: 160
+```
+
 #### Showing current sensor values
 
 In line and bar graphs, each label shows the entity's current value; `showCurrentValues: false` leaves it out:
@@ -2394,6 +2402,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showMinMax`** | **Default** `false`<br>A band between the minimum and the maximum around the curve, where several values fall in one point: `all` (or `true`), everywhere; `max` / `min`, only its half above / below the curve; `statistics` / `history`, only where the curve comes from them; `false`, none — see [Showing the min/max statistical range](#showing-the-minmax-statistical-range). An arrowline's: a light sector of a disc each side of its arrows (`max` clockwise, `min` anticlockwise) — see [Compass arrow graphs](#compass-arrow-graphs) |
 | **`hidden`** | **Default** `false`<br>`true`: the curve hidden when the card opens; its legend label is struck through, and a click on it shows the curve — see [Legend / entity labels](#legend--entity-labels) |
 | **`legendVisible`**<br>*`show_legend`* | **Default** `true`<br>`false`: no legend label for the curves it's set for — set on every one, the graph has no legend. `auto`, on a graph or the card: a graph's legend only when it has several labels — see [Legend / entity labels](#legend--entity-labels) |
+| **`legendPosition`** | **Default** `top`<br>`left`: the legend in a column left of the left Y axis' labels, in the room they leave — see [Legend / entity labels](#legend--entity-labels) |
 | **`showCurrentValues`**<br>*`show_legend_state`* | **Default** `true`<br>`false`: the legend label shows the curve's name only, without its current value — see [Showing current sensor values](#showing-current-sensor-values) |
 | **`showGraph`**<br>*`show_graph`* | **Default** `true`<br>`false`: the curve is neither drawn nor in the legend, but its value is still shown over the graph. A graph none of whose curves is drawn shows only its header and its values — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
 | **`fixedValue`**<br>*`fixed_value`* | **Default** `false`<br>`true`: the curve drawn as a flat line over the whole window, at its last value in the window — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |

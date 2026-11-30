@@ -6,6 +6,9 @@ Changelog for the HA History Explorer Card.
 
 ## [v1.2.95] - 2026-11-27
 
+### Added
+- `legendPosition: left` (the card or a graph): the legend in a column left of the left Y axis' labels, in the room they leave — the plot keeping its width; a label on two lines when too wide, cut with '…' when still too wide; too many rows, one line each, shortened, then the last row '…', the labels it hides shown on a hover or a click; a drag up or down reorders the curves (`Chart.hecDrawLegendColumn`)
+
 ### Changed
 - *Behavior ▸ Cursor ▸ All graphs, with tooltips* shortened to *All with tooltips* (*Tous avec infobulle*…, in every language): as short as the menu's other lines
 - The floating icons at the top of a graph (the handle, the padlock, the close button, the chain) 1.2 times as large, and their boxes and touch targets with them (`ICON_SCALE`)

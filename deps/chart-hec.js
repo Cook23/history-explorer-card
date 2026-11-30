@@ -396,6 +396,111 @@
       return _withQualifier || cut(_base, '', p.tail) || _base.slice(0, 1) + '…';
     });
   };
+  // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
+  // the left Y axis' column (its hecWidth) leaves free — right of its title, left of its labels
+  // — or, with no left axis drawn, left of the plot; from the plot's top to its bottom, the plot
+  // never narrowed. One label a row, its color's mark first (as the legend's); its name and
+  // value on two lines when too wide for the room (Chart.hecWrapLabel), the second cut ('…')
+  // when still too wide; the rows too many for the plot's height so: one line each, shortened
+  // as the legend's (Chart.hecFitLegendTexts); still too many: the rows that fit, the last one
+  // '…' — the rest shown in full on a hover or a click (_hecRevealAt), as a label shortened.
+  // Sets the legend's hit boxes, its bounds (top, bottom, left, right: the column), its labels'
+  // full texts where shortened (_hecColumnFull) and its '…' row (_hecColumnMore). legend: the
+  // chart's; ctx in the legend's font; o: { drawBox(x, y, item), swatchWidth(item), fontSize,
+  // fontColor }
+  Chart.hecDrawLegendColumn = function (legend, ctx, o) {
+    var c = legend.chart, a = c.chartArea, gd = Chart.defaults.global, vd = helpers.valueOrDefault;
+    var fs = o.fontSize, lineH = Math.round(fs * 1.2), GAP = 4;
+    // (the column: right of the left axis' title, left of its labels — measured as drawn)
+    var ys = null;
+    helpers.each(c.scales, function (sc) { if (!ys && !sc.isHorizontal() && sc.position === 'left' && sc.options.display !== false && sc.width > 0) ys = sc; });
+    var x0 = 4, x1 = a.left - 6;
+    if (ys) {
+      var to = ys.options.ticks || {}, tw = 0;
+      if (to.display !== false) {
+        ctx.save();
+        ctx.font = helpers.fontString(vd(to.fontSize, gd.defaultFontSize), vd(to.fontStyle, gd.defaultFontStyle), vd(to.fontFamily, gd.defaultFontFamily));
+        (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
+        ctx.restore();
+        tw += vd(to.padding, 0);
+      }
+      var sl = ys.options.scaleLabel || {};
+      x0 = ys.left + ( sl.display ? vd(sl.fontSize, gd.defaultFontSize) * 1.2 + 4 : 4 );
+      x1 = ys.right - tw - 6;
+    }
+    legend.left = x0; legend.right = x1; legend.top = a.top; legend.bottom = a.bottom;
+    legend._hecColumnFull = []; legend._hecColumnMore = null;
+    var hb = legend.legendHitBoxes, items = legend.legendItems;
+    var shown = [];
+    items.forEach(function (it, i) { hb[i] = { left: -1e6, top: -1e6, width: 0, height: 0 }; if (!it.hecHidden) shown.push(i); });
+    if (!shown.length) return;
+    var markW = o.swatchWidth(items[shown[0]]) + fs / 2;
+    var room = x1 - x0 - markW;
+    if (room < fs) return;
+    var fits = function (t) { return ctx.measureText(t).width <= room; };
+    // (t cut to room, '…' at its end)
+    var cut = function (t) {
+      if (fits(t)) return t;
+      var lo = 0, hi = t.length, best = 0;
+      while (lo <= hi) { var mid = (lo + hi) >> 1; if (fits(t.slice(0, mid).trimEnd() + '…')) { best = mid; lo = mid + 1; } else hi = mid - 1; }
+      return t.slice(0, best).trimEnd() + '…';
+    };
+    var full = function (i) { return items[i].text + Chart.hecLegendTail(items[i]); };
+    var H = a.bottom - a.top, rowH = function (n) { return n * lineH + GAP; };
+    // (two lines each)
+    var lines = shown.map(function (i) {
+      var w = Chart.hecWrapLabel(ctx, full(i), room);
+      return helpers.isArray(w) ? [w[0], cut(w[1])] : [String(w)];
+    });
+    var total = lines.reduce(function (sum, l) { return sum + rowH(l.length); }, 0);
+    var more = [];
+    if (total > H) {
+      // (one line each, shortened as the legend's)
+      var _forms = typeof legend.options.labels.hecShortNames === 'function' ? legend.options.labels.hecShortNames(c.data.datasets) || [] : [];
+      var _fitted = Chart.hecFitLegendTexts(ctx, shown.map(function (i) {
+        return { name: items[i].text, tail: Chart.hecLegendTail(items[i]), forms: _forms[items[i].datasetIndex] };
+      }), room);
+      lines = shown.map(function (i, k) { return [cut(_fitted[k] + Chart.hecLegendTail(items[i]))]; });
+      // (too many still: the rows that fit, the last one '…')
+      var _n = Math.floor(H / rowH(1));
+      if (shown.length > _n) {
+        var _keep = Math.max(0, _n - 1);
+        more = shown.slice(_keep);
+        shown = shown.slice(0, _keep);
+        lines = lines.slice(0, _keep);
+      }
+    }
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = o.fontColor;
+    ctx.strokeStyle = o.fontColor;
+    var y = a.top;
+    shown.forEach(function (i, k) {
+      var it = items[i], l = lines[k], tx = x0 + markW, w = 0;
+      o.drawBox(x0, y, it);
+      l.forEach(function (t, j) {
+        var ym = y + j * lineH + fs / 2;
+        ctx.fillText(t, tx, ym);
+        var tw = ctx.measureText(t).width;
+        w = Math.max(w, tw);
+        if (it.hidden) {
+          // (a curve hidden: its name struck through, as the legend's)
+          ctx.beginPath(); ctx.lineWidth = 2; ctx.moveTo(tx, ym); ctx.lineTo(tx + tw, ym); ctx.stroke();
+        }
+      });
+      hb[i] = { left: x0, top: y, width: markW + w, height: l.length * lineH };
+      if (l.join(' ') !== full(i)) legend._hecColumnFull[i] = { text: full(i), left: tx };
+      y += rowH(l.length);
+    });
+    if (more.length) {
+      ctx.fillText('…', x0 + markW, y + fs / 2);
+      legend._hecColumnMore = { left: x0, top: y, right: x1, bottom: y + lineH, textLeft: x0 + markW,
+                                text: more.map(function (i) { return full(i); }).join(', ') };
+    }
+    ctx.restore();
+  };
+
 
   // ---------------------------------------------------------------------------
   // Y labels drawn inside the plot (ticks.mirror) with ticks.hecBackdrop: over the datasets,
@@ -1610,8 +1715,7 @@
         _hecDragMoveTick(c, p, e);
         var _found = me._hecFindLegendLabel(e.x, e.y, p.dragLegendIdx, true);
         if (_found && me.canvas) {
-          var _mr = me.canvas.getBoundingClientRect();
-          me._hecShowInsertionMarker(_mr.left + _found.markerX + 2, _mr.top + _found.markerY, 3, _found.markerH, false, p.dragColor);
+          me._hecShowLegendMarker(_found, p.dragColor);
         } else {
           me._hecHideInsertionMarker();
         }
@@ -1740,8 +1844,7 @@
       if (_other.options.dropAllowed !== false && p.dragLegendIdx >= 0 && _other.legend && _oy >= _other.legend.top && _oy <= _other.legend.bottom) {
         var _oFound = _other._hecFindLegendLabel(_ox, _oy, -2, true);
         if (_oFound) {
-          var _oMr = _other.canvas.getBoundingClientRect();
-          _other._hecShowInsertionMarker(_oMr.left + _oFound.markerX + 2, _oMr.top + _oFound.markerY, 3, _oFound.markerH, false, p.dragColor);
+          _other._hecShowLegendMarker(_oFound, p.dragColor);
         } else {
           _other._hecHideInsertionMarker();
         }
@@ -3641,7 +3744,16 @@
       var me = this, _a = me.chartArea, _c = me.canvas.getBoundingClientRect(), ctx = me.ctx;
       var at = function (o) { return { text: o.text, font: o.font, align: o.align, left: _c.left + o.left, right: _c.left + o.right, top: _c.top + o.top, bottom: _c.top + o.bottom }; };
       var width = function (text, font) { ctx.save(); ctx.font = font; var w = ctx.measureText(text).width; ctx.restore(); return w; };
-      var _li = me._hecLegendIndexAt(x, y);
+      var _li = me._hecLegendIndexAt(x, y), _lg = me.legend;
+      if (_lg && _lg._hecColumn) {
+        // (the legend in a column — Chart.hecDrawLegendColumn: a label shortened, or its '…' row)
+        var _cf = _li >= 0 ? _lg._hecColumnFull[_li] : null, _cm = _lg._hecColumnMore, _cl = me._hecLegendFont();
+        var _ch = _li >= 0 ? _lg.legendHitBoxes[_li] : null;
+        if (!_cf && _cm && x >= _cm.left && x <= _cm.right && y >= _cm.top && y <= _cm.bottom) _cf = _cm, _ch = { top: _cm.top, height: _cm.bottom - _cm.top };
+        if (!_cf) return null;
+        var _cl0 = _cf.textLeft !== undefined ? _cf.textLeft : _cf.left;
+        return at({ text: _cf.text, font: _cl, align: 'left', left: _cl0, right: _cl0 + width(_cf.text, _cl), top: _ch.top, bottom: _ch.top + _ch.height });
+      }
       if (_li >= 0) {
         var it = me.legend.legendItems[_li], hb = me.legend.legendHitBoxes[_li];
         if (!it || !hb || !it.hecFullText || it.hecFullText === it.text) return null;
@@ -4097,6 +4209,7 @@
       var hitBoxes = me.legend && me.legend.legendHitBoxes;
       if (!hitBoxes || hitBoxes.length === 0) return null;
 
+      if (me.legend._hecColumn) return me._hecFindColumnLabel(cx, cy, excludeIdx, target);
       var lines = [];
       for (var i = 0; i < hitBoxes.length; i++) {
         if (target && i === excludeIdx) continue;
@@ -4177,6 +4290,37 @@
       if (insertAt === src) return null;
 
       return { idx: closest.i, insertBefore: insertBefore, markerX: markerX, markerY: closestLine.top, markerH: closestLine.height };
+    },
+
+    // _hecFindLegendLabel for a legend in a column (Chart.hecDrawLegendColumn): the label of
+    // the row nearest cy, within the column; the insertion marker, horizontal, between rows
+    _hecFindColumnLabel: function (cx, cy, excludeIdx, target) {
+      var lg = this.legend, hb = lg.legendHitBoxes, rows = [];
+      if (cx < lg.left - 6 || cx > lg.right + 6) return null;
+      for (var i = 0; i < hb.length; i++) if (hb[i].width > 0 && !(target && i === excludeIdx)) rows.push({ b: hb[i], i: i });
+      if (!rows.length) return null;
+      var near = rows[0];
+      rows.forEach(function (r) { if (Math.abs(cy - (r.b.top + r.b.height / 2)) < Math.abs(cy - (near.b.top + near.b.height / 2))) near = r; });
+      var _first = rows[0].b.top, _last = rows[rows.length - 1].b.top + rows[rows.length - 1].b.height;
+      if (cy < _first - near.b.height || cy > _last + near.b.height) return null;
+      if (!target) return { idx: near.i };
+      var insertBefore = cy < near.b.top + near.b.height / 2;
+      var _k = rows.indexOf(near), _next = insertBefore ? rows[_k - 1] : rows[_k + 1];
+      var markerY = insertBefore ? ( _next ? (_next.b.top + _next.b.height + near.b.top) / 2 : near.b.top - 2 )
+                                 : ( _next ? (near.b.top + near.b.height + _next.b.top) / 2 : near.b.top + near.b.height + 2 );
+      var tgt = near.i, src = excludeIdx, insertAt;
+      if (tgt > src) insertAt = insertBefore ? tgt - 1 : tgt;
+      else insertAt = insertBefore ? tgt : tgt + 1;
+      if (insertAt === src) return null;
+      return { idx: near.i, insertBefore: insertBefore, horizontal: true, markerX: lg.left, markerY: markerY, markerW: lg.right - lg.left };
+    },
+
+    // The insertion marker of a legend label found (_hecFindLegendLabel): vertical between
+    // two labels in a row, horizontal between two rows of a column
+    _hecShowLegendMarker: function (found, color) {
+      var _r = this.canvas.getBoundingClientRect();
+      if (found.horizontal) this._hecShowInsertionMarker(_r.left + found.markerX, _r.top + found.markerY, found.markerW, 3, true, color);
+      else this._hecShowInsertionMarker(_r.left + found.markerX + 2, _r.top + found.markerY, 3, found.markerH, false, color);
     },
 
     // Drag ghost — a small floating label that follows the pointer during a

@@ -147,6 +147,8 @@ export class CardCharts
                     // card's: only for several labels in it)
                     display: ( graphtype == 'line' || graphtype == 'bar' ) &&
                              datasets.filter(d => !d.legendHidden).length > ( this.graphOption(config?.groupId ?? null, 'legendVisible') === 'auto' ? 1 : 0 ),
+                    // (over the plot, or in a column left of the Y labels — legendPosition)
+                    hecPosition: this.graphOption(config?.groupId ?? null, 'legendPosition'),
                     labels: {
                         fontColor: this.pconfig.graphLabelColor,
                         usePointStyle: ( graphtype == 'line' || graphtype == 'bar' ),
