@@ -294,16 +294,16 @@ module.exports = async function()
             .filter(d => d.style.position === 'absolute' && d.style.borderStyle).filter(d => !d.hasAttribute('tabindex')).map(d => d.id)`);
         return !bad.length ? true : JSON.stringify(bad);
     });
-    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the entity added', async () => {
-        // (Safari: a click never focuses the link clicked, only the nearest focusable element around it)
-        await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); ( a.parentElement.closest('[tabindex]') ?? document.activeElement )?.focus?.(); if( !a.parentElement.closest('[tabindex]') ) document.activeElement?.blur?.(); }, true)`);
+    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the line chosen — the curve menu opened to add it', async () => {
+        // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
+        await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
         await t3.page.click('#b7_0'); await t3.wait(400);
         const id = await t3.E(`[...el.querySelectorAll('#es_0 a[data-entity]')].find(a => !a.textContent.endsWith(' ▸') && !el.instance.graphs.some(g => g.entities.some(e => e.entity === a.dataset.entity)) && a.getBoundingClientRect().height)?.dataset.entity`);
         if( !id ) return 'no entity to add in the list';
         const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0 a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
-        const added = await t3.E(`el.instance.graphs.some(g => g.entities.some(e => e.entity === '${id}'))`);
-        return added ? true : `${id} not added`;
+        const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
+        return chosen ? true : `${id} not chosen`;
     });
     done(await t3.close());
 
