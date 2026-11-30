@@ -399,7 +399,7 @@
   // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
   // the left Y axis' column (its hecWidth) leaves free — right of its title, left of its labels
   // — or, with no left axis drawn, left of the plot; from the plot's top to its bottom, the plot
-  // never narrowed. One label a row, its color's mark first (as the legend's); its name and
+  // never narrowed — below the handle and the padlock when they are over it. One label a row, its color's mark first (as the legend's); its name and
   // value on two lines when too wide for the room (Chart.hecWrapLabel), the second cut ('…')
   // when still too wide; the rows too many for the plot's height so: one line each, shortened
   // as the legend's (Chart.hecFitLegendTexts); still too many: the rows that fit, the last one
@@ -428,7 +428,11 @@
       x0 = ys.left + ( sl.display ? vd(sl.fontSize, gd.defaultFontSize) * 1.2 + 4 : 4 );
       x1 = ys.right - tw - 6;
     }
-    legend.left = x0; legend.right = x1; legend.top = a.top; legend.bottom = a.bottom;
+    // (below the floating icons over the column — the handle, the padlock: over a label, they
+    // would hide it)
+    var y0 = a.top, _lh = c._hecLockAndHandleRect();
+    if (_lh && _lh.x < x1 && _lh.x + _lh.width > x0) y0 = Math.max(y0, _lh.y + _lh.height + 2);
+    legend.left = x0; legend.right = x1; legend.top = y0; legend.bottom = a.bottom;
     legend._hecColumnFull = []; legend._hecColumnMore = null;
     var hb = legend.legendHitBoxes, items = legend.legendItems;
     var shown = [];
@@ -446,7 +450,7 @@
       return t.slice(0, best).trimEnd() + '…';
     };
     var full = function (i) { return items[i].text + Chart.hecLegendTail(items[i]); };
-    var H = a.bottom - a.top, rowH = function (n) { return n * lineH + GAP; };
+    var H = a.bottom - y0, rowH = function (n) { return n * lineH + GAP; };
     // (two lines each)
     var lines = shown.map(function (i) {
       var w = Chart.hecWrapLabel(ctx, full(i), room);
@@ -475,7 +479,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = o.fontColor;
     ctx.strokeStyle = o.fontColor;
-    var y = a.top;
+    var y = y0;
     shown.forEach(function (i, k) {
       var it = items[i], l = lines[k], tx = x0 + markW, w = 0;
       o.drawBox(x0, y, it);

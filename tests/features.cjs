@@ -782,7 +782,7 @@ module.exports = async function()
             r[w] = await t.E(`(()=>{ const g=el.instance.graphs[0], c=g.chart, cr=c.canvas.getBoundingClientRect(), bd=el.querySelector('#bd-'+g.id).getBoundingClientRect();
                 const cb=c._hecCloseButtonRect(), lh=c._hecLockAndHandleRect(), h=c.legend.legendHitBoxes[0], R=cb?cb.x-8:c.width-4;
                 return { reserved: !!c._hecTopRowReserved, right: Math.round(cr.left+R-bd.right), mid: Math.round((bd.left+bd.right)/2-(cr.left+((lh?lh.x+lh.width:0)+R)/2)),
-                         top: Math.round((bd.top+bd.bottom)/2-(cr.top+11.5)), below: cr.top+h.top >= bd.bottom-1 }; })()`);
+                         top: Math.round((bd.top+bd.bottom)/2-(cr.top+13.5)), below: cr.top+h.top >= bd.bottom-1 }; })()`);
         }
         const wide = r[1000], narrow = r[340];
         const ok = !wide.reserved && Math.abs(wide.right) <= 1 && Math.abs(wide.top) <= 1 && narrow.reserved && Math.abs(narrow.mid) <= 1 && Math.abs(narrow.top) <= 1 && narrow.below;
@@ -870,7 +870,7 @@ module.exports = async function()
         await t.E('(()=>{ const c=graphAt(0).chart; c.options.yAxisLockEnabled=false; c.update(); })()'); await t.wait(300);
         const none = await t.E('graphAt(0).chart._hecTopTargetAt(20, 14)');
         await set({ moveHandleVisible: true, yAxisLockEnabled: true }); await t.wait(300);
-        return top < 28 && !l0 && l1 && none !== 'lockAndHandle' && lockOnly === '16px 17px 8.5px' && chain === '16px 17px' && both === '27px 17px 8.5px'
+        return top < 28 && !l0 && l1 && none !== 'lockAndHandle' && lockOnly === '19px 21px 10.5px' && chain === '19px 21px' && both === '33px 21px 10.5px'
             ? true : JSON.stringify({ top, l0, l1, none, both, lockOnly, chain });
     });
     await t.step('the padlock open and green while the Y axis follows the curves, closed and red once locked (the theme\'s colors); the handle in the text\'s color, not faded', async () => {
@@ -909,7 +909,7 @@ module.exports = async function()
         const later = { n: await t.E('el.instance.graphs.length'), armed: await armed() };
         await t.page.mouse.click(p.x, p.y); await t.wait(400); await t.page.mouse.click(p.x, p.y); await t.wait(1200);
         const n1 = await t.E('el.instance.graphs.length'), stored = await t.E(`el.instance.store.has('sensor.wind_rad')`);
-        return wide.yaml === 'false,false,false' && wide.text === '×' && wide.box === '16px 17px 8.5px' && wide.symbol === '8x8' && wide.right === wide.edge && wide.top === 3 && wide.margin === 16 + wide.edge + 4 && wide.zone === 'closeButton' && !wide.old
+        return wide.yaml === 'false,false,false' && wide.text === '×' && wide.box === '19px 21px 10.5px' && wide.symbol === '10x10' && wide.right === wide.edge && wide.top === 3 && wide.margin === 19 + wide.edge + 4 && wide.zone === 'closeButton' && !wide.old
             && narrow.margin === 4 && narrow.zone === 'closeButton' && once.n === n0 && once.armed && later.n === n0 && !later.armed && n1 === n0 - 1 && !stored ? true : JSON.stringify({ wide, narrow, n0, once, later, n1, stored });
     });
     await t.step('the legend\'s first line never left empty: its first label, value included, too wide beside the controls — a shorter form there', async () => {

@@ -768,7 +768,7 @@ legendVisible: false
 
 On an entity, `legendVisible: false` leaves only that entity out of the legend: its curve is drawn, the other labels take its room.
 
-`legendPosition: left` (on the card or a graph; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. A label is dragged up or down to reorder the curves:
+`legendPosition: left` (on the card or a graph; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. A label is dragged up or down to reorder the curves:
 
 ```yaml
 type: custom:history-explorer-card

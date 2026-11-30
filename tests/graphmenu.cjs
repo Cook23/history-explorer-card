@@ -31,8 +31,9 @@ module.exports = async function()
     // The buttons of each graph's zone, in display order (- disabled)
     const buttons = () => t.E(`el.instance.graphsInDisplayOrder().map(g=>(g.chart.options.handleButtons||[]).map(b=>(b.disabled?'-':'')+b.id).join(',')).join(' | ')`);
     // Where button k of graph i's zone is
-    const buttonPt = (i, k) => t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder()[${i}]; const n=g.chart.options.handleButtons.length; const w=Math.max(33,n*18)/n;
-        const r=g.canvas.getBoundingClientRect(); return {x:r.left+w*(${k}+0.5), y:r.top+14}; })()`);
+    // (each one's slot: the zone's width shared — Chart.js' _hecHandleButtonAt)
+    const buttonPt = (i, k) => t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[${i}].chart, z=c._hecLockAndHandleRect(), w=c._hecLockAndHandleWidth()/c.options.handleButtons.length;
+        const r=c.canvas.getBoundingClientRect(); return {x:r.left+z.x+w*(${k}+0.5), y:r.top+z.y+z.height/2}; })()`);
     const pressButton = async (i, k) => { const p = await buttonPt(i, k); await t.page.mouse.click(p.x, p.y); await t.wait(900); };
     const graphMenu = async name => { await t.longPress(await t.E(`moPt(${await gi(name)})`)); };
     const L0 = 'power+power_kw | a | rain | tank';
@@ -85,18 +86,20 @@ module.exports = async function()
         const l = await layout();
         return l === 'power+power_kw | a | rain | tank' ? true : l;
     });
-    // A point of graph i's zone: x px from its box's left, y px from its top
-    const zonePt = (i, x, y) => t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[${i}].chart, r=c.canvas.getBoundingClientRect(); return {x:r.left+c._hecLockAndHandleRect().x+${x}, y:r.top+${y}}; })()`);
+    // A point of graph i's zone: x of a button's slot from its box's left, y of its box's height
+    // from its top
+    const zonePt = (i, x, y) => t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[${i}].chart, r=c.canvas.getBoundingClientRect(), z=c._hecLockAndHandleRect(),
+        w=c._hecLockAndHandleWidth()/c.options.handleButtons.length; return {x:r.left+z.x+${x}*w, y:r.top+z.y+${y}*z.height}; })()`);
     const clickAt = async p => { await t.page.mouse.click(p.x, p.y); await t.wait(900); };
     await t.step('just beside a button (under ↓): that button', async () => {
         await graphMenu('tank'); await click('cut');
-        await clickAt(await zonePt(await gi('rain'), 9, 32));
+        await clickAt(await zonePt(await gi('rain'), 0.5, 1.5));
         const l = await layout();
         return l === 'power+power_kw | a | rain | tank' ? true : l;
     });
     await t.step('about halfway between two buttons: nothing, the cut goes on', async () => {
         await graphMenu('tank'); await click('cut');
-        await clickAt(await zonePt(await gi('rain'), 18, 14));
+        await clickAt(await zonePt(await gi('rain'), 1, 0.5));
         const r = { b: await buttons(), layout: await layout() };
         return r.b.includes('cancel') && r.layout === 'power+power_kw | a | rain | tank' ? true : JSON.stringify(r);
     });
