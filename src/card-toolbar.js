@@ -116,7 +116,7 @@ export class CardToolbar
         if( selector ) html += `
             <div id='sl_${i}' style="display:none;padding-left:10px;padding-right:10px;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
-                <div id="es_${i}" style="display:none;position:absolute;box-sizing:border-box;text-align:left;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;z-index:1;color:var(--primary-text-color);background-color:var(--card-background-color)"></div>
+                <div id="es_${i}" tabindex="0" style="display:none;position:absolute;box-sizing:border-box;text-align:left;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;z-index:1;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 <div id="es_${i}_series" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 <div id="es_${i}_choice" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 ${curveMenuHtml(i, true)}

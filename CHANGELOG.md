@@ -10,6 +10,7 @@ Changelog for the HA History Explorer Card.
 - *Behavior ▸ Cursor ▸ All graphs, with tooltips* shortened to *All with tooltips* (*Tous avec infobulle*…, in every language): as short as the menu's other lines
 
 ### Fixed
+- Safari: the entity selector's list sometimes closed before a click on one of its lines — nothing added (a click held a little long). The list closes once the focus leaves it, and Safari never gives a click's focus to the line (a link), only to the nearest focusable box around it: the list was the only box of a menu not focusable. Now focusable as every menu's box (the selector in a menu's *Entity ▸* too)
 - The magnifiers' symbols thinner or thicker from one opening to the next (1, 2 or 3 pixels of the screen, on the same tablet): their stroke worked out once, from the screen's density as the page read it when the card was made — the companion app's web view tells a passing one as it starts. Now given again each time the density changes — as the browser tells it, or seen at a resize of the window (`repaintMagnifierStrokes`, `watchDensity`)
 
 

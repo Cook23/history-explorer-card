@@ -650,7 +650,9 @@ export class CardMenus
     // A function to call when the focus moves: close() runs once it has left every one of
     // boxes() — checked a moment later, once it has landed (moving between a menu and its
     // submenus keeps it open). The focused element is read from the boxes' own tree: inside
-    // Home Assistant's shadow roots, document.activeElement is only their host
+    // Home Assistant's shadow roots, document.activeElement is only their host. Every box
+    // focusable (tabindex): a click in it gives it the focus — Safari never gives it to the
+    // line clicked (a link), only to the nearest focusable box around it
     whenFocusLeaves(boxes, close)
     {
         return () => setTimeout(() => {
