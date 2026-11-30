@@ -136,7 +136,7 @@ module.exports = async function()
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, labelAreaWidth: 160,
             graphs: [{ type: 'line', legendPosition: 'left', entities: [{ entity: 'sensor.power', name: 'The power drawn by the whole house today' }, { entity: 'sensor.tank' }] },
-                     { type: 'line', legendPosition: 'left', height: 60, entities: ['sensor.power', 'sensor.tank', 'sensor.rain', 'sensor.gas', 'sensor.energy', 'sensor.net_energy'].map(entity => ({ entity })) },
+                     { type: 'line', legendPosition: 'left', height: 110, entities: ['sensor.power', 'sensor.tank', 'sensor.rain', 'sensor.gas', 'sensor.energy', 'sensor.net_energy'].map(entity => ({ entity })) },
                      { type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.tank' }] }] }, { height: 1000, mock: { series: true } });
         await t.wait(2000);
         await t.step('legendPosition: left — no room taken over the plot, the plot as wide as a graph with its legend on top; the labels in the left axis\' free room, a long one on two lines', async () => {
@@ -151,7 +151,7 @@ module.exports = async function()
             const r = await t.E(`(()=>{ const c = graphAt(1).chart, l = c.legend, m = l._hecColumnMore, fs = l.options.labels.fontSize;
                 const shown = l.legendHitBoxes.filter(b => b.width > 0);
                 const rv = m && c._hecRevealAt(m.left + 4, (m.top + m.bottom) / 2, false);
-                return { shown: shown.length, oneLine: shown.every(b => b.height < fs * 2), bottom: m && m.bottom <= c.chartArea.bottom + 1, text: rv && rv.text,
+                return { area: c.chartArea.bottom - c.chartArea.top, shown: shown.length, oneLine: shown.every(b => b.height < fs * 2), bottom: m && m.bottom <= c.chartArea.bottom + 1, text: rv && rv.text,
                          hidden: l.legendItems.slice(shown.length).map(i => i.text) }; })()`);
             return r.shown >= 1 && r.shown < 6 && r.oneLine && r.bottom && r.hidden.every(n => (r.text || '').includes(n)) ? true : JSON.stringify(r);
         });
