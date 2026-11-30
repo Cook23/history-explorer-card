@@ -31,8 +31,9 @@ module.exports = async function()
     // The buttons of each graph's zone, in display order (- disabled)
     const buttons = () => t.E(`el.instance.graphsInDisplayOrder().map(g=>(g.chart.options.handleButtons||[]).map(b=>(b.disabled?'-':'')+b.id).join(',')).join(' | ')`);
     // Where button k of graph i's zone is
-    const buttonPt = (i, k) => t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder()[${i}]; const n=g.chart.options.handleButtons.length; const w=Math.max(33,n*18)/n;
-        const r=g.canvas.getBoundingClientRect(); return {x:r.left+w*(${k}+0.5), y:r.top+14}; })()`);
+    // (each one's slot: the zone's width shared — Chart.js' _hecHandleButtonAt)
+    const buttonPt = (i, k) => t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[${i}].chart, z=c._hecLockAndHandleRect(), w=c._hecLockAndHandleWidth()/c.options.handleButtons.length;
+        const r=c.canvas.getBoundingClientRect(); return {x:r.left+z.x+w*(${k}+0.5), y:r.top+z.y+z.height/2}; })()`);
     const pressButton = async (i, k) => { const p = await buttonPt(i, k); await t.page.mouse.click(p.x, p.y); await t.wait(900); };
     const graphMenu = async name => { await t.longPress(await t.E(`moPt(${await gi(name)})`)); };
     const L0 = 'power+power_kw | a | rain | tank';
@@ -85,18 +86,20 @@ module.exports = async function()
         const l = await layout();
         return l === 'power+power_kw | a | rain | tank' ? true : l;
     });
-    // A point of graph i's zone: x px from its box's left, y px from its top
-    const zonePt = (i, x, y) => t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[${i}].chart, r=c.canvas.getBoundingClientRect(); return {x:r.left+c._hecLockAndHandleRect().x+${x}, y:r.top+${y}}; })()`);
+    // A point of graph i's zone: x of a button's slot from its box's left, y of its box's height
+    // from its top
+    const zonePt = (i, x, y) => t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[${i}].chart, r=c.canvas.getBoundingClientRect(), z=c._hecLockAndHandleRect(),
+        w=c._hecLockAndHandleWidth()/c.options.handleButtons.length; return {x:r.left+z.x+${x}*w, y:r.top+z.y+${y}*z.height}; })()`);
     const clickAt = async p => { await t.page.mouse.click(p.x, p.y); await t.wait(900); };
     await t.step('just beside a button (under ↓): that button', async () => {
         await graphMenu('tank'); await click('cut');
-        await clickAt(await zonePt(await gi('rain'), 9, 32));
+        await clickAt(await zonePt(await gi('rain'), 0.5, 1.5));
         const l = await layout();
         return l === 'power+power_kw | a | rain | tank' ? true : l;
     });
     await t.step('about halfway between two buttons: nothing, the cut goes on', async () => {
         await graphMenu('tank'); await click('cut');
-        await clickAt(await zonePt(await gi('rain'), 18, 14));
+        await clickAt(await zonePt(await gi('rain'), 1, 0.5));
         const r = { b: await buttons(), layout: await layout() };
         return r.b.includes('cancel') && r.layout === 'power+power_kw | a | rain | tank' ? true : JSON.stringify(r);
     });
@@ -362,7 +365,7 @@ module.exports = async function()
         { type: 'line', entities: [{ entity: 'sensor.tank' }] },
         { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] } ] }), { height: 1200, mock: { series: true } });
     await t.wait(1500);
-    await t.step('Behavior ▸ Cursor ▸ in a line graph\'s menu, after Tooltip: its choices only (none, the graph pointed at, every graph, every graph with tooltips), None in bold (cursor.types: timeline); All graphs, with tooltips chosen — saved on its entities, drawn so, exported as cursor and tooltip', async () => {
+    await t.step('Behavior ▸ Cursor ▸ in a line graph\'s menu, after Tooltip: its choices only (none, the graph pointed at, every graph, every graph with tooltips), None in bold (cursor.types: timeline); All with tooltips chosen — saved on its entities, drawn so, exported as cursor and tooltip', async () => {
         const sub = () => t.E(`(()=>{ const s=[...el.querySelectorAll('[id^="et_0_"][id$="_sub"]')].filter(x=>x.style.display!=='none').pop(); return s?[...s.querySelectorAll('a')].filter(a=>a.style.display!=='none').map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '):''; })()`);
         await t.longPress(await t.E(`moPt(0)`)); await t.wait(500);
         await t.E(`el.querySelector('#et_0_behavior').click()`); await t.wait(400);
@@ -373,7 +376,7 @@ module.exports = async function()
         r.saved = await t.E(`el.instance.graphsInDisplayOrder()[0].entities.map(e=>[e.cursorMode,e.cursorTypes.join('+'),e.tooltipMode].join('/')).join()`);
         r.line = await t.E(`JSON.stringify(el.instance.graphsInDisplayOrder().map(g=>g.chart.options.plugins.hecCursorLine).map(o=>[o.show,o.shared,o.tooltips]))`);
         r.yaml = await t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder()[0], o=el.instance.yamlObject({ kind: 'graph', g }, false); return JSON.stringify([o.cursor, o.tooltip, 'cursorMode' in o]); })()`);
-        return /^Tooltip ▸ \| Cursor ▸ \| Y axis/.test(r.lines) && r.list === 'None* | Graph pointed at | All graphs | All graphs, with tooltips' && r.saved === 'all/all/all'
+        return /^Tooltip ▸ \| Cursor ▸ \| Y axis/.test(r.lines) && r.list === 'None* | Graph pointed at | All graphs | All with tooltips' && r.saved === 'all/all/all'
             && r.line === '[[true,true,true],[false,false,false],[true,false,false]]' && r.yaml === '[{"mode":"all","types":["all"]},{"mode":"all"},false]' ? true : JSON.stringify(r);
     });
     done(await t.close());
@@ -392,9 +395,9 @@ module.exports = async function()
     const chooseCard = async (sub, item) => { await t.E(`el.querySelector('#bo_0').click()`); await t.wait(400); await t.E(`el.querySelector('#eo_0_${sub.split('_')[0]}').click()`); await t.wait(300);
         await t.E(`el.querySelector('#eo_0_${sub}').click()`); await t.wait(300);
         await t.E(`[...el.querySelectorAll('[id^="eo_0_"] a')].find(a => a.textContent === '${item}' && a.offsetParent).click()`); await t.wait(800); };
-    await t.step('the card\'s options menu, Behavior ▸ Cursor ▸ All graphs, with tooltips: every graph given it — none built again, nothing worked out again', async () => {
+    await t.step('the card\'s options menu, Behavior ▸ Cursor ▸ All with tooltips: every graph given it — none built again, nothing worked out again', async () => {
         await t.E(COUNT);
-        await chooseCard('behavior_cursor', 'All graphs, with tooltips');
+        await chooseCard('behavior_cursor', 'All with tooltips');
         const r = JSON.parse(await t.E(SAME));
         r.set = await t.E(`el.instance.graphsInDisplayOrder().every(g => { const o = g.chart.options.plugins.hecCursorLine; return o.show && o.shared && o.tooltips; })`);
         return r.same && r.redraws === 0 && r.set ? true : JSON.stringify(r);

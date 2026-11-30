@@ -12069,6 +12069,17 @@
             var minSize = me.minSize;
             var isHorizontal = me.isHorizontal();
 
+            // (fork) the legend in a column left of the Y labels (hecPosition: 'left'): no room of
+            // its own — drawn in the room the left Y axis' labels leave in its column
+            // (Chart.hecDrawLegendColumn)
+            me._hecColumn = !!display && opts.hecPosition === 'left';
+            if (me._hecColumn) {
+              helpers.each(me.legendItems, function (it, i) { hitboxes[i] = { left: -1e6, top: -1e6, width: 0, height: 0 }; });
+              me.width = minSize.width = 0;
+              me.height = minSize.height = 0;
+              return;
+            }
+
             if (isHorizontal) {
               minSize.width = me.maxWidth; // fill all the width
               minSize.height = display ? 10 : 0;
@@ -12356,6 +12367,13 @@
                   ctx.stroke();
                 }
               };
+
+              // (fork) in a column left of the Y labels: Chart.hecDrawLegendColumn
+              if (me._hecColumn) {
+                Chart.hecDrawLegendColumn(me, ctx, { drawBox: drawLegendBox, swatchWidth: function (it) { return getSwatchWidth(labelOpts, fontSize, it); },
+                                                     fontSize: fontSize, fontColor: fontColor });
+                return;
+              }
 
               // Horizontal
               var isHorizontal = me.isHorizontal();

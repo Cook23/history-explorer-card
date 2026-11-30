@@ -132,6 +132,32 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── legendPosition: left — the legend in a column left of the Y labels, in their room ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, labelAreaWidth: 160,
+            graphs: [{ type: 'line', legendPosition: 'left', entities: [{ entity: 'sensor.power', name: 'The power drawn by the whole house today' }, { entity: 'sensor.tank' }] },
+                     { type: 'line', legendPosition: 'left', height: 110, entities: ['sensor.power', 'sensor.tank', 'sensor.rain', 'sensor.gas', 'sensor.energy', 'sensor.net_energy'].map(entity => ({ entity })) },
+                     { type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.tank' }] }] }, { height: 1000, mock: { series: true } });
+        await t.wait(2000);
+        await t.step('legendPosition: left — no room taken over the plot, the plot as wide as a graph with its legend on top; the labels in the left axis\' free room, a long one on two lines', async () => {
+            const r = await t.E(`(()=>{ const c = graphAt(0).chart, o = graphAt(2).chart, l = c.legend, ys = Object.values(c.scales).find(s => s.position === 'left');
+                const hb = l.legendHitBoxes.filter(b => b.width > 0), fs = l.options.labels.fontSize;
+                return { h: l.height, left: c.chartArea.left, right: c.chartArea.right, oLeft: o.chartArea.left, oRight: o.chartArea.right, n: hb.length,
+                         inside: hb.every(b => b.left >= ys.left && b.left + b.width <= ys.right - 6), twoLines: hb[0].height > fs * 2, oneLine: hb[1].height < fs * 2,
+                         picked: c._hecLegendIndexAt(hb[1].left + 4, hb[1].top + hb[1].height / 2) }; })()`);
+            return r.h === 0 && r.left === r.oLeft && r.right === r.oRight && r.n === 2 && r.inside && r.twoLines && r.oneLine && r.picked === 1 ? true : JSON.stringify(r);
+        });
+        await t.step('legendPosition: left, too many labels for the graph\'s height — one line each, the last row \'…\', the labels it hides shown on a hover', async () => {
+            const r = await t.E(`(()=>{ const c = graphAt(1).chart, l = c.legend, m = l._hecColumnMore, fs = l.options.labels.fontSize;
+                const shown = l.legendHitBoxes.filter(b => b.width > 0);
+                const rv = m && c._hecRevealAt(m.left + 4, (m.top + m.bottom) / 2, false);
+                return { area: c.chartArea.bottom - c.chartArea.top, shown: shown.length, oneLine: shown.every(b => b.height < fs * 2), bottom: m && m.bottom <= c.chartArea.bottom + 1, text: rv && rv.text,
+                         hidden: l.legendItems.slice(shown.length).map(i => i.text) }; })()`);
+            return r.shown >= 1 && r.shown < 6 && r.oneLine && r.bottom && r.hidden.every(n => (r.text || '').includes(n)) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── entityOptions as a list: patterns, the first entry winning, the later ones filling in ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },

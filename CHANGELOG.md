@@ -4,6 +4,20 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.95] - 2026-11-30
+
+### Added
+- `legendPosition: left` (the card or a graph): the legend in a column left of the left Y axis' labels, in the room they leave — the plot keeping its width; a label on two lines when too wide, cut with '…' when still too wide; too many rows, one line each, shortened, then the last row '…', the labels it hides shown on a hover or a click; a drag up or down reorders the curves (`Chart.hecDrawLegendColumn`)
+
+### Changed
+- *Behavior ▸ Cursor ▸ All graphs, with tooltips* shortened to *All with tooltips* (*Tous avec infobulle*…, in every language): as short as the menu's other lines
+- The floating icons at the top of a graph (the handle, the padlock, the close button, the chain) 1.2 times as large, and their boxes and touch targets with them (`ICON_SCALE`)
+
+### Fixed
+- Safari: the entity selector's list sometimes closed before a click on one of its lines — nothing added (a click held a little long). The list closes once the focus leaves it, and Safari never gives a click's focus to the line (a link), only to the nearest focusable box around it: the list was the only box of a menu not focusable. Now focusable as every menu's box (the selector in a menu's *Entity ▸* too)
+- The magnifiers' symbols thinner or thicker from one opening to the next (1, 2 or 3 pixels of the screen, on the same tablet): their stroke worked out once, from the screen's density as the page read it when the card was made — the companion app's web view tells a passing one as it starts. Now given again each time the density changes — as the browser tells it, or seen at a resize of the window (`repaintMagnifierStrokes`, `watchDensity`)
+
+
 ## [v1.2.94] - 2026-11-27
 
 ### Changed

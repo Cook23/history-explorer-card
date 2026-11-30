@@ -175,10 +175,43 @@ export function paintMagnifier(svg, mode, color)
 export function magnifierSvg(mode, color, size = 24)
 {
     const _d = _ZOOM_BOX_SYMBOLS[mode] ?? _ZOOM_BOX_SYMBOLS.xy, _w = _magnifierStrokes(size);
-    return `<svg width="${size}" height="${size}" viewBox="${-24 / size} ${-2 * 24 / size} 24 24" style="vertical-align:middle;">` +
+    return `<svg data-mag-size="${size}" width="${size}" height="${size}" viewBox="${-24 / size} ${-2 * 24 / size} 24 24" style="vertical-align:middle;">` +
         `<path fill="${color ?? _GLASS}" d="M15.9,14.27L19.22,17.6L17.6,19.22L14.27,15.9ZM9.5,1A8.5,8.5 0 1,1 9.5,18A8.5,8.5 0 1,1 9.5,1ZM9.5,3A6.5,6.5 0 1,0 9.5,16A6.5,6.5 0 1,0 9.5,3Z" />` +
         `<path fill="none" stroke="${_OUTLINE}" stroke-width="${_w.outline}" stroke-linecap="round" d="${_d}" />` +
         `<path fill="none" stroke="${color ?? _SYMBOL}" stroke-width="${_w.line}" stroke-linecap="round" d="${_d}" /></svg>`;
+}
+
+// The magnifiers in root (magnifierSvg) given their strokes again, for the screen's density now —
+// each a whole number of its pixels (see _magnifierStrokes)
+export function repaintMagnifierStrokes(root)
+{
+    for( const svg of root?.querySelectorAll('svg[data-mag-size]') ?? [] ) {
+        const _w = _magnifierStrokes(+svg.dataset.magSize), [, _outline, _symbol] = svg.querySelectorAll('path');
+        _outline?.setAttribute('stroke-width', _w.outline);
+        _symbol?.setAttribute('stroke-width', _w.line);
+    }
+}
+
+// changed() called each time the screen's density changes (devicePixelRatio: a zoom, another
+// screen, a web view telling its own only once started) — as the browser tells it (a media
+// query on it), or seen at a resize of the window → a function stopping it
+export function watchDensity(changed)
+{
+    let _mq, _last = window.devicePixelRatio;
+    const _check = () => {
+        if( window.devicePixelRatio === _last ) return;
+        _last = window.devicePixelRatio;
+        _arm();
+        changed();
+    };
+    const _arm = () => {
+        _mq?.removeEventListener('change', _check);
+        _mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        _mq.addEventListener('change', _check);
+    };
+    _arm();
+    window.addEventListener('resize', _check);
+    return () => { _mq.removeEventListener('change', _check); window.removeEventListener('resize', _check); };
 }
 
 // Real time's mark (under the toolbar's '>', see card-toolbar.js timeButtonsHtml): three
@@ -617,7 +650,9 @@ export class CardMenus
     // A function to call when the focus moves: close() runs once it has left every one of
     // boxes() — checked a moment later, once it has landed (moving between a menu and its
     // submenus keeps it open). The focused element is read from the boxes' own tree: inside
-    // Home Assistant's shadow roots, document.activeElement is only their host
+    // Home Assistant's shadow roots, document.activeElement is only their host. Every box
+    // focusable (tabindex): a click in it gives it the focus — Safari never gives it to the
+    // line clicked (a link), only to the nearest focusable box around it
     whenFocusLeaves(boxes, close)
     {
         return () => setTimeout(() => {

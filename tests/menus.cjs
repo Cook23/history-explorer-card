@@ -284,5 +284,28 @@ module.exports = async function()
     });
     done(await t2.close());
 
+    // ── Every menu's box focusable: the menus close once the focus leaves their boxes — Safari gives a
+    // click's focus to the nearest focusable box, never to the line (a link) clicked ──
+    const t3 = await openCard(card(), { mock: { series: true } });
+    await t3.wait(800);
+    await t3.step('every box of a menu, a submenu, the entity selector\'s list and its submenus: focusable (tabindex)', async () => {
+        await t3.E(`el.instance.menuSelector(0)`);
+        const bad = await t3.E(`[...el.querySelectorAll('div[id^="es_"], div[id^="eo_"], div[id^="et_"], div[id^="ez_"]')]
+            .filter(d => d.style.position === 'absolute' && d.style.borderStyle).filter(d => !d.hasAttribute('tabindex')).map(d => d.id)`);
+        return !bad.length ? true : JSON.stringify(bad);
+    });
+    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the line chosen — the curve menu opened to add it', async () => {
+        // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
+        await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
+        await t3.page.click('#b7_0'); await t3.wait(400);
+        const id = await t3.E(`[...el.querySelectorAll('#es_0 a[data-entity]')].find(a => !a.textContent.endsWith(' ▸') && !el.instance.graphs.some(g => g.entities.some(e => e.entity === a.dataset.entity)) && a.getBoundingClientRect().height)?.dataset.entity`);
+        if( !id ) return 'no entity to add in the list';
+        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0 a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
+        await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
+        const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
+        return chosen ? true : `${id} not chosen`;
+    });
+    done(await t3.close());
+
     return { passed, failed };
 };
