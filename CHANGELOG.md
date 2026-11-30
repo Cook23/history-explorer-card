@@ -8,6 +8,7 @@ Changelog for the HA History Explorer Card.
 
 ### Changed
 - *Behavior ▸ Cursor ▸ All graphs, with tooltips* shortened to *All with tooltips* (*Tous avec infobulle*…, in every language): as short as the menu's other lines
+- The floating icons at the top of a graph (the handle, the padlock, the close button, the chain) 1.2 times as large, and their boxes and touch targets with them (`ICON_SCALE`)
 
 ### Fixed
 - Safari: the entity selector's list sometimes closed before a click on one of its lines — nothing added (a click held a little long). The list closes once the focus leaves it, and Safari never gives a click's focus to the line (a link), only to the nearest focusable box around it: the list was the only box of a menu not focusable. Now focusable as every menu's box (the selector in a menu's *Entity ▸* too)

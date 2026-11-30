@@ -2528,13 +2528,20 @@
   // time (_hecHoverLabelsText)
   var LABELS_FADE = 250;
 
-  // The floating icons at the top (the handle, the padlock, the close button): each symbol
-  // drawn as it is seen, centred in a box a few px larger, all the boxes on one line — from
-  // CTRL_TOP, CTRL_H high; a round one CTRL_W wide. The symbols' sizes (px, an odd height:
-  // centred on whole pixels); CTRL_END: the room at the ends of an oblong box (its half
-  // circles) around two symbols
-  var CTRL_TOP = 3, CTRL_H = 17, CTRL_W = 16;
-  var LOCK_W = 10, LOCK_H = 12, HANDLE_W = 6, HANDLE_H = 11, CLOSE_W = 8, CLOSE_H = 8, CHAIN_W = 10, CHAIN_H = 11, CTRL_END = 4, CTRL_GAP = 3;
+  // The floating icons at the top (the handle, the padlock, the close button, the chain): each
+  // symbol drawn as it is seen, centred in a box a few px larger, all the boxes on one line —
+  // from CTRL_TOP, CTRL_H high; a round one CTRL_W wide. Every size ICON_SCALE times its base
+  // one (px; a height odd: centred on whole pixels); CTRL_END: the room at the ends of an
+  // oblong box (its half circles) around two symbols; the handle's buttons (handleButtons):
+  // each CTRL_BUTTON_W wide, CTRL_BUTTONS_MIN_W in all at least, their icons CTRL_BUTTON_INSET
+  // from their slot's sides
+  var ICON_SCALE = 1.2;
+  var _iconPx = function (v) { return Math.round(v * ICON_SCALE); };
+  var _iconOddPx = function (v) { var n = _iconPx(v); return n % 2 ? n : n + 1; };
+  var CTRL_TOP = 3, CTRL_H = _iconOddPx(17), CTRL_W = _iconPx(16);
+  var LOCK_W = _iconPx(10), LOCK_H = _iconPx(12), HANDLE_W = _iconPx(6), HANDLE_H = _iconOddPx(11), CLOSE_W = _iconPx(8), CLOSE_H = _iconPx(8),
+      CHAIN_W = _iconPx(10), CHAIN_H = _iconOddPx(11), CTRL_END = _iconPx(4), CTRL_GAP = _iconPx(3);
+  var CTRL_BUTTON_W = _iconPx(18), CTRL_BUTTONS_MIN_W = _iconPx(33), CTRL_BUTTON_INSET = _iconPx(3);
   // (the armed close button's circle: as wide as the handle's six dots' diagonal)
   var CLOSE_ARMED_D = Math.hypot(HANDLE_W, HANDLE_H);
 
@@ -3341,7 +3348,7 @@
         handle: { x: _both ? _r.x + CTRL_END : _r.x + (_r.width - HANDLE_W) / 2, y: _y(HANDLE_H) },
         // (the padlock 2px from the top, 3px from the bottom: its shackle thin, its body heavy —
         // centred as it is seen)
-        lock: { x: _both ? _r.x + CTRL_END + HANDLE_W + CTRL_GAP : _r.x + (_r.width - LOCK_W) / 2, y: CTRL_TOP + 2 }
+        lock: { x: _both ? _r.x + CTRL_END + HANDLE_W + CTRL_GAP : _r.x + (_r.width - LOCK_W) / 2, y: CTRL_TOP + Math.floor((CTRL_H - LOCK_H) / 2) }
       };
     },
 
@@ -3356,7 +3363,7 @@
 
     _hecLockAndHandleWidth: function () {
       var b = this._hecHandleButtons();
-      return b ? Math.max(33, b.length * 18) : CTRL_END + HANDLE_W + CTRL_GAP + LOCK_W + CTRL_END;
+      return b ? Math.max(CTRL_BUTTONS_MIN_W, b.length * CTRL_BUTTON_W) : CTRL_END + HANDLE_W + CTRL_GAP + LOCK_W + CTRL_END;
     },
 
     // The buttons shown in the lock+handle zone instead of the handle and the padlock
@@ -3372,10 +3379,10 @@
     _hecHandleButtonAt: function (x, y) {
       var b = this._hecHandleButtons();
       if (!b || !this._hecInLockAndHandleZone(x, y)) return null;
-      // (each icon: its slot of the zone's box, less 3px on each side)
+      // (each icon: its slot of the zone's box, less CTRL_BUTTON_INSET on each side)
       var _w = this._hecLockAndHandleWidth() / b.length;
       var _x = this._hecLockAndHandleRect().x;
-      var rects = b.map(function (btn, k) { return { x: _x + k * _w + 3, y: CTRL_TOP, width: _w - 6, height: CTRL_H }; });
+      var rects = b.map(function (btn, k) { return { x: _x + k * _w + CTRL_BUTTON_INSET, y: CTRL_TOP, width: _w - 2 * CTRL_BUTTON_INSET, height: CTRL_H }; });
       var _i = _hecPick(x, y, rects);
       return _i === PICK_BETWEEN ? PICK_BETWEEN : _i >= 0 ? b[_i] : null;
     },
@@ -3402,7 +3409,7 @@
         _el.style.cssText = 'position:absolute;z-index:10;line-height:0;user-select:none;pointer-events:none;';
         var _dots = '';
         [1.1, 4.9].forEach(function (cx) { [1.1, 5, 8.9].forEach(function (cy) { _dots += '<circle cx="' + cx + '" cy="' + cy + '" r="1.1"/>'; }); });
-        _el.innerHTML = '<svg width="' + HANDLE_W + '" height="' + HANDLE_H + '" viewBox="0 -0.5 ' + HANDLE_W + ' ' + HANDLE_H + '" fill="var(--primary-text-color)">' + _dots + '</svg>';
+        _el.innerHTML = '<svg width="' + HANDLE_W + '" height="' + HANDLE_H + '" viewBox="0 -0.5 6 11" preserveAspectRatio="none" fill="var(--primary-text-color)">' + _dots + '</svg>';
         me._hecMoveHandleIconEl = _el;
       }
       me._hecAttachToCanvasParent(_el);
@@ -3447,7 +3454,7 @@
       b.forEach(function (btn) {
         var _s = document.createElement('div');
         _s.style.cssText = 'position:relative;width:' + _w + 'px;height:' + CTRL_H + 'px;display:flex;align-items:center;justify-content:center;' +
-          'font-size:14px;color:var(--primary-text-color);' + (btn.disabled ? 'opacity:0.45;' : '');
+          'font-size:' + _iconPx(14) + 'px;color:var(--primary-text-color);' + (btn.disabled ? 'opacity:0.45;' : '');
         _s.textContent = btn.text;
         if (btn.disabled) {
           var _bar = document.createElement('div');
