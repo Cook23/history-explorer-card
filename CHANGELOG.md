@@ -4,7 +4,7 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
-## [v1.2.95] - 2026-11-27
+## [v1.2.95] - 2026-11-30
 
 ### Added
 - `legendPosition: left` (the card or a graph): the legend in a column left of the left Y axis' labels, in the room they leave — the plot keeping its width; a label on two lines when too wide, cut with '…' when still too wide; too many rows, one line each, shortened, then the last row '…', the labels it hides shown on a hover or a click; a drag up or down reorders the curves (`Chart.hecDrawLegendColumn`)
