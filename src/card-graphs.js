@@ -367,10 +367,13 @@ export class CardGraphs
         return true;
     }
 
-    // Graph g's block of linked graphs, in display order (g alone: a group of its own)
+    // Graph g's block of linked graphs, in display order — g always in it (alone: a group of its
+    // own, or a graph not in the display order, its entries no longer in the list — the list
+    // replaced at a load, before the graphs are built again)
     linkedBlock(g)
     {
-        return this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [g];
+        const _block = this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [];
+        return _block.includes(g) ? _block : [g];
     }
 
     // Same group of linked graphs (a static YAML graph split by double-click, or a group
