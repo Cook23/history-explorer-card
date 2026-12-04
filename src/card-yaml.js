@@ -218,12 +218,12 @@ export class CardYaml
     {
         if( x.root !== 'curve' ) {
             // (its graph's, else its YAML group:'s — written beside group:, or on its graph
-            // when exported alone)
-            const _gy = { ...( this.groupConfig(g) ?? {} ), ...( this.graphConfig(g) ?? {} ) };
-            if( k === 'type' ) return _gy.type ?? g.type;
+            // when exported alone —: the levels' chain, as resolveOption)
+            const _gy = n => this.graphConfig(g)?.[n] ?? this.groupConfig(g)?.[n];
+            if( k === 'type' ) return _gy('type') ?? g.type;
             const _eo = x.root === 'card' && !x.full ? this.getEntityOptions(e.entity) ?? {} : {};
             const _card = ( x.root === 'card' && !_ENTITY_ONLY.has(k) && k !== 'type' ) || ( x.root === 'graph' && GRAPH_KEYS.includes(k) ) ? x.card[k] : undefined;
-            const v = _gy[k] ?? _eo[k] ?? _card;
+            const v = _gy(k) ?? _eo[k] ?? _card;
             if( v !== undefined ) return v;
         }
         if( k === 'type' ) return this.baseTypeOf(e.entity);

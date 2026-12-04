@@ -158,10 +158,12 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // (the card exported in the next block, read again after it)
+    let exportedGroup = null;
     // ── group: linked graphs in the YAML — one block, each graph its own options ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
-            graphs: [{ height: 90, group: [{ type: 'line', title: 'Power', ymax: 5000, entities: ['sensor.power'] },
+            graphs: [{ height: 90, alignment: 'none', lineWidth: 3, group: [{ type: 'line', title: 'Power', ymax: 5000, entities: ['sensor.power'] },
                                            { type: 'timeline', title: 'Doors', entities: ['binary_sensor.a'] }] },
                      { type: 'line', title: 'Tank', ymax: 77, entities: ['sensor.tank'] }] }, { height: 900, mock: { series: true } });
         await t.wait(1500);
@@ -172,6 +174,16 @@ module.exports = async function()
                          height: gs.map(g => I.graphOption(g, 'height') ?? null), chain: !!gs[1].chart.options.linkMarkerVisible && !gs[2].chart.options.linkMarkerVisible }; })()`);
             return r.n === 3 && r.linked && !r.apart && r.titles.join() === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]'
                 && r.height[0] === 90 && r.height[1] === 90 && r.height[2] !== 90 && r.chain ? true : JSON.stringify(r);
+        });
+        // (the card's export, read again below)
+        let exported = null;
+        await t.step('exported: the group\'s options beside group:, each graph its own, none copied onto its graphs or curves', async () => {
+            exported = exportedGroup = await t.E(`el.instance.yamlObject({ kind: 'card' }, false)`);
+            const [grp, tank] = exported.graphs ?? [], gs = grp?.group ?? [];
+            const r = { grp: grp && Object.keys(grp).filter(k => k !== 'group'), height: grp?.height, alignment: grp?.alignment, lineWidth: grp?.lineWidth,
+                        graphs: gs.map(g => Object.keys(g).join()), curves: gs.flatMap(g => g.entities.map(e => typeof e === 'string' ? e : Object.keys(e).join())), tank: tank && Object.keys(tank).join() };
+            return gs.length === 2 && r.height === 90 && r.alignment === 'none' && r.lineWidth === 3 && r.graphs.join('|') === 'type,title,ymax,entities|type,title,entities'
+                && r.curves.every(c => !/lineWidth|alignment|height/.test(c)) && r.tank === 'type,title,ymax,entities' ? true : JSON.stringify(r);
         });
         // (each graph by its title, the groups as runs: 'Power+Doors|Tank')
         const blocks = `(()=>{ const I = el.instance, gs = I.graphsInDisplayOrder(); return gs.map((g, i) => (i && I.sameGroup(gs[i - 1], g) ? '+' : i ? '|' : '') + I.graphConfig(g)?.title).join(''); })()`;
@@ -194,6 +206,21 @@ module.exports = async function()
             await t.E(`el.instance.moveGraph(${G('Doors')}, ${G('Tank')}, true, true)`); await t.wait(500); r.push(await t.E(blocks));
             await t.E(`el.instance.moveGraph(${G('Doors')}, ${G('Tank')}, false, false)`); await t.wait(500); r.push(await t.E(blocks));
             return JSON.stringify(r) === JSON.stringify(['Power+Doors+Tank', 'Power+Tank|Doors']) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+    // ── the export read again: the same blocks, the same options at the same levels ──
+    if( exportedGroup ) {
+        const t = await openCard(exportedGroup, { height: 900, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('the export of a group: read again, the same block, each graph its options, the group\'s alignment the block\'s, its graphs lined up with each other', async () => {
+            const r = await t.E(`(()=>{ const gs = el.instance.graphsInDisplayOrder(), I = el.instance;
+                return { n: gs.length, linked: I.sameGroup(gs[0], gs[1]), apart: I.sameGroup(gs[1], gs[2]), titles: gs.map(g => I.graphConfig(g)?.title).join(),
+                         ymax: gs.map(g => I.graphOption(g, 'ymax') ?? null), height: gs.map(g => I.graphOption(g, 'height') ?? null),
+                         block: I.groupConfig(gs[0])?.alignment, inner: gs.slice(0, 2).map(g => I.graphConfig(g)?.alignment ?? null),
+                         width: gs.map(g => g.entities[0].width) }; })()`);
+            return r.n === 3 && r.linked && !r.apart && r.titles === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]' && r.height[0] === 90 && r.height[1] === 90
+                && r.height[2] !== 90 && r.block === 'none' && r.inner.every(a => a === null) && r.width[0] === 3 && r.width[2] !== 3 ? true : JSON.stringify(r);
         });
         done(await t.close());
     }
