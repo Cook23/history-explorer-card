@@ -3679,14 +3679,19 @@
       return { left: _left, top: _y, width: CTRL_W, height: CTRL_H };
     },
 
-    // The bottom of what the chart draws under its plot (canvas-relative): its time labels' —
-    // drawn from the time axis' top, its ticks' length and padding below it (Scale.draw) —, else
-    // its plot's
+    // The bottom of what the chart draws under its plot (canvas-relative): its time labels' text
+    // — drawn from the time axis' top, its ticks' length and padding below it (Scale.draw), down
+    // to the lowest of their letters (measured: not the text's box) —, else its plot's
     _hecTimeLabelsBottom: function () {
       var xs = this.scales && this.scales['x-axis-0'], o = xs && xs.options;
       if (!o || o.display === false || !o.ticks || o.ticks.display === false) return this.chartArea ? this.chartArea.bottom : 0;
       var _tl = o.gridLines && o.gridLines.drawTicks !== false ? o.gridLines.tickMarkLength || 0 : 0;
-      return xs.top + _tl + (o.ticks.padding || 0) + (o.ticks.fontSize || Chart.defaults.global.defaultFontSize);
+      var ctx = this.ctx, _f = helpers.fontString(o.ticks.fontSize || Chart.defaults.global.defaultFontSize, 'bold', o.ticks.fontFamily || Chart.defaults.global.defaultFontFamily);
+      ctx.save(); ctx.font = _f; ctx.textBaseline = 'top';
+      var _low = 0;
+      (xs.ticks || []).forEach(function (t) { if (t !== null && t !== undefined && t !== '') _low = Math.max(_low, ctx.measureText(String(t)).actualBoundingBoxDescent || 0); });
+      ctx.restore();
+      return xs.top + _tl + (o.ticks.padding || 0) + _low;
     },
 
     // The chain icon itself: a relay zone like the others (_hecTouchOverlay) — its
