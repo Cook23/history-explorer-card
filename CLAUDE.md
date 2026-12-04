@@ -459,6 +459,22 @@ meilleure utilisation de l'espace en priorisant les intérêts fonctionnels"). I
 A lower priority never costs a higher one: an alignment that only looks good (4) never takes
 room from the curves (2).
 
+**`auto`: a default that changes with the circumstances of the display is always the value
+`auto`**. Seen from the user — a beginner's preferred choice —, it means "do the best"
+("fait au mieux"); for Claude, "do the best according to the circumstances of the display"
+("fait au mieux selon les circonstances d'affichage") — the card's width, the screen, the
+pointer, the curves shown together…, the priorities above applied to the case —, and other
+circumstances where an `auto` already existed (`cursor.mode`, `tooltip.mode`,
+`stateTextMode`: kept as they are). Never a missing value standing for it, never another
+name. `auto` is the option's default; the other values are
+the user's choice (priority 1). A display that depends on the type of the variable (a number,
+a text, `circular`, its device, its unit) is entirely deterministic: not a circumstance of the
+display, no `auto` (a computation's result — see "a parameter's default" below). Keep this
+logic homogeneous on every option (set by the user).
+
+Two rules with it (set by the user): **a doubt — keep things as they are**; and **no breaking
+change for its own sake**.
+
 ## Floating icons — set by the user
 
 The floating icons (the handle, the padlock, the chain, the close button) never reserve room

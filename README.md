@@ -472,6 +472,8 @@ graphs:
 
 Each option in **bold**, its aliases — other names it is read under — in *italics* under it; an option is spelled the same at every level.
 
+`auto`, wherever an option has it, is its default and means: do the best — the card chooses for you, as the screen and what it shows say. The easy choice when starting.
+
 ### Graph and entity options
 
 | Option | Description |

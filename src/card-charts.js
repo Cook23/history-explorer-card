@@ -670,9 +670,9 @@ export class CardCharts
         configWarning('ystepSize', want, `ignored on graph '${config.title ?? config.type ?? '?'}' — its labels would overlap (step applied: ${step})`);
     }
 
-    // Whether a graph's Y labels are drawn inside its plot: yLabels: inside; on a card
-    // narrower than NARROW_CARD_PX too — the plot keeps its width there — unless yLabels:
-    // outside. A curve's or a bar's axis only (a timeline's labels are its rows' names)
+    // Whether a graph's Y labels are drawn inside its plot: yLabels: inside; auto, on a card
+    // narrower than NARROW_CARD_PX — the plot keeps its width there —; outside, never. A
+    // curve's or a bar's axis only (a timeline's labels are its rows' names)
     _yLabelsInside(yLabels, graphtype)
     {
         if( yLabels === 'inside' ) return true;

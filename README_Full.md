@@ -2392,6 +2392,8 @@ The options by theme, at the four levels unless their description says otherwise
 
 Each option in **bold**, its aliases — other names it is read under — in *italics* under it.
 
+`auto`, wherever an option has it, is its default and means: do the best — the card chooses for you, as the screen and what it shows say (the card's width, the screen's size, the curves shown together…), the easy choice when starting. Its choices put first the curves' plot as large as possible, for the curves to be readable; then the curves meant to be compared lined up — a group's —; then a tidy look.
+
 #### Graph and entity options
 
 | Option | Description |
@@ -2496,7 +2498,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, shown; `false`, none, the plot taking their room; `hover`, shown while the pointer is over the graph (3 s after a tap on a touch screen) — see [Y axis scaling](#y-axis-scaling) |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, shown; `false`, none; `hover`, shown while the pointer is over the graph — see [Two Y axes](#two-y-axes) |
 | **`alignment`** | **Default** `auto` (`none` with `look: mini`; `justified` between the graphs of a block)<br>`auto`: `left`, `none` on a card narrower than 300 px; `none`: the room its own axes leave it; `left`: its left side lined up with the others of its level that line up; `justified`: both sides — see [Two Y axes](#two-y-axes) |
-| **`yLabels`** | **Default** beside the plot — inside on a card narrower than 300 px<br>`inside`: the Y labels drawn inside the plot, which then takes the whole width (no label area); `outside`: beside the plot. Without it, inside on a card narrower than 300 px — see [A narrow card](#a-narrow-card) |
+| **`yLabels`** | **Default** `auto`<br>`auto`: beside the plot, inside it on a card narrower than 300 px; `inside`: the Y labels drawn inside the plot, which then takes the whole width (no label area); `outside`: beside the plot — see [A narrow card](#a-narrow-card) |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`axisAddMarginMin: true`: a margin under a line graph's values; `axisAddMarginMax: true`: over them — room for a smooth curve overshooting the values — *the card's only* |
 
 #### Tooltip options

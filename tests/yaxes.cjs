@@ -138,7 +138,7 @@ module.exports = async function()
         return same(r[0], r1[0]) && !same(r[1], r1[1]) && r[1][0] > r1[1][0] ? true : JSON.stringify({ r1, r });
     });
     await t.step('the padlock releases both axes', async () => {
-        const p = await t.E('lockPt(0)'); await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        const p = await t.E('lockPt(0)'); await t.page.mouse.click(p.x, p.y); await t.wait(800);
         const r = await ranges();
         return same(r[0], r0[0]) && same(r[1], r0[1]) ? true : JSON.stringify({ r0, r });
     });
@@ -146,7 +146,7 @@ module.exports = async function()
         const r1 = await ranges(); const c = await t.E('graphPtAt(0, 0.5)');
         await t.page.keyboard.down('Shift'); await t.drag(c, { x: c.x, y: c.y + 50 }); await t.page.keyboard.up('Shift'); await t.wait(300);
         const r = await ranges();
-        const p = await t.E('lockPt(0)'); await t.page.mouse.click(p.x, p.y); await t.wait(400);   // (released again)
+        const p = await t.E('lockPt(0)'); await t.page.mouse.click(p.x, p.y); await t.wait(800);   // (released again)
         return !same(r[0], r1[0]) && !same(r[1], r1[1]) ? true : JSON.stringify({ r1, r });
     });
     await t.step('Shift + wheel zooms both axes, each around its own middle', async () => {

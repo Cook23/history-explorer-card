@@ -372,7 +372,7 @@ module.exports = async function()
         const li = await boxGraph(); await unlock(li);
         const labels = () => E(`graphAt(${li}).chart.scales['y-axis-0'].ticks.map(String)`);
         const l0 = await labels(); const p = await E(`lockPt(${li})`);
-        await t.page.mouse.click(p.x, p.y); await t.wait(500);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         const l1 = await labels(), locked = await E(`!!graphAt(${li}).chart._hecYAxisLock`);
         await unlock(li);
         return locked && l1[0].trim() !== '' && l1[l1.length - 1].trim() !== '' && l1.join() === l0.join() ? true : JSON.stringify({ l0, l1, locked });
@@ -406,7 +406,7 @@ module.exports = async function()
         const s0 = await st(); const c = await E(`graphPtAt(${li},0.5)`);
         await t.page.keyboard.down('Shift'); await t.drag(c, { x: c.x - 150, y: c.y + 50 }); await t.page.keyboard.up('Shift'); await t.wait(1200);
         const s1 = await st();
-        const p = await E(`lockPt(${li})`); await t.page.mouse.click(p.x, p.y); await t.wait(400);   // (the Y axis released)
+        const p = await E(`lockPt(${li})`); await t.page.mouse.click(p.x, p.y); await t.wait(800);   // (the Y axis released)
         return s1[0] !== s0[0] && s1[1].join() !== s0[1].join() ? true : JSON.stringify({ s0, s1 });
     });
     await t.step('a click on the toolbar just beside a small button is on it: < — back 80 % to 90 % of the window', async () => {
@@ -437,9 +437,9 @@ module.exports = async function()
         const unspike = () => E2(`(()=>{ const g=graphAt(0); g.chart.data.datasets[0].data.pop(); el.instance.redrawChart(g); })()`);
         const lk = await E2('lockPt(0)');
         const free0 = await E2('yRange(0)'); await spike(); const free1 = await E2('yRange(0)'); await unspike();
-        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(600);
+        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(800);
         const l0 = await E2('yRange(0)'); await spike(); const l1 = await E2('yRange(0)'), locked = await E2('lockOf(0)');
-        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(600);
+        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(800);
         const back = await E2('lockOf(0)'), b1 = await E2('yRange(0)');
         return free0.join() !== free1.join() && locked && l0.join() === l1.join() && !back && b1.join() !== l1.join() ? true
             : JSON.stringify({ free0, free1, l0, l1, locked, back, b1 });

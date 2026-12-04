@@ -323,6 +323,9 @@ const OPTION_VALUES = {
     yScaleSteadinessRight : _percent,
     // (an axis' labels: false hides them, hover shows them while the pointer is over the
     // graph — see card-charts.js _chartYAxis)
+    // (where a curve's or a bar's Y labels are drawn: auto — beside the plot, inside it on a
+    // narrow card —, inside, outside — card-charts.js _yLabelsInside)
+    yLabels       : oneOf('yLabels', ['auto', 'inside', 'outside']),
     labelsLeft    : _labelsShown('labelsLeft'),
     labelsRight   : _labelsShown('labelsRight'),
     // (how a graph's plot lines up with the others of its level — the blocks and graphs alone
@@ -487,7 +490,7 @@ export const OPTION_DEFAULTS = {
     showLine: true, showGraph: true, fixedValue: false, stateAdaptiveColor: true, showIndicator: false, valueFactor: 0,
     // (a graph's — card-graphs.js _optionsInGraph)
     legendVisible: true, showGrid: true, showTimeLabels: true, stacked: false, logarithmic: false, ylock: false, labelsLeft: true, labelsRight: true, yScaleSteadiness: 50,
-    alignment: 'auto', legendPosition: 'top',
+    alignment: 'auto', legendPosition: 'top', yLabels: 'auto',
     // (a graph's header — CardConfig.graphOption)
     showIcon: false, alignHeader: 'center',
     // (a bar graph's interval — CardConfig.applyConfig, defaultInterval)
