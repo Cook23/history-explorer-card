@@ -15,7 +15,7 @@ Changelog for the HA History Explorer Card.
 - `alignment: auto`, the default: `left`, `none` on a narrow card — the curves' room before a look lined up; `alignment: none`: a graph as its own axes leave it — what `left` was; `left` now lines up the left sides; `none`, `look: mini`'s default
 
 ### Changed
-- The chain icon between two linked graphs: under the Y axis labels' middle, centred in the room between the graph above and the handle and padlock — the year of the graph above no longer under it
+- The chain icon between two linked graphs: under the Y axis labels' middle, centred between the graph above and the top of its Y axis — the year of the graph above no longer under it
 - A click on the chain icon merges the two graphs (a double-click before); a double-click on a label takes the curve out linked on every graph (a graph added from the card too: out of its group before)
 - Where a double-click means something else, a click acts once confirmed single (`singleclick`): a label's curve hidden or shown, the chain icon, the padlock — a double-click no longer hides the curve then shows it again, nor toggles the padlock twice
 - A graph's ↓ / ↑ of the cut: as a drop at that graph's bottom or top edge — never refused

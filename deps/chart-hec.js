@@ -3666,15 +3666,12 @@
     _hecLinkMarkerRect: function () {
       if (this.options.linkMarkerVisible !== true || !this.chartArea) return null;
       // (a box as the controls' — CTRL_W × CTRL_H —, under the Y axis labels' middle; in y,
-      // centred in the room free between the graph above — its canvas' bottom, its time labels
-      // (linkMarkerAbove) — and what this one shows in that column: the handle's and the
-      // padlock's symbols there, else its first Y label — roughly, not to the pixel; its box
-      // touching the lock+handle zone's: right of it)
+      // centred between the graph above — its canvas' bottom, its time labels
+      // (linkMarkerAbove) — and the top of this one's Y axis (its plot's top) — roughly, not to
+      // the pixel; its box touching the lock+handle zone's: right of it)
       var me = this, _left = Math.max(0, Math.round((me.chartArea.left - CTRL_W) / 2));
       var _lh = me._hecLockAndHandleRect(), _gap = 2 * _hecIconMargin();
-      var _ys = me.scales && me.scales['y-axis-0'];
-      var _top = _lh && _lh.x < _left + CTRL_W && _lh.x + _lh.width > _left ? CTRL_TOP + (CTRL_H - Math.max(HANDLE_H, LOCK_H)) / 2
-        : me.chartArea.top - (_ys ? _ys.options.ticks.fontSize || Chart.defaults.global.defaultFontSize : 0) / 2;
+      var _top = me.chartArea.top;
       var _up = me.options.linkMarkerAbove;
       var _bottom = _up && _up.canvas && me.canvas ? _up.canvas.getBoundingClientRect().bottom - me.canvas.getBoundingClientRect().top : 0;
       var _y = Math.round((_bottom + _top - CTRL_H) / 2);
