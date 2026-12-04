@@ -105,7 +105,12 @@ Then reload the page (in the Home Assistant app: *Settings › Companion app ›
 
 ### YAML graphs
 
-Graphs written in the YAML, shown each time the dashboard opens — the entities added from the card come after them; without `graphs:`, every entity is added from the card:
+**How the YAML is organized** — the graphs are not options: the card draws them from the way the entities are grouped.
+- **Without `graphs:`** — every entity is added from the card; `entityOptions` gives the options of those added, by id or pattern (their `type`, color…);
+- **With `graphs:`** — a list of groups of entities, each its `type`, `title`, options and `entities`; or a `group:` of linked graphs, its options beside it, its groups of entities under it;
+- **An option** — read at the most precise level: the entity, its group of entities, its `group:`, `entityOptions`, the card.
+
+Graphs written in the YAML, shown each time the dashboard opens — the entities added from the card come after them:
 
 ```yaml
 type: custom:history-explorer-card
