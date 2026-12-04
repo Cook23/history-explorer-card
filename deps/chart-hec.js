@@ -1711,7 +1711,7 @@
             dragOver(c, _hOther, e.native, { dropFactor: _hecDropFactor(_hr, e.native.clientY) });
             var _place = _hOther.options.insertionPlace || {};
             var _hy = _place.before ? _hr.top : _hr.bottom;
-            me._hecShowInsertionMarker(_hr.left, _hy, _hr.width, 3, true, _place.linked ? 'var(--accent-color,#ff9800)' : undefined, !!_place.linked);
+            me._hecShowInsertionMarker(_hr.left, _hy, _hr.width, 3, true, _place.linked ? 'var(--success-color,#4caf50)' : undefined, !!_place.linked);
           } else {
             me._hecHideInsertionMarker();
           }
@@ -3665,13 +3665,21 @@
     // to meet — two of it apart)
     _hecLinkMarkerRect: function () {
       if (this.options.linkMarkerVisible !== true || !this.chartArea) return null;
-      // (a box as the controls' — CTRL_W × CTRL_H —, right above the top edge, under the Y
-      // axis labels' middle, right of the lock+handle zone's box)
-      var _left = Math.max(0, Math.round((this.chartArea.left - CTRL_W) / 2));
-      var _lh = this._hecLockAndHandleRect(), _zone = _lh ? _lh.x + _lh.width : 0;
-      var _gap = 2 * _hecIconMargin();
-      if (_zone && _left < _zone + _gap) _left = _zone + _gap;
-      return { left: _left, top: -CTRL_H - 1, width: CTRL_W, height: CTRL_H };
+      // (a box as the controls' — CTRL_W × CTRL_H —, under the Y axis labels' middle; in y,
+      // centred in the room free between the graph above — its canvas' bottom, its time labels
+      // (linkMarkerAbove) — and what this one shows in that column: the handle's and the
+      // padlock's symbols there, else its first Y label — roughly, not to the pixel; its box
+      // touching the lock+handle zone's: right of it)
+      var me = this, _left = Math.max(0, Math.round((me.chartArea.left - CTRL_W) / 2));
+      var _lh = me._hecLockAndHandleRect(), _gap = 2 * _hecIconMargin();
+      var _ys = me.scales && me.scales['y-axis-0'];
+      var _top = _lh && _lh.x < _left + CTRL_W && _lh.x + _lh.width > _left ? CTRL_TOP + (CTRL_H - Math.max(HANDLE_H, LOCK_H)) / 2
+        : me.chartArea.top - (_ys ? _ys.options.ticks.fontSize || Chart.defaults.global.defaultFontSize : 0) / 2;
+      var _up = me.options.linkMarkerAbove;
+      var _bottom = _up && _up.canvas && me.canvas ? _up.canvas.getBoundingClientRect().bottom - me.canvas.getBoundingClientRect().top : 0;
+      var _y = Math.round((_bottom + _top - CTRL_H) / 2);
+      if (_lh && _y < _lh.y + _lh.height && _y + CTRL_H > _lh.y && _left < _lh.x + _lh.width + _gap && _left + CTRL_W > _lh.x - _gap) _left = _lh.x + _lh.width + _gap;
+      return { left: _left, top: _y, width: CTRL_W, height: CTRL_H };
     },
 
     // The chain icon itself: a relay zone like the others (_hecTouchOverlay) — its

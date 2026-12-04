@@ -722,7 +722,7 @@ A curve's label dragged left or right reorders the curves of its graph; the orde
 
 #### Reordering graphs
 
-A graph is moved by dragging its ⠿ symbol, at its top left (its box, with the padlock): dropped onto another graph, where it goes depends on where along that graph's height, as the line shown says (in the accent color with a chain icon: into that graph's group):
+A graph is moved by dragging its ⠿ symbol, at its top left (its box, with the padlock): dropped onto another graph, where it goes depends on where along that graph's height, as the line shown says (green with a chain icon: into that graph's group):
 - **A graph alone** — by quarters: above it, outside a group; above it, linked to it; below it, linked to it; below it, outside a group;
 - **The first or the last graph of a block** — by thirds: outside the block on its free side; above it, in the block; below it, in the block;
 - **A graph inside a block** — by halves: above it, in the block; below it, in the block.

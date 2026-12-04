@@ -298,7 +298,7 @@ export class CardGraphs
     // re-inserted at its correct DOM position even if it already existed, as a cheap safety
     // net (addGraph inserts each graph div directly at its final spot via `before`).
     // Chain icon between two linked graphs (same group, one right below the other): shown
-    // by Chart.js on the lower one (linkMarkerVisible); its gestures reach customEvent in
+    // by Chart.js on the lower one (linkMarkerVisible, linkMarkerAbove); its gestures reach customEvent in
     // the zone 'linkMarker': a single click merges them (mergeGraphUp), a double-click unlinks them (unlinkGraphUp).
     _updateGroupLinkMarkers()
     {
@@ -308,9 +308,11 @@ export class CardGraphs
             const _linked = i > 0 && _sorted[i - 1].groupId !== null &&
                             _sorted[i - 1].groupId !== undefined &&
                             _sorted[i - 1].groupId === g.groupId;
-            const _opt = g.chart.options;
-            if( !!_opt.linkMarkerVisible === _linked ) continue;
+            const _opt = g.chart.options, _above = _linked ? _sorted[i - 1].chart : null;
+            if( !!_opt.linkMarkerVisible === _linked && ( _opt.linkMarkerAbove ?? null ) === _above ) continue;
             _opt.linkMarkerVisible = _linked;
+            // (the graph above it: the chain icon centred in the room between them)
+            _opt.linkMarkerAbove = _above;
             _opt.linkMarkerTitle = `${i18n('ui.menu.linked_graphs')} — ${i18n('ui.menu.linked_graphs_merge')}`;
             this.redrawChart(g);
         }

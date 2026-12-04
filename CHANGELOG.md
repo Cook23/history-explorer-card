@@ -8,13 +8,14 @@ Changelog for the HA History Explorer Card.
 
 ### Added
 - `group:` in `graphs:`: a group of linked graphs written in the YAML — one block, each graph its own options, the group's beside `group:` for its graphs (`_buildYamlGraph`; a graph's options found by the graph, `graphId`, no longer by its group)
-- Graphs linked and unlinked from the card: a graph dropped into a group — where along the graph it's dropped on: by quarters on a graph alone, by thirds on the first or last of a block, by halves inside it; the line showing where, in the accent color with a chain icon into a group (`graphDropPlace`, `insertionPlace`) —; *Link to the graph above*, *Unlink from the graph above*, *Take out of the group* in a graph's menu; a double-click on the chain icon unlinks the graphs, on the ⠿ zone takes the graph out of its block (`linkGraphUp`, `unlinkGraphUp`, `extractGraph`)
+- Graphs linked and unlinked from the card: a graph dropped into a group — where along the graph it's dropped on: by quarters on a graph alone, by thirds on the first or last of a block, by halves inside it; the line showing where, green with a chain icon into a group (`graphDropPlace`, `insertionPlace`) —; *Link to the graph above*, *Unlink from the graph above*, *Take out of the group* in a graph's menu; a double-click on the chain icon unlinks the graphs, on the ⠿ zone takes the graph out of its block (`linkGraphUp`, `unlinkGraphUp`, `extractGraph`)
 - *Separate (linked)* in the curve menu: the curve taken out into its own graph, linked; *Separate*, into a group of its own
 - `singleclick` (Chart.js): a click confirmed single — the long-press duration passed since its release without a second press; `Chart.hecUi.clicks`, the same for an element of the card
 - `yLabels: auto`, the default: beside the plot, inside it on a narrow card — as without it; an unknown value left out, with a console warning
 - `alignment: auto`, the default: `left`, `none` on a narrow card — the curves' room before a look lined up; `alignment: none`: a graph as its own axes leave it — what `left` was; `left` now lines up the left sides; `none`, `look: mini`'s default
 
 ### Changed
+- The chain icon between two linked graphs: under the Y axis labels' middle, centred in the room between the graph above and the handle and padlock — the year of the graph above no longer under it
 - A click on the chain icon merges the two graphs (a double-click before); a double-click on a label takes the curve out linked on every graph (a graph added from the card too: out of its group before)
 - Where a double-click means something else, a click acts once confirmed single (`singleclick`): a label's curve hidden or shown, the chain icon, the padlock — a double-click no longer hides the curve then shows it again, nor toggles the padlock twice
 - A graph's ↓ / ↑ of the cut: as a drop at that graph's bottom or top edge — never refused
