@@ -309,11 +309,16 @@ export class CardGraphs
                             _sorted[i - 1].groupId !== undefined &&
                             _sorted[i - 1].groupId === g.groupId;
             const _opt = g.chart.options, _above = i > 0 ? _sorted[i - 1].chart : null;
-            if( !!_opt.linkMarkerVisible === _linked && ( _opt.chartAbove ?? null ) === _above ) continue;
+            // (what is shown above it besides: its own header, and above the first graph the
+            // toolbar's block — the room the floating icons may go up into ends there)
+            const _elements = [this.graphDiv(g)?.querySelector('.hec-graph-header'), i === 0 ? this._this.querySelector('#tb_0')?.parentElement : null].filter(Boolean);
+            const _sameElements = ( _opt.elementsAbove ?? [] ).length === _elements.length && _elements.every((e, k) => _opt.elementsAbove[k] === e);
+            if( !!_opt.linkMarkerVisible === _linked && ( _opt.chartAbove ?? null ) === _above && _sameElements ) continue;
             _opt.linkMarkerVisible = _linked;
             // (the graph above it: the chain icon centred in the room between them, the floating
             // icons up to its time labels)
             _opt.chartAbove = _above;
+            _opt.elementsAbove = _elements;
             _opt.linkMarkerTitle = `${i18n('ui.menu.linked_graphs')} — ${i18n('ui.menu.linked_graphs_merge')}`;
             this.redrawChart(g);
         }

@@ -3529,11 +3529,16 @@
       return _h || _l ? { x: _x, y: _y, width: CTRL_W, height: CTRL_H } : null;
     },
 
-    // The bottom of the chart above this one (options.chartAbove: the bottom of its time
-    // labels — _hecTimeLabelsBottom), in this canvas' coordinates; none: this canvas' top
+    // The bottom of what is shown above this chart, in this canvas' coordinates: the lowest of
+    // the chart above (options.chartAbove: the bottom of its time labels — _hecTimeLabelsBottom)
+    // and the elements above it shown (options.elementsAbove: its header, the toolbar…, given
+    // by the card); none: this canvas' top
     _hecAboveBottom: function () {
-      var _up = this.options.chartAbove;
-      return _up && _up.canvas && this.canvas ? _up._hecTimeLabelsBottom() + _up.canvas.getBoundingClientRect().top - this.canvas.getBoundingClientRect().top : 0;
+      if (!this.canvas) return 0;
+      var _top = this.canvas.getBoundingClientRect().top, _up = this.options.chartAbove, _b = [];
+      if (_up && _up.canvas) _b.push(_up._hecTimeLabelsBottom() + _up.canvas.getBoundingClientRect().top - _top);
+      (this.options.elementsAbove || []).forEach(function (el) { var r = el.getBoundingClientRect(); if (r.height > 0) _b.push(r.bottom - _top); });
+      return _b.length ? Math.max.apply(null, _b) : 0;
     },
 
     // The top of the floating icons' row at the top (the lock+handle zone, the close button,
