@@ -4,6 +4,12 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.97] - 2026-12-04
+
+### Fixed
+- A double-click: its second press within the long-press duration of the first one's release, wherever it lands — no distance checked (its target found at its own place); a second press a little away from the first no longer a click confirmed single
+
+
 ## [v1.2.96] - 2026-12-04
 
 ### Added

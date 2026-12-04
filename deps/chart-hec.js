@@ -2425,10 +2425,10 @@
       var _barrel = penBarrel(c);
       var _downNow = Date.now();
       // (the second press of a double-click, or of a tap-then-drag: within the long-press
-      // duration of the first one's release, and the immobility distance of where it was)
+      // duration of the first one's release — no distance checked: its target is the one
+      // found at its own place, by the usual rules)
       var _lr = gs.lastRelease;
-      var _isDblClick = !_barrel && !!_lr && _downNow - _lr.t < cfg.longPressMs &&
-                        Math.abs(e.x - _lr.x) + Math.abs(e.y - _lr.y) <= cfg.dragSlop;
+      var _isDblClick = !_barrel && !!_lr && _downNow - _lr.t < cfg.longPressMs;
       gs.lastRelease = null;
       endSingleClick(gs, !_isDblClick);
       if (_isDblClick) {
@@ -2619,7 +2619,7 @@
         // click: released without moving, before the long-press timer
         // fired, and this press wasn't itself a dblclick's second press.
         // Its release may start a double-click.
-        gs.lastRelease = { t: Date.now(), x: pu.x0, y: pu.y0 };
+        gs.lastRelease = { t: Date.now() };
         fire(c, 'click', undefined, undefined);
         // (the true single click: no second press within the long-press duration —
         // singleclick, at its end, or at once at a press that isn't a double-click's)

@@ -1918,8 +1918,8 @@ refresh:
 #### Gesture settings
 
 Every gesture is told apart by two thresholds, one pair for a mouse or a pen, one for a finger:
-- **the long-press duration** — a press held this long is a long-press; a second press this soon after a release, at the same place, is a double-click (or a tap-then-drag) — where a double-click means something else, a click acts once this long has passed without one; after a tap on a label, a graph's ⠿ zone or the Y axis, the page doesn't scroll from there for that long, so that a drag can follow;
-- **the precision** — a pointer that moved further than this is dragging; a second press within it of the first is at the same place; a label, a button or a curve within it of the pointer can be picked.
+- **the long-press duration** — a press held this long is a long-press; a second press this soon after a release is a double-click (or a tap-then-drag) — where a double-click means something else, a click acts once this long has passed without one; after a tap on a label, a graph's ⠿ zone or the Y axis, the page doesn't scroll from there for that long, so that a drag can follow;
+- **the precision** — a pointer that moved further than this is dragging; a label, a button or a curve within it of the pointer can be picked.
 
 And, for every pointer, **the reading time of a word**: a tooltip or a message stays up 0.5 s, plus this per word it holds.
 
