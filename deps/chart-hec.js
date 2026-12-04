@@ -3515,7 +3515,7 @@
     },
 
     // The box around the icons shown in the lock+handle zone (canvas-relative), CTRL_H high
-    // from CTRL_TOP, as the chain icon's, the icons' picking margin from the canvas' left
+    // from the icons' row's top (_hecControlsTop), the icons' picking margin from the canvas' left
     // edge (_hecIconMargin: the whole of its target on the card, the room beside it left to
     // the Y labels and the legend): the padlock alone, or the handle alone, in a round one;
     // two icons or more — the handle and the padlock, options.handleButtons — in an oblong
@@ -3523,23 +3523,51 @@
     _hecLockAndHandleRect: function () {
       var _h = this.options.moveHandleVisible !== false, _l = this._hecLockIconShown();
       var _x = _hecIconMargin();
-      if (this._hecHandleButtons()) return { x: _x, y: CTRL_TOP, width: this._hecLockAndHandleWidth() + 4, height: CTRL_H };
-      if (_h && _l) return { x: _x, y: CTRL_TOP, width: this._hecLockAndHandleWidth(), height: CTRL_H };
-      return _h || _l ? { x: _x, y: CTRL_TOP, width: CTRL_W, height: CTRL_H } : null;
+      var _y = this._hecControlsTop();
+      if (this._hecHandleButtons()) return { x: _x, y: _y, width: this._hecLockAndHandleWidth() + 4, height: CTRL_H };
+      if (_h && _l) return { x: _x, y: _y, width: this._hecLockAndHandleWidth(), height: CTRL_H };
+      return _h || _l ? { x: _x, y: _y, width: CTRL_W, height: CTRL_H } : null;
+    },
+
+    // The bottom of the chart above this one (options.chartAbove: the bottom of its time
+    // labels — _hecTimeLabelsBottom), in this canvas' coordinates; none: this canvas' top
+    _hecAboveBottom: function () {
+      var _up = this.options.chartAbove;
+      return _up && _up.canvas && this.canvas ? _up._hecTimeLabelsBottom() + _up.canvas.getBoundingClientRect().top - this.canvas.getBoundingClientRect().top : 0;
+    },
+
+    // The top of the floating icons' row at the top (the lock+handle zone, the close button,
+    // the top control — canvas-relative): CTRL_TOP; on a chart of rows (a timeline, an
+    // arrowline), higher when its first row's name — its lines as drawn — would be under the
+    // symbols: their bottom just above its text — the icons the chart's —, their top under the
+    // chart above's time labels (_hecAboveBottom); no room so: CTRL_TOP (over it — they may:
+    // Floating icons)
+    _hecControlsTop: function () {
+      var me = this, _ys = me.scales && me.scales['y-axis-0'];
+      if (!me.chartArea || !_ys || !me.data || !me.data.labels || !me.data.labels.length || ( me.config.type !== 'timeline' && me.config.type !== 'arrowline' )) return CTRL_TOP;
+      var ctx = me.ctx;
+      ctx.save(); ctx.font = me._hecRowLabelFont();
+      var _lines = _hecRowLabelLines(me, 0, ctx).length;
+      ctx.restore();
+      var _fs = helpers.valueOrDefault(_ys.options.ticks.fontSize, Chart.defaults.global.defaultFontSize);
+      var _textTop = _ys.getPixelForValue(null, 0, 0) - (_lines - 1) * _fs * 1.2 / 2 - _fs / 2;
+      var _sym = Math.max(HANDLE_H, LOCK_H), _top = Math.floor(_textTop - 2 - _sym - (CTRL_H - _sym) / 2);
+      var _symTop = _top + (CTRL_H - _sym) / 2;
+      return _top >= CTRL_TOP ? CTRL_TOP : _symTop >= me._hecAboveBottom() + 2 ? _top : CTRL_TOP;
     },
 
     // Where the handle's and the padlock's symbols are drawn (canvas-relative, their top
     // left), centred in their box (_hecLockAndHandleRect): side by side in an oblong one,
     // alone in a round one
     _hecControlSymbolsAt: function () {
-      var _r = this._hecLockAndHandleRect(), _y = function (h) { return CTRL_TOP + (CTRL_H - h) / 2; };
+      var _r = this._hecLockAndHandleRect(), _y = function (h) { return _r.y + (CTRL_H - h) / 2; };
       if (!_r) return null;
       var _both = this.options.moveHandleVisible !== false && this._hecLockIconShown();
       return {
         handle: { x: _both ? _r.x + CTRL_END : _r.x + (_r.width - HANDLE_W) / 2, y: _y(HANDLE_H) },
         // (the padlock 2px from the top, 3px from the bottom: its shackle thin, its body heavy —
         // centred as it is seen)
-        lock: { x: _both ? _r.x + CTRL_END + HANDLE_W + CTRL_GAP : _r.x + (_r.width - LOCK_W) / 2, y: CTRL_TOP + Math.floor((CTRL_H - LOCK_H) / 2) }
+        lock: { x: _both ? _r.x + CTRL_END + HANDLE_W + CTRL_GAP : _r.x + (_r.width - LOCK_W) / 2, y: _r.y + Math.floor((CTRL_H - LOCK_H) / 2) }
       };
     },
 
@@ -3573,7 +3601,8 @@
       // (each icon: its slot of the zone's box, less CTRL_BUTTON_INSET on each side)
       var _w = this._hecLockAndHandleWidth() / b.length;
       var _x = this._hecLockAndHandleRect().x;
-      var rects = b.map(function (btn, k) { return { x: _x + k * _w + CTRL_BUTTON_INSET, y: CTRL_TOP, width: _w - 2 * CTRL_BUTTON_INSET, height: CTRL_H }; });
+      var _y = this._hecLockAndHandleRect().y;
+      var rects = b.map(function (btn, k) { return { x: _x + k * _w + CTRL_BUTTON_INSET, y: _y, width: _w - 2 * CTRL_BUTTON_INSET, height: CTRL_H }; });
       var _i = _hecPick(x, y, rects);
       return _i === PICK_BETWEEN ? PICK_BETWEEN : _i >= 0 ? b[_i] : null;
     },
@@ -3634,7 +3663,7 @@
       me._hecAttachToCanvasParent(_el);
       // (on the zone's box, as the icons they replace)
       _el.style.left = (me.canvas.offsetLeft + me._hecLockAndHandleRect().x) + 'px';
-      _el.style.top = (me.canvas.offsetTop + CTRL_TOP) + 'px';
+      _el.style.top = (me.canvas.offsetTop + me._hecControlsTop()) + 'px';
       _el.style.display = 'flex';
       // (rebuilt only when they change: called at each draw)
       var _key = JSON.stringify(b);
@@ -3667,14 +3696,13 @@
       if (this.options.linkMarkerVisible !== true || !this.chartArea) return null;
       // (a box as the controls' — CTRL_W × CTRL_H —, centred on the Y axis' line (the plot's
       // left edge); in y,
-      // centred between the graph above — the bottom of its time labels (linkMarkerAbove,
+      // centred between the graph above — the bottom of its time labels (chartAbove,
       // _hecTimeLabelsBottom) — and the top of this one's Y axis (its plot's top) — roughly,
       // not to the pixel; its box touching the lock+handle zone's: right of it)
       var me = this, _left = Math.max(0, Math.round(me.chartArea.left - CTRL_W / 2));
       var _lh = me._hecLockAndHandleRect(), _gap = 2 * _hecIconMargin();
       var _top = me.chartArea.top;
-      var _up = me.options.linkMarkerAbove;
-      var _bottom = _up && _up.canvas && me.canvas ? _up._hecTimeLabelsBottom() + _up.canvas.getBoundingClientRect().top - me.canvas.getBoundingClientRect().top : 0;
+      var _bottom = me._hecAboveBottom();
       // (rounded up: never below the middle)
       var _y = Math.floor((_bottom + _top - CTRL_H) / 2);
       if (_lh && _y < _lh.y + _lh.height && _y + CTRL_H > _lh.y && _left < _lh.x + _lh.width + _gap && _left + CTRL_W > _lh.x - _gap) _left = _lh.x + _lh.width + _gap;
@@ -3722,12 +3750,12 @@
     },
 
     // The close button (options.closeButtonVisible): a floating icon like the lock+handle
-    // zone's, mirrored at the top right — a round box CTRL_W × CTRL_H from CTRL_TOP, the
+    // zone's, mirrored at the top right — a round box CTRL_W × CTRL_H from the icons' row's top (_hecControlsTop), the
     // icons' picking margin from the graph's right edge (_hecIconMargin; canvas-relative);
     // null when hidden
     _hecCloseButtonRect: function () {
       if (this.options.closeButtonVisible !== true || !this.width) return null;
-      return { x: this.width - CTRL_W - _hecIconMargin(), y: CTRL_TOP, width: CTRL_W, height: CTRL_H };
+      return { x: this.width - CTRL_W - _hecIconMargin(), y: this._hecControlsTop(), width: CTRL_W, height: CTRL_H };
     },
 
     // The close button itself (×): a relay zone like the chain icon (_hecTouchOverlay) —
@@ -3788,7 +3816,7 @@
       el.style.zIndex = '10';
       el.style.left = (me.canvas.offsetLeft + Math.max(0, _left)) + 'px';
       // (centred on the controls' line, as their boxes)
-      el.style.top = (me.canvas.offsetTop + CTRL_TOP + CTRL_H / 2 - _h / 2) + 'px';
+      el.style.top = (me.canvas.offsetTop + me._hecControlsTop() + CTRL_H / 2 - _h / 2) + 'px';
     },
 
     // One of the floating icons' boxes, el, shown (display) over the canvas at (x, y) —
