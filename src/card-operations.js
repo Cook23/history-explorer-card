@@ -219,8 +219,8 @@ export class CardOperations
     {
         if( !this.canLinkGraphUp(g) ) return;
         const _upper = this.previousGraph(g);
-        const _above = this._linkedBlock(_upper);
-        this._regroupGraphs(this._linkedBlock(g), _upper.groupId, _above);
+        const _above = this.linkedBlock(_upper);
+        this._regroupGraphs(this.linkedBlock(g), _upper.groupId, _above);
     }
 
     // Graph g linked to the graph right above it (canLinkGraphUp's reverse)
@@ -235,14 +235,14 @@ export class CardOperations
     unlinkGraphUp(g)
     {
         if( !this.canUnlinkGraphUp(g) ) return;
-        const _block = this._linkedBlock(g), _i = _block.indexOf(g);
+        const _block = this.linkedBlock(g), _i = _block.indexOf(g);
         this._regroupGraphs(_block.slice(_i), this.store.newGroupId(), _block.slice(0, _i));
     }
 
     // Graph g is in a block of several linked graphs
     canExtractGraph(g)
     {
-        return this._linkedBlock(g).length > 1;
+        return this.linkedBlock(g).length > 1;
     }
 
     // Graph g taken out of its block (a double-click on its handle): a block of its own, right
@@ -250,13 +250,7 @@ export class CardOperations
     extractGraph(g)
     {
         if( !this.canExtractGraph(g) ) return;
-        this._regroupGraphs([g], this.store.newGroupId(), this._linkedBlock(g).filter(h => h !== g));
-    }
-
-    // Graph g's block of linked graphs, in display order (g alone: a group of its own)
-    _linkedBlock(g)
-    {
-        return this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [g];
+        this._regroupGraphs([g], this.store.newGroupId(), this.linkedBlock(g).filter(h => h !== g));
     }
 
     // Graphs gs (in display order) put in group groupId right below graphs above (in display
@@ -306,7 +300,7 @@ export class CardOperations
     // halves — in before, in after
     graphDropPlace(src, tgt, f)
     {
-        const _block = this._linkedBlock(tgt), _i = _block.indexOf(tgt), _n = _block.length;
+        const _block = this.linkedBlock(tgt), _i = _block.indexOf(tgt), _n = _block.length;
         const _zones = _n === 1 ? [[true, false], [true, true], [false, true], [false, false]]
             : _i === 0 ? [[true, false], [true, true], [false, true]]
             : _i === _n - 1 ? [[true, true], [false, true], [false, false]]
@@ -320,8 +314,8 @@ export class CardOperations
     // With its whole block when it comes from another one.
     moveGraph(src, tgt, before, linked = false)
     {
-        const _block = this._linkedBlock(tgt), _own = _block.includes(src);
-        const _moved = _own ? [src] : this._linkedBlock(src);
+        const _block = this.linkedBlock(tgt), _own = _block.includes(src);
+        const _moved = _own ? [src] : this.linkedBlock(src);
         const _at = linked ? tgt : before ? _block[0] : _block[_block.length - 1];
         if( _moved.includes(_at) ) return null;
         if( !this.placeGraphs(_moved, _at, before) ) return null;
@@ -587,6 +581,8 @@ export class CardOperations
     // own (colorSet)
     setCurvesLook(pairs, field, value)
     {
+        // (an alignment: a block's, as one graph — every graph of the block of each graph given)
+        if( field === 'alignment' ) pairs = [...new Set(pairs.flatMap(p => this.linkedBlock(p.g)))].map(g => ({ g, curves: g.entities }));
         // (only the graphs it changes something in: the others as they are)
         const _kept = field === 'fill' ? fillKept(value) : value, _same = e => field === 'color' ? e.colorSet && e.color === value : JSON.stringify(e[field]) === JSON.stringify(_kept);
         pairs = pairs.filter(p => p.curves.some(e => !_same(e)));

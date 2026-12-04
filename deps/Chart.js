@@ -6506,15 +6506,18 @@
 
             var layoutOptions = chart.options.layout || {};
             var padding = helpers.options.toPadding(layoutOptions.padding);
-            var leftPadding = padding.left;
-            // (fork) hecRightAxisRoom: the room of a right Y axis kept on the right of a chart
-            // that has none — a width (px), or true: its first Y axis' width (hecWidth) —: the
-            // plots of charts aligned (Chart Custom.js.md §1)
+            // (fork) hecAxisRoom: { left, right } — the room of the Y axes kept on each side of the
+            // plot, the width of its own Y axes there (hecWidth) made up to it: the plots of
+            // charts aligned (Chart Custom.js.md §1)
             var _yAxes = chart.options.scales && chart.options.scales.yAxes || [];
-            var _r = chart.options.hecRightAxisRoom;
-            var _room = _r && !_yAxes.some(function (a) { return a.position === 'right' && a.display !== false; })
-              ? ( typeof _r === 'number' ? _r : _yAxes[0] && typeof _yAxes[0].hecWidth === 'number' ? _yAxes[0].hecWidth : 0 ) : 0;
-            var rightPadding = padding.right + _room;
+            var _ar = chart.options.hecAxisRoom || {};
+            var _extra = function (side) {
+              var _own = 0;
+              _yAxes.forEach(function (a) { if (a.position === side && a.display !== false && typeof a.hecWidth === 'number') _own += a.hecWidth; });
+              return Math.max(0, (_ar[side] || 0) - _own);
+            };
+            var leftPadding = padding.left + _extra('left');
+            var rightPadding = padding.right + _extra('right');
             var topPadding = padding.top;
             var bottomPadding = padding.bottom;
 
@@ -7705,32 +7708,11 @@
 
                 minSize.height = Math.min(me.maxHeight, minSize.height + labelHeight + tickPadding);
 
-                me.ctx.font = tickFont.font;
-                var firstLabelWidth = computeTextSize(me.ctx, labels[0], tickFont.font);
-                var lastLabelWidth = computeTextSize(me.ctx, labels[labels.length - 1], tickFont.font);
-
-                // Ensure that our ticks are always inside the canvas. When rotated, ticks are right aligned
-                // which means that the right padding is dominated by the font height
-                // (fork) the room kept at each end: for the widest label, worked out once per
-                // labels' format (font, time unit and step, rotation) — the same while the axis
-                // pans: the text of the labels at the ends never changes the layout; a label that
-                // doesn't fit there centred is drawn aligned on the edge, or not at all (draw)
-                var _room = me.chart._hecEdgeRoom = me.chart._hecEdgeRoom || {};
-                var _key = [tickFont.font, me._unit, me._hecTimeStep && me._hecTimeStep.stepSize, me.labelRotation].join('|');
-                var _r = _room[me.id];
-                if (!_r || _r.key !== _key) {
-                  firstLabelWidth = lastLabelWidth = largestTextWidth;
-                  _r = _room[me.id] = { key: _key, left: 0, right: 0 };
-                  if (me.labelRotation !== 0) {
-                    _r.left = opts.position === 'bottom' ? cosRotation * firstLabelWidth + 3 : cosRotation * lineSpace + 3; // add 3 px to move away from canvas edges
-                    _r.right = opts.position === 'bottom' ? cosRotation * lineSpace + 3 : cosRotation * lastLabelWidth + 3;
-                  } else {
-                    _r.left = firstLabelWidth / 2 + 3; // add 3 px to move away from canvas edges
-                    _r.right = lastLabelWidth / 2 + 3;
-                  }
-                }
-                me.paddingLeft = _r.left;
-                me.paddingRight = _r.right;
+                // (fork) no room kept at the ends for the labels: the plot takes the whole width
+                // the axes leave it — the curves first —, and a label that doesn't fit there
+                // centred on its tick isn't drawn (draw)
+                me.paddingLeft = 0;
+                me.paddingRight = 0;
               } else {
                 // A vertical axis is more constrained by the width. Labels are the
                 // dominant factor here, so get that length first and account for padding
@@ -8032,13 +8014,11 @@
 
                 labelX = me.getPixelForTick(index) + optionTicks.labelOffset; // x values for optionTicks (need to consider offsetLabel option)
                 // (fork) a label centred on its tick that would go past the chart's edge (3 px
-                // from it): aligned on that edge, moved inwards half its font's size at most —
-                // further, not drawn (the room at the ends is fixed: see fit)
+                // from it): not drawn — no room is kept at the ends for it (see fit)
                 if (!isRotated && textAlign === 'center' && label !== null && label !== undefined && label !== '') {
                   context.font = ( tick.major ? majorTickFont : tickFont ).font;
-                  var _w = computeTextSize(context, label, context.font), _lo = 3, _hi = me.chart.width - 3, _tol = tickFont.size / 2;
-                  if (labelX - _w / 2 < _lo) { if (_lo - ( labelX - _w / 2 ) > _tol) label = ''; else { labelX = _lo; textAlign = 'left'; } }
-                  else if (labelX + _w / 2 > _hi) { if (labelX + _w / 2 - _hi > _tol) label = ''; else { labelX = _hi; textAlign = 'right'; } }
+                  var _w = computeTextSize(context, label, context.font);
+                  if (labelX - _w / 2 < 3 || labelX + _w / 2 > me.chart.width - 3) label = '';
                 }
 
                 tx1 = tx2 = x1 = x2 = xLineValue;

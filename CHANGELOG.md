@@ -10,12 +10,18 @@ Changelog for the HA History Explorer Card.
 - `group:` in `graphs:`: a group of linked graphs written in the YAML — one block, each graph its own options, the group's beside `group:` for its graphs (`_buildYamlGraph`; a graph's options found by the graph, `graphId`, no longer by its group)
 - Graphs linked and unlinked from the card: a graph dropped into a group — where along the graph it's dropped on: by quarters on a graph alone, by thirds on the first or last of a block, by halves inside it; the line showing where, in the accent color with a chain icon into a group (`graphDropPlace`, `insertionPlace`) —; *Link to the graph above*, *Unlink from the graph above*, *Take out of the group* in a graph's menu; a double-click on the chain icon unlinks the graphs, on the ⠿ zone takes the graph out of its block (`linkGraphUp`, `unlinkGraphUp`, `extractGraph`)
 - *Separate (linked)* in the curve menu: the curve taken out into its own graph, linked; *Separate*, into a group of its own
-- `singleclick` (Chart.js): a click confirmed single — the long-press duration passed since its release without a second press
+- `singleclick` (Chart.js): a click confirmed single — the long-press duration passed since its release without a second press; `Chart.hecUi.clicks`, the same for an element of the card
+- `alignment: none`: a graph lined up with none; `look: mini`'s default
 
 ### Changed
 - A click on the chain icon merges the two graphs (a double-click before); a double-click on a label takes the curve out linked on every graph (a graph added from the card too: out of its group before)
 - Where a double-click means something else, a click acts once confirmed single (`singleclick`): a label's curve hidden or shown, the chain icon, the padlock — a double-click no longer hides the curve then shows it again, nor toggles the padlock twice
 - A graph's ↓ / ↑ of the cut: as a drop at that graph's bottom or top edge — never refused
+- `alignment` lines up the elements of one level only — the graphs of a block with each other (`justified`, unless a graph of a YAML `group:` sets its own), the blocks and the graphs alone with those that line up there too —, on both sides (`hecAxisRoom`, in place of `hecRightAxisRoom`): `justified` no longer takes the room of every graph of the card, only of those lined up
+- A label's text shown in full, the date's calendar, the magnifier's zoom mode, a legend label's value: on a click confirmed single (`singleclick`, `Chart.hecUi.clicks`) — the date's own timer gone; a double-click on the magnifier no longer toggles the zoom mode twice
+
+### Fixed
+- The graphs not lined up on the right, one with time labels short of one without ([#332](https://github.com/Cook23/history-explorer-card/issues/332)): the time axis kept room at each end of the plot for its first and last labels, wherever they were. It keeps none: the curves take the whole width, a label at the very edge that doesn't fit isn't shown
 
 ## [v1.2.95] - 2026-11-30
 

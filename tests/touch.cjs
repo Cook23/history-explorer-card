@@ -89,11 +89,11 @@ module.exports = async function()
         const g1 = await t.graphs();
         return g1.length === g0.length + 1 && !g1.some(x => /\(h\)/.test(x)) ? true : `${g0.join(' | ')} -> ${g1.join(' | ')}`;
     });
-    await step('double-tap the chain icon merges the linked graphs', async () => {
+    await step('tap the chain icon merges the linked graphs', async () => {
         const c = await E('chainShown()'); const gi = c.indexOf('1');
         if( gi < 0 ) return 'no chain icon: ' + c;
         const n0 = (await t.graphs()).length;
-        await t.doubleTap(await E(`chainPt(${gi})`));
+        await t.tap(await E(`chainPt(${gi})`)); await t.wait(1200);
         const n1 = (await t.graphs()).length;
         return n1 === n0 - 1 ? true : `graphs ${n0} -> ${n1}`;
     });

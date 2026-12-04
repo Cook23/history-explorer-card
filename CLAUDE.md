@@ -52,6 +52,15 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     title); on a graph, `type` is the graph's own, written beside its `entities:`, and a `name`
     would name every curve alike (its `title` names the graph). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
+  - **`alignment` lines up the elements of one level only — never inherited from a group by
+    its graphs** (`card-timerange.js` `_axisRoom`, `history-options.js` `GROUP_ALIGNMENT`).
+    The graphs of a block of linked graphs are `justified` with each other unless a graph of a
+    YAML `group:` sets its own (never from the UI); the card's `alignment` is a shortcut for
+    its first-level elements (the blocks, each as one graph, and the graphs alone), a
+    group's for that block against them. The user's reason: "alignement n'a de sens
+    qu'entre éléments de même niveau" — "un groupe de graphes liés se comporte comme un
+    ensemble solide de graphes … un seul bloc"; and on a small screen room is precious: only
+    what needs it is lined up, only with what it needs.
 
 ## Persistence — what is kept where, and why — set by the user, not negotiable
 

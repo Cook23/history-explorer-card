@@ -367,6 +367,12 @@ export class CardGraphs
         return true;
     }
 
+    // Graph g's block of linked graphs, in display order (g alone: a group of its own)
+    linkedBlock(g)
+    {
+        return this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [g];
+    }
+
     // Same group of linked graphs (a static YAML graph split by double-click, or a group
     // split by a type change)?
     sameGroup(a, b)

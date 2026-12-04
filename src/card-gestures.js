@@ -61,24 +61,24 @@ export class CardGestures
     }
 
     // Click on the close button: the graph removed — at a second click within
-    // CLOSE_CONFIRM_MS of the first, which arms it (_onCloseButton); on a value, its action
+    // CLOSE_CONFIRM_MS of the first, which arms it (_onCloseButton); on a value over the
+    // graph, its action (the curve stays as it is)
     _onGraphClick(info, g)
     {
         if( info.zone === 'closeButton' ) return this._onCloseButton(g);
-        // (a value — over the graph, or at the end of a legend label: the entity's dialog, on a
-        // click; the curve stays as it is)
-        if( info.zone === 'value' || info.legendPart === 'value' )
-            this._onValueClick(g.entities[info.zone === 'value' ? info.curveIndex : info.legendIndex], g);
+        if( info.zone === 'value' ) this._onValueClick(g.entities[info.curveIndex], g);
     }
 
     // A true single click (no double-click — singleclick), where a double-click means
     // something else: on the chain icon, the graph merged into the one above (mergeGraphUp);
-    // on a legend label, its curve shown or hidden, persisted
+    // on a legend label, its value's action (the value at its end), else its curve shown or
+    // hidden, persisted
     _onGraphSingleClick(info, g)
     {
         if( info.zone === 'linkMarker' ) return this._refused(this.mergeGraphUp(g), info, g);
-        if( info.zone === 'value' || info.legendPart === 'value' ) return;
-        if( info.legendIndex >= 0 ) this.toggleCurveHidden(g, info.legendIndex);
+        if( info.legendIndex < 0 ) return;
+        if( info.legendPart === 'value' ) this._onValueClick(g.entities[info.legendIndex], g);
+        else this.toggleCurveHidden(g, info.legendIndex);
     }
 
     // A click on the value of entity e of graph g (in the legend, over the graph): its

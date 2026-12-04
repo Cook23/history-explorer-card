@@ -292,6 +292,9 @@ const _shownStats = listOf('showStats', STATS, { synonyms: { average: ['avg'] } 
 const _intervalName = oneOf('interval', () => BAR_INTERVALS.map(i => i.yaml));
 const _dashName = oneOf('dashMode', Object.keys(DASH_MODES), { expected: `${Object.keys(DASH_MODES).join(', ')} or its dashes and gaps` });
 
+// The alignments of a graph's plot (alignment): none, its left side, both
+export const ALIGNMENTS = ['none', 'left', 'justified'];
+
 // Each option's value in its one form, whatever the user wrote — the rest of the card only
 // ever sees that form
 const OPTION_VALUES = {
@@ -321,9 +324,10 @@ const OPTION_VALUES = {
     // graph — see card-charts.js _chartYAxis)
     labelsLeft    : _labelsShown('labelsLeft'),
     labelsRight   : _labelsShown('labelsRight'),
-    // (a graph's plot: left, as its own axes leave it; justified, the room of a right Y axis
-    // kept when another graph of the card has one — see card-timerange.js applyTimeAxis)
-    alignment     : oneOf('alignment', ['left', 'justified'], { synonyms: { justified: ['justify'] } }),
+    // (how a graph's plot lines up with the others of its level — the blocks and graphs alone
+    // of the card, the graphs of a block —: none, as its own Y axes leave it; left, its left
+    // side with theirs; justified, both sides — card-timerange.js _axisRoom)
+    alignment     : oneOf('alignment', ALIGNMENTS, { synonyms: { justified: ['justify'] } }),
     // (auto: the legend only when the graph has several labels in it)
     legendVisible : oneOf('legendVisible', [true, false, 'auto']),
     // (top: the legend over the plot; left: in a column, in the room left of the left Y
@@ -641,12 +645,18 @@ export const barInterval = code => BAR_INTERVALS.find(i => i.code == code);
 // fading out, a small graph, colors of thresholds blended from one to the next; a header
 // with the name on the left and the icon on the right; the legend's names without their
 // values, and only for several curves; the Y labels shown on a hover
+// How the graphs of a block of linked graphs line up with each other, unless a graph of a YAML
+// group: sets its own alignment (card-timerange.js _axisRoom) — an exception agreed by the
+// user (CLAUDE.md, STANDARD): an alignment lines up the elements of one level only, a block
+// behaving as one graph
+export const GROUP_ALIGNMENT = 'justified';
+
 const LOOKS = {
     mini: { header: 'hide', uiLayout: { toolbar: 'hide', selector: 'hide', interval: 'hide' }, showState: true,
             showStateFor: 'first', showStatsFor: 'first', stateAdaptiveColor: false,
             showTimeLabels: false, showGrid: false, yLabels: 'inside', fill: 'fade', height: 150, lineWidth: 5, lineMode: 'curves',
             interpolation: 'bspline', colorTransition: 'smooth', showName: true, showIcon: true, alignHeader: 'default', fontSizeHeader: 14,
-            showCurrentValues: false, legendVisible: 'auto', labelsLeft: 'hover', labelsRight: 'hover' },
+            showCurrentValues: false, legendVisible: 'auto', labelsLeft: 'hover', labelsRight: 'hover', alignment: 'none' },
 };
 
 // The card's configuration, in its one form (see normalizeOptions), with its

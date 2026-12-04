@@ -126,8 +126,15 @@ module.exports = async function()
         const c = await E('chainShown()');
         return c === '0100' ? true : 'chain flags ' + c;
     });
-    await t.step('double-click the chain icon merges the two graphs', async () => {
+    await t.step('double-click the chain icon unlinks the two graphs: no chain, two groups', async () => {
         await t.dblclick(await E('chainPt(1)'));
+        const g = await t.graphs();
+        return g.length === 4 && /rain/.test(g[1]) && g[0].split('@')[1] !== g[1].split('@')[1] && (await E('chainShown()')) === '0000' ? true : g.join(' | ');
+    });
+    await t.step('click the chain icon merges the two graphs (linked again first)', async () => {
+        await E('el.instance.linkGraphUp(graphAt(1))'); await t.wait(600);
+        if( (await E('chainShown()')) !== '0100' ) return 'not linked again';
+        const c = await E('chainPt(1)'); await t.page.mouse.click(c.x, c.y); await t.wait(1200);
         const g = await t.graphs();
         return g.length === 3 && /rain/.test(g[0]) && (await E('chainShown()')) === '000' ? true : g.join(' | ');
     });

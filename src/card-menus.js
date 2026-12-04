@@ -7,7 +7,7 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS } from "./history-options.js";
+import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS } from "./history-options.js";
 import { CARD_TESTS, openCardTest } from "./card-tests.js";
 import { GESTURE_SETTINGS } from "./gesture-settings.js";
 import { localGestures, infoPanelEnabled } from "./card-storage.js";
@@ -75,7 +75,7 @@ const _APPEARANCE = {
     dash:   { field: 'dashMode', label: 'ui.menu.look_dash',
               values: Object.keys(DASH_MODES).map(k => [k, 'ui.menu.dash_' + k]) },
     length: { field: 'arrowLength', label: 'ui.menu.look_length' },
-    alignment: { field: 'alignment', label: 'ui.menu.look_alignment', values: [['left', 'ui.menu.alignment_left'], ['justified', 'ui.menu.alignment_justified']] },
+    alignment: { field: 'alignment', label: 'ui.menu.look_alignment', values: ALIGNMENTS.map(v => [v, 'ui.menu.alignment_' + v]) },
 };
 // The appearance lists also set from an entity (Entity ▸): as it is (Value), or by thresholds
 // on its value (Thresholds ▸) — the options read indirectly (INDIRECT_OPTIONS)

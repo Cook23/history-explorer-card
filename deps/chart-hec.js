@@ -1291,6 +1291,17 @@
         _penHoverTimers.set(el, setTimeout(function () { _penHoverTimers.delete(el); end(); }, hecUi.PEN_HOVER_TIMEOUT));
     },
 
+    // el's clicks, as a graph's (singleclick, dblclick): single(e) for a click confirmed single —
+    // the pointer's long-press duration passed since it without a second one —, double(e) for
+    // a second click within it (a first click alone does nothing yet)
+    clicks: function (el, single, double) {
+      var _timer = null;
+      el.addEventListener('click', function (e) {
+        if (_timer) { clearTimeout(_timer); _timer = null; double(e); return; }
+        _timer = setTimeout(function () { _timer = null; single(e); }, Chart.hecGestures(e.pointerType || 'mouse').longPressMs);
+      }, false);
+    },
+
     // el's hover, every pointer alike: start() on a sign that a pointer is over el — a move
     // over it, or a contact (a finger, which has no hover) —, never on its entry alone (the
     // browser sends one when the page moves under a pointer still or gone: a scroll);
@@ -1974,6 +1985,12 @@
     if (gestureType === 'singleclick' && me._hecInLockAndHandleZone(_hx, _hy) && !me._hecHandleButtons()) {
       me._hecToggleYAxisLock();
     }
+    // High-level default behavior, on by default (see options.labelTooltipEnabled), same as
+    // wheelZoomEnabled and legend click toggling — a single click on a truncated Y-axis
+    // category label shows its full text, unless explicitly turned off (and a shortened
+    // legend label: the same, in place — see _hecRevealAt): singleclick, a double-click there
+    // taking the label's curve out
+    if (gestureType === 'singleclick' && me.options.labelTooltipEnabled !== false) me._hecShowReveal(me._hecRevealAt(_hx, _hy, true), false);
     if (gestureType === 'dblclickdown' || gestureType === 'longpress') {
       // Third and fourth triggers for engaging the Y-axis lock, alongside
       // drag — same zone check, kept here as a consumer of the
@@ -1995,12 +2012,6 @@
       if (typeof me.options.onClick === 'function') {
         me.options.onClick.call(me, e.native, me.active);
       }
-      // High-level default behavior, on by default (see
-      // options.labelTooltipEnabled), same as wheelZoomEnabled and legend
-      // click toggling — a plain click on a truncated Y-axis category label
-      // shows its full text, unless explicitly turned off.
-      // (and a shortened legend label: the same, in place — see _hecRevealAt)
-      if (me.options.labelTooltipEnabled !== false) me._hecShowReveal(me._hecRevealAt(_hx, _hy, true), false);
       // Second trigger for the Y-axis touch overlay's touch-action:none —
       // a click in this zone arms a window (the long-press duration) to anticipate a
       // possible NEXT contact there (this click itself is already over by the time it
