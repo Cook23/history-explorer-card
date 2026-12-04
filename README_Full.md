@@ -152,13 +152,38 @@ The card's dashboard resource is added by itself (resources managed in YAML: the
 
 ### YAML configuration for preconfigured graphs
 
-**How the YAML is organized** — the graphs are not options: the card draws them from the way the entities are grouped.
-- **Without `graphs:`** — the YAML groups no entity: every entity is added from the card (see [Adding entities](#adding-entities)); `entityOptions` gives the options of each entity added, by its id, its device class, its domain or a pattern — its `type` among them, how it's drawn —, and the card's options the rest;
-- **With `graphs:`** — a list; each of its elements is either a group of entities — its `type:`, its `title:`, its options (beside them or under `options:`) and `entities:`, the list of its entities, each an `entity:` with its own options —, or a `group:` — [linked graphs](#linked-graphs): its options beside `group:`, for its elements, and under it a list of groups of entities, each as above;
-- **An option** — read at the most precise level: the entity, its group of entities, its `group:`, `entityOptions`, the card;
-- **What is drawn** — a group of entities as one graph, or as several linked ones when its entities' types can't share one (a timeline or an arrowline apart from lines and bars); the entities added from the card after those of the YAML.
+**How the YAML is organized** — `type: custom:history-explorer-card` alone is enough: every entity is then added from the card (see [Adding entities](#adding-entities)). The rest of the YAML sets the card's options and, under `graphs:`, the entities shown each time the dashboard opens:
 
-YAML configuration is optional: it keeps a set of predefined entities, shown each time the dashboard opens:
+```yaml
+type: custom:history-explorer-card
+entityOptions:                           # options by entity: added from the card or listed below
+  - match: sensor.*_power
+    lineMode: stepped
+graphs:                                  # the entities shown when the card opens
+  - type: line                           # an item: entities drawn together
+    title: Temperatures
+    ymin: -10                            # the item's options
+    entities:
+      - entity: sensor.outside_temperature
+        color: '#3e95cd'                 # the entity's options
+  - group:                               # a group: items linked into one block
+      - type: line
+        entities:
+          - entity: sensor.heating_power
+      - type: arrowline
+        entities:
+          - entity: sensor.sun_azimuth
+    height: 120                          # the group's options, for its items
+```
+
+- **The card** — its options apply to everything in it. `entityOptions` gives options to the entities it matches — by id, device class, domain or pattern —, whether added from the card or listed in `graphs:`: their `type` (how they're drawn), their color, their line…
+- **`graphs:`** — a list; each element is an item or a `group:`:
+  - **an item** — entities drawn together: its `type:` (`line`, `bar`, `timeline`, `arrowline`), its `title:`, its options (beside them, or under `options:`) and `entities:`, each an `entity:` with its own options;
+  - **a `group:`** — items linked into one block ([linked graphs](#linked-graphs)), their plots lined up: under `group:`, its items; beside it, its options, for its items.
+- **An option** — the most precise level wins: the entity, its item, its `group:`, `entityOptions`, the card (see [The same options at every level](#the-same-options-at-every-level)).
+- **What is drawn** — an item is one graph, or several linked ones when its entities' types can't share one (a timeline or an arrowline apart from lines and bars). The entities added from the card come after those of the YAML.
+
+A simple example, items only:
 
 ```yaml
 type: custom:history-explorer-card
@@ -683,7 +708,7 @@ A long-press (or a right click) on a legend label instead opens the [curve menu]
 #### Linked graphs
 
 Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left: they behave as one object, each graph keeping its own options, their plots lined up on both sides (see *Graphs aligned* in [Two Y axes](#two-y-axes)). A group is made:
-- **In the YAML** — `group:`, a list of graphs, in `graphs:` in place of a graph; its options beside `group:`, as a graph's beside `entities:`, for its graphs;
+- **In the YAML** — `group:`, an element of `graphs:` holding a list of its items; its options beside `group:`, as an item's beside `entities:`, for its items (see [YAML configuration](#yaml-configuration-for-preconfigured-graphs));
 - **By a double-click on a label** — the curve taken out into its own graph, linked (see above);
 - **By a type change** — an entity's display type its graph can't show (a timeline or arrowline can't share a chart with lines or bars; lines and bars can) moves it to a new graph linked to its original one; its type back to a compatible one returns it to that original graph;
 - **By a drop** — a graph dropped into a group (see [Reordering graphs](#reordering-graphs)), or *Link to the graph above* in the [graph menu](#the-graph-menu-cut-and-paste).
@@ -2404,11 +2429,11 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`graphs`** | **Default** not set: every entity added from the card<br>The graphs written in the YAML, shown each time the dashboard opens, before the entities added from the card. Each graph has its `type`, an optional `title`, its `entities` and its `options`; a `group` of graphs takes a graph's place — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *the card's only* |
+| **`graphs`** | **Default** not set: every entity added from the card<br>The entities shown each time the dashboard opens, before those added from the card: a list of items, each its `type`, an optional `title`, its `entities` and its `options`, or a `group` of items — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *the card's only* |
 | **`title`** | **Default** none<br>The graph's title, shown in its header. Without it, `showName: true` shows the first curve's name — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *a graph's only* |
 | **`entities`** | **Default** none<br>The graph's entities, in the order they are drawn. Each is an `entity:` with its own options; a wildcard (`sensor.*_power`) adds every matching entity — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *a graph's only* |
 | **`options`** | **Default** not set<br>The options of every curve of the graph; an entity's own value wins. They can also be written on the graph itself, beside `type:` — `options:` wins when both are set — see [The same options at every level](#the-same-options-at-every-level) — *a graph's only* |
-| **`group`** | **Default** not set<br>A group of linked graphs, in `graphs` in place of a graph: the list of its graphs, shown as one block, their plots lined up with each other. Its options are written beside `group:`, as a graph's beside `entities:`, for its graphs; its `alignment` is the block's own, its graphs `justified` together unless one sets its own — see [Linked graphs](#linked-graphs) — *in `graphs` only* |
+| **`group`** | **Default** not set<br>An element of `graphs` holding a list of its items, linked into one block, their plots lined up with each other. Its options are written beside `group:`, as an item's beside `entities:`, for its items; its `alignment` is the block's own, its items `justified` together unless one sets its own — see [Linked graphs](#linked-graphs) — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id. `*` is a wildcard (`sensor.*`), `exclude` leaves matches out. An attribute can follow the id: `climate.salon.current_temperature` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes, drawn instead of its state, from the history only (Home Assistant keeps no statistics of attributes). A number is drawn as a curve, anything else as a timeline. `forecast.0.temperature` reads a sub-attribute, level by level — see [Attributes](#attributes) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity's only* |

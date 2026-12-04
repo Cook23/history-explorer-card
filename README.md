@@ -105,25 +105,30 @@ Then reload the page (in the Home Assistant app: *Settings › Companion app ›
 
 ### YAML graphs
 
-**How the YAML is organized** — the graphs are not options: the card draws them from the way the entities are grouped.
-- **Without `graphs:`** — every entity is added from the card; `entityOptions` gives the options of those added, by id or pattern (their `type`, color…);
-- **With `graphs:`** — a list of groups of entities, each its `type`, `title`, options and `entities`; or a `group:` of linked graphs, its options beside it, its groups of entities under it;
-- **An option** — read at the most precise level: the entity, its group of entities, its `group:`, `entityOptions`, the card.
-
-Graphs written in the YAML, shown each time the dashboard opens — the entities added from the card come after them:
+`type: custom:history-explorer-card` alone is enough: every entity is then added from the card. The rest of the YAML sets the card's options and, under `graphs:`, the entities shown when the dashboard opens:
 
 ```yaml
 type: custom:history-explorer-card
-graphs:
-  - type: line
+entityOptions:                           # options by entity: added from the card or listed below
+  - match: sensor.*_power
+    lineMode: stepped
+graphs:                                  # the entities shown when the card opens
+  - type: line                           # an item: entities drawn together
     title: Temperatures
-    options:
-      ymin: -10
+    ymin: -10                            # the item's options
     entities:
       - entity: sensor.outside_temperature
-        color: '#3e95cd'
+        color: '#3e95cd'                 # the entity's options
       - entity: climate.salon
         attribute: current_temperature   # an attribute; forecast.0.temperature: a sub-attribute
+  - group:                               # a group: items linked into one block
+      - type: line
+        entities:
+          - entity: sensor.heating_power
+      - type: arrowline
+        entities:
+          - entity: sensor.sun_azimuth
+    height: 120                          # the group's options, for its items
   - type: timeline
     title: Doors and motion
     entities:
@@ -131,6 +136,11 @@ graphs:
         name: Barn door
       - entity: binary_sensor.pir_*      # a wildcard
 ```
+
+- **The card** — its options apply to everything in it; `entityOptions`, to the entities it matches, by id or pattern, whether added from the card or listed in `graphs:`.
+- **`graphs:`** — a list, each element an item or a `group:`. An item: entities drawn together, with its `type`, `title`, options and `entities`. A `group:`: items linked into one block, their plots lined up, its options beside it.
+- **An option** — the most precise level wins: the entity, its item, its `group:`, `entityOptions`, the card.
+- **What is drawn** — an item is one graph, or several linked ones when its entities' types can't share one (a timeline or arrows apart from lines and bars); the entities added from the card come after.
 
 An attribute that is a number is shown as a curve, in the unit Home Assistant shows it in (`unit:` to set it), from the history only (Home Assistant keeps no statistics of attributes); anything else as a timeline.
 
@@ -223,14 +233,6 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 
 ```yaml
 combineSameUnits: true   # entities with compatible units (W and kW) added to the same graph
-graphs:
-  - group:               # linked graphs: one block, each graph its own options
-      - type: line
-        entities:
-          - entity: sensor.heating_power
-      - type: arrowline
-        entities:
-          - entity: sensor.sun_azimuth
 ```
 
 📖 [Interactive graph management](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#interactive-graph-management) · [Linked graphs](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#linked-graphs)
@@ -493,11 +495,11 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`graphs`** | **Default** not set: every entity added from the card<br>The graphs written in the YAML: each its `type`, `title`, `entities` and `options`, or a `group` of them — *the card's only* |
+| **`graphs`** | **Default** not set: every entity added from the card<br>The entities shown when the card opens: a list of items, each its `type`, `title`, `entities` and `options`, or a `group` of items — *the card's only* |
 | **`title`** | **Default** none<br>The graph's title — *a graph's only* |
 | **`entities`** | **Default** none<br>The graph's entities, each an `entity:` with its own options — *a graph's only* |
 | **`options`** | **Default** not set<br>The options of every curve of the graph — also written on the graph itself — *a graph's only* |
-| **`group`** | **Default** not set<br>Linked graphs, one block, their plots lined up: the list of its graphs, its options beside it — *in `graphs` only* |
+| **`group`** | **Default** not set<br>Items of `graphs` linked into one block, their plots lined up: the list of its items, its options beside it — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id — `*` as a wildcard (`sensor.*`) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes instead of its state (`forecast.0.temperature`: a sub-attribute) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name — *an entity's only* |
