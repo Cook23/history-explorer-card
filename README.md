@@ -214,12 +214,21 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 - **Double-click** — on a label, takes the curve out into its own graph, linked; on the chain icon, unlinks the graphs; on the ⠿ handle, takes the graph out of its group.
 - **Drag** — a label reorders the curves, or moves the curve onto another graph; the ⠿ handle reorders the graphs, or links one to another.
 - **Cut and paste** — *Cut* in a menu, then 📋 (into a graph) or ↓ / ↑ (a graph below or above) on the ⠿ zones.
+- **Linked graphs** — a block shown as one object, a chain icon 🔗 between its graphs, their plots lined up; in the YAML, `group:` in `graphs:`.
 
 ```yaml
 combineSameUnits: true   # entities with compatible units (W and kW) added to the same graph
+graphs:
+  - group:               # linked graphs: one block, each graph its own options
+      - type: line
+        entities:
+          - entity: sensor.heating_power
+      - type: arrowline
+        entities:
+          - entity: sensor.sun_azimuth
 ```
 
-📖 [Interactive graph management](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#interactive-graph-management)
+📖 [Interactive graph management](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#interactive-graph-management) · [Linked graphs](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#linked-graphs)
 
 ### Y axis
 
@@ -244,8 +253,8 @@ graphs:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-curve.png" alt="A curve's menu, Appearance open" width="918">
 
-- **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
-- **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Left*, *Justified*: the graphs' time lined up with a right Y axis), and *Cut* / *Delete the graph*.
+- **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate — linked or not —, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
+- **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs'), *Behavior ▸* also *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete the graph*.
 - **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML), *Card ▸* (back to the YAML's graphs or display), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
 
 A choice made in a menu applies to every curve it concerns: the last one made wins, whatever its level.
@@ -533,7 +542,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 *1 — `circular`: automatic for an angle (unit `°`, state class `measurement_angle`, an attribute named as a direction); `false` off; a number the period; `2pi` 2π. On an arrowline: a full turn of the arrows.
 
-*2 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*2 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its graphs; the graph's own value wins.
 
 *3 — `height` on the card: the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` win over it.
 
@@ -586,11 +595,11 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`ystepSize`**<br>*`ystepsize`* | **Default** automatic: the tightest round step whose labels fit<br>The step between the Y axis' labels — see *1 |
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
-| **`alignment`** | **Default** `left`<br>`justified`: the room of a right Y axis kept when another graph of the card has one — the graphs' time lined up — see *1 |
-| **`yLabels`** | **Default** beside the plot — inside on a card narrower than 300 px<br>The Y labels `inside` the plot, or `outside` — see *1 |
+| **`alignment`** | **Default** `auto`: `left`, `none` on a card narrower than 300 px<br>The plot lined up with the other graphs': `none`, `left`, `justified` (both sides); beside a `group:`, the group's own, its graphs `justified` together — see *1 |
+| **`yLabels`** | **Default** `auto`: beside the plot, inside on a card narrower than 300 px<br>The Y labels `inside` the plot, or `outside` — see *1 |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`true`: room added under / over a line graph's values, for curves going past them — *the card's only* |
 
-*1 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*1 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its graphs; the graph's own value wins.
 
 ### Tooltip options
 
@@ -608,7 +617,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`tooltip.showColorsLine` / `tooltip.showColorsTimeline`**<br>*`showTooltipColorsLine` / `showTooltipColorsTimeline`* | **Default** `true`<br>`false`: no color boxes in the tooltips of line and bar graphs / of timelines — *the card's only* |
 | **`tooltip.stateTextMode`** | **Default** `stateTextMode`'s<br>The states' names in the tooltip: `auto`, `raw`, `hide` — *the card's only* |
 
-*1 — an option of the graph itself (its tooltip opened from another graph): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*1 — an option of the graph itself (its tooltip opened from another graph): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its graphs; the graph's own value wins.
 
 ### Data options
 
@@ -670,7 +679,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 *1 — `height` on the card: the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` win over it.
 
-*2 — an option of the graph itself (its cursor line): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*2 — an option of the graph itself (its cursor line): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its graphs; the graph's own value wins.
 
 ### CSV export options
 

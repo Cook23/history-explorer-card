@@ -676,7 +676,7 @@ A long-press (or a right click) on a legend label instead opens the [curve menu]
 
 #### Linked graphs
 
-Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left: they behave as one object, each graph keeping its own options. A group is made:
+Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left: they behave as one object, each graph keeping its own options, their plots lined up on both sides (see *Graphs aligned* in [Two Y axes](#two-y-axes)). A group is made:
 - **In the YAML** — `group:`, a list of graphs, in `graphs:` in place of a graph; its options beside `group:`, as a graph's beside `entities:`, for its graphs;
 - **By a double-click on a label** — the curve taken out into its own graph, linked (see above);
 - **By a type change** — an entity's display type its graph can't show (a timeline or arrowline can't share a chart with lines or bars; lines and bars can) moves it to a new graph linked to its original one; its type back to a compatible one returns it to that original graph;
@@ -1992,7 +1992,7 @@ uiColors:
   cursorLine: '#ff000080'   # its color (the grid lines' color by default)
 ```
 
-They are options of the graph, as its alignment: set on the card for every graph, on a graph, on an entity or in `entityOptions` for the graph the entity is in; the graph's own value wins. Each graph:
+They are options of the graph, as its alignment: set on the card for every graph, on a graph, beside a `group:` for its graphs, on an entity or in `entityOptions` for the graph the entity is in; the graph's own value wins. Each graph:
 - `cursor.mode: auto` — the line on it, while the pointer is over it, when its type is listed in `cursor.types`;
 - `cursor.mode: all` — the line on it and on every other graph in `all`, at the same time — each at its own place for that time, whatever its plot's width —, as soon as the pointer is over one of them whose type is listed in `cursor.types`; a graph whose type isn't listed shows the line, without the pointer over it starting it;
 - `cursor.mode: hide` — no line on it;
@@ -2334,7 +2334,7 @@ What a curve keeps:
 - **The graph's options** — its Y axes (`yAxis`), its values over it (`showState`, `showStats`, `showStateFor`, `showStatsFor`)…: a curve moved takes those of the graph it lands in;
 - **The YAML's changes** — a curve of the YAML follows every later change of the YAML, at whatever level, option by option (see "Last one to speak wins" in [Persistence](#persistence)); a curve added from the card isn't the YAML's: a change of the YAML doesn't reach it.
 
-**The graph's own options**, set on an entity or in `entityOptions`, apply to the graph the entity is shown in; the graph's own value wins:
+**The graph's own options**, set on an entity or in `entityOptions`, apply to the graph the entity is shown in; beside a `group:`, to its graphs; the graph's own value wins:
 - **Y axes** — `ymin`, `ymax`, `yminRight`, `ymaxRight`, `yrange`, `yrangeRight`, `yScaleSteadiness`, `yScaleSteadinessRight`, `ystepSize`, `ylock`, `logarithmic`, `labelsLeft`, `labelsRight`, `alignment`, `yLabels`;
 - **The graph** — `stacked`, `barSpacing`, `height`, `showTimeLabels`, `showGrid`, `cursor.mode`, `cursor.types`, `tooltip.mode`;
 - **`height` on the card** — the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` set their own and win over it.
