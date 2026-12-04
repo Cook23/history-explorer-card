@@ -2057,7 +2057,7 @@
     var _yIdx = yAxisIndexAt(c, _hx, _hy);
     var _truncated = truncatedYAxisLabelAt(c, _yIdx);
     if (gestureType === 'click') {
-      me._hecTap(e);
+      me._hecTap({ type: e.type, x: _hx, y: _hy, native: e.native });
       if (typeof me.options.onClick === 'function') {
         me.options.onClick.call(me, e.native, me.active);
       }
@@ -2623,7 +2623,7 @@
         // fired, and this press wasn't itself a dblclick's second press.
         // Its release may start a double-click.
         gs.lastRelease = { t: Date.now(), x: pu.x0, y: pu.y0 };
-        fire(c, 'click', undefined, undefined);
+        fire(c, 'click', pu.x0, pu.y0);
         // (the true single click: no second press within the long-press duration —
         // singleclick, at its end, or at once at a press that isn't a double-click's)
         armSingleClick(c, pu.x0, pu.y0);
