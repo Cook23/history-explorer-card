@@ -3681,15 +3681,15 @@
 
     // The bottom of what the chart draws under its plot (canvas-relative): its time labels' text
     // — drawn from the time axis' top, its ticks' length and padding below it (Scale.draw), down
-    // to the lowest of their letters (measured: not the text's box) —, else its plot's
+    // to its baseline, the bottom of its digits (measured: not the text's box, nor a letter's
+    // descender) —, else its plot's
     _hecTimeLabelsBottom: function () {
       var xs = this.scales && this.scales['x-axis-0'], o = xs && xs.options;
       if (!o || o.display === false || !o.ticks || o.ticks.display === false) return this.chartArea ? this.chartArea.bottom : 0;
       var _tl = o.gridLines && o.gridLines.drawTicks !== false ? o.gridLines.tickMarkLength || 0 : 0;
       var ctx = this.ctx, _f = helpers.fontString(o.ticks.fontSize || Chart.defaults.global.defaultFontSize, 'bold', o.ticks.fontFamily || Chart.defaults.global.defaultFontFamily);
       ctx.save(); ctx.font = _f; ctx.textBaseline = 'top';
-      var _low = 0;
-      (xs.ticks || []).forEach(function (t) { if (t !== null && t !== undefined && t !== '') _low = Math.max(_low, ctx.measureText(String(t)).actualBoundingBoxDescent || 0); });
+      var _low = ctx.measureText('0').actualBoundingBoxDescent || 0;
       ctx.restore();
       return xs.top + _tl + (o.ticks.padding || 0) + _low;
     },
