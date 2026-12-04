@@ -6506,18 +6506,11 @@
 
             var layoutOptions = chart.options.layout || {};
             var padding = helpers.options.toPadding(layoutOptions.padding);
+            var leftPadding = padding.left;
+            var rightPadding = padding.right;
             // (fork) hecAxisRoom: { left, right } — the room of the Y axes kept on each side of the
-            // plot, the width of its own Y axes there (hecWidth) made up to it: the plots of
-            // charts aligned (Chart Custom.js.md §1)
-            var _yAxes = chart.options.scales && chart.options.scales.yAxes || [];
+            // plot (see below, after the boxes' fit): the plots of charts aligned (Chart Custom.js.md §1)
             var _ar = chart.options.hecAxisRoom || {};
-            var _extra = function (side) {
-              var _own = 0;
-              _yAxes.forEach(function (a) { if (a.position === side && a.display !== false && typeof a.hecWidth === 'number') _own += a.hecWidth; });
-              return Math.max(0, (_ar[side] || 0) - _own);
-            };
-            var leftPadding = padding.left + _extra('left');
-            var rightPadding = padding.right + _extra('right');
             var topPadding = padding.top;
             var bottomPadding = padding.bottom;
 
@@ -6740,6 +6733,13 @@
             var leftPaddingAddition = Math.max(maxHorizontalLeftPadding - totalLeftBoxesWidth, 0);
             totalLeftBoxesWidth += leftPaddingAddition;
             totalRightBoxesWidth += Math.max(maxHorizontalRightPadding - totalRightBoxesWidth, 0);
+            // (fork) hecAxisRoom: on each side, the room the boxes there leave the plot made up to
+            // it — on the left, the vertical boxes moved right with the plot; the full-width ones
+            // (the legend) as they are
+            var _roomLeft = Math.max(0, padding.left + (_ar.left || 0) - totalLeftBoxesWidth);
+            totalLeftBoxesWidth += _roomLeft;
+            leftPaddingAddition += _roomLeft;
+            totalRightBoxesWidth += Math.max(0, padding.right + (_ar.right || 0) - totalRightBoxesWidth);
 
             var topPaddingAddition = Math.max(maxVerticalTopPadding - totalTopBoxesHeight, 0);
             totalTopBoxesHeight += topPaddingAddition;

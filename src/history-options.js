@@ -485,7 +485,7 @@ export const OPTION_DEFAULTS = {
     showLine: true, showGraph: true, fixedValue: false, stateAdaptiveColor: true, showIndicator: false, valueFactor: 0,
     // (a graph's — card-graphs.js _optionsInGraph)
     legendVisible: true, showGrid: true, showTimeLabels: true, stacked: false, logarithmic: false, ylock: false, labelsLeft: true, labelsRight: true, yScaleSteadiness: 50,
-    alignment: 'none', legendPosition: 'top',
+    alignment: 'left', legendPosition: 'top',
     // (a graph's header — CardConfig.graphOption)
     showIcon: false, alignHeader: 'center',
     // (a bar graph's interval — CardConfig.applyConfig, defaultInterval)
@@ -656,7 +656,7 @@ const LOOKS = {
             showStateFor: 'first', showStatsFor: 'first', stateAdaptiveColor: false,
             showTimeLabels: false, showGrid: false, yLabels: 'inside', fill: 'fade', height: 150, lineWidth: 5, lineMode: 'curves',
             interpolation: 'bspline', colorTransition: 'smooth', showName: true, showIcon: true, alignHeader: 'default', fontSizeHeader: 14,
-            showCurrentValues: false, legendVisible: 'auto', labelsLeft: 'hover', labelsRight: 'hover' },
+            showCurrentValues: false, legendVisible: 'auto', labelsLeft: 'hover', labelsRight: 'hover', alignment: 'none' },
 };
 
 // The card's configuration, in its one form (see normalizeOptions), with its
