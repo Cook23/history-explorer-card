@@ -320,13 +320,14 @@ export function repairedGroupIds(list, typeOf)
 
     // The old renumbering also caught null (fixed in 1.1.43), putting every ungrouped
     // dynamic entity into one group 1000, each graph linked to the next. Its signature:
-    // one dynamic group with two graphs (told apart by graphIndex) of the same type —
-    // impossible otherwise in a saved list, since same-type graphs of a dynamic group always
-    // combine.
+    // one dynamic group with two graphs (told apart by graphIndex) of the same type, neither
+    // a sub-graph of its own (graphKey) — impossible otherwise in a saved list: same-type
+    // graphs of a dynamic group combine, but for those linked from the card, each its graphKey
+    // but the group's main graph.
     // Such a group is split back into one group per graph.
     const groups = new Map();
     for( const e of list ) {
-        if( !dyn(e) || !grouped(e) ) continue;
+        if( !dyn(e) || !grouped(e) || e.graphKey !== undefined ) continue;
         if( !groups.has(e.groupId) ) groups.set(e.groupId, new Map());
         const graphs = groups.get(e.groupId);
         const k = e.graphIndex ?? Symbol();
