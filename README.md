@@ -488,10 +488,11 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`graphs`** | **Default** not set: every entity added from the card<br>The graphs written in the YAML: each its `type`, `title`, `entities` and `options` — *the card's only* |
+| **`graphs`** | **Default** not set: every entity added from the card<br>The graphs written in the YAML: each its `type`, `title`, `entities` and `options`, or a `group` of them — *the card's only* |
 | **`title`** | **Default** none<br>The graph's title — *a graph's only* |
 | **`entities`** | **Default** none<br>The graph's entities, each an `entity:` with its own options — *a graph's only* |
 | **`options`** | **Default** not set<br>The options of every curve of the graph — also written on the graph itself — *a graph's only* |
+| **`group`** | **Default** not set<br>Linked graphs, one block, their plots lined up: the list of its graphs, its options beside it — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id — `*` as a wildcard (`sensor.*`) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes instead of its state (`forecast.0.temperature`: a sub-attribute) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name — *an entity's only* |
