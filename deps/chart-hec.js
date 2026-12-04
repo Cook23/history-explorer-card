@@ -3674,7 +3674,8 @@
       var _top = me.chartArea.top;
       var _up = me.options.linkMarkerAbove;
       var _bottom = _up && _up.canvas && me.canvas ? _up._hecTimeLabelsBottom() + _up.canvas.getBoundingClientRect().top - me.canvas.getBoundingClientRect().top : 0;
-      var _y = Math.round((_bottom + _top - CTRL_H) / 2);
+      // (rounded up: never below the middle)
+      var _y = Math.floor((_bottom + _top - CTRL_H) / 2);
       if (_lh && _y < _lh.y + _lh.height && _y + CTRL_H > _lh.y && _left < _lh.x + _lh.width + _gap && _left + CTRL_W > _lh.x - _gap) _left = _lh.x + _lh.width + _gap;
       return { left: _left, top: _y, width: CTRL_W, height: CTRL_H };
     },
