@@ -2432,7 +2432,7 @@
       gs.lastRelease = null;
       endSingleClick(gs, !_isDblClick);
       if (_isDblClick) {
-        fire(c, 'dblclickdown', e.x, e.y);
+        fire(c, 'dblclickdown', _lr.x, _lr.y);
       }
 
       // x0 / y0: where the gesture's target is found — the first press's place for a
@@ -2616,8 +2616,8 @@
         fire(c, 'longpress', pu.x0, pu.y0);
       } else if (pu.dblClickFired) {
         // The second press of a double-click, released without a drag: a
-        // dblclick (and never also a plain click)
-        fire(c, 'dblclick', undefined, undefined);
+        // dblclick (and never also a plain click), at its target: the first press's place
+        fire(c, 'dblclick', pu.x0, pu.y0);
       } else {
         // click: released without moving, before the long-press timer
         // fired, and this press wasn't itself a dblclick's second press.

@@ -89,7 +89,8 @@ class Tester
         for( let i = 1; i <= steps; i++ ) { await m.move(a.x + (c.x - a.x) * i / steps, a.y + (c.y - a.y) * i / steps); await this.wait(25); }
         await m.up(); await this.wait(800);
     }
-    async dblclick(pt) { await this.page.mouse.click(pt.x, pt.y); await this.wait(120); await this.page.mouse.click(pt.x, pt.y); await this.wait(800); }
+    // the second click at pt2 when given (its place never checked: the target is the first's)
+    async dblclick(pt, pt2 = pt) { await this.page.mouse.click(pt.x, pt.y); await this.wait(120); await this.page.mouse.click(pt2.x, pt2.y); await this.wait(800); }
     async longPress(pt) { const m = this.page.mouse; await m.move(pt.x, pt.y); await m.down(); await this.wait(900); await m.up(); await this.wait(400); }
 
     // ── Touch (client coordinates = viewport coordinates) ──
@@ -97,9 +98,10 @@ class Tester
     async tap(q) { await this.touch('touchStart', [q]); await this.wait(60); await this.touch('touchEnd', []); }
     async touchMove(a, c, steps = 16, ms = 30) { for( let i = 1; i <= steps; i++ ) { await this.touch('touchMove', [{ x: a.x + (c.x - a.x) * i / steps, y: a.y + (c.y - a.y) * i / steps }]); await this.wait(ms); } }
     async swipe(a, c) { await this.touch('touchStart', [a]); await this.wait(40); await this.touchMove(a, c); await this.touch('touchEnd', []); await this.wait(700); }
-    async doubleTap(a) { await this.tap(a); await this.wait(120); await this.tap(a); await this.wait(900); }
+    async doubleTap(a, b = a) { await this.tap(a); await this.wait(120); await this.tap(b); await this.wait(900); }
     // Tap, then press again and drag: the touch way to drag a label, the Y axis or a graph
-    async tapDrag(a, c) { await this.tap(a); await this.wait(120); await this.touch('touchStart', [a]); await this.wait(60); await this.touchMove(a, c); await this.touch('touchEnd', []); await this.wait(900); }
+    // (the second press at b when given: the target is the tap's, the movement from b to c)
+    async tapDrag(a, c, b = a) { await this.tap(a); await this.wait(120); await this.touch('touchStart', [b]); await this.wait(60); await this.touchMove(b, c); await this.touch('touchEnd', []); await this.wait(900); }
     async touchLongPress(a) { await this.touch('touchStart', [a]); await this.wait(900); await this.touch('touchEnd', []); await this.wait(400); }
     // Two fingers around c, moved by d1/d2 per step
     async pinch(c, d1, d2, steps = 12)

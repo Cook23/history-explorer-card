@@ -97,6 +97,21 @@ module.exports = async function()
         const n1 = (await t.graphs()).length;
         return n1 === n0 - 1 ? true : `graphs ${n0} -> ${n1}`;
     });
+    await step('a double-tap whose second tap is on the next label: the first label\'s curve split off, then merged back by the chain', async () => {
+        const g0 = await t.graphs(); const gi = g0.findIndex(x => /power/.test(x));
+        const first = (await E(`el.instance.graphsInDisplayOrder()[${gi}].entities[0].entity`)).split('.')[1];
+        await t.doubleTap(await E(`legendPt(${gi},0)`), await E(`legendPt(${gi},1)`));
+        const g1 = await t.graphs(); const added = g1.find(x => !g0.includes(x) && !x.includes('+'));
+        const ok = g1.length === g0.length + 1 && !!added && added.includes(first);
+        const c = await E('chainShown()'); if( c.indexOf('1') >= 0 ) { await t.tap(await E(`chainPt(${c.indexOf('1')})`)); await t.wait(1200); }
+        return ok && (await t.graphs()).length === g0.length ? true : `label 0: ${first}; ${g0.join(' | ')} -> ${g1.join(' | ')}`;
+    });
+    await step('tap then drag on the Y axis, the second press 20 px into the plot: the Y scale panned, page not scrolled', async () => {
+        const r0 = await E('yRange(1)'); const a = await E('yaPt(1,0.5)'); const b = { x: a.x + 20, y: a.y };
+        await t.tapDrag(a, { x: b.x, y: b.y + 60 }, b);
+        const y = await t.scrollY(); const r1 = await E('yRange(1)');
+        return r0.join() !== r1.join() && y === 0 ? true : `scrollY=${y} y ${r0} -> ${r1}`;
+    });
     await step('long-press a curve label opens the curve menu', async () => {
         await t.touchLongPress(await E(`legendPt(${await lineGraph()},0)`));
         const open = await E('menuOpen()');
