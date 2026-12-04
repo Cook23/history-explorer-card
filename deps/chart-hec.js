@@ -1755,7 +1755,7 @@
         var _h = me.chartArea.bottom - me.chartArea.top;
         me._hecSetYRanges(p.dragYRanges.map(function (r, i) {
           if (!p.dragYAxes[i]) return undefined;
-          var _d = (e.y - p.y0) * (r[1] - r[0]) / _h;
+          var _d = (e.y - p.my0) * (r[1] - r[0]) / _h;
           return [r[0] + _d, r[1] + _d];
         }));
       }
@@ -1826,7 +1826,7 @@
         // handlers above, or none; the box only from the plot itself)
         if (me._hecTopTargetAt(p.x0, p.y0) !== -1) return false;
         if (me.options.zoomSelectMode !== true &&
-          (c.pointerType !== 'mouse' || Math.abs(e.y - p.y0) <= Math.abs(e.x - p.x0))) return false;
+          (c.pointerType !== 'mouse' || Math.abs(e.y - p.my0) <= Math.abs(e.x - p.mx0))) return false;
         p.boxEscape = function (ev) {
           if (ev.key !== 'Escape') return;
           p.boxCancelled = true;
@@ -2283,7 +2283,7 @@
     if (p.dragOverTarget) { p.dragOverTarget._hecClearDropHighlight(); p.dragOverTarget._hecHideInsertionMarker(); }
     var _hName = p.handler && p.handler.name;
     if (_hName === 'handleSwipe') {
-      var _dy = (e && e.y !== undefined && e.y !== null ? e.y : p.y0) - p.y0;
+      var _dy = (e && e.y !== undefined && e.y !== null ? e.y : p.my0) - p.my0;
       var _sw = me._hecHandleButtonFields(p.x0, p.y0);
       _sw.swipe = Math.abs(_dy) > cfg.dragSlop ? (_dy < 0 ? 'up' : 'down') : null;
       fire(c, 'dragend', undefined, undefined, _sw);
@@ -2425,8 +2425,8 @@
       var _barrel = penBarrel(c);
       var _downNow = Date.now();
       // (the second press of a double-click, or of a tap-then-drag: within the long-press
-      // duration of the first one's release — no distance checked: its target is the one
-      // found at its own place, by the usual rules)
+      // duration of the first one's release — its place never checked: the gesture's target
+      // is the first press's, found there by the usual rules)
       var _lr = gs.lastRelease;
       var _isDblClick = !_barrel && !!_lr && _downNow - _lr.t < cfg.longPressMs;
       gs.lastRelease = null;
@@ -2435,7 +2435,10 @@
         fire(c, 'dblclickdown', e.x, e.y);
       }
 
-      var _pending = { x0: e.x, y0: e.y, pid: pid, dragging: false, pointerType: pointerType, native: e.native,
+      // x0 / y0: where the gesture's target is found — the first press's place for a
+      // double-click or a tap-then-drag; mx0 / my0: where its movement is measured from —
+      // this press's place (a click or a drag told apart by it).
+      var _pending = { x0: _isDblClick ? _lr.x : e.x, y0: _isDblClick ? _lr.y : e.y, mx0: e.x, my0: e.y, pid: pid, dragging: false, pointerType: pointerType, native: e.native,
         // Marks that THIS press is the second one of a double-click — checked
         // at mouseup below: released without a drag, it's a dblclick, never
         // a plain click.
@@ -2516,7 +2519,7 @@
       var p = gs.pending;
       if (p && p.pid === pid && !p.dragging && pointerType === 'pen') penBarrelPressed(c, p);
       if (p && p.pid === pid && !p.dragging) {
-        if (Math.abs(e.x - p.x0) + Math.abs(e.y - p.y0) > cfg.dragSlop) {
+        if (Math.abs(e.x - p.mx0) + Math.abs(e.y - p.my0) > cfg.dragSlop) {
           cancelLongPress(gs);
           p.dragging = true;
           fire(c, 'dragstart', p.x0, p.y0);
@@ -2586,7 +2589,7 @@
         // all. Same shape as a normal mousedown's _pending — zone
         // selection happens the same way everyone else's does, via
         // HEC_DRAG_HANDLERS at the next dragstart, not decided here.
-        gs.pending = { x0: _remainingPt.x, y0: _remainingPt.y, pid: _remainingId, dragging: false,
+        gs.pending = { x0: _remainingPt.x, y0: _remainingPt.y, mx0: _remainingPt.x, my0: _remainingPt.y, pid: _remainingId, dragging: false,
           pointerType: pointerType, native: e.native, dblClickFired: false };
         fire(c, 'pinchend', _remainingPt.x, _remainingPt.y);
       }
@@ -2619,7 +2622,7 @@
         // click: released without moving, before the long-press timer
         // fired, and this press wasn't itself a dblclick's second press.
         // Its release may start a double-click.
-        gs.lastRelease = { t: Date.now() };
+        gs.lastRelease = { t: Date.now(), x: pu.x0, y: pu.y0 };
         fire(c, 'click', undefined, undefined);
         // (the true single click: no second press within the long-press duration —
         // singleclick, at its end, or at once at a press that isn't a double-click's)
