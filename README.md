@@ -470,7 +470,7 @@ Each takes `range`, `entities`, `order`, `all` or `none` (or a list), and can be
 
 ## Options
 
-Each option can be set on the **card**, in **`entityOptions`**, on an **item** of `graphs:` or on an **entity**; beside a **`group:`**, an item's options for its items (but `title`, `interval` and `exclude`). The most specific wins: **entity → item → `group:` → `entityOptions` → card**. An option set at fewer levels says so in italics.
+Each option can be set on the **card**, in **`entityOptions`**, on an **item** of `graphs:` or on an **entity**; beside a **`group:`**, an item's options for its items (but `title`). The most specific wins: **entity → item → `group:` → `entityOptions` → card**. An option set at fewer levels says so in italics.
 
 ```yaml
 type: custom:history-explorer-card

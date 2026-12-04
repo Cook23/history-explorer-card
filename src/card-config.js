@@ -417,6 +417,10 @@ export class CardConfig
     // bar) — then `graphs` (undefined when there's none)
     yamlGraphs(config)
     {
+        // (mini-graph-card's group: on the card, a boolean, accepted without effect; anything
+        // else there is a mistake: a group: of items goes in graphs:)
+        if( config?.group !== undefined && typeof config.group !== 'boolean' )
+            configWarning('group', config.group, 'a group: of items goes in graphs: — ignored');
         if( !Array.isArray(config?.entities) || !config.entities.length ) return config?.graphs;
         const _own = { type: config.show_graph === 'bar' ? 'bar' : 'line', title: config.name, entities: config.entities };
         return [_own, ...( Array.isArray(config.graphs) ? config.graphs : [] )];
@@ -437,6 +441,8 @@ export class CardConfig
                 configWarning('graphs', item, 'not a graph (an object expected) — skipped');
                 continue;
             }
+            // (its options by their one name, as every option: graph: its type)
+            item = normalizeOptions(item);
             if( item.group === undefined ) {
                 // (a graph alone: a group of its own, the graph's id its group's)
                 const _gid = this.newGraphId();
@@ -458,7 +464,7 @@ export class CardConfig
                     continue;
                 }
                 const _gid = this.newGraphId();
-                this._buildYamlGraph(graph, _groupId, _gid, yamlGraphKey(_gid));
+                this._buildYamlGraph(normalizeOptions(graph), _groupId, _gid, yamlGraphKey(_gid));
             }
         }
     }
@@ -484,8 +490,10 @@ export class CardConfig
                 configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, graph.entities, 'not a list — graph skipped');
             return;
         }
+        // (its options, else its group:'s — interval and exclude as every other)
         const _opts = this._yamlGraphOptions(graph);
-        const _interval = _opts.interval ?? null;
+        const _group = this.groupConfig({ groupId }) ?? {};
+        const _interval = _opts.interval ?? _group.interval ?? null;
 
         // A series written again — in another graph, or in this one (mini-graph-card's
         // way: the same sensor's max, min and mean, each its aggregate_func; in the YAML
@@ -510,10 +518,10 @@ export class CardConfig
                 continue;
             }
             if( e.entity.indexOf('*') >= 0 ) {
-                // graph.options.exclude applies to every wildcard entity in this graph;
+                // the item's exclude (else its group:'s) applies to every wildcard entity in it;
                 // combined with (not replacing) this entity's own exclude, same pattern
                 // as the other graph-level defaults above.
-                const _graphExclude = _opts.exclude;
+                const _graphExclude = _opts.exclude ?? _group.exclude;
                 const _combinedExclude = _graphExclude
                     ? [ ...(Array.isArray(_graphExclude) ? _graphExclude : [_graphExclude]),
                         ...(Array.isArray(e.exclude) ? e.exclude : (e.exclude ? [e.exclude] : [])) ]

@@ -163,8 +163,8 @@ module.exports = async function()
     // ── group: linked graphs in the YAML — one block, each graph its own options ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
-            graphs: [{ height: 90, alignment: 'none', lineWidth: 3, group: [{ type: 'line', title: 'Power', ymax: 5000, entities: ['sensor.power'] },
-                                           { type: 'timeline', title: 'Doors', entities: ['binary_sensor.a'] }] },
+            graphs: [{ height: 90, alignment: 'none', lineWidth: 3, exclude: 'binary_sensor.b', group: [{ type: 'line', title: 'Power', ymax: 5000, entities: ['sensor.power'] },
+                                           { graph: 'timeline', title: 'Doors', entities: ['binary_sensor.*'] }] },
                      { type: 'line', title: 'Tank', ymax: 77, entities: ['sensor.tank'] }] }, { height: 900, mock: { series: true } });
         await t.wait(1500);
         await t.step('group: its graphs linked (one group, the chain between them), the next graph apart; each graph its own title and options, the group\'s options to its graphs', async () => {
@@ -174,6 +174,10 @@ module.exports = async function()
                          height: gs.map(g => I.graphOption(g, 'height') ?? null), chain: !!gs[1].chart.options.linkMarkerVisible && !gs[2].chart.options.linkMarkerVisible }; })()`);
             return r.n === 3 && r.linked && !r.apart && r.titles.join() === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]'
                 && r.height[0] === 90 && r.height[1] === 90 && r.height[2] !== 90 && r.chain ? true : JSON.stringify(r);
+        });
+        await t.step('an item\'s graph: its type; beside group:, exclude for its items, as every other option', async () => {
+            const r = await t.E(`(()=>{ const gs = el.instance.graphsInDisplayOrder(); return { type: gs[1].type, doors: gs[1].entities.map(e => e.entity).join() }; })()`);
+            return r.type === 'timeline' && r.doors === 'binary_sensor.a' ? true : JSON.stringify(r);
         });
         // (the card's export, read again below)
         let exported = null;

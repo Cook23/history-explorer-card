@@ -7,6 +7,8 @@ Changelog for the HA History Explorer Card.
 ## [v1.2.97] - 2026-12-04
 
 ### Fixed
+- An item of `graphs:`: `graph:` read as its `type:`, as everywhere else; beside a `group:`, `interval` and `exclude` for its items, as every other option
+- `group` on the card neither `true` nor `false`: left out with a console warning (a `group:` of items goes in `graphs:`)
 - The YAML export of a group of linked graphs: its options beside `group:`, each graph its own — a group's options no longer copied onto each of its graphs and curves, its alignment no longer each graph's in the block (`_groupValues`)
 - A double-click or a tap-then-drag: its second press within the long-press duration of the first one's release, its place never checked — the target the first press's, the movement from the second one (a click or a drag told apart by it); a second press a little away from the first no longer a click confirmed single; a click, a double-click acting at the press's place, never the release's
 
