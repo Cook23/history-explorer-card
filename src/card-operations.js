@@ -129,31 +129,28 @@ export class CardOperations
     // Linked graphs: a curve split off, a graph merged with the one above
     // --------------------------------------------------------------------------------------
 
-    // Something to split off graph g: a static graph splits one of its own curves off
-    // (needs at least two on this graph); a dynamic entity leaves its group (needs a group
-    // of two+)
+    // A curve of graph g can be split off: it has another one
     canSplitCurve(g)
     {
-        if( g.isStatic ) return g.entities.length > 1;
-        return this.store.groupSize(g.groupId) > 1;
+        return g.entities.length > 1;
     }
 
     // Entity idx of graph g taken out into a graph of its own — of any type, shown (hidden
-    // forced off: what one wants of a curve taken out is to see it)
-    splitCurve(g, idx)
+    // forced off: what one wants of a curve taken out is to see it): linked, in g's group
+    // (a double-click on its label), else a group of its own
+    splitCurve(g, idx, linked = true)
     {
         const _entity = g.entities[idx];
         _entity.siConversionFactor = undefined;
-        if( g.isStatic ) {
-            // A YAML graph: the curve moves into its own graph right below, but stays in the
-            // same group (linked, chain icon) — only its sub-graph key changes. Put back later
-            // by a drag onto a graph of the group, or a double-click on the chain icon
-            // (mergeGraphUp).
+        if( linked ) {
+            // The curve moves into its own graph right below, in the same group (linked, chain
+            // icon) — only its sub-graph key changes. Put back later by a drag onto a graph of
+            // the group, or a click on the chain icon (mergeGraphUp).
             this.store.setGraphKey(_entity, this.store.newGraphKey());
             _entity.hidden = undefined;
             const _nextG = this.nextGraph(g);
             this.detachAndRebuildRemaining(g, idx, _nextG);
-            this.addGraph(_entity.entity, { noAutoGroup: true, color: _entity.color, fill: _entity.fill, before: _nextG, hidden: false, isStatic: true, groupId: g.groupId, entry: _entity });
+            this.addGraph(_entity.entity, { noAutoGroup: true, color: _entity.color, fill: _entity.fill, before: _nextG, hidden: false, isStatic: g.isStatic, groupId: g.groupId, entry: _entity });
             this._syncGroupOrder(g.groupId);
         } else {
             // Every other saved field (type, lineMode, interval...) kept; its group, its
@@ -209,40 +206,140 @@ export class CardOperations
         return null;
     }
 
+    // Graph g can be linked to the graph right above it: there is one, of another group
+    canLinkGraphUp(g)
+    {
+        const _upper = this.previousGraph(g);
+        return !!_upper && !this.sameGroup(_upper, g);
+    }
+
+    // Graph g linked to the graph right above it: g's whole block joins the group above,
+    // below its graphs — the reverse of unlinkGraphUp
+    linkGraphUp(g)
+    {
+        if( !this.canLinkGraphUp(g) ) return;
+        const _upper = this.previousGraph(g);
+        const _above = this._linkedBlock(_upper);
+        this._regroupGraphs(this._linkedBlock(g), _upper.groupId, _above);
+    }
+
+    // Graph g linked to the graph right above it (canLinkGraphUp's reverse)
+    canUnlinkGraphUp(g)
+    {
+        const _upper = this.previousGraph(g);
+        return !!_upper && this.sameGroup(_upper, g);
+    }
+
+    // Graph g's link to the graph right above it broken (a double-click on the chain icon):
+    // g and the graphs of its block below it, a block of their own
+    unlinkGraphUp(g)
+    {
+        if( !this.canUnlinkGraphUp(g) ) return;
+        const _block = this._linkedBlock(g), _i = _block.indexOf(g);
+        this._regroupGraphs(_block.slice(_i), this.store.newGroupId(), _block.slice(0, _i));
+    }
+
+    // Graph g is in a block of several linked graphs
+    canExtractGraph(g)
+    {
+        return this._linkedBlock(g).length > 1;
+    }
+
+    // Graph g taken out of its block (a double-click on its handle): a block of its own, right
+    // below its former one — the others of it linked as they were
+    extractGraph(g)
+    {
+        if( !this.canExtractGraph(g) ) return;
+        this._regroupGraphs([g], this.store.newGroupId(), this._linkedBlock(g).filter(h => h !== g));
+    }
+
+    // Graph g's block of linked graphs, in display order (g alone: a group of its own)
+    _linkedBlock(g)
+    {
+        return this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [g];
+    }
+
+    // Graphs gs (in display order) put in group groupId right below graphs above (in display
+    // order, the last one's block's): in the list and on the page, then in that group
+    // (_joinGroup) — those of above in groupId, and gs, its graphs in that order
+    _regroupGraphs(gs, groupId, above)
+    {
+        const _last = above[above.length - 1];
+        this.store.moveBefore(new Set(gs.flatMap(g => g.entities.map(keyOf))), new Set(above.flatMap(g => g.entities.map(keyOf))), false);
+        this.placeGraphs(gs, _last, false);
+        this._joinGroup(gs, groupId, [...above.filter(g => g.groupId === groupId), ...gs]);
+    }
+
+    // Graphs gs — where they are to be shown already, in the list and on the page — put in
+    // group groupId, each a sub-graph of its own there (linked to the others, never combined
+    // with one), rebuilt in that group where they are; the graphs of the group then in the
+    // order `order` (its graphs, gs included, as they were before)
+    _joinGroup(gs, groupId, order)
+    {
+        const _next = this.nextGraph(gs[gs.length - 1]);
+        for( const h of gs ) {
+            const _key = this.store.newGraphKey();
+            for( const e of h.entities ) {
+                const _pe = this.store.find(keyOf(e)) ?? e;
+                _pe.groupId = groupId;
+                this.store.setGraphKey(_pe, _key);
+            }
+        }
+        for( const h of gs ) this.detachGraph(h);
+        this.buildingGraphs(() => { for( const h of gs ) this.rebuildGraph(h.entities, groupId, _next); });
+        // (the entries are the graphs': the order of the group's graphs, by graphIndex)
+        order.forEach((h, k) => { for( const e of h.entities ) e.graphIndex = k + 1; });
+        this._syncGroupOrder(groupId);
+        this.refreshGraphControls();
+        this.writeLocalState();
+        this.updateHistoryOf(gs);
+    }
+
     // --------------------------------------------------------------------------------------
     // A graph moved, removed
     // --------------------------------------------------------------------------------------
 
-    // Why graph src can't go right before (before) or after graph tgt — null when it can:
-    // never between two graphs of a group it isn't part of (a group always stays one solid
-    // block; reordering inside its own group is allowed): only the neighbor on the insertion
-    // side, in display order (graphsInDisplayOrder), is checked
-    graphMoveRefusal(src, tgt, before)
+    // Where graph src dropped at f along graph tgt's height (0 its top, 1 its bottom) goes —
+    // { before: before tgt, else after it, linked: into tgt's group, else beside its block }:
+    // tgt alone, by quarters — out before, in before, in after, out after —; first or last of
+    // its block, by thirds — out on its free side, in before, in after —; inside it, by
+    // halves — in before, in after
+    graphDropPlace(src, tgt, f)
     {
-        if( tgt.groupId === null || tgt.groupId === undefined || src.groupId === tgt.groupId ) return null;
-        const _sorted = this.graphsInDisplayOrder();
-        const _i = _sorted.indexOf(tgt);
-        const _neighbor = before ? _sorted[_i - 1] : _sorted[_i + 1];
-        return _neighbor && _neighbor !== src && _neighbor.groupId === tgt.groupId ? i18n('ui.menu.linked_graphs_split') : null;
+        const _block = this._linkedBlock(tgt), _i = _block.indexOf(tgt), _n = _block.length;
+        const _zones = _n === 1 ? [[true, false], [true, true], [false, true], [false, false]]
+            : _i === 0 ? [[true, false], [true, true], [false, true]]
+            : _i === _n - 1 ? [[true, true], [false, true], [false, false]]
+            : [[true, true], [false, true]];
+        const [before, linked] = _zones[Math.min(_zones.length - 1, Math.floor(f * _zones.length))];
+        return { before, linked };
     }
 
-    // Graph src moved right before (before) or after graph tgt — with its whole block of
-    // linked graphs when it leaves its group. → its refusal (graphMoveRefusal), else null
-    moveGraph(src, tgt, before)
+    // Graph src moved right before (before) or after graph tgt: linked, into tgt's group;
+    // else beside tgt's whole block — a graph of that block leaving it, a group of its own.
+    // With its whole block when it comes from another one.
+    moveGraph(src, tgt, before, linked = false)
     {
-        const _refusal = this.graphMoveRefusal(src, tgt, before);
-        if( _refusal ) return _refusal;
-        const _moved = ( this.sameGroup(src, src) && tgt.groupId !== src.groupId )
-            ? this.graphsInDisplayOrder().filter(g => g.groupId === src.groupId)
-            : [src];
-        if( !this.placeGraphs(_moved, tgt, before) ) return null;
+        const _block = this._linkedBlock(tgt), _own = _block.includes(src);
+        const _moved = _own ? [src] : this._linkedBlock(src);
+        const _at = linked ? tgt : before ? _block[0] : _block[_block.length - 1];
+        if( _moved.includes(_at) ) return null;
+        if( !this.placeGraphs(_moved, _at, before) ) return null;
         // The same move in the saved list — never derived from this.graphs, only right for
         // the pair just moved. Before graphIndex below, which reads the list's order.
-        this.store.moveBefore(new Set(_moved.flatMap(g => g.entities.map(keyOf))), new Set(tgt.entities.map(keyOf)), before);
-        // graphIndex: as addGraph's — from the insertion point (tgt, before), not from src's
+        this.store.moveBefore(new Set(_moved.flatMap(g => g.entities.map(keyOf))), new Set(_at.entities.map(keyOf)), before);
+        // (into tgt's group, or out of it: their group changed)
+        const _groupId = linked ? tgt.groupId : _own ? this.store.newGroupId() : src.groupId;
+        if( _groupId !== src.groupId ) {
+            const _order = linked ? _block.filter(g => !_moved.includes(g)) : [];
+            if( linked ) _order.splice(_order.indexOf(tgt) + ( before ? 0 : 1 ), 0, ..._moved);
+            this._joinGroup(_moved, _groupId, linked ? _order : _moved);
+            return null;
+        }
+        // graphIndex: as addGraph's — from the insertion point (_at, before), not from src's
         // own neighbors (they'd give back the place it already had)
-        const _prevG = before ? this.previousGraph(tgt) : tgt;
-        const _nextG = before ? tgt : this.nextGraph(tgt);
+        const _prevG = before ? this.previousGraph(_at) : _at;
+        const _nextG = before ? _at : this.nextGraph(_at);
         const _prevIdx = _prevG?.entities?.[0]?.graphIndex ?? 0;
         const _nextIdx = _nextG?.entities?.[0]?.graphIndex;
         const _index = _nextIdx !== undefined ? ( _prevIdx + _nextIdx ) / 2 : _prevIdx + 1;

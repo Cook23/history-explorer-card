@@ -43,8 +43,9 @@ const _CURVE_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export' };
 // The behavior submenu's lines (<prefix>_<key>): the tooltip (▸: its modes, in a submenu over
 // it), the Y axis (▸: its sides, its lock), and the curves' place in the card —
 // for an entity: separate, merge back, cut, delete; for a graph: merge back, cut, delete it
-const _BEHAVIOR_ENTRIES = { tooltip: 'ui.menu.tooltip', cursor: 'ui.menu.cursor', yaxis: 'ui.menu.yaxis', split: 'ui.menu.entity_split',
-                            merge: 'ui.menu.entity_merge', cut: 'ui.menu.entity_cut',
+const _BEHAVIOR_ENTRIES = { tooltip: 'ui.menu.tooltip', cursor: 'ui.menu.cursor', yaxis: 'ui.menu.yaxis', splitlinked: 'ui.menu.entity_split_linked',
+                            split: 'ui.menu.entity_split', merge: 'ui.menu.entity_merge', link: 'ui.menu.graph_link', unlink: 'ui.menu.graph_unlink',
+                            extract: 'ui.menu.graph_extract', cut: 'ui.menu.entity_cut',
                             delete: 'ui.menu.entity_delete', gdelete: 'ui.menu.graph_delete' };
 // The tooltip's behaviors, as the curves show it (see tooltipBehaviorOf): the curves selected (a click
 // on one), the one nearest the pointer, both, every one
@@ -1054,8 +1055,12 @@ export class CardMenus
             tooltip: _curves.length > 0,
             cursor: ( kind === 'graph' || kind === 'card' ) && pairs.length > 0,
             yaxis: _curves.length > 0 || _locks.length > 0,
+            splitlinked: _full && kind === 'entity' && _menu._menuFrom === 'label' && this.canSplitCurve(_g),
             split: _full && kind === 'entity' && _menu._menuFrom === 'label' && this.canSplitCurve(_g),
             merge: _full && ( kind === 'graph' || ( kind === 'entity' && _menu._menuFrom === 'label' ) ) && this.canMergeGraphUp(_g),
+            link: _full && kind === 'graph' && this.canLinkGraphUp(_g),
+            unlink: _full && kind === 'graph' && this.canUnlinkGraphUp(_g),
+            extract: _full && kind === 'graph' && this.canExtractGraph(_g),
             cut: _full && ( kind === 'graph' || ( kind === 'entity' && _menu._menuFrom === 'label' ) ),
             delete: _full && kind === 'entity' && _menu._menuFrom === 'label',
             gdelete: _full && kind === 'graph' && !_g.isStatic,
@@ -1632,7 +1637,11 @@ export class CardMenus
         }
         else if( action === 'cut' ) this.startCut(_g, kind === 'graph' ? null : _idx);
         else if( action === 'gdelete' ) this.removeGraph(_g);
-        else if( action === 'split' ) this.splitCurve(_g, _idx);
+        else if( action === 'splitlinked' ) this.splitCurve(_g, _idx);
+        else if( action === 'split' ) this.splitCurve(_g, _idx, false);
+        else if( action === 'link' ) this.linkGraphUp(_g);
+        else if( action === 'unlink' ) this.unlinkGraphUp(_g);
+        else if( action === 'extract' ) this.extractGraph(_g);
         else this.deleteCurve(_g, _idx);
     }
 

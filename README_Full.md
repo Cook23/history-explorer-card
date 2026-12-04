@@ -536,7 +536,7 @@ The curve menu's items each open their submenu over the menu, level with it — 
 - **Behavior ▸**:
   - *Tooltip ▸* — *Selected*, *Nearest*, *Mixed*, *All* (see [Interactive navigation](#interactive-navigation));
   - *Y axis ▸* — *Left*, *Right* (see [Two Y axes](#two-y-axes)); *Locked*, a switch: its graph's padlock;
-  - opened by a long-press on a label, also *Separate* (the entity taken out into its own graph, as a double-click on its label), *Merge back* (a linked graph put back into the one above, as a double-click on the chain icon), *Cut* (the entity moved to another graph, as a drag — see [The graph menu, cut and paste](#the-graph-menu-cut-and-paste)), *Delete* (the entity removed from the card);
+  - opened by a long-press on a label, also *Separate (linked)* (the entity taken out into its own graph, linked, as a double-click on its label), *Separate* (the same, the new graph in a group of its own), *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Cut* (the entity moved to another graph, as a drag — see [The graph menu, cut and paste](#the-graph-menu-cut-and-paste)), *Delete* (the entity removed from the card);
 - **Export ▸** — *History* and *Statistics ▸* (by the period chosen), as the [options menu's](#exporting-data-as-csv), for this entity alone, and *YAML ▸* (*Simplified*, *Complete*): its curve's entry (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)) — in the info panel's curve menu too.
 
 The curve menu opens:
@@ -670,21 +670,39 @@ A YAML graph always shows all its entities together, whatever their units (or la
 
 #### Ungrouping a curve
 
-A double-click on a curve's label takes it out of its graph, into a graph of its own right below. This is kept in the Home Assistant user's storage (the browser's as a fallback) and survives a reload; another double-click takes out another curve.
-
-On a graph defined in the YAML, double-clicking a label also shows that curve in its own graph right below, but the new graph stays *linked* to the YAML graph (see *Linked graphs* below) so it can be put back at any time, whatever its unit. Whether this split survives a page refresh follows the card's persistence options for YAML entities (`enablePersistence` / `enableMultidevicePersistence`, the `groupId` field) — by default the YAML layout is restored on reload.
+A double-click on a curve's label takes it out of its graph, into a graph of its own right below, *linked* to it (see *Linked graphs* below), so it can be put back at any time, whatever its unit; another double-click takes out another curve. *Separate* in its menu does the same, the new graph in a group of its own. This is kept in the Home Assistant user's storage (the browser's as a fallback) and survives a reload — on a graph defined in the YAML, as the card's persistence options for YAML entities say (`enablePersistence` / `enableMultidevicePersistence`, the `groupId` field): by default the YAML layout is restored on reload.
 
 A long-press (or a right click) on a legend label instead opens the [curve menu](#choosing-an-entitys-display-type) for that entity.
 
 #### Linked graphs
 
-Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left. A group gets split into several linked graphs either by a double-click on a YAML graph's label (see above) or by changing an entity's display type to one its graph can't show (a timeline or arrowline can't share a chart with lines or bars; lines and bars can).
+Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left: they behave as one object, each graph keeping its own options. A group is made:
+- **In the YAML** — `group:`, a list of graphs, in `graphs:` in place of a graph; its options beside `group:`, as a graph's beside `entities:`, for its graphs;
+- **By a double-click on a label** — the curve taken out into its own graph, linked (see above);
+- **By a type change** — an entity's display type its graph can't show (a timeline or arrowline can't share a chart with lines or bars; lines and bars can) moves it to a new graph linked to its original one; its type back to a compatible one returns it to that original graph;
+- **By a drop** — a graph dropped into a group (see [Reordering graphs](#reordering-graphs)), or *Link to the graph above* in the [graph menu](#the-graph-menu-cut-and-paste).
 
-Graphs added from the UI work the same way: changing a curve's display type to one its graph can't show (a line into a timeline) moves it to a new graph linked to its original one, and changing its type back to a compatible one returns it to that original graph. A double-click on a label of a graph added from the UI, on the other hand, takes that curve out of its group entirely (no link).
+```yaml
+graphs:
+  - group:
+      - type: line
+        title: Heating
+        entities:
+          - entity: sensor.heating_power
+      - type: arrowline
+        title: Sun
+        entities:
+          - entity: sensor.sun_azimuth
+  - type: line
+    entities:
+      - entity: sensor.outdoor_temperature
+```
 
-Within a group, curves can always be shown together again, as long as their display types match:
-- **Drag** — a curve's (or a timeline entity's) label onto another graph of the group;
-- **Double-click** — on the chain icon, merges the graph below it into the one above.
+The chain icon:
+- **Click** — merges the graph below it into the one above, as long as their display types match (a curve's or a timeline entity's label dragged onto another graph of the group does the same);
+- **Double-click** — breaks the link: the graphs above it and the graphs below it, two blocks (*Unlink from the graph above* in the graph menu).
+
+A double-click on a graph's ⠿ zone takes that graph out of its block, right below it, the others staying linked (*Take out of the group* in the graph menu).
 
 #### Moving curves between graphs
 
@@ -704,31 +722,36 @@ A curve's label dragged left or right reorders the curves of its graph; the orde
 
 #### Reordering graphs
 
-A graph is moved by dragging its ⠿ symbol, at its top left (its box, with the padlock): dropped onto another graph, above its midpoint it goes above it, below it below. On a touch screen, tap the ⠿ symbol, then press it again right away and drag. The order is kept in the Home Assistant user's account.
-- **A click** — on the same zone, toggles the Y axis lock;
+A graph is moved by dragging its ⠿ symbol, at its top left (its box, with the padlock): dropped onto another graph, where it goes depends on where along that graph's height, as the line shown says (in the accent color with a chain icon: into that graph's group):
+- **A graph alone** — by quarters: above it, outside a group; above it, linked to it; below it, linked to it; below it, outside a group;
+- **The first or the last graph of a block** — by thirds: outside the block on its free side; above it, in the block; below it, in the block;
+- **A graph inside a block** — by halves: above it, in the block; below it, in the block.
+
+On a touch screen, tap the ⠿ symbol, then press it again right away and drag. The order is kept in the Home Assistant user's account.
+- **A click** — on the same zone, toggles the Y axis lock (once no second click follows: a double-click takes the graph out of its block, see [Linked graphs](#linked-graphs));
 - **Its room** — the handle, the padlock and the chain icon of linked graphs keep only the room they need beside the legend's first line; on a narrow card none: each is drawn in a small box of the card's background over the legend's labels (or a timeline's rows) — on the box, a gesture is theirs; beside it, on a label, the label's.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/drag-graph.png" alt="A graph dragged by its ⠿ zone: the line shows where it goes" width="910">
 
-Linked graphs (same group, chain icon) always form one solid block: another graph can't be dropped between them, and moving one of them outside of its block moves the whole block along, keeping its internal order. Moving a graph within its own block just reorders it there.
+Linked graphs (same group, chain icon) always form one solid block: a graph dropped between two of them joins it, and moving one of them onto another graph moves the whole block along, keeping its internal order. Moving a graph within its own block just reorders it there; dropped outside it, it leaves it.
 
 Dragged near the top or bottom edge of the screen, a graph or a curve scrolls the page, to reach the graphs out of sight.
 
 #### The graph menu, cut and paste
 
-A long-press (or a right click) on the ⠿ zone of a graph opens its menu, titled with the graph's `title` — or, without one, with the first two words of each curve's name (a word: two letters or digits at least — the `:` of an attribute's curve, `salon : Current…`, is kept but not counted), each start once. It is one zone: a click there toggles the Y axis lock, a drag moves the graph, a long-press opens the menu — so that what a gesture does there is also in a menu:
+A long-press (or a right click) on the ⠿ zone of a graph opens its menu, titled with the graph's `title` — or, without one, with the first two words of each curve's name (a word: two letters or digits at least — the `:` of an attribute's curve, `salon : Current…`, is kept but not counted), each start once. It is one zone: a click there toggles the Y axis lock, a double-click takes the graph out of its block, a drag moves the graph, a long-press opens the menu — so that what a gesture does there is also in a menu:
 - **Add ▸** — an entity added to this graph: the same field as the card's *Add an entity* (its attributes ▸, a `*` pattern and Enter for every entity it shows), then the display types this graph can show it as. The graph takes it as a curve dragged onto it: one the graph already shows, or a state that isn't a number on a graph other than a timeline, is refused (a message says why, the graph outlined); one shown in another graph offers *Cancel* or *Second curve*, as the card's field does;
 - **Display ▸** — open with the menu (*Behavior* for a graph of timelines): the display types that fit every entity of the graph, the one they all share in bold: chosen, every entity of the graph is shown that way, saved with each, and the graph stays one graph, in its place (three curves made a timeline: one timeline of three rows). Not shown for a graph of entities that can only be a timeline;
 - **Appearance ▸** — as in the curve menu, its color aside (but for a graph of arrows), for all the graph's curves at once: a switch on when all of them show it, a value in bold when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph — a timeline's or arrowline's too;
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
-- **Behavior ▸** — *Tooltip ▸* and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a double-click on the chain icon), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete the graph* (a graph added from the card, as two clicks on its × button);
+- **Behavior ▸** — *Tooltip ▸* and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete the graph* (a graph added from the card, as two clicks on its × button);
 - **Export ▸** — *History* and *Statistics ▸* (by the period chosen), as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)).
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-graph.png" alt="A graph's menu, Behavior open" width="918">
 
 *Cut* is also in the *Behavior* submenu of the curve menu (a curve's, a timeline entity's). Once something is cut, the ⠿ zone of every graph shows where it can go, instead of the ⠿ symbol and the padlock:
 - a curve or an entity: 📋 — click it to paste it into that graph, at the end of its legend, exactly as a drop there (same rules: any graph for an entity whose state is a number — shown the way that graph shows its entities —, a timeline only for one whose state isn't; saved only when both graphs are);
-- a graph: ↓ 📋 ↑ — ↓ inserts it below that graph, ↑ above it, as a drop below or above its midpoint; a swipe down or up on them does the same (on a touch screen, that swipe doesn't scroll the page); a block of linked graphs moves as a whole, and nothing is inserted inside another block.
+- a graph: ↓ 📋 ↑ — ↓ inserts it below that graph, ↑ above it, as a drop at its bottom or top edge; a swipe down or up on them does the same (on a touch screen, that swipe doesn't scroll the page); a block of linked graphs moves as a whole.
 
 A choice that isn't possible is greyed and struck through in red; clicked, it says why, and the cut goes on. ✂ marks the graph it was cut from — clicked, the cut is cancelled. As for the labels, a click just beside a button counts as on it, and one about halfway between two does nothing (the cut goes on). A click clearly away from them, anywhere else on the card or the page, or Escape, cancels it too.
 
@@ -748,7 +771,7 @@ A drag shows a ghost of what is moved and a line where it goes; every change is 
 
 ### Legend / entity labels
 
-- **A click on the name** — hides the entity, its name struck through; a second click shows it again. Kept on this device only, as the card's persistence options say — never synced across devices, as its points shown (`showPoints`);
+- **A click on the name** — hides the entity, its name struck through (once no second click follows: a double-click takes the curve out); another click shows it again. Kept on this device only, as the card's persistence options say — never synced across devices, as its points shown (`showPoints`);
 - **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu;
 - **Hidden when the card opens** — `hidden: true`, on the entity, its graph, in `entityOptions` or on the card (see the complete example of [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)).
 
@@ -1895,7 +1918,7 @@ refresh:
 #### Gesture settings
 
 Every gesture is told apart by two thresholds, one pair for a mouse or a pen, one for a finger:
-- **the long-press duration** — a press held this long is a long-press; a second press this soon after a release, at the same place, is a double-click (or a tap-then-drag); after a tap on a label, a graph's ⠿ zone or the Y axis, the page doesn't scroll from there for that long, so that a drag can follow;
+- **the long-press duration** — a press held this long is a long-press; a second press this soon after a release, at the same place, is a double-click (or a tap-then-drag) — where a double-click means something else, a click acts once this long has passed without one; after a tap on a label, a graph's ⠿ zone or the Y axis, the page doesn't scroll from there for that long, so that a drag can follow;
 - **the precision** — a pointer that moved further than this is dragging; a second press within it of the first is at the same place; a label, a button or a curve within it of the pointer can be picked.
 
 And, for every pointer, **the reading time of a word**: a tooltip or a message stays up 0.5 s, plus this per word it holds.
@@ -2220,7 +2243,7 @@ Protectable/coverable fields (`order` isn't one of them — it's card-level only
 - **Axes and tooltip** — `yAxis`, `yAxisLock` (its graph's Y axes locked, with their ranges), `largeScreenTooltip`, `smallScreenTooltip`, `largeChartTooltip`, `smallChartTooltip` (the tooltip behaviors);
 - **Layout** — `groupId`.
 - **Never synced** — `hidden`, `showPoints`, the tooltip behaviors and `yAxisLock`: only `enablePersistence` keeps them, on this device;
-- **`groupId`** — also covers how a YAML graph was split into linked graphs (double-click); their order within their block follows `order`, like the order of everything else.
+- **`groupId`** — also covers how graphs are linked (a double-click, a drop, the graph menu); their order within their block follows `order`, like the order of everything else.
 
 This entity-level option only applies to static entities defined here in `graphs:`. The entities added from the card have no YAML entry to attach it to — they're governed entirely by the card-level `enablePersistence`/`enableMultidevicePersistence` (which default to `all` for a card without YAML graphs, see above).
 

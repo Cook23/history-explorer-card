@@ -1646,12 +1646,12 @@
           var _hOther = me._hecFindInstanceAt(e.native.clientX, e.native.clientY);
           if (_hOther) {
             var _hr = _hOther.canvas.getBoundingClientRect();
-            var _hInsertBefore = e.native.clientY < _hr.top + _hr.height / 2;
-            // (the card decides there whether that place is allowed: insertionForbidden)
-            dragOver(c, _hOther, e.native, { insertBefore: _hInsertBefore });
-            var _hy = _hInsertBefore ? _hr.top : _hr.bottom;
-            var _hColor = _hOther.options.insertionForbidden ? 'var(--error-color,#f44336)' : undefined;
-            me._hecShowInsertionMarker(_hr.left, _hy, _hr.width, 3, true, _hColor);
+            // (the card decides there what the place means — insertionPlace: { before,
+            // linked } — from where the pointer is along that graph's height: dropFactor)
+            dragOver(c, _hOther, e.native, { dropFactor: _hecDropFactor(_hr, e.native.clientY) });
+            var _place = _hOther.options.insertionPlace || {};
+            var _hy = _place.before ? _hr.top : _hr.bottom;
+            me._hecShowInsertionMarker(_hr.left, _hy, _hr.width, 3, true, _place.linked ? 'var(--accent-color,#ff9800)' : undefined, !!_place.linked);
           } else {
             me._hecHideInsertionMarker();
           }
@@ -1968,15 +1968,11 @@
       // exact instant, since the block never lapsed.
       me._hecLabelDragAllowed = true;
       me._hecUpdateDragTouchOverlays();
-      // Grouped lock+handle zone: the second press toggles the lock exactly
-      // the same way click does (see the click branch below) — same zone
-      // check, same action, no pointerType distinction: it undoes the first
-      // press's click, which was the first half of a double-click or of a
-      // tap-then-drag, not a toggle.
-      var _dblInLockAndHandleZone = me._hecInLockAndHandleZone(_hx, _hy) && !me._hecHandleButtons();
-      if (_dblInLockAndHandleZone) {
-        me._hecToggleYAxisLock();
-      }
+    }
+    // Grouped lock+handle zone: a true single click toggles the lock (singleclick — a
+    // double-click there, or a tap-then-drag moving the graph, never does)
+    if (gestureType === 'singleclick' && me._hecInLockAndHandleZone(_hx, _hy) && !me._hecHandleButtons()) {
+      me._hecToggleYAxisLock();
     }
     if (gestureType === 'dblclickdown' || gestureType === 'longpress') {
       // Third and fourth triggers for engaging the Y-axis lock, alongside
@@ -2005,18 +2001,6 @@
       // shows its full text, unless explicitly turned off.
       // (and a shortened legend label: the same, in place — see _hecRevealAt)
       if (me.options.labelTooltipEnabled !== false) me._hecShowReveal(me._hecRevealAt(_hx, _hy, true), false);
-      // (with handleButtons shown there instead, a click is for them: payload.handleButton)
-      var _clickInLockAndHandleZone = me._hecInLockAndHandleZone(_hx, _hy) && !me._hecHandleButtons();
-      if (_clickInLockAndHandleZone) {
-        // Grouped lock+handle zone: a click here always toggles the lock.
-        // On mouse/pen, that's the whole story — simple, no two-step: click
-        // toggles, drag moves the graph, independently. On touch, this
-        // toggle is provisional: dragstart below (within the same
-        // _hecLabelDragAllowed-armed window) will toggle it back if a drag
-        // follows, treating this click as having been the first half of a
-        // drag gesture rather than a real toggle intent.
-        me._hecToggleYAxisLock();
-      }
       // Second trigger for the Y-axis touch overlay's touch-action:none —
       // a click in this zone arms a window (the long-press duration) to anticipate a
       // possible NEXT contact there (this click itself is already over by the time it
@@ -2196,11 +2180,18 @@
     other.options.customEvent.call(other, other._hecPayload('dragovergraph', native.clientX - _r.left, native.clientY - _r.top, native, _ex));
   }
 
+  // Where clientY is along the height of rect r (a graph's canvas): 0 at its top, 1 at its
+  // bottom — where a graph is dropped on it (dropFactor)
+  function _hecDropFactor(r, clientY) {
+    return r.height > 0 ? Math.min(1, Math.max(0, (clientY - r.top) / r.height)) : 0.5;
+  }
+
   // Where a label or graph drag p is dropped — dragend's `drop` (Chart Custom.js.md
   // §2), from the same lookups as the insertion marker shown during the drag:
   // { chart: the chart under the pointer, or null; index, insertBefore: the legend
   // label (curve drag) or Y axis row (timeline row drag) to insert next to, index -1
-  // over none; for a graph move, insertBefore: above the target's middle }.
+  // over none; for a graph move, dropFactor: where along the target's height, 0 its top,
+  // 1 its bottom }.
   // undefined for any other drag.
   function _hecDropAt(c, p) {
     var me = c.me, e = c.e;
@@ -2216,7 +2207,7 @@
     var _at = null;
     if (_name === 'legendDrag') _at = _t.legend ? _t._hecFindLegendLabel(_x, _y, _t === me ? p.dragLegendIdx : -2, true) : null;
     else if (_name === 'timelineDrag') _at = _t._hecYAxisInsertAt(_y, -1, true);
-    else _drop.insertBefore = _n.clientY < _r.top + _r.height / 2;
+    else _drop.dropFactor = _hecDropFactor(_r, _n.clientY);
     if (_at) { _drop.index = _at.idx; _drop.insertBefore = _at.insertBefore; }
     return _drop;
   }
@@ -2264,6 +2255,26 @@
   // The long-press under way, if any, called off
   function cancelLongPress(gs) {
     if (gs.longPressTimer) { clearTimeout(gs.longPressTimer); gs.longPressTimer = null; }
+  }
+
+  // A click's true single click (singleclick) armed: fired once the long-press duration
+  // has passed since its release without a second press — the double-click's own window
+  // (see dblclickdown) —, at the click's point
+  function armSingleClick(c, x, y) {
+    var gs = c.gs;
+    endSingleClick(gs, false);
+    var _s = gs.singleClick = { fire: function () { fire(c, 'singleclick', x, y); } };
+    _s.timer = setTimeout(function () { if (gs.singleClick === _s) endSingleClick(gs, true); }, c.cfg.longPressMs);
+  }
+
+  // The pending single click ended: fired (confirmed: its time over, or a press that isn't
+  // a double-click's second), else dropped (a double-click's second press)
+  function endSingleClick(gs, confirmed) {
+    var _s = gs.singleClick;
+    if (!_s) return;
+    clearTimeout(_s.timer);
+    gs.singleClick = null;
+    if (confirmed) _s.fire();
   }
 
   function penBarrel(c) {
@@ -2358,6 +2369,7 @@
       var _isDblClick = !_barrel && !!_lr && _downNow - _lr.t < cfg.longPressMs &&
                         Math.abs(e.x - _lr.x) + Math.abs(e.y - _lr.y) <= cfg.dragSlop;
       gs.lastRelease = null;
+      endSingleClick(gs, !_isDblClick);
       if (_isDblClick) {
         fire(c, 'dblclickdown', e.x, e.y);
       }
@@ -2548,6 +2560,9 @@
         // Its release may start a double-click.
         gs.lastRelease = { t: Date.now(), x: pu.x0, y: pu.y0 };
         fire(c, 'click', undefined, undefined);
+        // (the true single click: no second press within the long-press duration —
+        // singleclick, at its end, or at once at a press that isn't a double-click's)
+        armSingleClick(c, pu.x0, pu.y0);
       }
     } else {
     }
@@ -2652,12 +2667,20 @@
   // (the armed close button's circle: as wide as the handle's six dots' diagonal)
   var CLOSE_ARMED_D = Math.hypot(HANDLE_W, HANDLE_H);
 
+  // The chain icon's symbol (Material Design's link-variant: 2.75..21.25 of its 24 — its own
+  // bounds, see _hecUpdateLinkMarker)
+  var CHAIN_PATH = 'M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76V7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59,9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 14.83,16.24V16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18.36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z';
+
   // The padlock's two symbols (Material Design's lock and lock-open, outlined: the same body,
   // so the same bounds): closed — the Y axis locked —, open — its range following the curves
   var LOCK_PATHS = {
     closed: 'M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z',
     open: 'M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10A2,2 0 0,1 6,8H15V6A3,3 0 0,0 12,3A3,3 0 0,0 9,6H7A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,17A2,2 0 0,1 10,15A2,2 0 0,1 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17Z'
   };
+
+  // The gestures of a contact (a press released, or held): what is under it picked by the
+  // picking rule (_hecPayload)
+  var CONTACT_GESTURES = ['click', 'singleclick', 'dblclick', 'longpress'];
 
   var GESTURE_EVENTS = { mousedown: hecPointerDown, mousemove: hecPointerMove, mouseup: hecPointerUp, pointercancel: hecPointerCancel, wheel: hecWheel, contextmenu: hecContextMenu };
 
@@ -3076,7 +3099,7 @@
       for (var hk in _hb) payload[hk] = _hb[hk];
       // (a contact next to the plot area: what's drawn there or a label, by the picking rule —
       // see _hecContactAt —, the label's index only when it's picked)
-      if ((gestureType === 'click' || gestureType === 'dblclick' || gestureType === 'longpress') && (payload.zone === 'legend' || payload.zone === 'yAxis')) {
+      if (CONTACT_GESTURES.indexOf(gestureType) >= 0 && (payload.zone === 'legend' || payload.zone === 'yAxis')) {
         var _c = this._hecContactAt(x, y);
         if (_c.zone !== payload.zone) {
           payload.zone = _c.zone === 'between' ? 'other' : _c.zone;
@@ -3084,7 +3107,7 @@
         }
       }
       // (a contact on the plot area: the curve it's on, by the picking rule)
-      if (payload.zone === 'plot' && (gestureType === 'click' || gestureType === 'dblclick' || gestureType === 'longpress')) {
+      if (payload.zone === 'plot' && CONTACT_GESTURES.indexOf(gestureType) >= 0) {
         var _ci = this._hecCurveAt(x, y);
         payload.curveIndex = _ci >= 0 ? _ci : -1;
         if (_ci === PICK_BETWEEN) payload.curveBetween = true;
@@ -3609,7 +3632,7 @@
         _el.style.justifyContent = 'center';
         _el.style.borderRadius = CTRL_H / 2 + 'px';
         // (the path's own bounds — 2.75..21.25 of its 24 —: what is seen is what is centred)
-        _el.innerHTML = '<svg width="' + CHAIN_W + '" height="' + CHAIN_H + '" viewBox="2.75 2.25 18.5 19.5" style="pointer-events:none;"><path fill="var(--primary-text-color)" d="M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76V7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59,9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 14.83,16.24V16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18.36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z"/></svg>';
+        _el.innerHTML = '<svg width="' + CHAIN_W + '" height="' + CHAIN_H + '" viewBox="2.75 2.25 18.5 19.5" style="pointer-events:none;"><path fill="var(--primary-text-color)" d="' + CHAIN_PATH + '"/></svg>';
       }
       me._hecPlaceControlBox(_el, _r.left, _r.top, _r.width, _r.height, 'flex');
       _el.title = me.options.linkMarkerTitle || '';
@@ -4366,7 +4389,8 @@
     // position during a legend/label/handle drag. A single global element (not
     // per-chart) via Chart.prototype — only one drag can be in progress across
     // all charts at once.
-    _hecShowInsertionMarker: function (x, y, width, height, horizontal, color) {
+    // (chain: a chain icon in its middle — a graph dropped into a group of linked graphs)
+    _hecShowInsertionMarker: function (x, y, width, height, horizontal, color, chain) {
       if (this.options.dragGhostEnabled === false) return;
       var _el = document.getElementById('_hec_insert');
       if (!_el) {
@@ -4381,7 +4405,9 @@
           'background:' + _c + ';border-radius:2px;';
         _el.innerHTML = '<div style="position:absolute;left:-8px;top:-4px;width:0;height:0;' +
           'border-top:5px solid transparent;border-bottom:5px solid transparent;' +
-          'border-left:8px solid ' + _c + ';"></div>';
+          'border-left:8px solid ' + _c + ';"></div>' +
+          ( chain ? '<div style="position:absolute;left:50%;top:1px;transform:translate(-50%,-50%);display:flex;padding:2px;border-radius:' + CTRL_H / 2 + 'px;background:' + _c + ';">' +
+                    '<svg width="' + CHAIN_W + '" height="' + CHAIN_H + '" viewBox="2.75 2.25 18.5 19.5"><path fill="var(--text-primary-color,#fff)" d="' + CHAIN_PATH + '"/></svg></div>' : '' );
       } else {
         var _h15 = Math.round(height * 1.5);
         var _yOff = Math.round((height - _h15) / 2);

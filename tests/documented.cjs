@@ -158,6 +158,46 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── group: linked graphs in the YAML — one block, each graph its own options ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ height: 90, group: [{ type: 'line', title: 'Power', ymax: 5000, entities: ['sensor.power'] },
+                                           { type: 'timeline', title: 'Doors', entities: ['binary_sensor.a'] }] },
+                     { type: 'line', title: 'Tank', ymax: 77, entities: ['sensor.tank'] }] }, { height: 900, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('group: its graphs linked (one group, the chain between them), the next graph apart; each graph its own title and options, the group\'s options to its graphs', async () => {
+            const r = await t.E(`(()=>{ const gs = el.instance.graphsInDisplayOrder(), I = el.instance;
+                return { n: gs.length, linked: I.sameGroup(gs[0], gs[1]), apart: I.sameGroup(gs[1], gs[2]),
+                         titles: gs.map(g => I.graphConfig(g)?.title), ymax: gs.map(g => I.graphOption(g, 'ymax') ?? null),
+                         height: gs.map(g => I.graphOption(g, 'height') ?? null), chain: !!gs[1].chart.options.linkMarkerVisible && !gs[2].chart.options.linkMarkerVisible }; })()`);
+            return r.n === 3 && r.linked && !r.apart && r.titles.join() === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]'
+                && r.height[0] === 90 && r.height[1] === 90 && r.height[2] !== 90 && r.chain ? true : JSON.stringify(r);
+        });
+        // (each graph by its title, the groups as runs: 'Power+Doors|Tank')
+        const blocks = `(()=>{ const I = el.instance, gs = I.graphsInDisplayOrder(); return gs.map((g, i) => (i && I.sameGroup(gs[i - 1], g) ? '+' : i ? '|' : '') + I.graphConfig(g)?.title).join(''); })()`;
+        const G = title => `el.instance.graphsInDisplayOrder().find(g => el.instance.graphConfig(g)?.title === '${title}')`;
+        await t.step('where a graph dropped on another goes: by quarters on a graph alone, by thirds on the first or last of a block, by halves inside one', async () => {
+            const r = await t.E(`(()=>{ const I = el.instance, at = (t, fs) => fs.map(f => { const p = I.graphDropPlace(${G('Tank')}, t, f); return (p.before ? 'b' : 'a') + (p.linked ? 'L' : ''); }).join(' ');
+                return [at(${G('Tank')}, [0.1, 0.3, 0.6, 0.9]), at(${G('Power')}, [0.1, 0.5, 0.9]), at(${G('Doors')}, [0.1, 0.5, 0.9])]; })()`);
+            return JSON.stringify(r) === JSON.stringify(['b bL aL a', 'b bL aL', 'bL aL a']) ? true : JSON.stringify(r);
+        });
+        await t.step('linked to the graph above, unlinked, taken out: the blocks as asked, each graph its own title', async () => {
+            const r = [];
+            await t.E(`el.instance.linkGraphUp(${G('Tank')})`); await t.wait(500); r.push(await t.E(blocks));
+            await t.E(`el.instance.unlinkGraphUp(${G('Doors')})`); await t.wait(500); r.push(await t.E(blocks));
+            await t.E(`el.instance.linkGraphUp(${G('Doors')})`); await t.wait(500);
+            await t.E(`el.instance.extractGraph(${G('Doors')})`); await t.wait(500); r.push(await t.E(blocks));
+            return JSON.stringify(r) === JSON.stringify(['Power+Doors+Tank', 'Power|Doors+Tank', 'Power+Tank|Doors']) ? true : JSON.stringify(r);
+        });
+        await t.step('a graph dropped inside a block joins it there; dropped out of its block, it leaves it', async () => {
+            const r = [];
+            await t.E(`el.instance.moveGraph(${G('Doors')}, ${G('Tank')}, true, true)`); await t.wait(500); r.push(await t.E(blocks));
+            await t.E(`el.instance.moveGraph(${G('Doors')}, ${G('Tank')}, false, false)`); await t.wait(500); r.push(await t.E(blocks));
+            return JSON.stringify(r) === JSON.stringify(['Power+Doors+Tank', 'Power+Tank|Doors']) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── entityOptions as a list: patterns, the first entry winning, the later ones filling in ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
