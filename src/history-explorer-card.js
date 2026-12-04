@@ -78,6 +78,7 @@ export class HistoryCardState {
         this.pconfig.showTooltipColors    = [true, true];
         this.pconfig.closeButtonColor     = undefined;
         this.pconfig.graphs               = {};
+        this.pconfig.groups               = {};
         this.pconfig.lockAllGraphs        = false;
         this.pconfig.nextDefaultColor     = 0;
         this.pconfig.entities             = [];
@@ -629,6 +630,7 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.g_id = 0;
 
         this.instance.pconfig.graphs = {};
+        this.instance.pconfig.groups = {};
 
         const _graphs = this.instance.yamlGraphs(config);
         if( _graphs )

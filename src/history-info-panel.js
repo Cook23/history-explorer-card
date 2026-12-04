@@ -102,6 +102,7 @@ function hxHookInfoPanel()
 
         // Unified pipeline — static graph = dynamic graph with isStatic:true
         instance.pconfig.graphs = {};
+        instance.pconfig.groups = {};
         instance.pconfig.graphs[instance.g_id] = {
             title          : undefined,
             showTimeLabels : entityOptions?.showTimeLabels,
@@ -119,6 +120,7 @@ function hxHookInfoPanel()
         const _pcEntry = {
             entity   : entity_id,
             groupId  : instance.g_id,
+            graphId  : instance.g_id,
             type     : _look.type,
             lineMode : _look.lineMode,
             interpolation : _look.interpolation,

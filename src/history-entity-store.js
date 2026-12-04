@@ -27,8 +27,16 @@ export function entityIdOf(e)
 
 const isObj = e => typeof e === 'object' && e !== null;
 
-// An entry's placement among the graphs: its group, its graph in the group, the graph's place
-export const PLACEMENT_FIELDS = ['groupId', 'graphKey', 'graphIndex'];
+// An entry's placement among the graphs: its group, its graph in the group, the graph's place,
+// the YAML graph whose options its graph takes (graphId — see CardConfig.resolveOption)
+export const PLACEMENT_FIELDS = ['groupId', 'graphKey', 'graphIndex', 'graphId'];
+
+// The sub-graph key of YAML graph graphId in its group (group:) — the same at every load,
+// never one of newGraphKey's
+export function yamlGraphKey(graphId)
+{
+    return 'y' + graphId;
+}
 
 // The key of an entry's curve: its series id, then '#' and its copy number for a second
 // (third…) curve of that series — the series id alone for the first, as before copies
@@ -139,6 +147,22 @@ export class EntityStore
     {
         if( key === undefined ) delete entry.graphKey;
         else entry.graphKey = key;
+    }
+
+    // The YAML graph whose options an entry's graph takes (undefined: none — a graph added
+    // from the UI) — the property removed rather than set to undefined, as setGraphKey's
+    setGraphId(entry, id)
+    {
+        if( id === undefined ) delete entry.graphId;
+        else entry.graphId = id;
+    }
+
+    // An entry put in the graph `from` (an entry) is in: its sub-graph (setGraphKey) and its
+    // options' graph (setGraphId)
+    setGraphOf(entry, from)
+    {
+        this.setGraphKey(entry, from?.graphKey);
+        this.setGraphId(entry, from?.graphId);
     }
 
     // A new sub-graph identifier within a group (see setGraphKey). Random rather than a

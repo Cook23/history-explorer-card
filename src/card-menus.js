@@ -1127,7 +1127,7 @@ export class CardMenus
     // — up to their second word (Chart.hecUi.isWord), '...' when cut — each start once
     _graphMenuTitle(graph)
     {
-        const _title = this.pconfig.graphs[graph.groupId]?.title;
+        const _title = this.graphConfig(graph)?.title;
         if( _title ) return _title;
         const _starts = graph.entities.map(e => {
             // (words as Chart.hecUi.isWord counts them: an attribute's ':' between its

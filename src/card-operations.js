@@ -103,8 +103,8 @@ export class CardOperations
                 // unless tgt shows it another way
                 if( _into ) { _entry.type = _into.type; _entry.lineMode = _into.lineMode; }
                 this.store.moveToGroup(_entry, _tgtGroupId);
-                // Joins the target's own sub-graph of that group (see splitCurve)
-                this.store.setGraphKey(_entry, tgt.entities[0].graphKey);
+                // Joins the target's own sub-graph of that group (see splitCurve), and its options' graph
+                this.store.setGraphOf(_entry, tgt.entities[0]);
                 _entry.color = _entity.color;
                 _entry.fill = _entity.fill;
             }
@@ -196,9 +196,8 @@ export class CardOperations
         const _upper = this.previousGraph(g);
         if( !_upper || !this.sameGroup(_upper, g) ) return null;
         if( !typesCompatible(_upper.type, g.type) ) return `${g.type} ≠ ${_upper.type}`;
-        const _key = _upper.entities[0].graphKey;
         const _all = [..._upper.entities, ...g.entities];
-        _all.forEach(en => { this.store.setGraphKey(en, _key); en.siConversionFactor = undefined; });
+        _all.forEach(en => { this.store.setGraphOf(en, _upper.entities[0]); en.siConversionFactor = undefined; });
         const _groupId = _upper.groupId;
         const _nextG = this.nextGraph(g);
         this.detachGraph(_upper);

@@ -98,7 +98,14 @@ export class CardYaml
             if( v !== undefined ) o[k] = _yamlValue(k, v);
         }
         if( !x.full && x.raw.entityOptions !== undefined ) o.entityOptions = x.raw.entityOptions;
-        o.graphs = this._graphsYaml(x, this.graphsInDisplayOrder());
+        // (linked graphs — one group, several graphs —: a group:)
+        const _gs = this.graphsInDisplayOrder(), _ys = this._graphsYaml(x, _gs);
+        o.graphs = [];
+        _gs.forEach((g, i) => {
+            const _linked = _gs.filter(h => this.sameGroup(h, g));
+            if( _linked.length < 2 ) o.graphs.push(_ys[i]);
+            else if( _linked[0] === g ) o.graphs.push({ group: _linked.map(h => _ys[_gs.indexOf(h)]) });
+        });
         return o;
     }
 
@@ -114,7 +121,7 @@ export class CardYaml
     _graphOwn(g, k)
     {
         if( k === 'interval' ) return g.type === 'bar' ? g.interval : undefined;
-        const v = this.pconfig.graphs[g.groupId]?.[k];
+        const v = this.graphConfig(g)?.[k] ?? this.groupConfig(g)?.[k];
         if( v !== undefined || !GRAPH_SCOPE_KEYS.includes(k) ) return v;
         return g.entities.map(e => e[k]).find(v => v !== undefined && v !== null);
     }
@@ -131,8 +138,8 @@ export class CardYaml
         const _written = g => GRAPH_KEYS.filter(k => ( k !== 'interval' || g.type === 'bar' ) && !_same(this._graphValue(x, g, k), this._graphBase(x, k)));
         const _keys = x.full ? new Set([...gs.flatMap(_written), ...GRAPH_KEYS.filter(k => k in x.look)]) : null;
         return gs.map(g => {
-            const o = { type: this.pconfig.graphs[g.groupId]?.type ?? g.type };
-            const _title = this.pconfig.graphs[g.groupId]?.title;
+            const o = { type: this.graphConfig(g)?.type ?? g.type };
+            const _title = this.graphConfig(g)?.title;
             if( _title !== undefined ) o.title = _title;
             for( const k of GRAPH_KEYS.filter(k => _keys ? _keys.has(k) : _written(g).includes(k)) ) {
                 const v = _yamlValue(k, this._graphValue(x, g, k));
@@ -179,7 +186,7 @@ export class CardYaml
     _curveBase(x, g, e, k)
     {
         if( x.root !== 'curve' ) {
-            const _gy = this.pconfig.graphs[g.groupId] ?? {};
+            const _gy = this.graphConfig(g) ?? {};
             if( k === 'type' ) return _gy.type ?? g.type;
             const _eo = x.root === 'card' && !x.full ? this.getEntityOptions(e.entity) ?? {} : {};
             const _card = ( x.root === 'card' && !_ENTITY_ONLY.has(k) && k !== 'type' ) || ( x.root === 'graph' && GRAPH_KEYS.includes(k) ) ? x.card[k] : undefined;
