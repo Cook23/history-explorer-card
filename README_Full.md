@@ -155,7 +155,6 @@ The card's dashboard resource is added by itself (resources managed in YAML: the
 **How the YAML is organized** — the graphs are not options: the card draws them from the way the entities are grouped.
 - **Without `graphs:`** — the YAML groups no entity: every entity is added from the card (see [Adding entities](#adding-entities)); `entityOptions` gives the options of each entity added, by its id, its device class, its domain or a pattern — its `type` among them, how it's drawn —, and the card's options the rest;
 - **With `graphs:`** — a list; each of its elements is either a group of entities — its `type:`, its `title:`, its options (beside them or under `options:`) and `entities:`, the list of its entities, each an `entity:` with its own options —, or a `group:` — [linked graphs](#linked-graphs): its options beside `group:`, for its elements, and under it a list of groups of entities, each as above;
-- **The card's `entities:`** (mini-graph-card's syntax) — a group of entities more, before those of `graphs:` (see [mini-graph-card compatibility](#mini-graph-card-compatibility));
 - **An option** — read at the most precise level: the entity, its group of entities, its `group:`, `entityOptions`, the card;
 - **What is drawn** — a group of entities as one graph, or as several linked ones when its entities' types can't share one (a timeline or an arrowline apart from lines and bars); the entities added from the card after those of the YAML.
 
