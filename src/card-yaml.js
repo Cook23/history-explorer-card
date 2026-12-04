@@ -12,7 +12,7 @@
 //               curve alone, none —, each with its own; no entityOptions: each curve says
 //               what they give it
 
-import { OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS,
+import { OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT,
          CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS } from "./history-options.js";
 import { LOCAL_ONLY_FIELDS } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
@@ -98,14 +98,36 @@ export class CardYaml
             if( v !== undefined ) o[k] = _yamlValue(k, v);
         }
         if( !x.full && x.raw.entityOptions !== undefined ) o.entityOptions = x.raw.entityOptions;
-        // (linked graphs — one group, several graphs —: a group:)
-        const _gs = this.graphsInDisplayOrder(), _ys = this._graphsYaml(x, _gs);
+        // (linked graphs — one group, several graphs —: a group:, its options beside it, each
+        // graph its own)
+        const _gs = this.graphsInDisplayOrder();
+        const _blockOf = g => { const b = _gs.filter(h => this.sameGroup(h, g)); return b.length > 1 ? b : null; };
+        const _groups = new Map(_gs.map(g => _blockOf(g)).filter(b => b && b[0]).map(b => [b[0], this._groupValues(x, b)]));
+        const _ys = this._graphsYaml(x, _gs, g => { const b = _blockOf(g); return b ? _groups.get(b[0]) : null; });
         o.graphs = [];
         _gs.forEach((g, i) => {
-            const _linked = _gs.filter(h => this.sameGroup(h, g));
-            if( _linked.length < 2 ) o.graphs.push(_ys[i]);
-            else if( _linked[0] === g ) o.graphs.push({ group: _linked.map(h => _ys[_gs.indexOf(h)]) });
+            const _linked = _blockOf(g);
+            if( !_linked ) o.graphs.push(_ys[i]);
+            else if( _linked[0] === g ) {
+                const _o = {};
+                for( const [k, v] of Object.entries(_groups.get(g)) ) if( !_same(v, this._cardValue(x, k)) ) _o[k] = _yamlValue(k, v);
+                _inBlocks(_o);
+                o.graphs.push({ ..._o, group: _linked.map(h => _ys[_gs.indexOf(h)]) });
+            }
         });
+        return o;
+    }
+
+    // The options of block, a group of linked graphs written as a group:: its YAML group:'s;
+    // its alignment the block's — its first curve's own, else its YAML group:'s (card-timerange.js
+    // _axisRoom: an alignment lines up the elements of one level only, an exception agreed by
+    // the user — CLAUDE.md, STANDARD)
+    _groupValues(x, block)
+    {
+        const _yaml = this.groupConfig(block[0]) ?? {};
+        const o = Object.fromEntries(GRAPH_KEYS.filter(k => k !== 'interval' && _yaml[k] !== undefined).map(k => [k, _yaml[k]]));
+        const _a = block[0].entities[0]?.alignment ?? _yaml.alignment;
+        if( _a !== undefined ) o.alignment = _a;
         return o;
     }
 
@@ -117,32 +139,41 @@ export class CardYaml
     }
 
     // Graph g's own option k: its YAML's — for its Y axis and size, else the first of its
-    // curves setting it (see addGraph) —; its interval for a bar graph
-    _graphOwn(g, k)
+    // curves setting it (see addGraph) —, else its YAML group:'s, unless written in a group:
+    // (grp: its options), which holds them; its interval for a bar graph. In a group:, its
+    // alignment its YAML's only: its curves' is the block's (see _groupValues)
+    _graphOwn(g, k, grp = null)
     {
         if( k === 'interval' ) return g.type === 'bar' ? g.interval : undefined;
-        const v = this.graphConfig(g)?.[k] ?? this.groupConfig(g)?.[k];
-        if( v !== undefined || !GRAPH_SCOPE_KEYS.includes(k) ) return v;
+        const v = this.graphConfig(g)?.[k] ?? ( grp ? undefined : this.groupConfig(g)?.[k] );
+        if( v !== undefined || !GRAPH_SCOPE_KEYS.includes(k) || ( grp && k === 'alignment' ) ) return v;
         return g.entities.map(e => e[k]).find(v => v !== undefined && v !== null);
     }
 
-    // Graph g's option k as it is (its own, else the card's), and as the level above it in
-    // the export gives it (the card's, the first level exported: its default)
-    _graphValue(x, g, k) { return this._graphOwn(g, k) ?? this._cardValue(x, k); }
-    _graphBase(x, k)     { return x.root === 'card' ? this._cardValue(x, k) : OPTION_DEFAULTS[k]; }
+    // Graph g's option k as it is (its own, else the level above it's), and as the level
+    // above it in the export gives it: its group:'s (grp), else the card's (the first level
+    // exported: its default) — in a group:, its alignment GROUP_ALIGNMENT (the graphs of a
+    // block lined up with each other, see _groupValues)
+    _graphValue(x, g, k, grp = null) { return this._graphOwn(g, k, grp) ?? ( grp ? this._graphBase(x, k, grp) : this._cardValue(x, k) ); }
+    _graphBase(x, k, grp = null)
+    {
+        if( grp ) return k === 'alignment' ? GROUP_ALIGNMENT : grp[k] ?? this._cardValue(x, k);
+        return x.root === 'card' ? this._cardValue(x, k) : OPTION_DEFAULTS[k];
+    }
 
     // Graphs gs, the ones exported, each — the others its neighbours (complete: the options
-    // any of them writes, each graph its own) —: its type, title, options, curves
-    _graphsYaml(x, gs)
+    // any of them writes, each graph its own) —: its type, title, options, curves; groupOf(g):
+    // the options of the group: g is written in, else null
+    _graphsYaml(x, gs, groupOf = () => null)
     {
-        const _written = g => GRAPH_KEYS.filter(k => ( k !== 'interval' || g.type === 'bar' ) && !_same(this._graphValue(x, g, k), this._graphBase(x, k)));
+        const _written = g => GRAPH_KEYS.filter(k => ( k !== 'interval' || g.type === 'bar' ) && !_same(this._graphValue(x, g, k, groupOf(g)), this._graphBase(x, k, groupOf(g))));
         const _keys = x.full ? new Set([...gs.flatMap(_written), ...GRAPH_KEYS.filter(k => k in x.look)]) : null;
         return gs.map(g => {
             const o = { type: this.graphConfig(g)?.type ?? g.type };
             const _title = this.graphConfig(g)?.title;
             if( _title !== undefined ) o.title = _title;
             for( const k of GRAPH_KEYS.filter(k => _keys ? _keys.has(k) : _written(g).includes(k)) ) {
-                const v = _yamlValue(k, this._graphValue(x, g, k));
+                const v = _yamlValue(k, this._graphValue(x, g, k, groupOf(g)));
                 if( v !== undefined ) o[k] = v;
             }
             _inBlocks(o);
@@ -186,7 +217,9 @@ export class CardYaml
     _curveBase(x, g, e, k)
     {
         if( x.root !== 'curve' ) {
-            const _gy = this.graphConfig(g) ?? {};
+            // (its graph's, else its YAML group:'s — written beside group:, or on its graph
+            // when exported alone)
+            const _gy = { ...( this.groupConfig(g) ?? {} ), ...( this.graphConfig(g) ?? {} ) };
             if( k === 'type' ) return _gy.type ?? g.type;
             const _eo = x.root === 'card' && !x.full ? this.getEntityOptions(e.entity) ?? {} : {};
             const _card = ( x.root === 'card' && !_ENTITY_ONLY.has(k) && k !== 'type' ) || ( x.root === 'graph' && GRAPH_KEYS.includes(k) ) ? x.card[k] : undefined;
