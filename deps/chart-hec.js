@@ -3665,11 +3665,12 @@
     // to meet — two of it apart)
     _hecLinkMarkerRect: function () {
       if (this.options.linkMarkerVisible !== true || !this.chartArea) return null;
-      // (a box as the controls' — CTRL_W × CTRL_H —, under the Y axis labels' middle; in y,
+      // (a box as the controls' — CTRL_W × CTRL_H —, centred on the Y axis' line (the plot's
+      // left edge); in y,
       // centred between the graph above — the bottom of its time labels (linkMarkerAbove,
       // _hecTimeLabelsBottom) — and the top of this one's Y axis (its plot's top) — roughly,
       // not to the pixel; its box touching the lock+handle zone's: right of it)
-      var me = this, _left = Math.max(0, Math.round((me.chartArea.left - CTRL_W) / 2));
+      var me = this, _left = Math.max(0, Math.round(me.chartArea.left - CTRL_W / 2));
       var _lh = me._hecLockAndHandleRect(), _gap = 2 * _hecIconMargin();
       var _top = me.chartArea.top;
       var _up = me.options.linkMarkerAbove;
