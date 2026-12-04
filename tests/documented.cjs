@@ -215,6 +215,21 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── alignment: auto, the default — left, none on a narrow card (the curves' room first) ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ type: 'line', entities: ['sensor.power'] }, { type: 'timeline', entities: ['binary_sensor.a'] }] }, { height: 800, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('alignment auto: a wide card, the line graph lined up with the timeline on the left; a narrow one, the line graph\'s plot from the left edge — the timeline\'s row names\' room not kept', async () => {
+            const lefts = () => t.E(`el.instance.graphsInDisplayOrder().map(g => Math.round(g.chart.chartArea.left))`);
+            const wide = await lefts();
+            await t.E(`(()=>{ document.body.style.width='200px'; document.getElementById('host').style.width='200px'; })()`); await t.wait(1500);
+            const narrow = await lefts();
+            return wide[0] === wide[1] && wide[0] > 0 && narrow[0] === 0 && narrow[1] > 0 ? true : JSON.stringify({ wide, narrow });
+        });
+        done(await t.close());
+    }
+
     // ── entityOptions as a list: patterns, the first entry winning, the later ones filling in ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },

@@ -482,10 +482,11 @@ export class CardTimeRange
     // CLAUDE.md, STANDARD): the graphs of a block with each other (GROUP_ALIGNMENT, unless a
     // graph of a YAML group: sets its own); the elements of the card — the blocks, each as one
     // graph, and the graphs alone — with the others that line up there too: none, neither
-    // side; left, the left one; justified, both
+    // side; left, the left one; justified, both; auto, left — none on a narrow card
     _axisRoom(g, side)
     {
-        const _lines = a => a === 'justified' || ( side === 'left' && a === 'left' );
+        // (auto: left, none on a narrow card — the curves' room before a look lined up)
+        const _lines = a => { const _a = a === 'auto' ? ( this.narrowCard() ? 'none' : 'left' ) : a; return _a === 'justified' || ( side === 'left' && _a === 'left' ); };
         const _own = x => Math.max(0, maxOf(x.chart?.options.scales.yAxes.filter(a => a.position === side && a.display !== false).map(a => a.hecWidth ?? 0) ?? []));
         // (an element: a block — its graphs lined up there, its alignment the group's: its
         // curves' own, else its YAML group's, else the card's —, or a graph alone)

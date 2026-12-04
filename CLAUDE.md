@@ -445,6 +445,20 @@ generality — the cake; the tests are the cherry on it. A change is right becau
 general and logical, checked by reasoning over every case it covers; its tests passing only
 confirm it on their examples.
 
+## The card's room: the priorities — set by the user, not negotiable
+
+The general rule: the best use of the room, the functional interests first ("on cherche la
+meilleure utilisation de l'espace en priorisant les intérêts fonctionnels"). In this order:
+1. **The user chooses** — what the YAML or a menu sets wins.
+2. Not chosen (the defaults): **the curves' plot as large as possible**, so that the curves
+   are readable.
+3. **Curves lined up so that they can be compared by eye**, when they are meant to be
+   compared — the curves of one group.
+4. **Lined up so that it looks good.**
+
+A lower priority never costs a higher one: an alignment that only looks good (4) never takes
+room from the curves (2).
+
 ## Floating icons — set by the user
 
 The floating icons (the handle, the padlock, the chain, the close button) never reserve room

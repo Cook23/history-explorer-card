@@ -12154,29 +12154,32 @@
                   // — _hecRevealAt)
                   me.legendItems.forEach(function (it, k) { it.hecFullText = it.text; it.text = _fitted[k]; });
                 }
+                // (fork) each label shown: its width — its hit box's, placed in `draw`
+                var _shown = [];
                 helpers.each(me.legendItems, function (legendItem, i) {
-                  // (fork) a label not shown: no room, its hit box out of reach
+                  // (a label not shown: no room, its hit box out of reach)
                   if (legendItem.hecHidden) { hitboxes[i] = { left: -1e6, top: -1e6, width: 0, height: 0 }; return; }
-                  var boxWidth = getBoxWidth(labelOpts, fontSize);
                   var width = getSwatchWidth(labelOpts, fontSize, legendItem) + fontSize / 2 + ctx.measureText(legendItem.text + Chart.hecLegendTail(legendItem)).width;
-
-                  var _m = me._hecMarginsOf(lineWidths.length - 1);
-                  if (lineWidths[lineWidths.length - 1] + width + labelOpts.padding >= me.width - _m.l - _m.r) {
-                    totalHeight += fontSize + labelOpts.padding;
-                    lineWidths[lineWidths.length] = me.left;
-                    _computedLineCount++;
-                  }
-
-                  // Store the hitbox width and height here. Final position will be updated in `draw`
-                  hitboxes[i] = {
-                    left: 0,
-                    top: 0,
-                    width: width,
-                    height: fontSize };
-
-
-                  lineWidths[lineWidths.length - 1] += width + labelOpts.padding;
+                  hitboxes[i] = { left: 0, top: 0, width: width, height: fontSize };
+                  _shown.push(i);
                 });
+                // (fork) the labels on their lines: from the first one, each as full as it fits
+                // (Chart.hecLegendLines); the floating icons at the top (the lock+handle zone, the
+                // close button) over a label or its mark, and only then: the same number of lines
+                // filled from the last one, the first taking what is left, kept when the icons are
+                // then over none — never a line more, never room kept for them
+                var _lines = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, false);
+                if (_lines.length > 1 && Chart.hecLegendUnderIcons(me, _lines, hitboxes, labelOpts.padding, fontSize)) {
+                  var _alt = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, true);
+                  if (_alt && _alt.length === _lines.length && !Chart.hecLegendUnderIcons(me, _alt, hitboxes, labelOpts.padding, fontSize)) _lines = _alt;
+                }
+                me._hecLines = _lines;
+                me._hecLineOf = {};
+                _lines.forEach(function (l, k) { l.items.forEach(function (i) { me._hecLineOf[i] = k; }); });
+                lineWidths = me.lineWidths = _lines.map(function (l) { return l.width; });
+                if (!lineWidths.length) lineWidths = me.lineWidths = [0];
+                _computedLineCount = Math.max(1, _lines.length);
+                totalHeight += (_computedLineCount - 1) * (fontSize + labelOpts.padding);
 
                 // Cook23 ratchet: ne jamais réduire le nombre de lignes
                 if (_computedLineCount > me._ratchetLineCount) {
@@ -12380,12 +12383,13 @@
                 var y = cursor.y;
 
                 if (isHorizontal) {
-                  var _mNow = me._hecMarginsOf ? me._hecMarginsOf(cursor.line) : { l: me.leftMargin, r: me.rightMargin };
-                  if (x + width >= legendWidth - _mNow.r) {
-                    y = cursor.y += itemHeight;
-                    cursor.line++;
-                    var _mNext = me._hecMarginsOf ? me._hecMarginsOf(cursor.line) : _mNow;
-                    x = cursor.x = me.left + _mNext.l + (legendWidth - _mNext.l - _mNext.r - lineWidths[cursor.line]) / 2;
+                  // (fork) on the line fit gave it (_hecLines), centred between its margins
+                  var _line = me._hecLineOf ? me._hecLineOf[i] : cursor.line;
+                  if (_line !== cursor.line) {
+                    cursor.line = _line;
+                    y = cursor.y = me.top + labelOpts.padding + _line * itemHeight;
+                    var _mNext = me._hecMarginsOf ? me._hecMarginsOf(_line) : { l: me.leftMargin, r: me.rightMargin };
+                    x = cursor.x = me.left + _mNext.l + (legendWidth - _mNext.l - _mNext.r - lineWidths[_line]) / 2;
                   }
                 } else if (y + itemHeight > me.bottom) {
                   x = cursor.x = x + me.columnWidths[cursor.line] + labelOpts.padding;

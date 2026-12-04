@@ -350,7 +350,7 @@ module.exports = async function()
             const ok = align === 'justified' && right ? r.every(x => x === r[0]) : r.slice(1).every(x => x === r[1]) && ( right ? r[0] < r[1] : r[0] === r[1] );
             return ok ? true : JSON.stringify(r);
         });
-        if( align === 'left' ) await t.step('Appearance ▸ Alignment ▸ in a timeline graph\'s menu: None, Left in bold, Justified; Justified chosen — saved on its entities, lined up with those justified only: the right axis\'s graph justified too, the timeline ending where it ends', async () => {
+        if( align === 'left' ) await t.step('Appearance ▸ Alignment ▸ in a timeline graph\'s menu: Auto, None, Left in bold, Justified; Justified chosen — saved on its entities, lined up with those justified only: the right axis\'s graph justified too, the timeline ending where it ends', async () => {
             const sub = () => t.E(`(()=>{ const s=[...el.querySelectorAll('[id^="et_0_"][id$="_sub"]')].filter(x=>x.style.display!=='none').pop(); return s?[...s.querySelectorAll('a')].filter(a=>a.style.display!=='none').map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '):''; })()`);
             const justify = async i => {
                 await t.longPress(await t.E(`moPt(${i})`)); await t.wait(500);
@@ -365,7 +365,7 @@ module.exports = async function()
             r.alone = await rights();
             r.saved = await t.E(`el.instance.graphsInDisplayOrder()[2].entities.map(e=>e.alignment).join()`);
             await justify(0); r.both = await rights();
-            return r.list === 'None | Left* | Justified' && r.alone[2] === r.alone[1] && r.alone[0] < r.alone[1] && r.saved === 'justified'
+            return r.list === 'Auto | None | Left* | Justified' && r.alone[2] === r.alone[1] && r.alone[0] < r.alone[1] && r.saved === 'justified'
                 && r.both[2] === r.both[0] && r.both[1] === r.alone[1] ? true : JSON.stringify(r);
         });
         done(await t.close());

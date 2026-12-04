@@ -292,8 +292,9 @@ const _shownStats = listOf('showStats', STATS, { synonyms: { average: ['avg'] } 
 const _intervalName = oneOf('interval', () => BAR_INTERVALS.map(i => i.yaml));
 const _dashName = oneOf('dashMode', Object.keys(DASH_MODES), { expected: `${Object.keys(DASH_MODES).join(', ')} or its dashes and gaps` });
 
-// The alignments of a graph's plot (alignment): none, its left side, both
-export const ALIGNMENTS = ['none', 'left', 'justified'];
+// The alignments of a graph's plot (alignment): auto — left, none on a narrow card (the curves'
+// room first) —, none, its left side, both
+export const ALIGNMENTS = ['auto', 'none', 'left', 'justified'];
 
 // Each option's value in its one form, whatever the user wrote — the rest of the card only
 // ever sees that form
@@ -326,7 +327,8 @@ const OPTION_VALUES = {
     labelsRight   : _labelsShown('labelsRight'),
     // (how a graph's plot lines up with the others of its level — the blocks and graphs alone
     // of the card, the graphs of a block —: none, as its own Y axes leave it; left, its left
-    // side with theirs; justified, both sides — card-timerange.js _axisRoom)
+    // side with theirs; justified, both sides; auto, left — none on a narrow card —
+    // card-timerange.js _axisRoom)
     alignment     : oneOf('alignment', ALIGNMENTS, { synonyms: { justified: ['justify'] } }),
     // (auto: the legend only when the graph has several labels in it)
     legendVisible : oneOf('legendVisible', [true, false, 'auto']),
@@ -485,7 +487,7 @@ export const OPTION_DEFAULTS = {
     showLine: true, showGraph: true, fixedValue: false, stateAdaptiveColor: true, showIndicator: false, valueFactor: 0,
     // (a graph's — card-graphs.js _optionsInGraph)
     legendVisible: true, showGrid: true, showTimeLabels: true, stacked: false, logarithmic: false, ylock: false, labelsLeft: true, labelsRight: true, yScaleSteadiness: 50,
-    alignment: 'left', legendPosition: 'top',
+    alignment: 'auto', legendPosition: 'top',
     // (a graph's header — CardConfig.graphOption)
     showIcon: false, alignHeader: 'center',
     // (a bar graph's interval — CardConfig.applyConfig, defaultInterval)

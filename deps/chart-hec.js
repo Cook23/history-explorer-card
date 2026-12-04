@@ -368,6 +368,55 @@
   // same step — the first one at which they all fit; else, at the last step, the names
   // that still don't fit cut, '…' at their end — before a qualifier in parentheses at their
   // end ('(F)'), kept when there's room for it: it often is what tells two curves apart.
+  // A top legend's labels on their lines — shown: the indexes of the labels shown, hb their hit
+  // boxes (width), each line's room its own (legend._hecMarginsOf), padding between two
+  // labels — from the first line, each as full as it fits; fromLast: the same number of lines
+  // filled from the last one, each as full as it fits, the first taking what is left (null:
+  // they don't fit so, or the first line would be empty) → [{ items, width }], a line's
+  // width its labels' and their padding
+  Chart.hecLegendLines = function (legend, shown, hb, padding, fontSize, fromLast) {
+    var _room = function (k) { var m = legend._hecMarginsOf(k); return legend.width - m.l - m.r; };
+    var _fits = function (line, k, i) { return line.width + hb[i].width + padding < _room(k); };
+    if (!fromLast) {
+      var lines = [{ items: [], width: 0 }];
+      shown.forEach(function (i) {
+        if (!_fits(lines[lines.length - 1], lines.length - 1, i)) lines.push({ items: [], width: 0 });
+        var l = lines[lines.length - 1];
+        l.items.push(i); l.width += hb[i].width + padding;
+      });
+      return lines;
+    }
+    var n = Chart.hecLegendLines(legend, shown, hb, padding, fontSize, false).length, k = n - 1;
+    var out = [];
+    for (var j = 0; j < n; j++) out.push({ items: [], width: 0 });
+    for (var q = shown.length - 1; q >= 0; q--) {
+      var i = shown[q];
+      if (out[k].items.length && !_fits(out[k], k, i)) k--;
+      if (k < 0) return null;
+      out[k].items.unshift(i); out[k].width += hb[i].width + padding;
+    }
+    return out[0].items.length ? out : null;
+  };
+
+  // Whether the floating icons at a top legend's top (the lock+handle zone, the close button)
+  // are over one of its labels or its mark, its lines as Chart.hecLegendLines gives them —
+  // each centred between its margins, as the legend draws them
+  Chart.hecLegendUnderIcons = function (legend, lines, hb, padding, fontSize) {
+    var c = legend.chart;
+    var icons = [c._hecHasControls && c._hecHasControls() ? c._hecLockAndHandleRect() : null, c._hecCloseButtonRect ? c._hecCloseButtonRect() : null]
+      .filter(function (r) { return r; });
+    if (!icons.length) return false;
+    var left = legend.left || 0, top = legend.top || 0;
+    return lines.some(function (l, k) {
+      var m = legend._hecMarginsOf(k);
+      var x = left + m.l + (legend.width - m.l - m.r - l.width) / 2, y = top + padding + k * (fontSize + padding);
+      return l.items.some(function (i) {
+        var x0 = x; x += hb[i].width + padding;
+        return icons.some(function (r) { return x0 < r.x + r.width && x0 + hb[i].width > r.x && y < r.y + r.height && y + fontSize > r.y; });
+      });
+    });
+  };
+
   Chart.hecFitLegendTexts = function (ctx, items, room) {
     var fits = function (t) { return ctx.measureText(t).width <= room; };
     var parts = items.map(function (it) {

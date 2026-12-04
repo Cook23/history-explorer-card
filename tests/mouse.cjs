@@ -353,7 +353,7 @@ module.exports = async function()
         await t.longPress(await bz()); await t.E(`el.querySelector('#ez_0_xy').click()`); await t.wait(900);
         return r1.join() === r0.join() && span(y1) < span(y0) ? true : JSON.stringify({ r0, r1, y0, y1 });
     });
-    await t.step('a narrow card (the handle over the plot area): a vertical drag on the handle moves its graph — the object first, never the box', async () => {
+    await t.step('a narrow card (the handle over the plot area — alignment auto: none there, the timeline\'s row names\' room not kept by the other graphs): a vertical drag on the handle moves its graph — the object first, never the box', async () => {
         const width = w => E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`);
         await width(260); await t.wait(1200);
         const g0 = await t.graphs(), li = g0.findIndex(x => x.startsWith('l:'));
@@ -501,7 +501,7 @@ module.exports = async function()
         const between = await look(), chain = await t4.E('chainShown()');
         await t4.drag(await t4.E('moPt(3)'), await t4.E('graphPtAt(0,0.1)'));
         const block = await look();
-        return between === 'l:tank | l:power | l:rain | l:power_kw | t:a' && chain === '00011' && block === 'l:rain | l:power_kw | t:a | l:power | l:tank' ? true : JSON.stringify({ between, chain, block });
+        return between === 'l:power | l:tank | l:rain | l:power_kw | t:a' && chain === '00011' && block === 'l:rain | l:power_kw | t:a | l:power | l:tank' ? true : JSON.stringify({ between, chain, block });
     });
     await t4.step('a drag shows a ghost following the pointer — a label\'s, a graph\'s by its handle — and, for a graph, the insertion marker where it goes; all gone once dropped', async () => {
         const shown = id => t4.E(`(()=>{ const e = document.getElementById('${id}'); return !!e && e.isConnected && getComputedStyle(e).display !== 'none'; })()`);
