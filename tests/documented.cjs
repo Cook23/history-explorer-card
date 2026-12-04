@@ -198,6 +198,23 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── alignment: by level — a block's graphs justified, the card's elements as each one says; no room for the time labels (#332) ──
+    for( const align of ['left', 'justified', 'none'] ) {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, alignment: align,
+            graphs: [{ group: [{ type: 'line', entities: ['sensor.power', 'sensor.tank'] }, { type: 'line', showTimeLabels: false, entities: ['sensor.rain'] }] },
+                     { type: 'line', entities: ['sensor.gas'] }, { type: 'line', showTimeLabels: false, entities: ['sensor.energy'] }] }, { height: 1000, mock: { series: true } });
+        await t.wait(1500);
+        await t.step(`alignment: ${align} — a block's graphs justified (the right axis' room kept by the one without); the graphs alone ${align === 'justified' ? 'lined up on both sides' : align === 'left' ? 'on their left side' : 'as their own axes leave them'}; time labels or not, the same plot`, async () => {
+            const r = await t.E(`el.instance.graphsInDisplayOrder().map(g => [g.chart.chartArea.left, g.chart.chartArea.right, g.chart.width])`);
+            const [a, b, c, d] = r, w = a[2];
+            const block = a[0] === b[0] && a[1] === b[1] && a[1] < w - 20;
+            const alone = c[0] === d[0] && c[1] === d[1] && c[1] >= w - 1;
+            const card = align === 'justified' ? c[1] === a[1] && c[0] === a[0] : align === 'left' ? c[0] === a[0] : true;
+            return block && ( align === 'justified' ? c[0] === d[0] && c[1] === d[1] : alone ) && card ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── entityOptions as a list: patterns, the first entry winning, the later ones filling in ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
@@ -311,7 +328,7 @@ module.exports = async function()
             return r.end > 0 && r.end < 3600 && !r.live && !r.mark && !r.after && !r.greyed ? true : JSON.stringify(r);
         });
         await t.step('realTimeStep: 1h — a double click on the date: back to the present, an hour after now, real time', async () => {
-            await t.E(`el.querySelector('#bx_0').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`); await t.wait(1500);
+            await t.E(`(()=>{ const b = el.querySelector('#bx_0'); b.click(); b.click(); })()`); await t.wait(1500);
             const r = await win(t);
             return near(r.end, 3600) && r.live && !r.after ? true : JSON.stringify(r);
         });

@@ -38,11 +38,11 @@ module.exports = async function()
     const graphMenu = async name => { await t.longPress(await t.E(`moPt(${await gi(name)})`)); };
     const L0 = 'power+power_kw | a | rain | tank';
 
-    await t.step('a long-press on a graph\'s zone opens its menu: add, display (open), appearance, interpolation, behavior (the tooltip, the cursor, the Y axis — its lock, a switch, in it —, cut)', async () => {
+    await t.step('a long-press on a graph\'s zone opens its menu: add, display (open), appearance, interpolation, behavior (the tooltip, the cursor, the Y axis — its lock, a switch, in it —, link, cut)', async () => {
         await graphMenu('rain');
         const m = await menu(); await click('behavior'); const l = await menu();
         return m === 'rain || Add ▸ | Display ▸* | Appearance ▸ | Interpolation ▸ | Behavior ▸ | Export ▸ || Smart | Curve | Straight | Stepped | Bar | Direction | Timeline'
-            && l === 'rain || Add ▸ | Display ▸ | Appearance ▸ | Interpolation ▸ | Behavior ▸* | Export ▸ || Tooltip ▸ | Cursor ▸ | Y axis ▸ | Cut' ? true : `${m} / ${l}`;
+            && l === 'rain || Add ▸ | Display ▸ | Appearance ▸ | Interpolation ▸ | Behavior ▸* | Export ▸ || Tooltip ▸ | Cursor ▸ | Y axis ▸ | Link to the graph above | Cut' ? true : `${m} / ${l}`;
     });
     await t.step('reopened within 10 s of being closed, a menu opens the submenu it had open; later, its default one', async () => {
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
@@ -50,7 +50,7 @@ module.exports = async function()
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(10500);
         await graphMenu('rain'); const late = await menu();
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
-        return /Behavior ▸\* \| Export ▸ \|\| Tooltip ▸ \| Cursor ▸ \| Y axis ▸ \| Cut/.test(soon) && /Display ▸\* /.test(late) ? true : `${soon} / ${late}`;
+        return /Behavior ▸\* \| Export ▸ \|\| Tooltip ▸ \| Cursor ▸ \| Y axis ▸ \| Link to the graph above \| Cut/.test(soon) && /Display ▸\* /.test(late) ? true : `${soon} / ${late}`;
     });
     await t.step('Behavior ▸ Y axis ▸ Locked, a switch: on, the axis locked; the menu then shows it on, and off releases it', async () => {
         const sw = () => t.E(`el.querySelector('#et_0_ylock').getAttribute('aria-checked')`);
@@ -65,17 +65,22 @@ module.exports = async function()
         const m = await menu(); await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
         return m.startsWith('tank || ') ? true : m;
     });
-    await t.step('cut a graph: ✂ where it was; ↓ 📋 ↑ on the others, struck through inside the linked block', async () => {
+    // (the layout back to L0: tank taken out of the block it joined, below rain)
+    const backToL0 = async () => { await t.E(`(()=>{ const I = el.instance, G = n => I.graphsInDisplayOrder().find(g => g.entities.some(e => e.entity.split('.')[1] === n));
+        I.extractGraph(G('tank')); I.moveGraph(G('tank'), G('rain'), false, false); })()`); await t.wait(900); };
+    await t.step('cut a graph: ✂ where it was; ↓ 📋 ↑ on the others, inside the linked block too', async () => {
         await graphMenu('tank'); await click('cut');
         const b = await buttons();
-        return b === '-below,clipboard,above | below,clipboard,-above | below,clipboard,above | cancel' ? true : b;
+        return b === 'below,clipboard,above | below,clipboard,above | below,clipboard,above | cancel' ? true : b;
     });
-    await t.step('a struck-through button says why, and the cut goes on', async () => {
+    await t.step('↓ on the first graph of the linked block: the cut one joins the block, below it', async () => {
         await pressButton(0, 0);
-        const r = { msg: await t.E(`el.instance.graphs[0].canvas.getRootNode()._hecMessageEl?.textContent ?? ''`), b: await buttons() };
-        return /inseparable/.test(r.msg) && r.b.includes('cancel') ? true : JSON.stringify(r);
+        const r = { layout: await layout(), chain: await t.E('chainShown()'), b: await buttons() };
+        await backToL0();
+        return r.layout === 'power+power_kw | tank | a | rain' && r.chain === '0110' && r.b === ' |  |  | ' && (await layout()) === L0 ? true : JSON.stringify(r);
     });
     await t.step('↑ on another graph: the cut one inserted above it, the zones back to normal', async () => {
+        await graphMenu('tank'); await click('cut');
         await pressButton(await gi('rain'), 2);
         const r = { layout: await layout(), b: await buttons() };
         return r.layout === 'power+power_kw | a | tank | rain' && r.b === ' |  |  | ' ? true : JSON.stringify(r);
@@ -119,12 +124,12 @@ module.exports = async function()
         r.down = await layout();
         return r.up === 'power+power_kw | a | tank | rain' && r.down === L0 ? true : JSON.stringify(r);
     });
-    await t.step('a swipe where insertion is refused (inside the linked block): says why, the cut goes on', async () => {
+    await t.step('a swipe up on the last graph of the linked block: the cut one joins the block, above it', async () => {
         await graphMenu('tank'); await click('cut');
         await swipeOn(await gi('a'), -40);
-        const r = { msg: await t.E(`el.instance.graphs[0].canvas.getRootNode()._hecMessageEl?.textContent ?? ''`), b: await buttons(), layout: await layout() };
-        await t.page.keyboard.press('Escape'); await t.wait(400);
-        return /inseparable/.test(r.msg) && r.b.includes('cancel') && r.layout === L0 ? true : JSON.stringify(r);
+        const r = { layout: await layout(), chain: await t.E('chainShown()') };
+        await backToL0();
+        return r.layout === 'power+power_kw | tank | a | rain' && r.chain === '0110' && (await layout()) === L0 ? true : JSON.stringify(r);
     });
     await t.step('a click outside the graphs cancels the cut, Escape too, ✂ too', async () => {
         await graphMenu('tank'); await click('cut');
@@ -345,16 +350,23 @@ module.exports = async function()
             const ok = align === 'justified' && right ? r.every(x => x === r[0]) : r.slice(1).every(x => x === r[1]) && ( right ? r[0] < r[1] : r[0] === r[1] );
             return ok ? true : JSON.stringify(r);
         });
-        if( align === 'left' ) await t.step('Appearance ▸ Alignment ▸ in a timeline graph\'s menu: Left in bold; Justified chosen — saved on its entities, the timeline ending where the right axis\'s graph ends', async () => {
+        if( align === 'left' ) await t.step('Appearance ▸ Alignment ▸ in a timeline graph\'s menu: None, Left in bold, Justified; Justified chosen — saved on its entities, lined up with those justified only: the right axis\'s graph justified too, the timeline ending where it ends', async () => {
             const sub = () => t.E(`(()=>{ const s=[...el.querySelectorAll('[id^="et_0_"][id$="_sub"]')].filter(x=>x.style.display!=='none').pop(); return s?[...s.querySelectorAll('a')].filter(a=>a.style.display!=='none').map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '):''; })()`);
-            await t.longPress(await t.E(`moPt(2)`)); await t.wait(500);
-            await t.E(`el.querySelector('#et_0_appearance').click()`); await t.wait(400);
-            await t.E(`el.querySelector('#et_0_appearance_alignment').click()`); await t.wait(400);
-            const r = { list: await sub() };
-            await t.E(`[...el.querySelectorAll('[id^="et_0_"] a')].find(a=>a.textContent==='Justified'&&a.offsetParent).click()`); await t.wait(1200);
-            r.rights = await t.E(`el.instance.graphsInDisplayOrder().map(g=>Math.round(g.chart.chartArea.right))`);
+            const justify = async i => {
+                await t.longPress(await t.E(`moPt(${i})`)); await t.wait(500);
+                await t.E(`el.querySelector('#et_0_appearance').click()`); await t.wait(400);
+                await t.E(`el.querySelector('#et_0_appearance_alignment').click()`); await t.wait(400);
+                const list = await sub();
+                await t.E(`[...el.querySelectorAll('[id^="et_0_"] a')].find(a=>a.textContent==='Justified'&&a.offsetParent).click()`); await t.wait(1200);
+                return list;
+            };
+            const rights = () => t.E(`el.instance.graphsInDisplayOrder().map(g=>Math.round(g.chart.chartArea.right))`);
+            const r = { list: await justify(2) };
+            r.alone = await rights();
             r.saved = await t.E(`el.instance.graphsInDisplayOrder()[2].entities.map(e=>e.alignment).join()`);
-            return r.list === 'Left* | Justified' && r.rights[2] === r.rights[0] && r.rights[1] > r.rights[0] && r.saved === 'justified' ? true : JSON.stringify(r);
+            await justify(0); r.both = await rights();
+            return r.list === 'None | Left* | Justified' && r.alone[2] === r.alone[1] && r.alone[0] < r.alone[1] && r.saved === 'justified'
+                && r.both[2] === r.both[0] && r.both[1] === r.alone[1] ? true : JSON.stringify(r);
         });
         done(await t.close());
     }
