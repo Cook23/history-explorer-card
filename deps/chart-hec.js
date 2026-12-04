@@ -2323,7 +2323,8 @@
   function armSingleClick(c, x, y) {
     var gs = c.gs;
     endSingleClick(gs, false);
-    var _s = gs.singleClick = { fire: function () { fire(c, 'singleclick', x, y); } };
+    // (nothing for a chart gone meanwhile — removed by that click, a graph closed, emptied)
+    var _s = gs.singleClick = { fire: function () { if (c.me.canvas && c.me.canvas.isConnected) fire(c, 'singleclick', x, y); } };
     _s.timer = setTimeout(function () { if (gs.singleClick === _s) endSingleClick(gs, true); }, c.cfg.longPressMs);
   }
 
