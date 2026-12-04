@@ -132,6 +132,15 @@ README_Full's *What is kept, and where* tells the user what each value obeys.
 - **Each real failed test** (a fault of the code, not a test to adapt to a behavior the user
   asked for): search the code for the similar cases — the same mistake elsewhere — and report
   them, before or with the fix.
+- **A failed test is never made to pass by a patch** (set by the user: "un échec d'un test
+  impose une réflexion sur la logique, pas un patch pour faire marcher le cas particulier du
+  test" — a patch silences the test and hides the fault: it kills what tests are for). Before
+  any fix, written and shown to the user:
+  1. the state that made it fail;
+  2. why that state exists;
+  3. which general rule is wrong or missing.
+  No answer to 2: no fix — search further. Never make the code tolerate the state that fails
+  (a guard, a fallback, `?? []`) without knowing why it exists.
 - **Never without being asked:** a PR, a merge — and a commit or a push anywhere but the work
   branches.
 - **THE WORK BRANCH IS THE WORKING FOLDER** — set by the user, said again and again, not
