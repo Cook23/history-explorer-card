@@ -20,10 +20,14 @@ Changelog for the HA History Explorer Card.
 - Where a double-click means something else, a click acts once confirmed single (`singleclick`): a label's curve hidden or shown, the chain icon, the padlock — a double-click no longer hides the curve then shows it again, nor toggles the padlock twice
 - A graph's ↓ / ↑ of the cut: as a drop at that graph's bottom or top edge — never refused
 - `alignment` lines up the elements of one level only — the graphs of a block with each other (`justified`, unless a graph of a YAML `group:` sets its own), the blocks and the graphs alone with those that line up there too —, on both sides (`hecAxisRoom`, in place of `hecRightAxisRoom`): `justified` no longer takes the room of every graph of the card, only of those lined up
+- The floating icons at the top of a timeline or an arrowline (the handle, the padlock, the close button): above its first row's name when it would be under them, never above what is shown over the graph — the time labels of the graph above, its header, the toolbar over the first graph (`_hecControlsTop`, `chartAbove`, `elementsAbove`)
+- A legend on several lines, the floating icons over one of its labels or its mark: the same number of lines filled from the last one, kept when the icons are then over none (`Chart.hecLegendLines`)
 - A label's text shown in full, the date's calendar, the magnifier's zoom mode, a legend label's value: on a click confirmed single (`singleclick`, `Chart.hecUi.clicks`) — the date's own timer gone; a double-click on the magnifier no longer toggles the zoom mode twice
 
 ### Fixed
 - The graphs not lined up on the right, one with time labels short of one without ([#332](https://github.com/Cook23/history-explorer-card/issues/332)): the time axis kept room at each end of the plot for its first and last labels, wherever they were. It keeps none: the curves take the whole width, a label at the very edge that doesn't fit isn't shown
+- Home Assistant's user data read after the card was shown: the two merges only compared applied the time range to the graphs shown, from a list that wasn't theirs — an error on a device that had seen the card before a graph was removed elsewhere. The saved state is decided, then applied once, the graphs shown gone first (`_decideSaved`, `_applySaved`, `showSaved`)
+- The repair of an old group bug at a load (1.1) no longer takes two graphs linked from the card for it: only graphs without a sub-graph of their own (`repairedGroupIds`)
 
 ## [v1.2.95] - 2026-11-30
 
