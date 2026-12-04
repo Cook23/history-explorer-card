@@ -62,10 +62,10 @@ module.exports = async function()
         else await closeMenu();
         return v;
     };
-    await t.step('Behavior on a curve of a YAML graph: its tooltip, its Y axis (its graph\'s lock in it), separate, cut, delete; separate takes it into a linked graph', async () => {
-        const v = await arrange(0, 0, 'split');
+    await t.step('Behavior on a curve of a YAML graph: its tooltip, its Y axis (its graph\'s lock in it), separate (linked), separate, cut, delete; separate (linked) takes it into a linked graph', async () => {
+        const v = await arrange(0, 0, 'splitlinked');
         const g = await t.graphs();
-        return v === 'behavior_tooltip,behavior_yaxis,split,cut,delete' && g.length === 2 && (await t.E('chainShown()')) === '01' ? true : JSON.stringify({ v, g });
+        return v === 'behavior_tooltip,behavior_yaxis,splitlinked,split,cut,delete' && g.length === 2 && (await t.E('chainShown()')) === '01' ? true : JSON.stringify({ v, g });
     });
     await t.step('Behavior on the curve taken out: its tooltip, its Y axis, merge back, cut, delete (no separate: alone in its graph); merged back', async () => {
         const v = await arrange(1, 0, 'merge');
@@ -257,10 +257,10 @@ module.exports = async function()
         const g = await t.graphs();
         return g.length === 3 && /power\+power_kw/.test(g[0]) ? (await check()) : g.join(' | ');
     });
-    await t.step('double-click a curve label takes it into a graph of its own, in a new group', async () => {
+    await t.step('double-click a curve label takes it into a graph of its own, linked to its graph', async () => {
         await t.dblclick(await t.E('legendPt(0,1)'));
         const g = await t.graphs();
-        return g.length === 4 && /^l:power_kw@/.test(g[1]) && g[0].split('@')[1] !== g[1].split('@')[1] ? (await check()) : g.join(' | ');
+        return g.length === 4 && /^l:power_kw(\[k\])?@/.test(g[1]) && g[0].split('@')[1] === g[1].split('@')[1] ? (await check()) : g.join(' | ');
     });
     await t.step('drag it onto the rain graph below (another unit): moved there, an axis each', async () => {
         await t.drag(await t.E('legendPt(1,0)'), await t.E('graphPtAt(2,0.15)'));
@@ -306,7 +306,7 @@ module.exports = async function()
         const a = await t.E('legendPt(0,0)'); const c = await t.E('legendPt(1,0)');
         await t.drag(a, { x: c.x + 30, y: c.y });
         const g1 = await t.graphs();
-        return /^l:power_kw@/.test(g1[0]) && /power2\+power@/.test(g1[1]) ? ((await t.E('storeProblems()')) || true) : g1.join(' | ');
+        return /^l:power_kw(\[k\])?@/.test(g1[0]) && /power2\+power(\[k\])?@/.test(g1[1]) ? ((await t.E('storeProblems()')) || true) : g1.join(' | ');
     });
     done(await t.close());
 

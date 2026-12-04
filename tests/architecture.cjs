@@ -138,7 +138,7 @@ const RULES = [
       files: CARD, re: /\b(?:me|scale|scaleInstance|sc|chart)\??\.(?!options\b|data\b)\w+(?:\.\w+)*\s*(?:[-+*\/]?=)(?!=)/g },
     { id: 'chart-redraw', why: "the card has a chart drawn again only through redrawChart (card-charts.js): its parameters given first — a Y axis' values (ticks.dataMin / dataMax) —, never a drawing with stale ones",
       files: CARD, re: /\.chart\??\.update\(/g },
-    { id: 'gesture-answers', why: "during a gesture of Chart.js, the card writes only the answers the contract asks of it (dropAllowed, insertionForbidden, handleButtons — deps/Chart Custom.js.md §0): how the gesture looks (its tooltip…) is Chart.js'",
+    { id: 'gesture-answers', why: "during a gesture of Chart.js, the card writes only the answers the contract asks of it (dropAllowed, insertionPlace, handleButtons — deps/Chart Custom.js.md §0): how the gesture looks (its tooltip…) is Chart.js'",
       files: ['src/card-gestures.js'], check: s => [...s.matchAll(/chart\??\.options\.(\w+)(?:\.\w+)*\s*=(?!=)/g)]
           .filter(m => !GESTURE_ANSWERS.includes(m[1])).map(m => ({ index: m.index, text: m[0] })) },
     { id: 'chart-own-parameters', why: "Chart.js never writes its parameters (options): what it changes itself — the Y lock's range, a gesture's — is its own state",
@@ -223,7 +223,7 @@ const RULES = [
 ];
 
 // The answers the card gives during a gesture of Chart.js (deps/Chart Custom.js.md §0)
-const GESTURE_ANSWERS = ['dropAllowed', 'insertionForbidden', 'handleButtons'];
+const GESTURE_ANSWERS = ['dropAllowed', 'insertionPlace', 'handleButtons'];
 
 // Stock Chart.js options the card sets on a chart already made (chartjs.org, 2.7)
 const STOCK_OPTIONS = new Set(['scales', 'layout', 'legend', 'tooltips', 'elements']);

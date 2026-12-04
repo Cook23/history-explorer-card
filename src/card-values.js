@@ -71,7 +71,7 @@ export class CardValues
         // (showStateFor, showStatsFor: first — the graph's or the card's showState, showStats
         // only for its first curve; the others' own (on the entity, in entityOptions) — as
         // mini-graph-card shows its first entity's)
-        const o = k => this.graphOption(g.groupId, k);
+        const o = k => this.graphOption(g, k);
         const _show = (x, key, forKey) => ( o(forKey) === 'first' && x !== _entities[0] )
             ? x.e?.[key] ?? this.getEntityOptions(x.e?.entity)?.[key] : this._resolveShow(x.e, key);
         const _states = _entities.filter(x => _show(x, 'showState', 'showStateFor'));

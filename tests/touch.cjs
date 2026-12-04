@@ -89,11 +89,11 @@ module.exports = async function()
         const g1 = await t.graphs();
         return g1.length === g0.length + 1 && !g1.some(x => /\(h\)/.test(x)) ? true : `${g0.join(' | ')} -> ${g1.join(' | ')}`;
     });
-    await step('double-tap the chain icon merges the linked graphs', async () => {
+    await step('tap the chain icon merges the linked graphs', async () => {
         const c = await E('chainShown()'); const gi = c.indexOf('1');
         if( gi < 0 ) return 'no chain icon: ' + c;
         const n0 = (await t.graphs()).length;
-        await t.doubleTap(await E(`chainPt(${gi})`));
+        await t.tap(await E(`chainPt(${gi})`)); await t.wait(1200);
         const n1 = (await t.graphs()).length;
         return n1 === n0 - 1 ? true : `graphs ${n0} -> ${n1}`;
     });
@@ -253,11 +253,11 @@ module.exports = async function()
     await t2.step('a tap on a shortened legend label: its curve hidden, its full name shown over it for a while; a tap on a cut timeline row name: shown in full', async () => {
         // (on its name: its value at its end opens its entity's dialog)
         const p = await E2(`(()=>{ const c=graphAt(0).chart, b=c.legend.legendHitBoxes[0], r=c.canvas.getBoundingClientRect(); return { x: r.left+b.left+b.width*0.4, y: r.top+b.top+b.height/2 }; })()`);
-        await t2.tap(p); await t2.wait(500);
+        await t2.tap(p); await t2.wait(900);
         const label = await E2('reveal()'), hidden = await E2('!!graphAt(0).chart.data.datasets[0].hidden');
         await t2.tap(p); await t2.wait(4000);
         const row = await E2(`(()=>{ const q=tlPt(1,0), c=graphAt(1).chart, r=c.canvas.getBoundingClientRect(); return { x: r.left+c.chartArea.left-15, y: q.y }; })()`);
-        await t2.tap(row); await t2.wait(500);
+        await t2.tap(row); await t2.wait(900);
         const name = await E2('reveal()');
         return label === 'Ecowitt Vitesse du vent (Filtered) (400 W)' && hidden && /garden shed near the pool/.test(name || '') ? true : JSON.stringify({ label, hidden, name });
     });

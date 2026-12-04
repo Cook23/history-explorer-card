@@ -49,9 +49,7 @@ export class CardGestures
             this.endZoomMode();
         switch( info.gestureType ) {
             case 'click':         return this._onGraphClick(info, g);
-            // (the second press of a double-click or of a tap-then-drag: the first
-            // press's click was its first half, not a show/hide — undone)
-            case 'dblclickdown':  return this._onGraphClick(info, g);
+            case 'singleclick':   return this._onGraphSingleClick(info, g);
             case 'dblclick':      return this._onGraphDblClick(info, g);
             case 'longpress':     return this._onGraphLongPress(info, g);
             case 'dragstart':     return this._onDragStart(info, g);
@@ -62,25 +60,25 @@ export class CardGestures
         }
     }
 
-    // Click on a legend label: shows/hides its curve, persisted; on the close button, the
-    // graph removed — at a second click within CLOSE_CONFIRM_MS of the first, which arms it
-    // (_onCloseButton)
+    // Click on the close button: the graph removed — at a second click within
+    // CLOSE_CONFIRM_MS of the first, which arms it (_onCloseButton); on a value over the
+    // graph, its action (the curve stays as it is)
     _onGraphClick(info, g)
     {
-        if( info.zone === 'closeButton' ) {
-            if( info.gestureType === 'click' ) this._onCloseButton(g);
-            return;
-        }
-        // (a value — over the graph, or at the end of a legend label: the entity's dialog, on a
-        // click; the curve stays as it is)
-        if( info.zone === 'value' || info.legendPart === 'value' ) {
-            const _curve = info.zone === 'value' ? info.curveIndex : info.legendIndex;
-            if( info.gestureType === 'click' ) this._onValueClick(g.entities[_curve], g);
-            return;
-        }
-        const idx = info.legendIndex;
-        if( idx < 0 ) return;
-        this.toggleCurveHidden(g, idx);
+        if( info.zone === 'closeButton' ) return this._onCloseButton(g);
+        if( info.zone === 'value' ) this._onValueClick(g.entities[info.curveIndex], g);
+    }
+
+    // A true single click (no double-click — singleclick), where a double-click means
+    // something else: on the chain icon, the graph merged into the one above (mergeGraphUp);
+    // on a legend label, its value's action (the value at its end), else its curve shown or
+    // hidden, persisted
+    _onGraphSingleClick(info, g)
+    {
+        if( info.zone === 'linkMarker' ) return this._refused(this.mergeGraphUp(g), info, g);
+        if( info.legendIndex < 0 ) return;
+        if( info.legendPart === 'value' ) this._onValueClick(g.entities[info.legendIndex], g);
+        else this.toggleCurveHidden(g, info.legendIndex);
     }
 
     // A click on the value of entity e of graph g (in the legend, over the graph): its
@@ -123,12 +121,13 @@ export class CardGestures
         this._this.dispatchEvent(_ev);
     }
 
-    // Double-click: on the chain icon, merges two linked graphs back into one; on a legend
-    // label or a timeline row, takes that entity out into its own graph (splitCurve, static
-    // graphs too)
+    // Double-click: on the chain icon, the link to the graph above broken (unlinkGraphUp); on
+    // the handle, the graph taken out of its block (extractGraph); on a legend label or a
+    // timeline row, that entity taken out into its own graph, linked (splitCurve)
     _onGraphDblClick(info, g)
     {
-        if( info.zone === 'linkMarker' ) return this._refused(this.mergeGraphUp(g), info, g);
+        if( info.zone === 'linkMarker' ) return this.unlinkGraphUp(g);
+        if( info.zone === 'lockAndHandle' ) return this.extractGraph(g);
         // (two clicks in a row on the close button: the second one, while it's armed)
         if( info.zone === 'closeButton' ) return this._onCloseButton(g);
         const idx = info.legendIndex >= 0 ? info.legendIndex : this.isRowGraph(g) ? info.yAxisIndex : -1;
@@ -194,7 +193,7 @@ export class CardGestures
     // The drag moves (on its source graph g): the auto-scroll follows the pointer, and a
     // curve's source legend stays frozen (_freezeChart) while the pointer is over it — over
     // another graph, _onDragOver takes care of that graph's. (The drag's cursor and
-    // insertion marker are Chart.js's, from the dropAllowed/insertionForbidden set there.)
+    // insertion marker are Chart.js's, from the dropAllowed/insertionPlace set there.)
     _onDragMove(info, g)
     {
         const d = this._drag;
@@ -213,7 +212,7 @@ export class CardGestures
         const d = this._drag;
         if( !d || g === d.g ) return;
         if( d.kind === 'graph' ) {
-            g.chart.options.insertionForbidden = this.graphMoveRefusal(d.g, g, info.insertBefore) !== null;
+            g.chart.options.insertionPlace = this.graphDropPlace(d.g, g, info.dropFactor);
             return;
         }
         const _compatible = this.curveMoveRefusal(d.g, d.idx, g) === null;
@@ -250,7 +249,10 @@ export class CardGestures
         const _drop = info.drop ?? { chart: null, index: -1, insertBefore: true };
         const _tgt = _drop.chart ? this.graphs.find(t => t.chart === _drop.chart) : undefined;
         if( !_tgt ) return;
-        if( d.kind === 'graph' ) return this._refused(this.moveGraph(d.g, _tgt, _drop.insertBefore), info, d.g);
+        if( d.kind === 'graph' ) {
+            const _place = this.graphDropPlace(d.g, _tgt, _drop.dropFactor);
+            return this._refused(this.moveGraph(d.g, _tgt, _place.before, _place.linked), info, d.g);
+        }
         // (a curve dropped on its own graph: only next to one of its labels — a row, anywhere)
         if( d.kind === 'curve' && _tgt === d.g && _drop.index < 0 ) return;
         this._refused(this.moveCurve(d.g, d.idx, _tgt, this._dropInsertIndex(_drop)), info, d.g);
@@ -421,9 +423,7 @@ export class CardGestures
         if( g === src ) return [{ id: 'cancel', text: '✂' }];
         if( idx !== null )
             return [{ id: 'paste', text: '📋', disabled: this.curveMoveRefusal(src, idx, g) !== null }];
-        return [{ id: 'below', text: '↓', disabled: this.graphMoveRefusal(src, g, false) !== null },
-                { id: 'clipboard', text: '📋' },
-                { id: 'above', text: '↑', disabled: this.graphMoveRefusal(src, g, true) !== null }];
+        return [{ id: 'below', text: '↓' }, { id: 'clipboard', text: '📋' }, { id: 'above', text: '↑' }];
     }
 
     // Button id of graph g chosen during the cut (clicked, or swiped to): what was cut put
@@ -435,8 +435,10 @@ export class CardGestures
         if( !_btn || id === 'clipboard' ) return;
         // (what was cut no longer shown — its graph deleted meanwhile)
         if( !this.graphs.includes(src) ) return this._endCut();
-        const _paste = () => id === 'paste' ? this.moveCurve(src, idx, g, -1) : this.moveGraph(src, g, id === 'above');
-        if( _btn.disabled ) return this._refused(idx !== null ? this.curveMoveRefusal(src, idx, g) : this.graphMoveRefusal(src, g, id === 'above'), info, g);
+        // (a graph: as a drop at that graph's top or bottom edge — graphDropPlace)
+        const _place = idx === null ? this.graphDropPlace(src, g, id === 'above' ? 0 : 1) : null;
+        const _paste = () => id === 'paste' ? this.moveCurve(src, idx, g, -1) : this.moveGraph(src, g, _place.before, _place.linked);
+        if( _btn.disabled ) return this._refused(this.curveMoveRefusal(src, idx, g), info, g);
         this._endCut();
         if( id !== 'cancel' ) this._refused(_paste(), info, g);
     }

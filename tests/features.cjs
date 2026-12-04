@@ -847,8 +847,8 @@ module.exports = async function()
         const graphMenu = () => t.E(`(()=>{ const m=el.querySelector('#et_0'), i=el.querySelector('#et_0_info'); return !m||m.style.display==='none' ? 'closed' : i ? 'entity' : 'graph'; })()`);
         const close = async () => { await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 5); await t.wait(400); };
         const p = await t.E('lockPt(0)'), l0 = await locked();
-        await t.page.mouse.click(p.x, p.y); await t.wait(400); const l1 = await locked();
-        await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800); const l1 = await locked();
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         await t.longPress(p); const onBox = await graphMenu(); await close();
         const lb = await t.E(`(()=>{ const c=graphAt(0).chart, b=c.legend.legendHitBoxes[0], r=c.canvas.getBoundingClientRect(); return { x: r.left+b.left+b.width-6, y: r.top+b.top+b.height/2 }; })()`);
         await t.longPress(lb); const onLabel = await graphMenu(); await close();
@@ -860,8 +860,8 @@ module.exports = async function()
         await t.E('(()=>{ const c=graphAt(0).chart; c.options.legend.display=false; c.update(); })()'); await t.wait(300);
         const top = await t.E('Math.round(graphAt(0).chart.chartArea.top)');
         const p = await t.E('lockPt(0)'), l0 = await t.E('!!graphAt(0).chart._hecYAxisLock');
-        await t.page.mouse.click(p.x, p.y); await t.wait(400); const l1 = await t.E('!!graphAt(0).chart._hecYAxisLock');
-        await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800); const l1 = await t.E('!!graphAt(0).chart._hecYAxisLock');
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         await t.E('(()=>{ const c=graphAt(0).chart; c.options.legend.display=true; c.update(); })()'); await t.wait(300);
         const box = () => t.E(`(()=>{ const s=getComputedStyle(graphAt(0).chart._hecControlsBackdropEl); return s.width+' '+s.height+' '+s.borderRadius; })()`);
         const chain = await t.E(`(()=>{ const s=getComputedStyle(graphAt(1).chart._hecLinkMarkerEl); return s.width+' '+s.height; })()`);
@@ -878,8 +878,8 @@ module.exports = async function()
             return { locked: !!c._hecYAxisLock, d: p.getAttribute('d').slice(0, 12), fill: p.getAttribute('fill'), opacity: getComputedStyle(c._hecLockIconEl).opacity,
                      handle: getComputedStyle(h).opacity + ' ' + h.querySelector('svg').getAttribute('fill') }; })()`);
         const p = await t.E('lockPt(0)'), first = await look();
-        await t.page.mouse.click(p.x, p.y); await t.wait(400); const second = await look();
-        await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800); const second = await look();
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         const [open, closed] = first.locked ? [second, first] : [first, second];
         const ok = !open.locked && closed.locked && /success-color/.test(open.fill) && /error-color/.test(closed.fill) && open.d !== closed.d && open.opacity === '1' && closed.opacity === '1'
             && open.handle === '1 var(--primary-text-color)';
@@ -907,7 +907,7 @@ module.exports = async function()
         const once = { n: await t.E('el.instance.graphs.length'), armed: await armed() };
         await t.wait(1200);
         const later = { n: await t.E('el.instance.graphs.length'), armed: await armed() };
-        await t.page.mouse.click(p.x, p.y); await t.wait(400); await t.page.mouse.click(p.x, p.y); await t.wait(1200);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800); await t.page.mouse.click(p.x, p.y); await t.wait(1200);
         const n1 = await t.E('el.instance.graphs.length'), stored = await t.E(`el.instance.store.has('sensor.wind_rad')`);
         return wide.yaml === 'false,false,false' && wide.text === '×' && wide.box === '19px 21px 10.5px' && wide.symbol === '10x10' && wide.right === wide.edge && wide.top === 3 && wide.margin === 19 + wide.edge + 4 && wide.zone === 'closeButton' && !wide.old
             && narrow.margin === 4 && narrow.zone === 'closeButton' && once.n === n0 && once.armed && later.n === n0 && !later.armed && n1 === n0 - 1 && !stored ? true : JSON.stringify({ wide, narrow, n0, once, later, n1, stored });
@@ -1069,7 +1069,7 @@ module.exports = async function()
             const count=()=>{ let n=0; const f=c.ctx.fill; c.ctx.fill=function(){ n++; return f.apply(this,arguments); }; c.draw(); c.ctx.fill=f; return n; };
             const on=count(); const _m=ds.showMinMax; ds.showMinMax=false; const off=count(); ds.showMinMax=_m;
             const t0=+new Date(el.instance.startTime), t1=+new Date(el.instance.endTime);
-            return { n: d.filter(p=>p.x>=t0&&p.x<=t1).length, values: v.length, cols: Math.round(A.right-A.left), numbers: d.every(p=>typeof p.x==='number'),
+            return { n: d.filter(p=>p.x>=t0&&p.x<=t1&&!p.hecVirtual).length, values: v.length, cols: Math.round(A.right-A.left), numbers: d.every(p=>typeof p.x==='number'),
                      agg: agg.length, inside: agg.every(p=>p.columnMin<=p.y+1e-9 && p.y<=p.columnMax+1e-9 && p.columnFrom<=p.x && p.x<=p.columnTo),
                      extremes: Math.min(...agg.map(p=>p.columnMin))===Math.min(...v) && Math.max(...agg.map(p=>p.columnMax))===Math.max(...v),
                      band: d.filter(p=>p.yMin!=null).length, on, off, ordered: d.every((p,i)=>!i||p.x>=d[i-1].x) }; })()`);
@@ -1727,7 +1727,7 @@ module.exports = async function()
             await t.E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`); await t.wait(1200);
             await t.step(`the selector, ${ln} names, a ${w} px card: on the date's line when 90 % of its lines fit there, as wide as the room up to every line's width; its menu as wide, its lines fitted, none twice, nothing out of the card`, async () => {
                 const p = await t.E(`(()=>{ const r=el.querySelector('#b7_0').getBoundingClientRect(); return {x:r.left+10,y:r.top+r.height/2}; })()`);
-                await t.page.mouse.click(p.x, p.y); await t.wait(400);
+                await t.page.mouse.click(p.x, p.y); await t.wait(800);
                 const r = await t.E(`(()=>{ const I=el.instance, q=s=>el.querySelector(s), card=q('#maincard').getBoundingClientRect(), f=q('#b7_0').getBoundingClientRect(),
                     dl=q('#dl_0').getBoundingClientRect(), dr=q('#dr_0').getBoundingClientRect(), bo=q('#bo_0').getBoundingClientRect(), es=q('#es_0'), m=es.getBoundingClientRect(), W=I.entityLineWidths();
                     const lines=[...es.children], lh=parseFloat(getComputedStyle(lines[0]).lineHeight)||16;
@@ -2135,7 +2135,7 @@ module.exports = async function()
         const zeroAfterMean = r => r.some(([, y]) => y > 20 && y < 25) && r.some(([x, y]) => y === 0 && x > at('2026-11-14T01:05:35') && x < at('2026-11-14T02:20:00'));
         for( const mode of ['lines', 'stepped'] ) {
             t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.pulse', lineMode: mode }] }] }),
-                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(608) });
+                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(579) });
             await t.wait(3000);
             await t.step(`${mode}: a column holding 30 for 2 min, then 0 (a plot of 514 px over a day): its mean, then 0 in the next column — never the mean held until the next point`, async () => {
                 const r = { pw: await t.E('graphAt(0).chart.hecPlotWidth()'), pts: await t.E(pts) };
@@ -2147,8 +2147,8 @@ module.exports = async function()
             { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin' });
         await t.wait(3000);
         const before = await t.E(pts);
-        await t.E(`(()=>{ document.body.style.width = '608px'; document.getElementById('host').style.width = '608px'; })()`); await t.wait(2000);
-        await t.step('the card narrower (a plot of 906 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
+        await t.E(`(()=>{ document.body.style.width = '579px'; document.getElementById('host').style.width = '579px'; })()`); await t.wait(2000);
+        await t.step('the card narrower (a plot of 935 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
             const r = { before, after: await t.E(pts) };
             return !before.some(([, y]) => y > 20 && y < 25) && zeroAfterMean(r.after) ? true : JSON.stringify(r);
         });

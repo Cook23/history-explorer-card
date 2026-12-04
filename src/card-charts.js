@@ -146,9 +146,9 @@ export class CardCharts
                     // (its labels — legendVisible, each curve's: false, none; auto, the graph's or the
                     // card's: only for several labels in it)
                     display: ( graphtype == 'line' || graphtype == 'bar' ) &&
-                             datasets.filter(d => !d.legendHidden).length > ( this.graphOption(config?.groupId ?? null, 'legendVisible') === 'auto' ? 1 : 0 ),
+                             datasets.filter(d => !d.legendHidden).length > ( this.graphOption(config, 'legendVisible') === 'auto' ? 1 : 0 ),
                     // (over the plot, or in a column left of the Y labels — legendPosition)
-                    hecPosition: this.graphOption(config?.groupId ?? null, 'legendPosition'),
+                    hecPosition: this.graphOption(config, 'legendPosition'),
                     labels: {
                         fontColor: this.pconfig.graphLabelColor,
                         usePointStyle: ( graphtype == 'line' || graphtype == 'bar' ),
@@ -670,9 +670,9 @@ export class CardCharts
         configWarning('ystepSize', want, `ignored on graph '${config.title ?? config.type ?? '?'}' — its labels would overlap (step applied: ${step})`);
     }
 
-    // Whether a graph's Y labels are drawn inside its plot: yLabels: inside; on a card
-    // narrower than NARROW_CARD_PX too — the plot keeps its width there — unless yLabels:
-    // outside. A curve's or a bar's axis only (a timeline's labels are its rows' names)
+    // Whether a graph's Y labels are drawn inside its plot: yLabels: inside; auto, on a card
+    // narrower than NARROW_CARD_PX — the plot keeps its width there —; outside, never. A
+    // curve's or a bar's axis only (a timeline's labels are its rows' names)
     _yLabelsInside(yLabels, graphtype)
     {
         if( yLabels === 'inside' ) return true;
@@ -1052,7 +1052,7 @@ export class CardCharts
     {
         const canvas = this._this.querySelector(`#graph${gid}`);
         const h = config?._mixed ? this.calcGraphHeight('line', entities.length, config?.height) + 24 : this.calcGraphHeight(type, entities.length, config?.height);
-        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "yAxesPending": false,
+        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId, "yAxesPending": false,
                     "windowLoadsAtBuild": this.windowLoads(), "_config": config };
         this.graphs.push(g);
         return g;

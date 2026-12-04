@@ -126,8 +126,15 @@ module.exports = async function()
         const c = await E('chainShown()');
         return c === '0100' ? true : 'chain flags ' + c;
     });
-    await t.step('double-click the chain icon merges the two graphs', async () => {
+    await t.step('double-click the chain icon unlinks the two graphs: no chain, two groups', async () => {
         await t.dblclick(await E('chainPt(1)'));
+        const g = await t.graphs();
+        return g.length === 4 && /rain/.test(g[1]) && g[0].split('@')[1] !== g[1].split('@')[1] && (await E('chainShown()')) === '0000' ? true : g.join(' | ');
+    });
+    await t.step('click the chain icon merges the two graphs (linked again first)', async () => {
+        await E('el.instance.linkGraphUp(graphAt(1))'); await t.wait(600);
+        if( (await E('chainShown()')) !== '0100' ) return 'not linked again';
+        const c = await E('chainPt(1)'); await t.page.mouse.click(c.x, c.y); await t.wait(1200);
         const g = await t.graphs();
         return g.length === 3 && /rain/.test(g[0]) && (await E('chainShown()')) === '000' ? true : g.join(' | ');
     });
@@ -289,13 +296,13 @@ module.exports = async function()
     const zoomOn = () => E('el.instance.state.zoomMode');
     const glass = () => E(`el.querySelector('#bz_0 path').getAttribute('fill')`);
     await t.step('the magnifier: green while on, grey while off; a click on it again turns it off', async () => {
-        const off0 = await glass(); await t.page.click('#bz_0'); await t.wait(300);
-        const on = await zoomOn(), green = await glass(); await t.page.click('#bz_0'); await t.wait(300);
+        const off0 = await glass(); await t.page.click('#bz_0'); await t.wait(800);
+        const on = await zoomOn(), green = await glass(); await t.page.click('#bz_0'); await t.wait(800);
         const off = !(await zoomOn()), off1 = await glass();
         return /secondary-text-color/.test(off0) && on && /success-color/.test(green) && off && off1 === off0 ? true : JSON.stringify({ off0, on, green, off, off1 });
     });
     await t.step('the magnifier on: a click on a legend label turns it off and shows/hides its curve as usual', async () => {
-        const li = await boxGraph(); await t.page.click('#bz_0'); await t.wait(300);
+        const li = await boxGraph(); await t.page.click('#bz_0'); await t.wait(800);
         const hidden = () => E(`graphAt(${li}).chart.getDatasetMeta(0).hidden === true || !graphAt(${li}).chart.isDatasetVisible(0)`);
         const h0 = await hidden(); const p = await E(`legendPt(${li},0)`);
         await t.page.mouse.click(p.x, p.y); await t.wait(700);
@@ -304,9 +311,9 @@ module.exports = async function()
         return off && h1 !== h0 ? true : JSON.stringify({ off, h0, h1 });
     });
     await t.step('the magnifier on: a press outside the graphs turns it off; Escape too', async () => {
-        await t.page.click('#bz_0'); await t.wait(300);
+        await t.page.click('#bz_0'); await t.wait(800);
         await t.page.mouse.click(3, 3); await t.wait(300); const a = !(await zoomOn());
-        await t.page.click('#bz_0'); await t.wait(300);
+        await t.page.click('#bz_0'); await t.wait(800);
         await t.page.keyboard.press('Escape'); await t.wait(300); const b = !(await zoomOn());
         return a && b ? true : JSON.stringify({ outside: a, escape: b });
     });
@@ -346,7 +353,7 @@ module.exports = async function()
         await t.longPress(await bz()); await t.E(`el.querySelector('#ez_0_xy').click()`); await t.wait(900);
         return r1.join() === r0.join() && span(y1) < span(y0) ? true : JSON.stringify({ r0, r1, y0, y1 });
     });
-    await t.step('a narrow card (the handle over the plot area): a vertical drag on the handle moves its graph — the object first, never the box', async () => {
+    await t.step('a narrow card (the handle over the plot area — alignment auto: none there, the timeline\'s row names\' room not kept by the other graphs): a vertical drag on the handle moves its graph — the object first, never the box', async () => {
         const width = w => E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`);
         await width(260); await t.wait(1200);
         const g0 = await t.graphs(), li = g0.findIndex(x => x.startsWith('l:'));
@@ -365,7 +372,7 @@ module.exports = async function()
         const li = await boxGraph(); await unlock(li);
         const labels = () => E(`graphAt(${li}).chart.scales['y-axis-0'].ticks.map(String)`);
         const l0 = await labels(); const p = await E(`lockPt(${li})`);
-        await t.page.mouse.click(p.x, p.y); await t.wait(500);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         const l1 = await labels(), locked = await E(`!!graphAt(${li}).chart._hecYAxisLock`);
         await unlock(li);
         return locked && l1[0].trim() !== '' && l1[l1.length - 1].trim() !== '' && l1.join() === l0.join() ? true : JSON.stringify({ l0, l1, locked });
@@ -399,7 +406,7 @@ module.exports = async function()
         const s0 = await st(); const c = await E(`graphPtAt(${li},0.5)`);
         await t.page.keyboard.down('Shift'); await t.drag(c, { x: c.x - 150, y: c.y + 50 }); await t.page.keyboard.up('Shift'); await t.wait(1200);
         const s1 = await st();
-        const p = await E(`lockPt(${li})`); await t.page.mouse.click(p.x, p.y); await t.wait(400);   // (the Y axis released)
+        const p = await E(`lockPt(${li})`); await t.page.mouse.click(p.x, p.y); await t.wait(800);   // (the Y axis released)
         return s1[0] !== s0[0] && s1[1].join() !== s0[1].join() ? true : JSON.stringify({ s0, s1 });
     });
     await t.step('a click on the toolbar just beside a small button is on it: < — back 80 % to 90 % of the window', async () => {
@@ -430,9 +437,9 @@ module.exports = async function()
         const unspike = () => E2(`(()=>{ const g=graphAt(0); g.chart.data.datasets[0].data.pop(); el.instance.redrawChart(g); })()`);
         const lk = await E2('lockPt(0)');
         const free0 = await E2('yRange(0)'); await spike(); const free1 = await E2('yRange(0)'); await unspike();
-        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(600);
+        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(800);
         const l0 = await E2('yRange(0)'); await spike(); const l1 = await E2('yRange(0)'), locked = await E2('lockOf(0)');
-        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(600);
+        await t2.page.mouse.click(lk.x, lk.y); await t2.wait(800);
         const back = await E2('lockOf(0)'), b1 = await E2('yRange(0)');
         return free0.join() !== free1.join() && locked && l0.join() === l1.join() && !back && b1.join() !== l1.join() ? true
             : JSON.stringify({ free0, free1, l0, l1, locked, back, b1 });
@@ -475,27 +482,26 @@ module.exports = async function()
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] },
                  { type: 'line', entities: [{ entity: 'sensor.rain' }, { entity: 'binary_sensor.a', type: 'timeline' }] },
                  { type: 'line', entities: [{ entity: 'sensor.tank' }] }] }, { height: 1400, scrollRoom: 2500 });
-    const look = async () => (await t4.graphs()).map(g => g.split('@')[0]).join(' | ');
+    const look = async () => (await t4.graphs()).map(g => g.split('@')[0].replace('[k]', '')).join(' | ');
     const m = t4.page.mouse;
     await t4.step('a YAML graph never joined by an entity added from the card, even with combineSameUnits and its unit: a graph of its own', async () => {
         await t4.E(`el.instance.addCurves(['sensor.power_kw'], 'default')`); await t4.wait(1500);
         const g = await look();
         return g === 'l:power | l:rain | t:a | l:tank | l:power_kw' ? true : g;
     });
-    await t4.step('a graph dragged by its ⠿ handle onto another one: above it when released on its upper half, below it on its lower half', async () => {
-        await t4.drag(await t4.E('moPt(3)'), await t4.E('graphPtAt(0,0.25)'));
+    await t4.step('a graph dragged by its ⠿ handle onto a graph alone: above it, outside a group, when released on its top quarter; below it on its bottom one', async () => {
+        await t4.drag(await t4.E('moPt(3)'), await t4.E('graphPtAt(0,0.1)'));
         const up = await look();
         await t4.drag(await t4.E('moPt(0)'), await t4.E('graphPtAt(1,0.85)'));
         const down = await look();
         return up === 'l:tank | l:power | l:rain | t:a | l:power_kw' && down === 'l:power | l:tank | l:rain | t:a | l:power_kw' ? true : JSON.stringify({ up, down });
     });
-    await t4.step('a linked block (a YAML graph of a line and a timeline): a graph dropped between its graphs goes beside the block, never inside; one of its graphs dragged elsewhere moves the whole block', async () => {
+    await t4.step('a linked block (a YAML graph of a line and a timeline): a graph dropped between its graphs joins it there; one of its graphs dropped outside another graph moves the whole block', async () => {
         await t4.drag(await t4.E('moPt(4)'), await t4.E('graphPtAt(3,0.2)'));
-        const between = await look();
-        await t4.drag(await t4.E('moPt(3)'), await t4.E('graphPtAt(0,0.2)'));
+        const between = await look(), chain = await t4.E('chainShown()');
+        await t4.drag(await t4.E('moPt(3)'), await t4.E('graphPtAt(0,0.1)'));
         const block = await look();
-        const together = g => /l:rain \| t:a/.test(g);
-        return together(between) && together(block) && block.startsWith('l:rain | t:a') ? true : JSON.stringify({ between, block });
+        return between === 'l:power | l:tank | l:rain | l:power_kw | t:a' && chain === '00011' && block === 'l:rain | l:power_kw | t:a | l:power | l:tank' ? true : JSON.stringify({ between, chain, block });
     });
     await t4.step('a drag shows a ghost following the pointer — a label\'s, a graph\'s by its handle — and, for a graph, the insertion marker where it goes; all gone once dropped', async () => {
         const shown = id => t4.E(`(()=>{ const e = document.getElementById('${id}'); return !!e && e.isConnected && getComputedStyle(e).display !== 'none'; })()`);

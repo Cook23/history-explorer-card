@@ -6,6 +6,7 @@ import { parseColor } from "./history-default-colors.js";
 import { seriesState, seriesId, seriesOf } from "./history-series.js";
 import { shortNames } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
+import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
@@ -220,12 +221,28 @@ export class CardConfig
     // Option k of entity e — the one chain of the levels, for every option (CARD_LEVEL_KEYS):
     // its own (its entry's field — CURVE_FIELD_OF —, copied onto it when it's added:
     // card-graphs.js _levelFields; a curve moved to another graph keeps it), else its graph's,
-    // else entityOptions', else the card's (P.cardOptions), else its default (OPTION_DEFAULTS).
-    // e: { groupId } alone, a graph's (no entity); null, the card's
+    // else its group's (YAML group:), else entityOptions', else the card's (P.cardOptions),
+    // else its default (OPTION_DEFAULTS).
+    // e: { groupId, graphId } alone, a graph's (no entity); null, the card's
     resolveOption(e, k)
     {
-        return e?.[CURVE_FIELD_OF[k] ?? k] ?? this.pconfig.graphs[e?.groupId]?.[k] ?? ( e?.entity !== undefined ? this.getEntityOptions(e.entity)?.[k] : undefined )
+        return e?.[CURVE_FIELD_OF[k] ?? k] ?? this.graphConfig(e)?.[k] ?? this.groupConfig(e)?.[k]
+            ?? ( e?.entity !== undefined ? this.getEntityOptions(e.entity)?.[k] : undefined )
             ?? this.pconfig.cardOptions?.[k] ?? OPTION_DEFAULTS[k];
+    }
+
+    // The YAML options of the graph at place ({ groupId, graphId }: an entry, a graph) — its
+    // graphId's (undefined: a graph added from the UI)
+    graphConfig(place)
+    {
+        return this.pconfig.graphs[place?.graphId];
+    }
+
+    // The YAML options of the group of linked graphs at place ({ groupId }: an entry, a graph)
+    // — a YAML group:'s (undefined: none)
+    groupConfig(place)
+    {
+        return this.pconfig.groups[place?.groupId];
     }
 
     // The curve interpolation algorithm of an entity (resolveOption)
@@ -250,11 +267,12 @@ export class CardConfig
         return this.resolveOption(e, fields.chart) != null ? fields.chart : fields.screen;
     }
 
-    // Option k of the graph of group groupId (its header, its values — GRAPH_HEADER_KEYS):
-    // the graph's, else the card's, else its default (resolveOption)
-    graphOption(groupId, k)
+    // Option k of the graph at place ({ groupId, graphId }: a graph, its options) — its header,
+    // its values (GRAPH_HEADER_KEYS)…: the graph's, else its group's, else the card's, else its
+    // default (resolveOption)
+    graphOption(place, k)
     {
-        return this.resolveOption({ groupId }, k);
+        return this.resolveOption({ groupId: place?.groupId ?? null, graphId: place?.graphId }, k);
     }
 
     // Whether entity e's value now is shown after its name in the legend: its
@@ -369,12 +387,16 @@ export class CardConfig
     // Build initial graph list from YAML
     // --------------------------------------------------------------------------------------
 
-    _makeStaticEntityEntry(entity, groupId, ent, interval)
+    // A YAML entity's entry — at its place among the graphs: { groupId, graphId, graphKey }
+    // (see _buildYamlGraph)
+    _makeStaticEntityEntry(entity, { groupId, graphId, graphKey }, ent, interval)
     {
         ent = normalizeOptions(ent);
         return {
             entity            : entity,
             groupId           : groupId,
+            graphId           : graphId,
+            ...( graphKey !== undefined ? { graphKey } : {} ),
             isStatic          : true,
             // (its own options)
             ...Object.fromEntries(ENTITY_OPTION_KEYS.map(k => [k, ent[k]])),
@@ -405,90 +427,122 @@ export class CardConfig
     // and losing every graph on the card.
     buildGraphListFromConfig(graphs)
     {
-        const testEntityExclusionList = function(entity, excludes) { for( let i of excludes ) if( i.test(entity) ) return true; return false; };
-
         if( !Array.isArray(graphs) ) {
             configWarning('graphs', graphs, 'not a list — no graphs loaded');
             return;
         }
 
-        for( let graph of graphs ) {
-            if( !graph || typeof graph !== 'object' ) {
-                configWarning('graphs', graph, 'not a graph (an object expected) — skipped');
+        for( let item of graphs ) {
+            if( !item || typeof item !== 'object' ) {
+                configWarning('graphs', item, 'not a graph (an object expected) — skipped');
                 continue;
             }
-            if( !Array.isArray(graph.entities) ) {
-                if( graph.entities !== undefined )
-                    configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, graph.entities, 'not a list — graph skipped');
+            if( item.group === undefined ) {
+                // (a graph alone: a group of its own, the graph's id its group's)
+                const _gid = this.newGraphId();
+                this._buildYamlGraph(item, _gid, _gid);
                 continue;
             }
-            const _gid = this.newGraphId();
-            const _groupId = _gid; // use graph index as groupId for static graphs
-            // The graph's options: under `options:`, or directly on the graph (`options:`
-            // wins when both are set), with every synonym accepted
-            const _gopts = graph.options && typeof graph.options === 'object' ? graph.options : {};
-            const _opts = normalizeOptions({
-                ...Object.fromEntries(GRAPH_OPTION_KEYS.filter(k => graph[k] !== undefined).map(k => [k, graph[k]])),
-                ..._gopts });
-            const _interval = _opts.interval ?? null;
-
-            // A series written again — in another graph, or in this one (mini-graph-card's
-            // way: the same sensor's max, min and mean, each its aggregate_func; in the YAML
-            // only, the card's own gestures never put a curve twice in a graph) —: a second
-            // curve of it (its copy number — see keyOf)
-            // (each entity's place in the graph: its color by lineColor, see card-graphs.js
-            // _applyEntityDefaults)
-            let _place = 0;
-            const _addStatic = (id, ent) => {
-                const _entry = this._makeStaticEntityEntry(id, _groupId, ent, _interval);
-                _entry.linePlace = _place++;
-                const _copy = this.store.newCopy(id);
-                if( _copy ) _entry.copy = _copy;
-                this.store.add(_entry);
-            };
-
-            for( let e of graph.entities ) {
-                // (an entity_id alone: that entity)
-                if( typeof e === 'string' ) e = { entity: e };
-                if( !e || typeof e !== 'object' || typeof e.entity !== 'string' || e.entity === '' ) {
-                    configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, e, 'not an entity (an entity id, or an object with a non-empty entity) — skipped');
+            if( !Array.isArray(item.group) ) {
+                configWarning('graphs group', item.group, 'not a list of graphs — group skipped');
+                continue;
+            }
+            // A group of linked graphs (group:): one block, its options beside group: as a
+            // graph's beside entities: (see _yamlGraphOptions), each graph its own id and
+            // its own sub-graph in the group (graphKey)
+            const _groupId = this.newGraphId();
+            this.pconfig.groups[_groupId] = this._yamlGraphOptions(item);
+            for( const graph of item.group ) {
+                if( !graph || typeof graph !== 'object' ) {
+                    configWarning('graphs group', graph, 'not a graph (an object expected) — skipped');
                     continue;
                 }
-                if( e.entity.indexOf('*') >= 0 ) {
-                    // graph.options.exclude applies to every wildcard entity in this graph;
-                    // combined with (not replacing) this entity's own exclude, same pattern
-                    // as the other graph-level defaults above.
-                    const _graphExclude = _opts.exclude;
-                    const _combinedExclude = _graphExclude
-                        ? [ ...(Array.isArray(_graphExclude) ? _graphExclude : [_graphExclude]),
-                            ...(Array.isArray(e.exclude) ? e.exclude : (e.exclude ? [e.exclude] : [])) ]
-                        : e.exclude;
-                    const regexExcludes = this.buildFilterRegexList(_combinedExclude);
-                    const regex = this.matchWildcardPattern(e.entity);
-                    // Collect matches first, then add in natural alphabetical order —
-                    // HA's state object iterates in entity creation order, which carries
-                    // no meaningful logic a user could rely on (unlike entity_id/friendly_name,
-                    // which the user actually names with intent).
-                    const _matched = [];
-                    for( let s in this._hass.states )
-                        if( regex && regex.test(s) && !testEntityExclusionList(s, regexExcludes) )
-                            _matched.push(s);
-                    _matched.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
-                    for( let s of _matched ) _addStatic(seriesId(s, e.attribute), {...e, 'entity': s});
-                } else {
-                    // (attribute: one of the entity's attributes instead of its state)
-                    _addStatic(seriesId(e.entity, e.attribute), e);
-                }
+                const _gid = this.newGraphId();
+                this._buildYamlGraph(graph, _groupId, _gid, yamlGraphKey(_gid));
             }
-            // Store graph-level properties indexed by groupId — consumed at rebuild, never persisted.
-            // (its options act as defaults for its entities — see _optionsInGraph, the same
-            // role as entityOptions', for the entities of this graph)
-            this.pconfig.graphs[_groupId] = {
-                type           : graph.type,
-                title          : graph.title,
-                ...Object.fromEntries(GRAPH_STORED_KEYS.map(k => [k, _opts[k]])),
-            };
         }
+    }
+
+    // A YAML graph's (or group's) options: under `options:`, or directly on it (`options:`
+    // wins when both are set), with every synonym accepted
+    _yamlGraphOptions(graph)
+    {
+        const _gopts = graph.options && typeof graph.options === 'object' ? graph.options : {};
+        return normalizeOptions({
+            ...Object.fromEntries(GRAPH_OPTION_KEYS.filter(k => graph[k] !== undefined).map(k => [k, graph[k]])),
+            ..._gopts });
+    }
+
+    // One YAML graph's entities added to the store — in group groupId, the graph graphId
+    // (whose options are pconfig.graphs[graphId]), its sub-graph graphKey in the group
+    // (undefined: the group's main graph)
+    _buildYamlGraph(graph, groupId, graphId, graphKey = undefined)
+    {
+        const testEntityExclusionList = function(entity, excludes) { for( let i of excludes ) if( i.test(entity) ) return true; return false; };
+        if( !Array.isArray(graph.entities) ) {
+            if( graph.entities !== undefined )
+                configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, graph.entities, 'not a list — graph skipped');
+            return;
+        }
+        const _opts = this._yamlGraphOptions(graph);
+        const _interval = _opts.interval ?? null;
+
+        // A series written again — in another graph, or in this one (mini-graph-card's
+        // way: the same sensor's max, min and mean, each its aggregate_func; in the YAML
+        // only, the card's own gestures never put a curve twice in a graph) —: a second
+        // curve of it (its copy number — see keyOf)
+        // (each entity's place in the graph: its color by lineColor, see card-graphs.js
+        // _applyEntityDefaults)
+        let _place = 0;
+        const _addStatic = (id, ent) => {
+            const _entry = this._makeStaticEntityEntry(id, { groupId, graphId, graphKey }, ent, _interval);
+            _entry.linePlace = _place++;
+            const _copy = this.store.newCopy(id);
+            if( _copy ) _entry.copy = _copy;
+            this.store.add(_entry);
+        };
+
+        for( let e of graph.entities ) {
+            // (an entity_id alone: that entity)
+            if( typeof e === 'string' ) e = { entity: e };
+            if( !e || typeof e !== 'object' || typeof e.entity !== 'string' || e.entity === '' ) {
+                configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, e, 'not an entity (an entity id, or an object with a non-empty entity) — skipped');
+                continue;
+            }
+            if( e.entity.indexOf('*') >= 0 ) {
+                // graph.options.exclude applies to every wildcard entity in this graph;
+                // combined with (not replacing) this entity's own exclude, same pattern
+                // as the other graph-level defaults above.
+                const _graphExclude = _opts.exclude;
+                const _combinedExclude = _graphExclude
+                    ? [ ...(Array.isArray(_graphExclude) ? _graphExclude : [_graphExclude]),
+                        ...(Array.isArray(e.exclude) ? e.exclude : (e.exclude ? [e.exclude] : [])) ]
+                    : e.exclude;
+                const regexExcludes = this.buildFilterRegexList(_combinedExclude);
+                const regex = this.matchWildcardPattern(e.entity);
+                // Collect matches first, then add in natural alphabetical order —
+                // HA's state object iterates in entity creation order, which carries
+                // no meaningful logic a user could rely on (unlike entity_id/friendly_name,
+                // which the user actually names with intent).
+                const _matched = [];
+                for( let s in this._hass.states )
+                    if( regex && regex.test(s) && !testEntityExclusionList(s, regexExcludes) )
+                        _matched.push(s);
+                _matched.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+                for( let s of _matched ) _addStatic(seriesId(s, e.attribute), {...e, 'entity': s});
+            } else {
+                // (attribute: one of the entity's attributes instead of its state)
+                _addStatic(seriesId(e.entity, e.attribute), e);
+            }
+        }
+        // Store graph-level properties indexed by graphId — consumed at rebuild, never persisted.
+        // (its options act as defaults for its entities — see _optionsInGraph, the same
+        // role as entityOptions', for the entities of this graph)
+        this.pconfig.graphs[graphId] = {
+            type           : graph.type,
+            title          : graph.title,
+            ...Object.fromEntries(GRAPH_STORED_KEYS.map(k => [k, _opts[k]])),
+        };
     }
 
     // The line mode of an entity of type `type` none sets: a bar's lines, else curves

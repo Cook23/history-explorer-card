@@ -29,6 +29,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
+- **v1.2.96** — Groups of linked graphs: in the YAML, linked from the card, aligned.
 - **v1.2.92** — The tooltips of several graphs opened at once, at the cursor line's time.
 - **v1.2.88** — An arrowline's extremes: the spread of the direction around each arrow.
 - **v1.2.77** — YAML export; optimization stage end (up to 50× faster).
@@ -209,9 +210,9 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/drag-label.png" alt="A curve's label dragged onto another graph" width="910">
 
-- **Click** — on a curve's name, hides or shows it; on its value, opens the entity's dialog.
-- **Double-click** — on a label, takes the curve out into its own graph; on the chain icon 🔗 of linked graphs, merges them back.
-- **Drag** — a label reorders the curves, or moves the curve onto another graph; the ⠿ handle reorders the graphs.
+- **Click** — on a curve's name, hides or shows it; on its value, opens the entity's dialog; on the chain icon 🔗 of linked graphs, merges them back.
+- **Double-click** — on a label, takes the curve out into its own graph, linked; on the chain icon, unlinks the graphs; on the ⠿ handle, takes the graph out of its group.
+- **Drag** — a label reorders the curves, or moves the curve onto another graph; the ⠿ handle reorders the graphs, or links one to another.
 - **Cut and paste** — *Cut* in a menu, then 📋 (into a graph) or ↓ / ↑ (a graph below or above) on the ⠿ zones.
 
 ```yaml
@@ -471,6 +472,8 @@ graphs:
 ```
 
 Each option in **bold**, its aliases — other names it is read under — in *italics* under it; an option is spelled the same at every level.
+
+`auto`, wherever an option has it, is its default and means: do the best — the card chooses for you, as the screen and what it shows say. The easy choice when starting.
 
 ### Graph and entity options
 

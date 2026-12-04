@@ -6507,14 +6507,10 @@
             var layoutOptions = chart.options.layout || {};
             var padding = helpers.options.toPadding(layoutOptions.padding);
             var leftPadding = padding.left;
-            // (fork) hecRightAxisRoom: the room of a right Y axis kept on the right of a chart
-            // that has none — a width (px), or true: its first Y axis' width (hecWidth) —: the
-            // plots of charts aligned (Chart Custom.js.md §1)
-            var _yAxes = chart.options.scales && chart.options.scales.yAxes || [];
-            var _r = chart.options.hecRightAxisRoom;
-            var _room = _r && !_yAxes.some(function (a) { return a.position === 'right' && a.display !== false; })
-              ? ( typeof _r === 'number' ? _r : _yAxes[0] && typeof _yAxes[0].hecWidth === 'number' ? _yAxes[0].hecWidth : 0 ) : 0;
-            var rightPadding = padding.right + _room;
+            var rightPadding = padding.right;
+            // (fork) hecAxisRoom: { left, right } — the room of the Y axes kept on each side of the
+            // plot (see below, after the boxes' fit): the plots of charts aligned (Chart Custom.js.md §1)
+            var _ar = chart.options.hecAxisRoom || {};
             var topPadding = padding.top;
             var bottomPadding = padding.bottom;
 
@@ -6737,6 +6733,13 @@
             var leftPaddingAddition = Math.max(maxHorizontalLeftPadding - totalLeftBoxesWidth, 0);
             totalLeftBoxesWidth += leftPaddingAddition;
             totalRightBoxesWidth += Math.max(maxHorizontalRightPadding - totalRightBoxesWidth, 0);
+            // (fork) hecAxisRoom: on each side, the room the boxes there leave the plot made up to
+            // it — on the left, the vertical boxes moved right with the plot; the full-width ones
+            // (the legend) as they are
+            var _roomLeft = Math.max(0, padding.left + (_ar.left || 0) - totalLeftBoxesWidth);
+            totalLeftBoxesWidth += _roomLeft;
+            leftPaddingAddition += _roomLeft;
+            totalRightBoxesWidth += Math.max(0, padding.right + (_ar.right || 0) - totalRightBoxesWidth);
 
             var topPaddingAddition = Math.max(maxVerticalTopPadding - totalTopBoxesHeight, 0);
             totalTopBoxesHeight += topPaddingAddition;
@@ -7705,32 +7708,11 @@
 
                 minSize.height = Math.min(me.maxHeight, minSize.height + labelHeight + tickPadding);
 
-                me.ctx.font = tickFont.font;
-                var firstLabelWidth = computeTextSize(me.ctx, labels[0], tickFont.font);
-                var lastLabelWidth = computeTextSize(me.ctx, labels[labels.length - 1], tickFont.font);
-
-                // Ensure that our ticks are always inside the canvas. When rotated, ticks are right aligned
-                // which means that the right padding is dominated by the font height
-                // (fork) the room kept at each end: for the widest label, worked out once per
-                // labels' format (font, time unit and step, rotation) — the same while the axis
-                // pans: the text of the labels at the ends never changes the layout; a label that
-                // doesn't fit there centred is drawn aligned on the edge, or not at all (draw)
-                var _room = me.chart._hecEdgeRoom = me.chart._hecEdgeRoom || {};
-                var _key = [tickFont.font, me._unit, me._hecTimeStep && me._hecTimeStep.stepSize, me.labelRotation].join('|');
-                var _r = _room[me.id];
-                if (!_r || _r.key !== _key) {
-                  firstLabelWidth = lastLabelWidth = largestTextWidth;
-                  _r = _room[me.id] = { key: _key, left: 0, right: 0 };
-                  if (me.labelRotation !== 0) {
-                    _r.left = opts.position === 'bottom' ? cosRotation * firstLabelWidth + 3 : cosRotation * lineSpace + 3; // add 3 px to move away from canvas edges
-                    _r.right = opts.position === 'bottom' ? cosRotation * lineSpace + 3 : cosRotation * lastLabelWidth + 3;
-                  } else {
-                    _r.left = firstLabelWidth / 2 + 3; // add 3 px to move away from canvas edges
-                    _r.right = lastLabelWidth / 2 + 3;
-                  }
-                }
-                me.paddingLeft = _r.left;
-                me.paddingRight = _r.right;
+                // (fork) no room kept at the ends for the labels: the plot takes the whole width
+                // the axes leave it — the curves first —, and a label that doesn't fit there
+                // centred on its tick isn't drawn (draw)
+                me.paddingLeft = 0;
+                me.paddingRight = 0;
               } else {
                 // A vertical axis is more constrained by the width. Labels are the
                 // dominant factor here, so get that length first and account for padding
@@ -8032,13 +8014,11 @@
 
                 labelX = me.getPixelForTick(index) + optionTicks.labelOffset; // x values for optionTicks (need to consider offsetLabel option)
                 // (fork) a label centred on its tick that would go past the chart's edge (3 px
-                // from it): aligned on that edge, moved inwards half its font's size at most —
-                // further, not drawn (the room at the ends is fixed: see fit)
+                // from it): not drawn — no room is kept at the ends for it (see fit)
                 if (!isRotated && textAlign === 'center' && label !== null && label !== undefined && label !== '') {
                   context.font = ( tick.major ? majorTickFont : tickFont ).font;
-                  var _w = computeTextSize(context, label, context.font), _lo = 3, _hi = me.chart.width - 3, _tol = tickFont.size / 2;
-                  if (labelX - _w / 2 < _lo) { if (_lo - ( labelX - _w / 2 ) > _tol) label = ''; else { labelX = _lo; textAlign = 'left'; } }
-                  else if (labelX + _w / 2 > _hi) { if (labelX + _w / 2 - _hi > _tol) label = ''; else { labelX = _hi; textAlign = 'right'; } }
+                  var _w = computeTextSize(context, label, context.font);
+                  if (labelX - _w / 2 < 3 || labelX + _w / 2 > me.chart.width - 3) label = '';
                 }
 
                 tx1 = tx2 = x1 = x2 = xLineValue;
@@ -12174,29 +12154,32 @@
                   // — _hecRevealAt)
                   me.legendItems.forEach(function (it, k) { it.hecFullText = it.text; it.text = _fitted[k]; });
                 }
+                // (fork) each label shown: its width — its hit box's, placed in `draw`
+                var _shown = [];
                 helpers.each(me.legendItems, function (legendItem, i) {
-                  // (fork) a label not shown: no room, its hit box out of reach
+                  // (a label not shown: no room, its hit box out of reach)
                   if (legendItem.hecHidden) { hitboxes[i] = { left: -1e6, top: -1e6, width: 0, height: 0 }; return; }
-                  var boxWidth = getBoxWidth(labelOpts, fontSize);
                   var width = getSwatchWidth(labelOpts, fontSize, legendItem) + fontSize / 2 + ctx.measureText(legendItem.text + Chart.hecLegendTail(legendItem)).width;
-
-                  var _m = me._hecMarginsOf(lineWidths.length - 1);
-                  if (lineWidths[lineWidths.length - 1] + width + labelOpts.padding >= me.width - _m.l - _m.r) {
-                    totalHeight += fontSize + labelOpts.padding;
-                    lineWidths[lineWidths.length] = me.left;
-                    _computedLineCount++;
-                  }
-
-                  // Store the hitbox width and height here. Final position will be updated in `draw`
-                  hitboxes[i] = {
-                    left: 0,
-                    top: 0,
-                    width: width,
-                    height: fontSize };
-
-
-                  lineWidths[lineWidths.length - 1] += width + labelOpts.padding;
+                  hitboxes[i] = { left: 0, top: 0, width: width, height: fontSize };
+                  _shown.push(i);
                 });
+                // (fork) the labels on their lines: from the first one, each as full as it fits
+                // (Chart.hecLegendLines); the floating icons at the top (the lock+handle zone, the
+                // close button) over a label or its mark, and only then: the same number of lines
+                // filled from the last one, the first taking what is left, kept when the icons are
+                // then over none — never a line more, never room kept for them
+                var _lines = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, false);
+                if (_lines.length > 1 && Chart.hecLegendUnderIcons(me, _lines, hitboxes, labelOpts.padding, fontSize)) {
+                  var _alt = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, true);
+                  if (_alt && _alt.length === _lines.length && !Chart.hecLegendUnderIcons(me, _alt, hitboxes, labelOpts.padding, fontSize)) _lines = _alt;
+                }
+                me._hecLines = _lines;
+                me._hecLineOf = {};
+                _lines.forEach(function (l, k) { l.items.forEach(function (i) { me._hecLineOf[i] = k; }); });
+                lineWidths = me.lineWidths = _lines.map(function (l) { return l.width; });
+                if (!lineWidths.length) lineWidths = me.lineWidths = [0];
+                _computedLineCount = Math.max(1, _lines.length);
+                totalHeight += (_computedLineCount - 1) * (fontSize + labelOpts.padding);
 
                 // Cook23 ratchet: ne jamais réduire le nombre de lignes
                 if (_computedLineCount > me._ratchetLineCount) {
@@ -12400,12 +12383,13 @@
                 var y = cursor.y;
 
                 if (isHorizontal) {
-                  var _mNow = me._hecMarginsOf ? me._hecMarginsOf(cursor.line) : { l: me.leftMargin, r: me.rightMargin };
-                  if (x + width >= legendWidth - _mNow.r) {
-                    y = cursor.y += itemHeight;
-                    cursor.line++;
-                    var _mNext = me._hecMarginsOf ? me._hecMarginsOf(cursor.line) : _mNow;
-                    x = cursor.x = me.left + _mNext.l + (legendWidth - _mNext.l - _mNext.r - lineWidths[cursor.line]) / 2;
+                  // (fork) on the line fit gave it (_hecLines), centred between its margins
+                  var _line = me._hecLineOf ? me._hecLineOf[i] : cursor.line;
+                  if (_line !== cursor.line) {
+                    cursor.line = _line;
+                    y = cursor.y = me.top + labelOpts.padding + _line * itemHeight;
+                    var _mNext = me._hecMarginsOf ? me._hecMarginsOf(_line) : { l: me.leftMargin, r: me.rightMargin };
+                    x = cursor.x = me.left + _mNext.l + (legendWidth - _mNext.l - _mNext.r - lineWidths[_line]) / 2;
                   }
                 } else if (y + itemHeight > me.bottom) {
                   x = cursor.x = x + me.columnWidths[cursor.line] + labelOpts.padding;

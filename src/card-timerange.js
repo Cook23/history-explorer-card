@@ -3,11 +3,10 @@
 // the room kept on the right for linked graphs). Part of HistoryCardState (added to it in
 // history-explorer-card.js).
 
-import { RIGHT_Y_AXIS } from "./card-charts.js";
 import { maxOf } from "./history-arrays.js";
 import { paintMagnifier } from "./card-menus.js";
 import { perf } from "./card-perf.js";
-import { ZOOM_BOX_MODES, OPTION_DEFAULTS, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS } from "./history-options.js";
+import { ZOOM_BOX_MODES, OPTION_DEFAULTS, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -462,25 +461,48 @@ export class CardTimeRange
     // a graph's time axis is set (a time range set applies it: setStepSize) → whether it changed
     applyTimeAxis(g, draw = true)
     {
-        const _o = g.chart.options, _was = JSON.stringify([_o.hecRightAxisRoom, _o.scales.xAxes[0].time]);
-        // (the room of a right Y axis kept on its right — Chart.js hecRightAxisRoom, px —, when it
-        // has none: as wide as theirs, when one of its linked graphs has one — their time
-        // aligned —, or, aligned justified (alignment), when another graph of the card has one)
-        const _right = x => Math.max(0, maxOf(x.chart.options.scales.yAxes.filter(a => a.id === RIGHT_Y_AXIS && a.display !== false).map(a => a.hecWidth ?? 0)));
-        const _justified = this.resolveOption(g.entities[0], 'alignment') === 'justified';
-        const _with = this.graphs.filter(x => x !== g && ( _justified || ( g.groupId != null && x.groupId === g.groupId ) ));
-        g.chart.options.hecRightAxisRoom = Math.max(0, maxOf(_with.map(_right)));
+        const _o = g.chart.options, _was = JSON.stringify([_o.hecAxisRoom, _o.scales.xAxes[0].time]);
+        _o.hecAxisRoom = { left: this._axisRoom(g, 'left'), right: this._axisRoom(g, 'right') };
         const _time = g.chart.options.scales.xAxes[0].time;
         _time.unit = this.activeRange.tickStepUnit;
         _time.stepSize = this.activeRange.tickStepSize;
         _time.min = this.startTime;
         _time.max = this.endTime;
-        const _changed = JSON.stringify([_o.hecRightAxisRoom, _time]) !== _was;
+        const _changed = JSON.stringify([_o.hecAxisRoom, _time]) !== _was;
         if( !draw ) return _changed;
         const _t = performance.now();
         this.redrawChart(g);
         perf.add('chart', performance.now() - _t, { graph: this.graphs.indexOf(g) });
         return _changed;
+    }
+
+    // The room of the Y axes on side ('left', 'right') of graph g's plot — Chart.js hecAxisRoom,
+    // px —: the widest of those of the graphs it lines up with there, its own included. An
+    // alignment lines up the elements of one level only (an exception agreed by the user —
+    // CLAUDE.md, STANDARD): the graphs of a block with each other (GROUP_ALIGNMENT, unless a
+    // graph of a YAML group: sets its own); the elements of the card — the blocks, each as one
+    // graph, and the graphs alone — with the others that line up there too: none, neither
+    // side; left, the left one; justified, both; auto, left — none on a narrow card
+    _axisRoom(g, side)
+    {
+        // (auto: left, none on a narrow card — the curves' room before a look lined up)
+        const _lines = a => { const _a = a === 'auto' ? ( this.narrowCard() ? 'none' : 'left' ) : a; return _a === 'justified' || ( side === 'left' && _a === 'left' ); };
+        const _own = x => Math.max(0, maxOf(x.chart?.options.scales.yAxes.filter(a => a.position === side && a.display !== false).map(a => a.hecWidth ?? 0) ?? []));
+        // (an element: a block — its graphs lined up there, its alignment the group's: its
+        // curves' own, else its YAML group's, else the card's —, or a graph alone)
+        const _inner = x => this.linkedBlock(x).filter(y => _lines(this.graphConfig(y)?.alignment ?? GROUP_ALIGNMENT));
+        const _element = x => {
+            const _b = this.linkedBlock(x), e = _b[0].entities[0];
+            return _b.length > 1 ? { graphs: _inner(x), alignment: this.resolveOption({ entity: e.entity, alignment: e.alignment, groupId: e.groupId }, 'alignment') }
+                                 : { graphs: [x], alignment: this.resolveOption(e, 'alignment') };
+        };
+        const _block = this.linkedBlock(g);
+        if( _block.length > 1 && !_inner(g).includes(g) ) return _own(g);
+        const _mine = _element(g);
+        const _with = _lines(_mine.alignment)
+            ? this.graphs.filter(x => this.linkedBlock(x)[0] === x).map(_element).filter(el => _lines(el.alignment)).flatMap(el => el.graphs)
+            : _mine.graphs;
+        return maxOf([g, ..._with].map(_own));
     }
 
     // Every graph's time axis applied (applyTimeAxis): a graph drawn again only when its axis
@@ -494,19 +516,26 @@ export class CardTimeRange
     // — m, h, d, w, o (months), y
     setTimeRangeFromString(range, update = false, t_center = null)
     {
-        const s = range.slice(0, -1);
+        this.setTimeRange(this.rangeFromString(range), update, t_center);
+    }
 
-        // (in minutes — a month 30 days, a year 365 —, at most the longest range; an hour or
-        // more: the shortest range at least that long — validateRange)
+    // The time range `range` in its one form (see setTimeRangeFromString) → { hours, minutes }:
+    // an hour or more, hours — the shortest range at least that long (validateRange) —, else
+    // minutes (in minutes a month 30 days, a year 365, at most the longest range)
+    rangeFromString(range)
+    {
+        const s = range.slice(0, -1);
         const _minutes = { m: 1, h: 60, d: 24*60, w: 7*24*60, o: 30*24*60, y: YEAR_HOURS*60 }[range.slice(-1)[0]] ?? 0;
         const t = Math.min(Math.max(s*1, 0) * _minutes, MAX_RANGE_YEARS*YEAR_HOURS*60);
-
         const h = Math.floor(t / 60);
+        return h > 0 ? { hours: this.validateRange(h), minutes: 0 } : { hours: 0, minutes: t };
+    }
 
-        if( h > 0 )
-            this.applyTimeRange(this.validateRange(h), update, t_center);
-        else
-            this.applyTimeRangeMinutes(t, update, t_center);
+    // A time range { hours, minutes } set (rangeFromString's): its hours, else its minutes
+    setTimeRange({ hours, minutes }, update = false, t_center = null)
+    {
+        if( hours > 0 ) this.applyTimeRange(hours, update, t_center);
+        else this.applyTimeRangeMinutes(minutes, update, t_center);
     }
 
     // Moves the time window (same length) to start at t0, then redraws, what it newly shows

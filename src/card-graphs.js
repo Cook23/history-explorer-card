@@ -80,9 +80,9 @@ export class CardGraphs
     {
         const _h = g?.canvas && this.graphDiv(g)?.querySelector('.hec-graph-header');
         if( !_h ) return;
-        const o = k => this.graphOption(g.groupId, k);
+        const o = k => this.graphOption(g, k);
         const _first = g.entities[0];
-        const _title = this.pconfig.graphs[g.groupId]?.title;
+        const _title = this.graphConfig(g)?.title;
         const _name = o('showName') === false ? undefined : _title ?? ( o('showName') === true && _first ? _first.name ?? this.stateOf(_first.entity)?.attributes?.friendly_name ?? _first.entity : undefined );
         const _icon = o('showIcon') && o('alignIcon') !== 'state' ? this._graphIconElement(g) : null;
         _h.textContent = '';
@@ -106,14 +106,14 @@ export class CardGraphs
     // The icon a graph shows with its values (alignIcon: state, with showIcon), else null
     graphStateIcon(g)
     {
-        const o = k => this.graphOption(g.groupId, k);
+        const o = k => this.graphOption(g, k);
         return o('showIcon') && o('alignIcon') === 'state' ? this._graphIconElement(g) : null;
     }
 
     // A graph's icon (see updateGraphHeader): an image, or Home Assistant's icon element
     _graphIconElement(g)
     {
-        const o = k => this.graphOption(g.groupId, k);
+        const o = k => this.graphOption(g, k);
         const _first = g.entities[0];
         const _box = document.createElement('div');
         _box.className = 'hec-graph-icon';
@@ -298,8 +298,8 @@ export class CardGraphs
     // re-inserted at its correct DOM position even if it already existed, as a cheap safety
     // net (addGraph inserts each graph div directly at its final spot via `before`).
     // Chain icon between two linked graphs (same group, one right below the other): shown
-    // by Chart.js on the lower one (linkMarkerVisible); a double-click on it reaches
-    // customEvent in the zone 'linkMarker' and merges them (mergeGraphUp).
+    // by Chart.js on the lower one (linkMarkerVisible; each graph knows the one above it: chartAbove); its gestures reach customEvent in
+    // the zone 'linkMarker': a single click merges them (mergeGraphUp), a double-click unlinks them (unlinkGraphUp).
     _updateGroupLinkMarkers()
     {
         const _sorted = this.graphsInDisplayOrder();
@@ -308,9 +308,17 @@ export class CardGraphs
             const _linked = i > 0 && _sorted[i - 1].groupId !== null &&
                             _sorted[i - 1].groupId !== undefined &&
                             _sorted[i - 1].groupId === g.groupId;
-            const _opt = g.chart.options;
-            if( !!_opt.linkMarkerVisible === _linked ) continue;
+            const _opt = g.chart.options, _above = i > 0 ? _sorted[i - 1].chart : null;
+            // (what is shown above it besides: its own header, and above the first graph the
+            // toolbar's block — the room the floating icons may go up into ends there)
+            const _elements = [this.graphDiv(g)?.querySelector('.hec-graph-header'), i === 0 ? this._this.querySelector('#tb_0')?.parentElement : null].filter(Boolean);
+            const _sameElements = ( _opt.elementsAbove ?? [] ).length === _elements.length && _elements.every((e, k) => _opt.elementsAbove[k] === e);
+            if( !!_opt.linkMarkerVisible === _linked && ( _opt.chartAbove ?? null ) === _above && _sameElements ) continue;
             _opt.linkMarkerVisible = _linked;
+            // (the graph above it: the chain icon centred in the room between them, the floating
+            // icons up to its time labels)
+            _opt.chartAbove = _above;
+            _opt.elementsAbove = _elements;
             _opt.linkMarkerTitle = `${i18n('ui.menu.linked_graphs')} — ${i18n('ui.menu.linked_graphs_merge')}`;
             this.redrawChart(g);
         }
@@ -367,6 +375,12 @@ export class CardGraphs
         return true;
     }
 
+    // Graph g's block of linked graphs, in display order (g alone: a group of its own)
+    linkedBlock(g)
+    {
+        return this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [g];
+    }
+
     // Same group of linked graphs (a static YAML graph split by double-click, or a group
     // split by a type change)?
     sameGroup(a, b)
@@ -406,7 +420,7 @@ export class CardGraphs
 
         if( this.stateOf(entity_id) == undefined ) return;
 
-        const { graphProps: _graphProps, options: entityOptions } = this._optionsInGraph(entity_id, groupId);
+        const { graphProps: _graphProps, options: entityOptions } = this._optionsInGraph(entity_id, { groupId, graphId: entry?.graphId });
 
         // (let: becomes the graph's type below, once combined)
         let type = ( entry?.type ?? entityOptions?.type ) || this.baseTypeOf(entity_id);
@@ -442,6 +456,9 @@ export class CardGraphs
 
             // If no groupId provided, adopt the target graph's groupId
             if( groupId === null ) groupId = _cand.groupId;
+            // (its options the graph's it joins — graphId, as its groupId)
+            this.store.setGraphId(_pcEntry, _cand.graphId);
+            entityOptions.graphId = _cand.graphId;
 
             // Joining an existing graph always adopts its groupId AND its graphIndex —
             // same rule, same reasoning: this is still the same displayed graph, and
@@ -591,31 +608,34 @@ export class CardGraphs
         }
     }
 
-    // An entity's options in the graph of group groupId: from the lowest priority to the
-    // highest, the card's defaults, entityOptions, the graph's own (YAML) options
-    _optionsInGraph(entity_id, groupId)
+    // An entity's options in the graph at place ({ groupId, graphId } — an entry's): from the
+    // lowest priority to the highest, the card's defaults, entityOptions, its group's (YAML
+    // group:) options, its graph's own (YAML) options
+    _optionsInGraph(entity_id, place)
     {
-        const graphProps = (groupId !== null && this.pconfig.graphs[groupId]) ? this.pconfig.graphs[groupId] : {};
-        // Only keys the graph actually sets: a plain spread would let every graph-level key
+        const { groupId = null, graphId } = place ?? {};
+        const graphProps = this.graphConfig(place) ?? {};
+        // Only keys a level actually sets: a plain spread would let every graph-level key
         // left unset in YAML (stored as undefined) wipe the matching entityOptions value.
-        const _definedGraphProps = Object.fromEntries(Object.entries(graphProps).filter(([, v]) => v !== undefined));
+        const _defined = o => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined));
+        const _definedGraphProps = { ..._defined(this.groupConfig(place)), ..._defined(graphProps) };
         // (the card's for every entity — CARD_ENTITY_KEYS — and every graph — those of its
         // scope —, under their defaults)
         const _card = Object.fromEntries([...CARD_ENTITY_KEYS, ...GRAPH_SCOPE_KEYS].map(k => [k, this.pconfig.cardOptions[k]]).filter(([, v]) => v !== undefined));
-        return { graphProps, options: { ...GRAPH_DEFAULTS, ..._card, ...this.getEntityOptions(entity_id), ..._definedGraphProps, groupId } };
+        return { graphProps: _definedGraphProps, options: { ...GRAPH_DEFAULTS, ..._card, ...this.getEntityOptions(entity_id), ..._definedGraphProps, groupId, graphId } };
     }
 
     // The options of a curve the levels above its own line give it — its graph's,
     // entityOptions', the card's (options: _optionsInGraph's; the others as card-config.js
-    // resolves them for entity id in group groupId), else their defaults —, by its entry's
+    // resolves them for entity id at place — { groupId, graphId }, an entry's), else their defaults —, by its entry's
     // fields: copied onto the entry when it's added (_applyEntityDefaults), its own from then
     // on — a curve moved to another graph keeps them, as its color. Not the graph's
     // properties (yAxis, showState, showStats, showStateFor, showStatsFor): an exception agreed
     // by the user (CLAUDE.md, STANDARD) — they belong to the graph, resolved from it when drawn
     // (resolveYAxis, _resolveShow)
-    _levelFields(id, groupId)
+    _levelFields(id, place)
     {
-        const at = { entity: id, groupId };
+        const at = { entity: id, groupId: place?.groupId ?? null, graphId: place?.graphId };
         return Object.fromEntries(CURVE_LEVEL_KEYS.map(k => [CURVE_FIELD_OF[k] ?? k, this.resolveOption(at, k)]));
     }
 
@@ -624,7 +644,7 @@ export class CardGraphs
     curveOptionNames(e)
     {
         const _yaml = Object.fromEntries(Object.entries(CURVE_FIELD_OF).map(([k, f]) => [f, k]));
-        return Object.keys(this._levelFields(e.entity, e.groupId ?? null)).map(f => _yaml[f] ?? f);
+        return Object.keys(this._levelFields(e.entity, e)).map(f => _yaml[f] ?? f);
     }
 
     // A YAML entry as the entity gets it from every level of the YAML — its own line, then
@@ -634,8 +654,8 @@ export class CardGraphs
     // one to speak)
     yamlEntryOf(e)
     {
-        const o = this._optionsInGraph(e.entity, e.groupId ?? null).options;
-        const L = { type: o.type, color: o.color, fill: o.fill, ...this._levelFields(e.entity, e.groupId ?? null) }, out = { ...e };
+        const o = this._optionsInGraph(e.entity, e).options;
+        const L = { type: o.type, color: o.color, fill: o.fill, ...this._levelFields(e.entity, e) }, out = { ...e };
         for( const k in L ) if( out[k] === undefined && L[k] !== undefined ) out[k] = L[k];
         return out;
     }
@@ -652,10 +672,10 @@ export class CardGraphs
         // (lineColor — a color by place in a graph, its place: the YAML's, else where it's added —:
         // its graph's above its graph's color, the card's above the card's color, below
         // entityOptions' — each level's the more precise of its own, below the levels above it)
-        const _gid = entityOptions?.groupId ?? null;
-        e.linePlace ??= this.graphs.find(g => g.groupId === _gid)?.entities.length ?? 0;
+        const _gid = entityOptions?.groupId ?? null, _graphId = entityOptions?.graphId;
+        e.linePlace ??= this.graphs.find(g => g.groupId === _gid && g.graphId === _graphId)?.entities.length ?? 0;
         if( color == null ) {
-            const _lc = this._lineColorAt(e.entity, _gid, e.linePlace);
+            const _lc = this._lineColorAt(e.entity, entityOptions, e.linePlace);
             if( _lc !== undefined ) { color = _lc; e.colorSet = true; }
         }
 
@@ -685,7 +705,7 @@ export class CardGraphs
             e.paletteColor = e.paletteColor ?? this.getNextDefaultColor().color;
 
         // (every option of the curve the levels give it: its own from now on — see _levelFields)
-        const L = this._levelFields(e.entity, entityOptions?.groupId ?? null);
+        const L = this._levelFields(e.entity, entityOptions);
         for( const k in L ) e[k] = e[k] ?? L[k];
         e.hidden     = hidden !== undefined ? hidden : (e.hidden ?? entityOptions?.hidden);
 
@@ -740,11 +760,12 @@ export class CardGraphs
         }
     }
 
-    // lineColor's color for entity at place in group gid: its graph's, else the card's when
-    // neither its graph nor entityOptions set a color (undefined: none)
-    _lineColorAt(entity, gid, place)
+    // lineColor's color for entity at place (linePlace) in the graph at graphPlace ({ groupId,
+    // graphId } — an entry's): its graph's, else the card's when neither its graph nor
+    // entityOptions set a color (undefined: none)
+    _lineColorAt(entity, graphPlace, place)
     {
-        const _g = this.pconfig.graphs[gid];
+        const _g = this._optionsInGraph(entity, graphPlace).graphProps;
         return _g?.lineColor?.[place]
             ?? ( _g?.color === undefined && this.getEntityOptions(entity)?.color === undefined ? this.pconfig.cardOptions.lineColor?.[place] : undefined );
     }
@@ -754,8 +775,7 @@ export class CardGraphs
     // (undefined: none — its color automatic, autoColor)
     configuredColor(e)
     {
-        const _gid = e.groupId ?? null;
-        return this.yamlOwnOptionOf(e, 'color') ?? this._lineColorAt(e.entity, _gid, e.linePlace) ?? this._optionsInGraph(e.entity, _gid).options.color;
+        return this.yamlOwnOptionOf(e, 'color') ?? this._lineColorAt(e.entity, e, e.linePlace) ?? this._optionsInGraph(e.entity, e).options.color;
     }
 
     // The colors of what curve e measures, in order: its class's (CLASS_COLORS) — its entity's

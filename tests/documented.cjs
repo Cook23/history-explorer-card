@@ -158,6 +158,78 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── group: linked graphs in the YAML — one block, each graph its own options ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ height: 90, group: [{ type: 'line', title: 'Power', ymax: 5000, entities: ['sensor.power'] },
+                                           { type: 'timeline', title: 'Doors', entities: ['binary_sensor.a'] }] },
+                     { type: 'line', title: 'Tank', ymax: 77, entities: ['sensor.tank'] }] }, { height: 900, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('group: its graphs linked (one group, the chain between them), the next graph apart; each graph its own title and options, the group\'s options to its graphs', async () => {
+            const r = await t.E(`(()=>{ const gs = el.instance.graphsInDisplayOrder(), I = el.instance;
+                return { n: gs.length, linked: I.sameGroup(gs[0], gs[1]), apart: I.sameGroup(gs[1], gs[2]),
+                         titles: gs.map(g => I.graphConfig(g)?.title), ymax: gs.map(g => I.graphOption(g, 'ymax') ?? null),
+                         height: gs.map(g => I.graphOption(g, 'height') ?? null), chain: !!gs[1].chart.options.linkMarkerVisible && !gs[2].chart.options.linkMarkerVisible }; })()`);
+            return r.n === 3 && r.linked && !r.apart && r.titles.join() === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]'
+                && r.height[0] === 90 && r.height[1] === 90 && r.height[2] !== 90 && r.chain ? true : JSON.stringify(r);
+        });
+        // (each graph by its title, the groups as runs: 'Power+Doors|Tank')
+        const blocks = `(()=>{ const I = el.instance, gs = I.graphsInDisplayOrder(); return gs.map((g, i) => (i && I.sameGroup(gs[i - 1], g) ? '+' : i ? '|' : '') + I.graphConfig(g)?.title).join(''); })()`;
+        const G = title => `el.instance.graphsInDisplayOrder().find(g => el.instance.graphConfig(g)?.title === '${title}')`;
+        await t.step('where a graph dropped on another goes: by quarters on a graph alone, by thirds on the first or last of a block, by halves inside one', async () => {
+            const r = await t.E(`(()=>{ const I = el.instance, at = (t, fs) => fs.map(f => { const p = I.graphDropPlace(${G('Tank')}, t, f); return (p.before ? 'b' : 'a') + (p.linked ? 'L' : ''); }).join(' ');
+                return [at(${G('Tank')}, [0.1, 0.3, 0.6, 0.9]), at(${G('Power')}, [0.1, 0.5, 0.9]), at(${G('Doors')}, [0.1, 0.5, 0.9])]; })()`);
+            return JSON.stringify(r) === JSON.stringify(['b bL aL a', 'b bL aL', 'bL aL a']) ? true : JSON.stringify(r);
+        });
+        await t.step('linked to the graph above, unlinked, taken out: the blocks as asked, each graph its own title', async () => {
+            const r = [];
+            await t.E(`el.instance.linkGraphUp(${G('Tank')})`); await t.wait(500); r.push(await t.E(blocks));
+            await t.E(`el.instance.unlinkGraphUp(${G('Doors')})`); await t.wait(500); r.push(await t.E(blocks));
+            await t.E(`el.instance.linkGraphUp(${G('Doors')})`); await t.wait(500);
+            await t.E(`el.instance.extractGraph(${G('Doors')})`); await t.wait(500); r.push(await t.E(blocks));
+            return JSON.stringify(r) === JSON.stringify(['Power+Doors+Tank', 'Power|Doors+Tank', 'Power+Tank|Doors']) ? true : JSON.stringify(r);
+        });
+        await t.step('a graph dropped inside a block joins it there; dropped out of its block, it leaves it', async () => {
+            const r = [];
+            await t.E(`el.instance.moveGraph(${G('Doors')}, ${G('Tank')}, true, true)`); await t.wait(500); r.push(await t.E(blocks));
+            await t.E(`el.instance.moveGraph(${G('Doors')}, ${G('Tank')}, false, false)`); await t.wait(500); r.push(await t.E(blocks));
+            return JSON.stringify(r) === JSON.stringify(['Power+Doors+Tank', 'Power+Tank|Doors']) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
+    // ── alignment: by level — a block's graphs justified, the card's elements as each one says; no room for the time labels (#332) ──
+    for( const align of ['left', 'justified', 'none'] ) {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, alignment: align,
+            graphs: [{ group: [{ type: 'line', entities: ['sensor.power', 'sensor.tank'] }, { type: 'line', showTimeLabels: false, entities: ['sensor.rain'] }] },
+                     { type: 'line', entities: ['sensor.gas'] }, { type: 'line', showTimeLabels: false, entities: ['sensor.energy'] }] }, { height: 1000, mock: { series: true } });
+        await t.wait(1500);
+        await t.step(`alignment: ${align} — a block's graphs justified (the right axis' room kept by the one without); the graphs alone ${align === 'justified' ? 'lined up on both sides' : align === 'left' ? 'on their left side' : 'as their own axes leave them'}; time labels or not, the same plot`, async () => {
+            const r = await t.E(`el.instance.graphsInDisplayOrder().map(g => [g.chart.chartArea.left, g.chart.chartArea.right, g.chart.width])`);
+            const [a, b, c, d] = r, w = a[2];
+            const block = a[0] === b[0] && a[1] === b[1] && a[1] < w - 20;
+            const alone = c[0] === d[0] && c[1] === d[1] && c[1] >= w - 1;
+            const card = align === 'justified' ? c[1] === a[1] && c[0] === a[0] : align === 'left' ? c[0] === a[0] : true;
+            return block && ( align === 'justified' ? c[0] === d[0] && c[1] === d[1] : alone ) && card ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
+    // ── alignment: auto, the default — left, none on a narrow card (the curves' room first) ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ type: 'line', entities: ['sensor.power'] }, { type: 'timeline', entities: ['binary_sensor.a'] }] }, { height: 800, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('alignment auto: a wide card, the line graph lined up with the timeline on the left; a narrow one, the line graph\'s plot from the left edge — the timeline\'s row names\' room not kept', async () => {
+            const lefts = () => t.E(`el.instance.graphsInDisplayOrder().map(g => Math.round(g.chart.chartArea.left))`);
+            const wide = await lefts();
+            await t.E(`(()=>{ document.body.style.width='200px'; document.getElementById('host').style.width='200px'; })()`); await t.wait(1500);
+            const narrow = await lefts();
+            return wide[0] === wide[1] && wide[0] > 0 && narrow[0] === 0 && narrow[1] > 0 ? true : JSON.stringify({ wide, narrow });
+        });
+        done(await t.close());
+    }
+
     // ── entityOptions as a list: patterns, the first entry winning, the later ones filling in ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
@@ -271,7 +343,7 @@ module.exports = async function()
             return r.end > 0 && r.end < 3600 && !r.live && !r.mark && !r.after && !r.greyed ? true : JSON.stringify(r);
         });
         await t.step('realTimeStep: 1h — a double click on the date: back to the present, an hour after now, real time', async () => {
-            await t.E(`el.querySelector('#bx_0').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`); await t.wait(1500);
+            await t.E(`(()=>{ const b = el.querySelector('#bx_0'); b.click(); b.click(); })()`); await t.wait(1500);
             const r = await win(t);
             return near(r.end, 3600) && r.live && !r.after ? true : JSON.stringify(r);
         });

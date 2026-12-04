@@ -162,16 +162,15 @@ export class CardToolbar
         this.showRealTime();
         this._this.querySelector(`#b4_${i}`)?.addEventListener('click', this.decZoom.bind(this), false);
         this._this.querySelector(`#b5_${i}`)?.addEventListener('click', this.incZoom.bind(this), false);
-        // (the date: a click opens the calendar, a double-click goes back to real time — the
-        // calendar only once a double-click can't follow any more: the long press' delay)
-        this._this.querySelector(`#bx_${i}`)?.addEventListener('click', (e) => {
-            e.preventDefault(); // (its link's navigation not followed — see entitySelectorEntryClicked)
-            clearTimeout(this._dateClickTimer);
-            this._dateClickTimer = setTimeout(() => this.openCalendar(i), Chart.hecGestures('mouse').longPressMs);
-        }, false);
-        this._this.querySelector(`#bx_${i}`)?.addEventListener('dblclick', () => { clearTimeout(this._dateClickTimer); this.todayNoReset(); }, false);
+        // (the date: a single click opens the calendar, a double-click goes back to real time —
+        // Chart.hecUi.clicks; its link's navigation never followed — see entitySelectorEntryClicked)
+        const _date = this._this.querySelector(`#bx_${i}`);
+        if( _date ) {
+            _date.addEventListener('click', (e) => e.preventDefault(), false);
+            Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.todayNoReset());
+        }
         this._this.querySelector(`#by_${i}`)?.addEventListener('change', this.timeRangeSelected.bind(this));
-        this._this.querySelector(`#bz_${i}`)?.addEventListener('click', this.toggleZoom.bind(this), false);
+
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
         // would follow the device's primary pointer only, a tablet's pen left out; a pen still
         // or gone out of range: back to its size, moving again: large again — Chart.hecUi.hover)
@@ -179,9 +178,10 @@ export class CardToolbar
             const b = this._this.querySelector(`#${id}_${i}`);
             if( b ) Chart.hecUi.hover(b, () => b.classList.add('hec-big'), () => b.classList.remove('hec-big'));
         }
-        // (the magnifier: a double-click — its two clicks toggling the zoom mode back as it was —
-        // back to the default range)
-        this._this.querySelector(`#bz_${i}`)?.addEventListener('dblclick', this.defaultRange.bind(this), false);
+        // (the magnifier: a single click toggles the zoom mode, a double-click goes back to the
+        // default range — Chart.hecUi.clicks)
+        const _zoom = this._this.querySelector(`#bz_${i}`);
+        if( _zoom ) Chart.hecUi.clicks(_zoom, () => this.toggleZoom(), () => this.defaultRange());
         // (the magnifier: a long press — or a right click, a pen's button — the menu of its
         // modes, ez_N: what the elastic box zooms)
         this.listenLongPress(this._this.querySelector(`#bz_${i}`), () => this.showZoomMenu(i));

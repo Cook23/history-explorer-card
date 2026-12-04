@@ -52,6 +52,15 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     title); on a graph, `type` is the graph's own, written beside its `entities:`, and a `name`
     would name every curve alike (its `title` names the graph). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
+  - **`alignment` lines up the elements of one level only — never inherited from a group by
+    its graphs** (`card-timerange.js` `_axisRoom`, `history-options.js` `GROUP_ALIGNMENT`).
+    The graphs of a block of linked graphs are `justified` with each other unless a graph of a
+    YAML `group:` sets its own (never from the UI); the card's `alignment` is a shortcut for
+    its first-level elements (the blocks, each as one graph, and the graphs alone), a
+    group's for that block against them. The user's reason: "alignement n'a de sens
+    qu'entre éléments de même niveau" — "un groupe de graphes liés se comporte comme un
+    ensemble solide de graphes … un seul bloc"; and on a small screen room is precious: only
+    what needs it is lined up, only with what it needs.
 
 ## Persistence — what is kept where, and why — set by the user, not negotiable
 
@@ -123,6 +132,15 @@ README_Full's *What is kept, and where* tells the user what each value obeys.
 - **Each real failed test** (a fault of the code, not a test to adapt to a behavior the user
   asked for): search the code for the similar cases — the same mistake elsewhere — and report
   them, before or with the fix.
+- **A failed test is never made to pass by a patch** (set by the user: "un échec d'un test
+  impose une réflexion sur la logique, pas un patch pour faire marcher le cas particulier du
+  test" — a patch silences the test and hides the fault: it kills what tests are for). Before
+  any fix, written and shown to the user:
+  1. the state that made it fail;
+  2. why that state exists;
+  3. which general rule is wrong or missing.
+  No answer to 2: no fix — search further. Never make the code tolerate the state that fails
+  (a guard, a fallback, `?? []`) without knowing why it exists.
 - **Never without being asked:** a PR, a merge — and a commit or a push anywhere but the work
   branches.
 - **THE WORK BRANCH IS THE WORKING FOLDER** — set by the user, said again and again, not
@@ -435,6 +453,36 @@ the reasoning does. The code's robustness comes from its logic, its standardizat
 generality — the cake; the tests are the cherry on it. A change is right because its rule is
 general and logical, checked by reasoning over every case it covers; its tests passing only
 confirm it on their examples.
+
+## The card's room: the priorities — set by the user, not negotiable
+
+The general rule: the best use of the room, the functional interests first ("on cherche la
+meilleure utilisation de l'espace en priorisant les intérêts fonctionnels"). In this order:
+1. **The user chooses** — what the YAML or a menu sets wins.
+2. Not chosen (the defaults): **the curves' plot as large as possible**, so that the curves
+   are readable.
+3. **Curves lined up so that they can be compared by eye**, when they are meant to be
+   compared — the curves of one group.
+4. **Lined up so that it looks good.**
+
+A lower priority never costs a higher one: an alignment that only looks good (4) never takes
+room from the curves (2).
+
+**`auto`: a default that changes with the circumstances of the display is always the value
+`auto`**. Seen from the user — a beginner's preferred choice —, it means "do the best"
+("fait au mieux"); for Claude, "do the best according to the circumstances of the display"
+("fait au mieux selon les circonstances d'affichage") — the card's width, the screen, the
+pointer, the curves shown together…, the priorities above applied to the case —, and other
+circumstances where an `auto` already existed (`cursor.mode`, `tooltip.mode`,
+`stateTextMode`: kept as they are). Never a missing value standing for it, never another
+name. `auto` is the option's default; the other values are
+the user's choice (priority 1). A display that depends on the type of the variable (a number,
+a text, `circular`, its device, its unit) is entirely deterministic: not a circumstance of the
+display, no `auto` (a computation's result — see "a parameter's default" below). Keep this
+logic homogeneous on every option (set by the user).
+
+Two rules with it (set by the user): **a doubt — keep things as they are**; and **no breaking
+change for its own sake**.
 
 ## Floating icons — set by the user
 

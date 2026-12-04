@@ -95,11 +95,12 @@ module.exports = async function()
             const t1 = await E('timeRange()');
             return t0.join() !== t1.join() ? true : 'time unchanged';
         });
-        await step('a double-click on a YAML curve\'s label splits it off, a double-click on the chain icon merges it back', async () => {
+        await step('a double-click on a YAML curve\'s label splits it off, a click on the chain icon merges it back', async () => {
             await double(await E('labelPt(0,1)'));
             const split = await t.graphs(), chain = await E('chainShown()');
             const c = await E('chainPt(1)'); if( !c ) return 'no chain icon: ' + split.join(' | ');
-            await double(c);
+            if( touch ) await t.tap(c); else await t.page.mouse.click(c.x, c.y);
+            await t.wait(1200);
             const merged = await t.graphs();
             return split.length === 4 && chain === '0100' && merged.length === 3 ? true : JSON.stringify({ split, chain, merged });
         });

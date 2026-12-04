@@ -21,9 +21,9 @@ module.exports = async function()
     await t.step('a click on the padlock locks the Y axis (no legend: the padlock over the Y labels)', async () => {
         const p = await t.E(`(()=>{ const r=inst().graphs[0].chart._hecLockIconEl.getBoundingClientRect(); return { x: r.left+9, y: r.top+9 }; })()`);
         const l0 = await t.E('!!inst().graphs[0].chart._hecYAxisLock');
-        await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         const l1 = await t.E('!!inst().graphs[0].chart._hecYAxisLock');
-        await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
         return !l0 && l1 ? true : JSON.stringify({ l0, l1 });
     });
     await t.step('the toolbar moves the time window (back by 80 % to 90 % of it, its start on a round time)', async () => {

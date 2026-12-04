@@ -178,7 +178,7 @@ module.exports = async function()
                 return { n, bad: bad.slice(0, 4) }; })()`);
             return r.n === 275 && !r.bad.length ? true : JSON.stringify(r.bad);
         });
-        await t.step('Chart.js\' other parameters: a Y axis\' width (hecWidth: 65, 0); the room of a right axis kept (hecRightAxisRoom); the Y lock its own state — the range imposed as it is, the parameters never changed, the axis back to them once released; a time axis\' step kept unless its labels, measured, don\'t fit side by side — then a longer one, told (time.hecTicksApplied)', async () => {
+        await t.step('Chart.js\' other parameters: a Y axis\' width (hecWidth: 65, 0); the room of the Y axes kept on a side (hecAxisRoom); the Y lock its own state — the range imposed as it is, the parameters never changed, the axis back to them once released; a time axis\' step kept unless its labels, measured, don\'t fit side by side — then a longer one, told (time.hecTicksApplied)', async () => {
             const r = await t.E(`(()=>{
                 const Chart = window.HXLocal_Chart, out = {};
                 const mk = (h, w, opts) => { const box = document.createElement('div'); box.style.cssText = 'width:' + w + 'px;height:' + h + 'px'; document.body.appendChild(box); const cv = document.createElement('canvas'); box.appendChild(cv); const c = new Chart(cv, opts); c.hecBox = box; return c; };
@@ -187,7 +187,7 @@ module.exports = async function()
                     scales: { xAxes: [{ type: 'linear', display: false }], yAxes: [Object.assign({ id: 'y' }, y)] } }, extra || {}) });
                 let c = mk(200, 600, base({ hecWidth: 65 })); out.w65 = c.scales.y.width; const r0 = c.chartArea.right; done(c);
                 c = mk(200, 600, base({ hecWidth: 0 })); out.w0 = c.scales.y.width; done(c);
-                c = mk(200, 600, base({ hecWidth: 65 }, { hecRightAxisRoom: true })); out.room = r0 - c.chartArea.right; done(c);
+                c = mk(200, 600, base({ hecWidth: 65 }, { hecAxisRoom: { right: 65, left: 80 } })); out.room = r0 - c.chartArea.right; out.roomLeft = c.chartArea.left; done(c);
                 c = mk(200, 600, base({ hecWidth: 65, ticks: { dataMin: 3, dataMax: 42 } }));
                 const before = [c.scales.y.min, c.scales.y.max], t = c.options.scales.yAxes[0].ticks;
                 c.hecSetYAxisLocked(true, [[12.37, 31.5]]);
@@ -210,7 +210,7 @@ module.exports = async function()
                     done(c);
                 }
                 return out; })()`);
-            const ok = r.w65 === 65 && r.w0 === 0 && r.room === 65 && r.lock.join() === '12.37,31.5,,,3,42' && r.released[0].join() === r.released[1].join()
+            const ok = r.w65 === 65 && r.w0 === 0 && r.room === 65 && r.roomLeft === 80 && r.lock.join() === '12.37,31.5,,,3,42' && r.released[0].join() === r.released[1].join()
                 && r.time.every(x => x.applied >= x.asked && x.tight) && r.time.some(x => x.applied > x.asked) && r.time.some(x => x.applied === x.asked);
             return ok ? true : JSON.stringify(r);
         });
