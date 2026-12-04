@@ -736,10 +736,13 @@ export class CardOperations
 
     // What's shown taken again from the saved state as it now is — another device spoke,
     // Home Assistant's user data read after the card was shown (see readLocalState): its
-    // graphs, its time window, its history loaded again (whatever was loading)
-    showSaved()
+    // graphs, its time window, its history loaded again (whatever was loading). apply: what
+    // was decided applied (its time range…) once the graphs shown are gone, before they're
+    // built again — never to graphs of the list as it was (as defaultDisplay)
+    showSaved(apply)
     {
         this.removeGraphs([...this.graphs]);
+        apply();
         this.refreshOptionsMenus();
         this.setEndWindow();
         this.buildGraphsFromStore();

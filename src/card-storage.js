@@ -341,16 +341,20 @@ export class CardStorage
             // (merged again from the YAML as it is, not from what the first merge made of it;
             // what it gives compared with the same merge of Home Assistant as last seen: the
             // same — nothing from it changed what's shown)
+            // (decided only — _decideSaved: nothing shown changes until one is applied)
             const _merged = h => {
                 this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
-                const _changed = this._restoreSaved(_now, h);
-                return { shown: JSON.stringify([this.store.savedList(), this.activeRange.timeRangeHours, this.activeRange.timeRangeMinutes]), infoPanel: _changed };
+                const d = this._decideSaved(_now, h);
+                return { d, shown: JSON.stringify([this.store.savedList(), d.range]) };
             };
             const _seen = _merged(this._haAsLastSeen(_now)), _read = _merged(ha);
-            if( _read.shown !== _seen.shown ) this.showSaved();
-            // (nothing changed: the entries the graphs hold kept — the same values)
-            else this.store.reset(_list);
-            if( _read.infoPanel ) this.applyInfoPanelState();
+            const _changed = _read.shown !== _seen.shown;
+            // (nothing changed: the entries the graphs hold kept — the same values —, the
+            // range as it is)
+            let _infoPanel;
+            if( _changed ) this.showSaved(() => { _infoPanel = this._applySaved(_read.d); });
+            else { this.store.reset(_list); _infoPanel = this._applySaved({ ..._read.d, range: null }); }
+            if( _infoPanel ) this.applyInfoPanelState();
         });
         // (then saved — writeLocalState waited for it until here)
         this._haSavedRead.then(() => { this._haSavedRead = null; this.writeLocalState(); });
@@ -383,10 +387,19 @@ export class CardStorage
     }
 
     // The saved state (_ls: this device's, with its images of the sources; ha: Home
-    // Assistant's user data) merged with the YAML: each change applied and its source's image
-    // updated, together — synchronous, nothing in between can stop one without the other.
+    // Assistant's user data) merged with the YAML (_decideSaved), then applied (_applySaved).
     // → whether the info panel's switch changed (applyInfoPanelState: the caller's, after)
-    _restoreSaved(_ls, { haCard: _haCard, haInfoEnabled: _haInfoEnabled, haGestures: _haGestures })
+    _restoreSaved(_ls, ha)
+    {
+        return this._applySaved(this._decideSaved(_ls, ha));
+    }
+
+    // What the saved state (_ls, ha: as _restoreSaved's) merged with the YAML decides — the last
+    // one to speak winning, source by source —: the entity list put in the store (data: what's
+    // shown is built from it by the caller), the rest returned, never applied here — a merge
+    // only compared with another one changes nothing shown (readLocalState). → { range (null:
+    // none spoke), zoomBox, exportStatsPeriod, infoPanel (null: as it is), gestures, images }
+    _decideSaved(_ls, { haCard: _haCard, haInfoEnabled: _haInfoEnabled, haGestures: _haGestures })
     {
         // The YAML as last seen — by this device, else (a new device: nothing stored here yet)
         // by the device that last saved to HA, which stored the same image: without it, a
@@ -403,15 +416,27 @@ export class CardStorage
         const _noStatics = this.store.statics().length === 0;
 
         this._resolveEntities(_ls, _haCard, _yamlImage, _noStatics);
-        this._resolveTimeRange(_ls, _haCard, _yamlImage, _noStatics);
-        this._resolveZoomBox(_ls, _haCard, _yamlImage, _noStatics);
-        this._resolveExportStatsPeriod(_ls, _yamlImage);
-        const _infoPanelChanged = this._resolveInfoPanel(_ls, _haInfoEnabled, _yamlImage);
-        this._resolveGestures(_ls, _haGestures, _yamlImage);
+        return { range: this._resolveTimeRange(_ls, _haCard, _yamlImage, _noStatics),
+                 zoomBox: this._resolveZoomBox(_ls, _haCard, _yamlImage, _noStatics),
+                 exportStatsPeriod: this._resolveExportStatsPeriod(_ls, _yamlImage),
+                 infoPanel: this._resolveInfoPanel(_ls, _haInfoEnabled, _yamlImage),
+                 gestures: this._resolveGestures(_ls, _haGestures, _yamlImage),
+                 images: [_ls, { haCard: _haCard, haInfoEnabled: _haInfoEnabled, haGestures: _haGestures }] };
+    }
 
-        // Update HA user mirrors for next writeLocalState
-        this._keepHaImages(_ls, { haCard: _haCard, haInfoEnabled: _haInfoEnabled, haGestures: _haGestures });
-
+    // What _decideSaved decided (d), applied — each change and its source's image together,
+    // synchronous: nothing in between can stop one without the other. → whether the info
+    // panel's switch changed (applyInfoPanelState: the caller's, after)
+    _applySaved(d)
+    {
+        if( d.range ) this.setTimeRange(d.range);
+        this.setZoomBoxMode(d.zoomBox, false);
+        this.setExportStatsPeriod(d.exportStatsPeriod, false);
+        keepGestures(d.gestures);
+        const _infoPanelChanged = d.infoPanel !== null && d.infoPanel !== infoPanelEnabled;
+        if( _infoPanelChanged ) infoPanelEnabled = d.infoPanel;
+        // (HA's images, for the next writeLocalState)
+        this._keepHaImages(...d.images);
         return _infoPanelChanged;
     }
 
@@ -666,12 +691,11 @@ export class CardStorage
         const _who = lastToSpeak({ yaml: this.pconfig.yamlDefaultTimeRange, yamlImage: _yamlImage?.yaml_defaultTimeRange,
                                    ha: _haCard?.timeRangeHours !== undefined ? _range(_haCard.timeRangeHours, _haCard.timeRangeMinutes) : undefined,
                                    haImage: _range(_ls?.ha_timeRangeHours, _ls?.ha_timeRangeMinutes), ...this._cardPersists('range', noStatics) });
-        if( _who === 'yaml' ) return this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
+        if( _who === 'yaml' ) return this.rangeFromString(this.pconfig.defaultTimeRange);
         const _from = _who === 'ha' ? _haCard : _ls;
-        if( _from?.timeRangeHours > 0 )
-            this.applyTimeRange(this.validateRange(_from.timeRangeHours));
-        else if( _from?.timeRangeMinutes > 0 )
-            this.applyTimeRangeMinutes(_from.timeRangeMinutes);
+        if( _from?.timeRangeHours > 0 ) return { hours: this.validateRange(_from.timeRangeHours), minutes: 0 };
+        if( _from?.timeRangeMinutes > 0 ) return { hours: 0, minutes: _from.timeRangeMinutes };
+        return null;
     }
 
     // --- Last one to speak wins — the magnifier's mode ---
@@ -682,7 +706,7 @@ export class CardStorage
         const _who = lastToSpeak({ yaml: this.pconfig.yamlDefaultMagnifierMode, yamlImage: _yamlImage?.yaml_defaultMagnifierMode,
                                    ha: _haCard?.zoomBox, haImage: _ls?.ha_zoomBox, ...this._cardPersists('range', noStatics) });
         const _mode = _who === 'yaml' ? undefined : _who === 'ha' ? _haCard.zoomBox : _ls?.zoomBox;
-        this.setZoomBoxMode(_mode ?? this.pconfig.defaultMagnifierMode, false);
+        return _mode ?? this.pconfig.defaultMagnifierMode;
     }
 
     // --- Last one to speak wins — the statistics export's period ---
@@ -692,23 +716,19 @@ export class CardStorage
     _resolveExportStatsPeriod(_ls, _yamlImage)
     {
         const _who = lastToSpeak({ yaml: this.pconfig.yamlExportStatsPeriod, yamlImage: _yamlImage?.yaml_exportStatsPeriod, multi: false });
-        this.setExportStatsPeriod(_who === 'yaml' ? null : _ls?.exportStatsPeriod ?? null, false);
+        return _who === 'yaml' ? null : _ls?.exportStatsPeriod ?? null;
     }
 
     // --- Last one to speak wins — the info panel's switch ---
     // Synced on every device of the user, whatever the persistence options (an exception
     // agreed by the user, CLAUDE.md), its YAML being defaultInfoPanel (removed: off, its
-    // default). Returns whether the switch changed here.
+    // default). → the switch, null when neither spoke (it stays as read from localStorage when
+    // the module loaded)
     _resolveInfoPanel(_ls, _haInfoEnabled, _yamlImage)
     {
         const _who = lastToSpeak({ yaml: this.pconfig.defaultInfoPanel, yamlImage: _yamlImage?.yaml_defaultInfoPanel, ha: _haInfoEnabled, haImage: _ls?.ha_infoPanelEnabled });
-        // (neither spoke: the switch stays as read from localStorage when the module loaded)
-        if( _who === 'local' ) return false;
-
-        const _active = _who === 'yaml' ? !!this.pconfig.defaultInfoPanel : _haInfoEnabled;
-        if( _active === infoPanelEnabled ) return false;
-        infoPanelEnabled = _active;
-        return true;
+        if( _who === 'local' ) return null;
+        return _who === 'yaml' ? !!this.pconfig.defaultInfoPanel : _haInfoEnabled;
     }
 
     // --- Last one to speak wins — the gesture thresholds (super-global) ---
@@ -724,7 +744,7 @@ export class CardStorage
             if( _who === 'yaml' ) _set[k] = this.pconfig.gestures?.[k] ?? GESTURE_SETTINGS[k].def;
             else if( _who === 'ha' ) _set[k] = _haGestures[k];
         }
-        keepGestures(_set);
+        return _set;
     }
 
     // A gesture threshold set from the options menu: on this device, and in Home

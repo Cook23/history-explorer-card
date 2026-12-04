@@ -516,19 +516,26 @@ export class CardTimeRange
     // — m, h, d, w, o (months), y
     setTimeRangeFromString(range, update = false, t_center = null)
     {
-        const s = range.slice(0, -1);
+        this.setTimeRange(this.rangeFromString(range), update, t_center);
+    }
 
-        // (in minutes — a month 30 days, a year 365 —, at most the longest range; an hour or
-        // more: the shortest range at least that long — validateRange)
+    // The time range `range` in its one form (see setTimeRangeFromString) → { hours, minutes }:
+    // an hour or more, hours — the shortest range at least that long (validateRange) —, else
+    // minutes (in minutes a month 30 days, a year 365, at most the longest range)
+    rangeFromString(range)
+    {
+        const s = range.slice(0, -1);
         const _minutes = { m: 1, h: 60, d: 24*60, w: 7*24*60, o: 30*24*60, y: YEAR_HOURS*60 }[range.slice(-1)[0]] ?? 0;
         const t = Math.min(Math.max(s*1, 0) * _minutes, MAX_RANGE_YEARS*YEAR_HOURS*60);
-
         const h = Math.floor(t / 60);
+        return h > 0 ? { hours: this.validateRange(h), minutes: 0 } : { hours: 0, minutes: t };
+    }
 
-        if( h > 0 )
-            this.applyTimeRange(this.validateRange(h), update, t_center);
-        else
-            this.applyTimeRangeMinutes(t, update, t_center);
+    // A time range { hours, minutes } set (rangeFromString's): its hours, else its minutes
+    setTimeRange({ hours, minutes }, update = false, t_center = null)
+    {
+        if( hours > 0 ) this.applyTimeRange(hours, update, t_center);
+        else this.applyTimeRangeMinutes(minutes, update, t_center);
     }
 
     // Moves the time window (same length) to start at t0, then redraws, what it newly shows
