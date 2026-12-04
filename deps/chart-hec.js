@@ -3666,17 +3666,27 @@
     _hecLinkMarkerRect: function () {
       if (this.options.linkMarkerVisible !== true || !this.chartArea) return null;
       // (a box as the controls' — CTRL_W × CTRL_H —, under the Y axis labels' middle; in y,
-      // centred between the graph above — its canvas' bottom, its time labels
-      // (linkMarkerAbove) — and the top of this one's Y axis (its plot's top) — roughly, not to
-      // the pixel; its box touching the lock+handle zone's: right of it)
+      // centred between the graph above — the bottom of its time labels (linkMarkerAbove,
+      // _hecTimeLabelsBottom) — and the top of this one's Y axis (its plot's top) — roughly,
+      // not to the pixel; its box touching the lock+handle zone's: right of it)
       var me = this, _left = Math.max(0, Math.round((me.chartArea.left - CTRL_W) / 2));
       var _lh = me._hecLockAndHandleRect(), _gap = 2 * _hecIconMargin();
       var _top = me.chartArea.top;
       var _up = me.options.linkMarkerAbove;
-      var _bottom = _up && _up.canvas && me.canvas ? _up.canvas.getBoundingClientRect().bottom - me.canvas.getBoundingClientRect().top : 0;
+      var _bottom = _up && _up.canvas && me.canvas ? _up._hecTimeLabelsBottom() + _up.canvas.getBoundingClientRect().top - me.canvas.getBoundingClientRect().top : 0;
       var _y = Math.round((_bottom + _top - CTRL_H) / 2);
       if (_lh && _y < _lh.y + _lh.height && _y + CTRL_H > _lh.y && _left < _lh.x + _lh.width + _gap && _left + CTRL_W > _lh.x - _gap) _left = _lh.x + _lh.width + _gap;
       return { left: _left, top: _y, width: CTRL_W, height: CTRL_H };
+    },
+
+    // The bottom of what the chart draws under its plot (canvas-relative): its time labels' —
+    // drawn from the time axis' top, its ticks' length and padding below it (Scale.draw) —, else
+    // its plot's
+    _hecTimeLabelsBottom: function () {
+      var xs = this.scales && this.scales['x-axis-0'], o = xs && xs.options;
+      if (!o || o.display === false || !o.ticks || o.ticks.display === false) return this.chartArea ? this.chartArea.bottom : 0;
+      var _tl = o.gridLines && o.gridLines.drawTicks !== false ? o.gridLines.tickMarkLength || 0 : 0;
+      return xs.top + _tl + (o.ticks.padding || 0) + (o.ticks.fontSize || Chart.defaults.global.defaultFontSize);
     },
 
     // The chain icon itself: a relay zone like the others (_hecTouchOverlay) — its
