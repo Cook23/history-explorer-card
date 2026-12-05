@@ -454,7 +454,9 @@ export class CardDatasets
                 continue;
             }
             const st = data[i].statistics;
-            const v = { t: msOf(data[i].last_changed), y, min: y, max: y, stat: !!st };
+            // (carried: the history's value in force again after statistics — not recorded then, see
+            // card-history.js cachedHistory —, as a value carried into a column, _carried)
+            const v = { t: msOf(data[i].last_changed), y, min: y, max: y, stat: !!st, ...( data[i].carried ? { carried: true } : {} ) };
             // (a run of periods made up by Home Assistant, held: see card-history.js heldRuns)
             if( st ) { v.min = Math.min(_num(st.min), y); v.max = Math.max(_num(st.max), y); v.end = msOf(st.end); v.period = st.period ?? v.end - v.t; v.held = !!st.held; }
             _values.push(v);
@@ -504,6 +506,9 @@ export class CardDatasets
                 if( c ) ({ mean: y, lo: min, hi: max } = c);
             }
             const p = { x: ( _from + _to ) / 2, y, columnMin: min, columnMax: max, columnFrom: _from, columnTo: _to, statistics: stat };
+            // (a column with no value recorded in it — only one in force: drawing only, never shown
+            // nor hovered)
+            if( !_own.length ) p.hecVirtual = true;
             // (the statistics' period: 5 minutes, an hour — the coarsest in the column)
             if( period ) p.statisticsPeriod = period;
             // (its band over its time only: Chart.js links it to the next point's only where
