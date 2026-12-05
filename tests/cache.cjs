@@ -152,5 +152,48 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The seams between the layers, the statistics consistent with the history (computed from
+    // it: time-weighted mean, min, max of each period) — a layer covers the time it has a value
+    // for; elsewhere the one below it, cut at the edges, the history's value in force again ──
+    const SEAMS = `window.seam = (range) => {
+        const I = el.instance, id = 'sensor.rain', now = Date.now(), M = window.HXLocal_moment;
+        for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+        const at = (ch, t) => { let v = null; for( const [x, y] of ch ) if( x <= t ) v = y; return v; };
+        const hist = (ch, a, b) => ch.filter(([x]) => x >= a && x < b).map(([x, y]) => ({ last_changed: x, state: String(y) }));
+        const stats = (ch, a, b, P) => { const r = []; for( let p = a; p < b; p += P ) {
+            let s = 0, n = 0, mn = Infinity, mx = -Infinity; for( let t = p; t < p + P; t += 5000 ) { const v = at(ch, t); s += v; n++; mn = Math.min(mn, v); mx = Math.max(mx, v); }
+            r.push({ last_changed: p, state: s / n, statistics: { end: p + P, min: mn, mean: s / n, max: mx } }); } return r; };
+        const tx = p => typeof p.x === 'number' ? p.x : Date.parse(p.x);
+        return { I, id, now, M, at, hist, stats, tx, draw: () => { I.generateGraphDataFromCache(); return I.graphs[0].chart.data.datasets[0].data; } };
+    };`;
+    const seamCard = range => ({ type: 'custom:history-explorer-card', defaultTimeRange: range, statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.rain', lineMode: 'lines' }] }] });
+    const SEAM_FAIL = ['history/history_during_period', 'recorder/statistics_during_period'];
+    t = await openCard(seamCard('6d'), { height: 900, mock: { series: true, fail: SEAM_FAIL }, clock: '2026-12-05T12:02:40Z', init: SEAMS });
+    await t.wait(1500);
+    await t.step('drawn from the 5-minute statistics, the state changing in the last period compiled, then no more: the curve at the state in force from the statistics\' end, not at the period\'s mean; never a tooltip there', async () => {
+        const r = await t.E(`(()=>{ const { I, id, now, M, at, hist, stats, tx, draw } = seam();
+            const P = 300e3, end = Math.floor(( now - 150e3 ) / P) * P, d0 = M().subtract(6, 'day').startOf('day').valueOf();
+            const ch = []; for( let x = d0; x < end - 150e3; x += 37 * 60e3 ) ch.push([x, 10 + ( ch.length % 4 ) * 10]); ch.push([end - 150e3, 99]);
+            I._mergeLayer('hist', id, hist(ch, d0, now), d0, now, now);
+            I._mergeLayer('fine', id, stats(ch, d0, end, P), d0, end, now);
+            const d = draw().filter(p => p.y != null), last = d[d.length - 1], after = d.filter(p => tx(p) >= end);
+            return { source: I._sourceNeeded(), last: last.y, atNow: tx(last) >= now - 60e3, after: after.map(p => p.y), virtual: after.filter(p => p.hecVirtual).length, lastMean: stats(ch, d0, end, P).pop().state }; })()`);
+        return r.source === 'fine' && r.last === 99 && r.atNow && r.after.every(y => y === 99) ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+    t = await openCard(seamCard('30d'), { height: 900, mock: { series: true, fail: SEAM_FAIL }, clock: '2026-12-05T12:02:40Z', init: SEAMS });
+    await t.wait(1500);
+    await t.step('the 5-minute statistics starting within an hour, the hourly ones before: the hour across their start drawn up to it, no hole', async () => {
+        const r = await t.E(`(()=>{ const { I, id, now, M, at, hist, stats, tx, draw } = seam();
+            const P = 300e3, Hr = 3600e3, f = Math.floor(( now - 9 * 86400e3 ) / Hr) * Hr + 25 * 60e3, d0 = M().subtract(30, 'day').startOf('day').valueOf(), end = Math.floor(( now - 150e3 ) / P) * P, h1 = Math.floor(now / Hr) * Hr - Hr;
+            const ch = []; for( let x = d0; x < now; x += 37 * 60e3 ) ch.push([x, 10 + ( ch.length % 4 ) * 10]);
+            I._mergeLayer('stats', id, stats(ch, d0, h1, Hr), d0, h1, now);
+            I._mergeLayer('fine', id, stats(ch, f, end, P), f, end, now);
+            const h = Math.floor(f / Hr) * Hr, d = draw();
+            return { hole: d.filter(p => tx(p) >= h && tx(p) < f && p.y != null).length }; })()`);
+        return r.hole >= 1 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     return { passed, failed };
 };

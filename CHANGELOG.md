@@ -7,6 +7,7 @@ Changelog for the HA History Explorer Card.
 ## [v1.2.97] - 2026-12-04
 
 ### Fixed
+- The seams between the cache's layers: a layer covers the time it has a value for, the one below it elsewhere — a curve drawn from the statistics ends at the state in force, not at the last period's mean; a period across an edge kept for its part outside (no hole where the 5-minute statistics start within an hour) (`cachedHistory`)
 - An item of `graphs:`: `graph:` read as its `type:`, as everywhere else; beside a `group:`, `interval` and `exclude` for its items, as every other option
 - `group` on the card neither `true` nor `false`: left out with a console warning (a `group:` of items goes in `graphs:`)
 - The YAML export of a group of linked graphs: its options beside `group:`, each graph its own — a group's options no longer copied onto each of its graphs and curves, its alignment no longer each graph's in the block (`_groupValues`)
