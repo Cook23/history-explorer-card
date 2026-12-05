@@ -124,7 +124,8 @@ module.exports = async function()
         const v=m.find(v=>Math.abs(v.y-yOf(v.x))>30);
         return {x:r.left+v.x, y:r.top+v.y-3}; })()`);
     await t.step('a click near a value of a curve: its tooltip only; near a value of the other one: both', async () => {
-        await t.page.mouse.click(...Object.values(await nearCurve(1))); await t.wait(400);
+        // (the second click past the long-press duration: within it, a double-click on the first one's target)
+        await t.page.mouse.click(...Object.values(await nearCurve(1))); await t.wait(800);
         const one = await tip(1);
         await t.page.mouse.click(...Object.values(await nearCurve(0))); await t.wait(400);
         const two = await tip(1);
