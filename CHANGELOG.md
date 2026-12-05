@@ -4,7 +4,7 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
-## [v1.2.97] - 2026-12-04
+## [v1.2.97] - 2026-12-05
 
 ### Fixed
 - The seams between the cache's layers: a layer covers the time it has a value for, the one below it elsewhere — a curve drawn from the statistics ends at the state in force, not at the last period's mean; a period across an edge kept for its part outside (no hole where the 5-minute statistics start within an hour) (`cachedHistory`)
