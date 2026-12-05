@@ -77,7 +77,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
   - [UI configuration](#ui-configuration)
   - [Persistence](#persistence)
 - [Options](#options)
-  - [Graph and entity options](#graph-and-entity-options)
+  - [Item and entity options](#item-and-entity-options)
   - [Curve and graph options](#curve-and-graph-options)
   - [Color options](#color-options)
   - [Value and header options](#value-and-header-options)
@@ -105,20 +105,30 @@ Then reload the page (in the Home Assistant app: *Settings › Companion app ›
 
 ### YAML graphs
 
-Graphs written in the YAML, shown each time the dashboard opens — the entities added from the card come after them; without `graphs:`, every entity is added from the card:
+`type: custom:history-explorer-card` alone is enough: every entity is then added from the card. The rest of the YAML sets the card's options and, under `graphs:`, the entities shown when the dashboard opens:
 
 ```yaml
 type: custom:history-explorer-card
-graphs:
-  - type: line
+entityOptions:                           # options by entity: added from the card or listed below
+  - match: sensor.*_power
+    lineMode: stepped
+graphs:                                  # the entities shown when the card opens
+  - type: line                           # an item: entities drawn together
     title: Temperatures
-    options:
-      ymin: -10
+    ymin: -10                            # the item's options
     entities:
       - entity: sensor.outside_temperature
-        color: '#3e95cd'
+        color: '#3e95cd'                 # the entity's options
       - entity: climate.salon
         attribute: current_temperature   # an attribute; forecast.0.temperature: a sub-attribute
+  - group:                               # a group: items linked into one block
+      - type: line
+        entities:
+          - entity: sensor.heating_power
+      - type: arrowline
+        entities:
+          - entity: sensor.sun_azimuth
+    height: 120                          # the group's options, for its items
   - type: timeline
     title: Doors and motion
     entities:
@@ -127,13 +137,18 @@ graphs:
       - entity: binary_sensor.pir_*      # a wildcard
 ```
 
+- **The card** — its options apply to everything in it; `entityOptions`, to the entities it matches, by id or pattern, whether added from the card or listed in `graphs:`.
+- **`graphs:`** — a list, each element an item or a `group:`. An item: entities drawn together, with its `type`, `title`, options and `entities`. A `group:`: items linked into one block, their plots lined up, its options beside it.
+- **An option** — the most precise level wins: the entity, its item, its `group:`, `entityOptions`, the card.
+- **What is drawn** — an item is one graph, or several linked ones when its entities' types can't share one (a timeline or arrows apart from lines and bars); the entities added from the card come after.
+
 An attribute that is a number is shown as a curve, in the unit Home Assistant shows it in (`unit:` to set it), from the history only (Home Assistant keeps no statistics of attributes); anything else as a timeline.
 
 📖 [YAML configuration](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#yaml-configuration-for-preconfigured-graphs) · [Attributes](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#attributes)
 
 ### YAML export
 
-*Export ▸ YAML ▸* (the options menu ▾, a graph's or a curve's menu) copies the settings of the card, the graph or the curve to the clipboard, the menus' choices included:
+*Export ▸ YAML ▸* (the options menu ▾, a graph's or a curve's menu) copies the settings of the card, the graph (an item of `graphs:`) or the curve to the clipboard, the menus' choices included:
 - *Simplified* — what differs from the defaults;
 - *Complete* — everything that applies.
 
@@ -214,12 +229,13 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 - **Double-click** — on a label, takes the curve out into its own graph, linked; on the chain icon, unlinks the graphs; on the ⠿ handle, takes the graph out of its group.
 - **Drag** — a label reorders the curves, or moves the curve onto another graph; the ⠿ handle reorders the graphs, or links one to another.
 - **Cut and paste** — *Cut* in a menu, then 📋 (into a graph) or ↓ / ↑ (a graph below or above) on the ⠿ zones.
+- **Linked graphs** — a block shown as one object, a chain icon 🔗 between its graphs, their plots lined up; in the YAML, `group:` in `graphs:`.
 
 ```yaml
 combineSameUnits: true   # entities with compatible units (W and kW) added to the same graph
 ```
 
-📖 [Interactive graph management](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#interactive-graph-management)
+📖 [Interactive graph management](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#interactive-graph-management) · [Linked graphs](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#linked-graphs)
 
 ### Y axis
 
@@ -244,8 +260,8 @@ graphs:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-curve.png" alt="A curve's menu, Appearance open" width="918">
 
-- **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
-- **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Left*, *Justified*: the graphs' time lined up with a right Y axis), and *Cut* / *Delete the graph*.
+- **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate — linked or not —, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
+- **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs'), *Behavior ▸* also *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete the graph*.
 - **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML), *Card ▸* (back to the YAML's graphs or display), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
 
 A choice made in a menu applies to every curve it concerns: the last one made wins, whatever its level.
@@ -454,7 +470,7 @@ Each takes `range`, `entities`, `order`, `all` or `none` (or a list), and can be
 
 ## Options
 
-Each option can be set on the **card**, in **`entityOptions`**, on a **graph** or on an **entity**; the most specific wins: **entity → graph → `entityOptions` → card**. An option set at fewer levels says so in italics.
+Each option can be set on the **card**, in **`entityOptions`**, on an **item** of `graphs:` or on an **entity**; beside a **`group:`**, an item's options for its items (but `title`). The most specific wins: **entity → item → `group:` → `entityOptions` → card**. An option set at fewer levels says so in italics.
 
 ```yaml
 type: custom:history-explorer-card
@@ -464,7 +480,7 @@ entityOptions:
     lineMode: lines
 graphs:
   - type: line
-    options:                  # a graph
+    options:                  # an item
       showMinMax: statistics
     entities:
       - entity: sensor.*temperature*
@@ -475,18 +491,19 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 `auto`, wherever an option has it, is its default and means: do the best — the card chooses for you, as the screen and what it shows say. The easy choice when starting.
 
-### Graph and entity options
+### Item and entity options
 
 | Option | Description |
 |---|---|
-| **`graphs`** | **Default** not set: every entity added from the card<br>The graphs written in the YAML: each its `type`, `title`, `entities` and `options` — *the card's only* |
-| **`title`** | **Default** none<br>The graph's title — *a graph's only* |
-| **`entities`** | **Default** none<br>The graph's entities, each an `entity:` with its own options — *a graph's only* |
-| **`options`** | **Default** not set<br>The options of every curve of the graph — also written on the graph itself — *a graph's only* |
+| **`graphs`** | **Default** not set: every entity added from the card<br>The entities shown when the card opens: a list of items, each its `type`, `title`, `entities` and `options`, or a `group` of items — *the card's only* |
+| **`title`** | **Default** none<br>The item's title, in its graph's header — *an item's only* |
+| **`entities`** | **Default** none<br>The item's entities, each an `entity:` with its own options — *an item's only* |
+| **`options`** | **Default** not set<br>The item's options — also written on the item itself; a `group:`'s too — *an item and a `group:` only* |
+| **`group`** | **Default** not set<br>Items of `graphs` linked into one block, their plots lined up: the list of its items, its options beside it — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id — `*` as a wildcard (`sensor.*`) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes instead of its state (`forecast.0.temperature`: a sub-attribute) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name — *an entity's only* |
-| **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:`; a graph's and an entity's combine — see *1 — *a graph and an entity only* |
+| **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:`; an item's and an entity's combine — see *1 — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given by entity id, device class, domain or pattern — see *2 — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the selector lists (`*` as a wildcard) — see *1 — *the card's only* |
 | **`excludeFilterEntities`** | **Default** none<br>The entities the selector leaves out of `filterEntities` — see *1 — *the card's only* |
@@ -533,7 +550,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 *1 — `circular`: automatic for an angle (unit `°`, state class `measurement_angle`, an attribute named as a direction); `false` off; a number the period; `2pi` 2π. On an arrowline: a full turn of the arrows.
 
-*2 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*2 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
 
 *3 — `height` on the card: the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` win over it.
 
@@ -544,7 +561,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`color`**<br>*`color_thresholds`* | **Default** automatic: the color of what it measures (device class, else unit), else the palette's<br>The curve's color: a color, thresholds on a value, or an entity or attribute holding the color |
 | **`fill`**<br>*`show_fill`* | **Default** `light` — `false` with a color defined; a bar, a timeline: `solid`<br>The area under the curve (a bar, a timeline's blocks: theirs): a color, `false` (none), `fade`, `light` (alias `true`), `solid` — or thresholds on a value |
 | **`colorTransition`**<br>*`color_thresholds_transition`* | **Default** `hard`<br>Between color thresholds: `smooth` blended, `hard` one color per threshold |
-| **`lineColor`**<br>*`line_color`* | **Default** not set: each curve its own color<br>A color, or a list giving each curve without its own `color` the one at its place in the graph — *the card and a graph only* |
+| **`lineColor`**<br>*`line_color`* | **Default** not set: each curve its own color<br>A color, or a list giving each curve without its own `color` the one at its place in the graph — *the card and an item only* |
 | **`stateColors`** | **Default** automatic colors<br>A timeline's colors by entity, device class, domain or state (`door.on: blue`) — *the card's only* |
 | **`stateColorSeed`** | **Default** `137`<br>The seed of the timelines' automatic colors — *the card's only* |
 
@@ -554,21 +571,21 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 |---|---|
 | **`showState`**<br>*`show_state`* | **Default** `false`<br>`true`: its current value written large over the graph |
 | **`showStats`**<br>*`show.extrema`, `show.average`* | **Default** `false`<br>Its `min`, `average`, `max` over the window, written over the graph (`true`: all three) |
-| **`showStateFor` / `showStatsFor`** | **Default** `all`<br>Which curves the graph's `showState` / `showStats` are for: `all`, or `first` only — *the card and a graph only* |
+| **`showStateFor` / `showStatsFor`** | **Default** `all`<br>Which curves the graph's `showState` / `showStats` are for: `all`, or `first` only — *the card and an item only* |
 | **`showIndicator`**<br>*`show_indicator`* | **Default** `false`<br>`true`: a dot in its color before its value over the graph |
 | **`stateAdaptiveColor`**<br>*`state_adaptive_color`* | **Default** `true`<br>`false`: the values over the graph in the text's color, not their curve's |
-| **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center`, `right` — *the card and a graph only* |
-| **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % — *the card and a graph only* |
+| **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center`, `right` — *the card and an item only* |
+| **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % — *the card and an item only* |
 | **`rounding`**<br>*`decimals`* | **Default** not set: 2 decimals at most<br>The number of decimals shown |
 | **`stateTextMode`** | **Default** `auto`<br>The states' names in the timelines: `auto` (by device class), `raw`, `hide` — *the card's only* |
-| **`showName`**<br>*`show_name`* | **Default** the graph's `title`, when it has one<br>`true`: the header shows the graph's name — *the card and a graph only* |
-| **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — *the card and a graph only* |
-| **`icon`** | **Default** the entity's own icon<br>The header's icon (`mdi:home`) — *the card and a graph only* |
-| **`iconImage`**<br>*`icon_image`* | **Default** not set<br>An image shown as the header's icon — *the card and a graph only* |
-| **`alignHeader`**<br>*`align_header`* | **Default** `center`<br>Where the header's name and icon go: `center`, `default`, `left`, `right` — *the card and a graph only* |
-| **`alignIcon`**<br>*`align_icon`* | **Default** `right`<br>Where the icon goes: `right`, `left`, `state` (beside the values) — *the card and a graph only* |
-| **`fontSizeHeader`**<br>*`font_size_header`* | **Default** the theme's size<br>The header's text size, in px — *the card and a graph only* |
-| **`nameAdaptiveColor` / `iconAdaptiveColor`**<br>*`show_name_adaptive_color` / `show_icon_adaptive_color`* | **Default** `false`<br>`true`: the header in the first curve's current color — *the card and a graph only* |
+| **`showName`**<br>*`show_name`* | **Default** the item's `title`, when it has one<br>`true`: the header shows the graph's name — *the card and an item only* |
+| **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — *the card and an item only* |
+| **`icon`** | **Default** the entity's own icon<br>The header's icon (`mdi:home`) — *the card and an item only* |
+| **`iconImage`**<br>*`icon_image`* | **Default** not set<br>An image shown as the header's icon — *the card and an item only* |
+| **`alignHeader`**<br>*`align_header`* | **Default** `center`<br>Where the header's name and icon go: `center`, `default`, `left`, `right` — *the card and an item only* |
+| **`alignIcon`**<br>*`align_icon`* | **Default** `right`<br>Where the icon goes: `right`, `left`, `state` (beside the values) — *the card and an item only* |
+| **`fontSizeHeader`**<br>*`font_size_header`* | **Default** the theme's size<br>The header's text size, in px — *the card and an item only* |
+| **`nameAdaptiveColor` / `iconAdaptiveColor`**<br>*`show_name_adaptive_color` / `show_icon_adaptive_color`* | **Default** `false`<br>`true`: the header in the first curve's current color — *the card and an item only* |
 | **`look`** | **Default** not set: the card's own look<br>`mini`: mini-graph-card's look — a set of defaults — see [Values over a graph](#values-over-a-graph-look-mini) — *the card's only* |
 | **`show`** | **Default** not set<br>mini-graph-card's block, read as the options it names (`show: { points: true }`) |
 
@@ -586,11 +603,11 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`ystepSize`**<br>*`ystepsize`* | **Default** automatic: the tightest round step whose labels fit<br>The step between the Y axis' labels — see *1 |
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
-| **`alignment`** | **Default** `left`<br>`justified`: the room of a right Y axis kept when another graph of the card has one — the graphs' time lined up — see *1 |
-| **`yLabels`** | **Default** beside the plot — inside on a card narrower than 300 px<br>The Y labels `inside` the plot, or `outside` — see *1 |
+| **`alignment`** | **Default** `auto`: `left`, `none` on a card narrower than 300 px<br>The plot lined up with the other graphs': `none`, `left`, `justified` (both sides); beside a `group:`, the group's own, its items `justified` together — see *1 |
+| **`yLabels`** | **Default** `auto`: beside the plot, inside on a card narrower than 300 px<br>The Y labels `inside` the plot, or `outside` — see *1 |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`true`: room added under / over a line graph's values, for curves going past them — *the card's only* |
 
-*1 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*1 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
 
 ### Tooltip options
 
@@ -608,7 +625,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`tooltip.showColorsLine` / `tooltip.showColorsTimeline`**<br>*`showTooltipColorsLine` / `showTooltipColorsTimeline`* | **Default** `true`<br>`false`: no color boxes in the tooltips of line and bar graphs / of timelines — *the card's only* |
 | **`tooltip.stateTextMode`** | **Default** `stateTextMode`'s<br>The states' names in the tooltip: `auto`, `raw`, `hide` — *the card's only* |
 
-*1 — an option of the graph itself (its tooltip opened from another graph): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*1 — an option of the graph itself (its tooltip opened from another graph): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
 
 ### Data options
 
@@ -670,7 +687,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 *1 — `height` on the card: the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` win over it.
 
-*2 — an option of the graph itself (its cursor line): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; the graph's own value wins.
+*2 — an option of the graph itself (its cursor line): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
 
 ### CSV export options
 

@@ -138,6 +138,18 @@ module.exports = async function()
         const g = await t.graphs();
         return g.length === 3 && /rain/.test(g[0]) && (await E('chainShown()')) === '000' ? true : g.join(' | ');
     });
+    await t.step('a double-click whose second click is away from the first: the first one\'s target — the label split, the chain unlinked', async () => {
+        const a = await E('legendPt(0,2)');
+        await t.dblclick(a, { x: a.x + 14, y: a.y + 10 });
+        const g1 = await t.graphs();
+        if( !(g1.length === 4 && /rain/.test(g1[1]) && (await E('chainShown()')) === '0100') ) return 'not split: ' + g1.join(' | ');
+        const c = await E('chainPt(1)');
+        await t.dblclick(c, { x: c.x + 14, y: c.y + 10 });
+        const g2 = await t.graphs(); const ok = g2.length === 4 && (await E('chainShown()')) === '0000';
+        await E('el.instance.linkGraphUp(graphAt(1))'); await t.wait(600);
+        const c2 = await E('chainPt(1)'); await t.page.mouse.click(c2.x, c2.y); await t.wait(1200);
+        return ok && (await t.graphs()).length === 3 ? true : g2.join(' | ');
+    });
     await t.step('split again, then drag the split label back onto its YAML graph merges it', async () => {
         await t.dblclick(await E('legendPt(0,2)'));
         if( (await t.graphs()).length !== 4 ) return 'not split';

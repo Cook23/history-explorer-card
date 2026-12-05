@@ -111,7 +111,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
       - [Priority rules](#priority-rules)
   - [The same options at every level](#the-same-options-at-every-level)
   - [Complete list of options](#complete-list-of-options)
-    - [Graph and entity options](#graph-and-entity-options)
+    - [Item and entity options](#item-and-entity-options)
     - [Curve and graph options](#curve-and-graph-options)
     - [Color options](#color-options)
     - [Value and header options](#value-and-header-options)
@@ -152,7 +152,38 @@ The card's dashboard resource is added by itself (resources managed in YAML: the
 
 ### YAML configuration for preconfigured graphs
 
-YAML configuration is optional: it keeps a set of predefined entities, shown each time the dashboard opens:
+**How the YAML is organized** — `type: custom:history-explorer-card` alone is enough: every entity is then added from the card (see [Adding entities](#adding-entities)). The rest of the YAML sets the card's options and, under `graphs:`, the entities shown each time the dashboard opens:
+
+```yaml
+type: custom:history-explorer-card
+entityOptions:                           # options by entity: added from the card or listed below
+  - match: sensor.*_power
+    lineMode: stepped
+graphs:                                  # the entities shown when the card opens
+  - type: line                           # an item: entities drawn together
+    title: Temperatures
+    ymin: -10                            # the item's options
+    entities:
+      - entity: sensor.outside_temperature
+        color: '#3e95cd'                 # the entity's options
+  - group:                               # a group: items linked into one block
+      - type: line
+        entities:
+          - entity: sensor.heating_power
+      - type: arrowline
+        entities:
+          - entity: sensor.sun_azimuth
+    height: 120                          # the group's options, for its items
+```
+
+- **The card** — its options apply to everything in it. `entityOptions` gives options to the entities it matches — by id, device class, domain or pattern —, whether added from the card or listed in `graphs:`: their `type` (how they're drawn), their color, their line…
+- **`graphs:`** — a list; each element is an item or a `group:`:
+  - **an item** — entities drawn together: its `type:` (`line`, `bar`, `timeline`, `arrowline`), its `title:`, its options (beside them, or under `options:`) and `entities:`, each an `entity:` with its own options;
+  - **a `group:`** — items linked into one block ([linked graphs](#linked-graphs)), their plots lined up: under `group:`, its items; beside it, its options, for its items.
+- **An option** — the most precise level wins: the entity, its item, its `group:`, `entityOptions`, the card (see [The same options at every level](#the-same-options-at-every-level)).
+- **What is drawn** — an item is one graph, or several linked ones when its entities' types can't share one (a timeline or an arrowline apart from lines and bars). The entities added from the card come after those of the YAML.
+
+A simple example, items only:
 
 ```yaml
 type: custom:history-explorer-card
@@ -183,7 +214,7 @@ graphs:
 
 ```
 
-The same entity (or attribute) written several times in the YAML is a curve each time — in several graphs, or in one (mini-graph-card's way of showing a sensor's highest, lowest and mean values, each with its `aggregateFunc`) —, each with its own options, saved on its own. From the card, a second curve of an entity already shown is created after a choice (see [Adding entities](#adding-entities)); a curve dropped or pasted onto a graph already showing it is refused, saying so.
+The same entity (or attribute) written several times in the YAML is a curve each time — in several items, or in one (mini-graph-card's way of showing a sensor's highest, lowest and mean values, each with its `aggregateFunc`) —, each with its own options, saved on its own. From the card, a second curve of an entity already shown is created after a choice (see [Adding entities](#adding-entities)); a curve dropped or pasted onto a graph already showing it is refused, saying so.
 
 **Wildcards** — an `entity:` with `*` adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
 
@@ -211,9 +242,9 @@ graphs:
           - entity: sensor.cpu_temperature
 ```
 
-The same string/list/object forms are accepted by `filterEntities` and `excludeFilterEntities` (see [Adding entities](#adding-entities)). `exclude` can also be set once under a graph's `options:` to apply to every wildcard entity in that graph — see [Complete list of options](#complete-list-of-options).
+The same string/list/object forms are accepted by `filterEntities` and `excludeFilterEntities` (see [Adding entities](#adding-entities)). `exclude` can also be set once under an item's `options:` to apply to every wildcard entity in that item — see [Complete list of options](#complete-list-of-options).
 
-A more complete example — the card's own options, `entityOptions` and several graphs:
+A more complete example — the card's own options, `entityOptions` and several items:
 
 ```yaml
 type: custom:history-explorer-card
@@ -430,7 +461,7 @@ The card's entities are written in the YAML, or added and removed from the card 
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: the field, the matching entities" width="924">
 
-To manage every entity from the UI, the YAML has no graphs — it can still hold the card's other settings.
+To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
 ```yaml
 type: custom:history-explorer-card
@@ -607,7 +638,7 @@ Once open, the tooltip:
 - by the screen: `tooltip.largeScreen` in a window 640 px wide or more, `tooltip.smallScreen` in a narrower one — every card of the window alike, whatever its width;
 - by the card's room: `tooltip.largeChart` in a card 600 px wide or more, `tooltip.smallChart` in a narrower one and in the info panel. When set, it wins over the screen's; unset (the default), the screen's applies.
 
-Each is set on the card, a graph, an entity or in `entityOptions`, or from a menu: *Behavior ▸ Tooltip ▸* of a curve, of a graph (all its curves) or of the card's options menu (every curve), which sets the one giving each curve's behavior where the card is: the card's room's when it's set (at any level), else the screen's — so, by default, a behavior chosen from a menu follows the window's size. The last one to speak wins, kept on this device only:
+Each is set on the card, an item, an entity or in `entityOptions`, or from a menu: *Behavior ▸ Tooltip ▸* of a curve, of a graph (all its curves) or of the card's options menu (every curve), which sets the one giving each curve's behavior where the card is: the card's room's when it's set (at any level), else the screen's — so, by default, a behavior chosen from a menu follows the window's size. The last one to speak wins, kept on this device only:
 - `selected` — the default on a small screen: the curves clicked; a hover alone shows the dot of the value nearest it, never the tooltip;
 - `nearest` — the value pointed at, on any curve, at a hover too, without a click;
 - `mixed` — the default on a large screen: that value and the curves clicked;
@@ -657,11 +688,11 @@ combineSameUnits: true
 
 With `combineSameUnits`, entities of compatible SI units (W and kW, m and km) go into the same graph, converted so that the Y axis labels and the tooltip show each entity's values in its own unit.
 
-A YAML graph whose entities have compatible but different units (W and kW) is converted the same way, into the common unit with the fewest digits; the legend and the tooltip show each entity's value in its own unit.
+An item of `graphs:` whose entities have compatible but different units (W and kW) is converted the same way, into the common unit with the fewest digits; the legend and the tooltip show each entity's value in its own unit.
 
-Timelines are always grouped when they can be; YAML graphs never are — their YAML sets their grouping.
+Timelines are always grouped when they can be; the items of `graphs:` never are — their YAML sets their grouping.
 
-A YAML graph always shows all its entities together, whatever their units (or lack of one) — the YAML author's explicit choice:
+An item of `graphs:` always shows all its entities together, whatever their units (or lack of one) — the YAML author's explicit choice:
 - **Units** — two groups of units get a Y axis each, more are shared between the two by the size of their values (see [Two Y axes](#two-y-axes));
 - **Lines and bars** — share one graph too, the curves drawn over the bars (see [Bar graphs](#bar-graphs-for-total-increasing-entities));
 - **Timelines and arrowlines** — the only ones that can't share a graph with anything else: shown as separate *linked* graphs (see below).
@@ -676,8 +707,8 @@ A long-press (or a right click) on a legend label instead opens the [curve menu]
 
 #### Linked graphs
 
-Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left: they behave as one object, each graph keeping its own options. A group is made:
-- **In the YAML** — `group:`, a list of graphs, in `graphs:` in place of a graph; its options beside `group:`, as a graph's beside `entities:`, for its graphs;
+Graphs sharing the same group are shown as a solid block with a chain icon 🔗 between them, on the left: they behave as one object, each graph keeping its own options, their plots lined up on both sides (see *Graphs aligned* in [Two Y axes](#two-y-axes)). A group is made:
+- **In the YAML** — `group:`, an element of `graphs:` holding a list of its items; its options beside `group:`, as an item's beside `entities:`, for its items (see [YAML configuration](#yaml-configuration-for-preconfigured-graphs));
 - **By a double-click on a label** — the curve taken out into its own graph, linked (see above);
 - **By a type change** — an entity's display type its graph can't show (a timeline or arrowline can't share a chart with lines or bars; lines and bars can) moves it to a new graph linked to its original one; its type back to a compatible one returns it to that original graph;
 - **By a drop** — a graph dropped into a group (see [Reordering graphs](#reordering-graphs)), or *Link to the graph above* in the [graph menu](#the-graph-menu-cut-and-paste).
@@ -773,7 +804,7 @@ A drag shows a ghost of what is moved and a line where it goes; every change is 
 
 - **A click on the name** — hides the entity, its name struck through (once no second click follows: a double-click takes the curve out); another click shows it again. Kept on this device only, as the card's persistence options say — never synced across devices, as its points shown (`showPoints`);
 - **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu;
-- **Hidden when the card opens** — `hidden: true`, on the entity, its graph, in `entityOptions` or on the card (see the complete example of [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)).
+- **Hidden when the card opens** — `hidden: true`, on the entity, its item, in `entityOptions` or on the card (see the complete example of [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)).
 
 A text shortened or hidden — a legend's label shortened, a timeline's row name cut, a timeline's state too long for its bar — is shown in full where it is while hovered; a click or a tap on a row name or on a legend label shows it too, for a while.
 
@@ -791,7 +822,7 @@ legendVisible: false
 
 On an entity, `legendVisible: false` leaves only that entity out of the legend: its curve is drawn, the other labels take its room.
 
-`legendPosition: left` (on the card or a graph; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. A label is dragged up or down to reorder the curves:
+`legendPosition: left` (on the card or an item; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. A label is dragged up or down to reorder the curves:
 
 ```yaml
 type: custom:history-explorer-card
@@ -812,7 +843,7 @@ showCurrentValues: false
 
 #### Rounding
 
-`rounding` sets how many decimals the values are written with — in the legend, the tooltip, over the graph and in the entity selector: exactly that many (`rounding: 1` gives `20.0`, `rounding: 0` none). Not set, the values have at most 2 decimals (`20`, `20.5`, `20.25`). It can be set on the card, in `entityOptions`, on a graph or on an entity — the most specific one wins.
+`rounding` sets how many decimals the values are written with — in the legend, the tooltip, over the graph and in the entity selector: exactly that many (`rounding: 1` gives `20.0`, `rounding: 0` none). Not set, the values have at most 2 decimals (`20`, `20.5`, `20.25`). It can be set on the card, in `entityOptions`, on an item or on an entity — the most specific one wins.
 
 ```yaml
 type: custom:history-explorer-card
@@ -835,7 +866,7 @@ A click on the padlock — or the *Behavior ▸ Y axis ▸ Locked* switch in the
 
 **Labels inside the plot** — with a card narrower than 300 px, `yLabels: inside` or `look: mini`, the Y axis zone is a column along the labels, as wide as their boxes and the pointer's precision more. There, as on the ⠿ zone, the gesture decides: a drag moves the axis (with a mouse at once; with a finger or a pen, after a tap then a second press right away), a click, a long press or a hover is for the curves (tooltip, points, the point hovered).
 
-**Showing the labels** — `labelsLeft` for the left axis, `labelsRight` for the right one, on the card, in `entityOptions`, on a graph or on an entity (for its graph); `look: mini` gives `hover` to both:
+**Showing the labels** — `labelsLeft` for the left axis, `labelsRight` for the right one, on the card, in `entityOptions`, on an item or on an entity (for its graph); `look: mini` gives `hover` to both:
 - `true` — the default;
 - `false` — no labels nor unit, the plot taking their room, no drag there to move the axis;
 - `hover` — shown while the pointer is over the graph, fading in and out; on a touch screen, a tap on the graph shows them for 3 s; hidden, they keep their place, and a drag there still moves the axis.
@@ -850,7 +881,7 @@ axisAddMarginMin: true   # margin below the curves (default false)
 axisAddMarginMax: true   # margin above the curves (default false)
 ```
 
-`ymin`, `ymax` and `ystepSize` set the Y axis' range and its step, each on its own (the step alone, the range left automatic) — on a YAML graph, for the entities added from the card, or by device class:
+`ymin`, `ymax` and `ystepSize` set the Y axis' range and its step, each on its own (the step alone, the range left automatic) — on an item, for the entities added from the card, or by device class:
 
 ```yaml
 graphs:
@@ -880,7 +911,7 @@ The automatic Y axis of a line or bar graph works like an automatic gain in audi
 
 The values around the window come from what the card has loaded: as it loads a window, its coarse statistics over a window on each side of it (a month at most), and more while the graphs are looked at (see [Long term statistics](#long-term-statistics)). A curve without statistics (no `state_class`), or with the statistics off, uses only what is loaded: the window alone at first, its sides once they're loaded.
 
-`yScaleSteadiness` sets the balance between seeing what is shown well and a steady scale, in %, from 0 to 100 — on the card, in `entityOptions`, on a graph or on an entity (for its graph); `yScaleSteadinessRight`, the right axis' own (else `yScaleSteadiness`):
+`yScaleSteadiness` sets the balance between seeing what is shown well and a steady scale, in %, from 0 to 100 — on the card, in `entityOptions`, on an item or on an entity (for its graph); `yScaleSteadinessRight`, the right axis' own (else `yScaleSteadiness`):
 - **What it does** — what the axis holds fills at least 100 − `yScaleSteadiness` % of its height, and it looks as far as `yScaleSteadiness` / 50 windows on each side;
 - **0** — the axis follows exactly what is shown, at every move, during a drag too;
 - **50** — the default;
@@ -923,9 +954,9 @@ Line and bar graphs have up to two Y axes, one per group of compatible units:
 - **Two groups** (a power in W and kW, and a temperature) — the first on the left, the second on the right, each with its own scale; in the legend, each curve's color mark is a triangle pointing to its axis, ◀ or ▶ (a dot with one axis);
 - **More groups** — shared between the two axes by the size of their values: the small ones on one axis, the large ones on the other (split where two neighbouring groups' sizes differ the most), the axis with more curves on the left — as many: the first curve's. Decided when the graph is shown, from the values it draws then (on the left meanwhile), then kept: a zoom, a move of the time or the cache filling never change it. Each axis' title lists its units, separated by " / " (`% / °C`);
 - **Chosen by hand** — *Behavior ▸ Y axis ▸* in a curve's menu (or a graph's: all its curves) puts it on the left or the right axis, saved with it;
-- **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on a graph or the card, every curve that doesn't set its own — `yAxis: left` on a graph keeps it on one axis, `yAxis: auto` on an entity brings back the choice by unit;
+- **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on an item or the card, every curve that doesn't set its own — `yAxis: left` on a graph keeps it on one axis, `yAxis: auto` on an entity brings back the choice by unit;
 - **Shared settings** — `ymin`, `ymax` and `ystepSize` apply to both axes.
-- **Graphs aligned** — `alignment` (on the card, in `entityOptions`, on a graph, a `group:` or an entity, for its graph — or *Appearance ▸ Alignment* in a graph's menu or the card's) lines up the plots of the graphs that need it, and of those only — the card uses its room in this order: what you set first; then, by default, the curves' plot as large as possible, for the curves to be readable; then curves lined up to be compared by eye, those meant to be compared — a group's; then lined up to look good. A graph keeps on a side the room of the Y axes of the others it lines up with there, never more. It lines up the elements of one level: the graphs of a block of [linked graphs](#linked-graphs) with each other — `justified`, set on a graph of a YAML `group:` only —, and the blocks, each as one graph, and the graphs alone with the others that line up there too — `auto`, the default: `left`, `none` on a card narrower than 300 px (the curves' room first); `none`: neither side; `left`: the left side; `justified`: both, a graph without a right axis keeping the room of one when another has one, a timeline's or arrowline's too. The time axis' labels keep no room: a label at the plot's very edge that doesn't fit isn't shown.
+- **Graphs aligned** — `alignment` (on the card, in `entityOptions`, on an item, a `group:` or an entity, for its graph — or *Appearance ▸ Alignment* in a graph's menu or the card's) lines up the plots of the graphs that need it, and of those only — the card uses its room in this order: what you set first; then, by default, the curves' plot as large as possible, for the curves to be readable; then curves lined up to be compared by eye, those meant to be compared — a group's; then lined up to look good. A graph keeps on a side the room of the Y axes of the others it lines up with there, never more. It lines up the elements of one level: the graphs of a block of [linked graphs](#linked-graphs) with each other — `justified`, set on a graph of a YAML `group:` only —, and the blocks, each as one graph, and the graphs alone with the others that line up there too — `auto`, the default: `left`, `none` on a card narrower than 300 px (the curves' room first); `none`: neither side; `left`: the left side; `justified`: both, a graph without a right axis keeping the room of one when another has one, a timeline's or arrowline's too. The time axis' labels keep no room: a label at the plot's very edge that doesn't fit isn't shown.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/two-y-axes.png" alt="A power on the left axis, a temperature on the right one" width="912">
 
@@ -1039,7 +1070,7 @@ entityOptions:
     interval: 10m     # 10m, hourly, daily, weekly, monthly or raw
 ```
 
-A bar graph written in the YAML can hold several entities, their bars side by side:
+An item of type `bar` can hold several entities, their bars side by side:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/bars-side.png" alt="Two rain gauges, side by side, by day" width="712">
 
@@ -1056,7 +1087,7 @@ graphs:
       - entity: sensor.rain_amount
 ```
 
-`barSpacing` — on the card, a graph, an entity or in `entityOptions` (for its graph) — is the room between two bars, in pixels; without it, each bar leaves a small gap on both sides, in proportion to its interval.
+`barSpacing` — on the card, an item, an entity or in `entityOptions` (for its graph) — is the room between two bars, in pixels; without it, each bar leaves a small gap on both sides, in proportion to its interval.
 
 ##### Bars and curves on the same graph
 
@@ -1198,7 +1229,7 @@ The tooltip shows a column of pixels, as a curve's: the direction, then the leng
 
 **The extremes** — `showMinMax`, as a curve's band (see [Showing the min/max statistical range](#showing-the-minmax-statistical-range)): from the arrow's base, a light sector of a disc on each side, to the lowest and the highest direction of its zone around its own, its radius the longest length there, in the arrow's color; a whole disc about the arrow's middle where the direction turned a whole turn or more in its zone (the sun's azimuth over several days). Where the arrow's length isn't given, its sectors and its whole disc are 80 % of their size, as the arrow. What goes past the arrows' band, an arrow or its extremes, is cut. `max` is the clockwise side, `min` the anticlockwise one; `all` (or `true`) both; `statistics` / `history` both, only where the arrow comes from them.
 
-**The arrows' length** — `arrowLength`, on the card, in `entityOptions`, on a graph or on an entity:
+**The arrows' length** — `arrowLength`, on the card, in `entityOptions`, on an item or on an entity:
 - not set: every arrow 80 % of its whole length;
 - a number from 0 to 100: every arrow that part of its whole length, in % (0: a point); out of 0 to 100, it's kept within, with a warning in the browser's console;
 - thresholds on an entity's or attribute's value, as for `color` (see [Colors of curves and bars](#colors-of-curves-and-bars)), each giving a length from 0 to 100;
@@ -1235,9 +1266,9 @@ Four modes are available for line graphs:
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/line-modes.png" alt="The same values in the four line modes" width="1287">
 
 `lineMode` — `curves`, `lines`, `stepped` or `smart` — is set in the YAML, on the card:
-- **Not set** — the curves of YAML graphs are drawn as `curves`, and an entity added from the card gets `smart` (the curve menu pre-selects it);
+- **Not set** — the curves of the items of `graphs:` are drawn as `curves`, and an entity added from the card gets `smart` (the curve menu pre-selects it);
 - **Set** — it applies to both: with `lineMode: curves`, the entities added from the card are pre-selected as *Curve* too;
-- **For the YAML's graphs only** — set it under each graph's `options:` (or on each entity) instead.
+- **For the items of `graphs:` only** — set it under each item's `options:` (or on each entity) instead.
 
 ```yaml
 type: custom:history-explorer-card
@@ -1252,7 +1283,7 @@ The line mode can also be set on a YAML entity, and for the entities added from 
 
 #### Curve interpolation
 
-In `curves` and `smart` modes, the curve between two recorded values is rebuilt by an interpolation. Its algorithm is set with `interpolation` — on the card, in `entityOptions`, on a graph or on an entity — or from the curve menu (**Interpolation ▸**):
+In `curves` and `smart` modes, the curve between two recorded values is rebuilt by an interpolation. Its algorithm is set with `interpolation` — on the card, in `entityOptions`, on an item or on an entity — or from the curve menu (**Interpolation ▸**):
 
 | `interpolation` | How the curve looks |
 |---|---|
@@ -1342,7 +1373,7 @@ The mean of an angle — a column of pixels, the average over a graph (`showStat
 
 #### Line stroke style
 
-`dashMode` sets a line's stroke style — on an entity, in `entityOptions`, on a graph or the card.
+`dashMode` sets a line's stroke style — on an entity, in `entityOptions`, on an item or the card.
 
 ```yaml
 entities:
@@ -1382,7 +1413,7 @@ The long-press's choice and the YAML's `showPoints`: the last one to speak wins,
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/samples.png" alt="A curve and its individual samples" width="632">
 
-To show them permanently, use `showPoints` — on the card, in `entityOptions`, on a graph or on an entity: `true` all; `hover`, the default, shows only the one hovered; `false` none, not even that one. A number is accepted too: all shown, that radius (`showPoints: 4` is `showPoints: true` with `sizePoints: 8`).
+To show them permanently, use `showPoints` — on the card, in `entityOptions`, on an item or on an entity: `true` all; `hover`, the default, shows only the one hovered; `false` none, not even that one. A number is accepted too: all shown, that radius (`showPoints: 4` is `showPoints: true` with `sizePoints: 8`).
 
 Their diameter is `sizePoints`, in pixels, at the same levels — every point of the curve: shown, revealed with `Alt`, the hovered one's guide; the one the tooltip shows 2 px more. By default it's the line width + 2 px, following the width. A width chosen in the *Width ▸* menu keeps the points visible: a `sizePoints` the YAML sets becomes the larger of it and the width + 2 px:
 
@@ -1533,7 +1564,7 @@ graphs:
         color: { '0': blue, '20': green, '30': red }
 ```
 
-**A color for each entity of a graph** — `lineColor` on a graph or on the card: a color, or a list of colors — each entity of a graph without its own `color` takes the one at its place in the graph, the others the palette's. A graph's `lineColor` comes above its `color`; the card's, as every option of the card, below a graph's `color` and `entityOptions`', above the card's `color`.
+**A color for each entity of a graph** — `lineColor` on an item or on the card: a color, or a list of colors — each entity of a graph without its own `color` takes the one at its place in the graph, the others the palette's. A graph's `lineColor` comes above its `color`; the card's, as every option of the card, below a graph's `color` and `entityOptions`', above the card's `color`.
 
 **The fill** — `fill` takes the same forms as `color`, its values being a fill's — `false` (none), `fade` (the curve's color fading out downwards), `light` or `true` (the curve's color, light), `solid` (the curve's color) or a color: thresholds on the value shown, thresholds on the value of another entity or attribute, or an entity holding a fill. It's evaluated at each point, as the color.
 
@@ -1569,20 +1600,20 @@ A graph can show, over its plot:
 
 A curve hidden from its legend shows neither. Both are set at every level — card, `entityOptions`, graph, entity (`showStats: false` on one curve of a graph that shows them turns them off for it).
 
-- **`showStateFor`, `showStatsFor`** — on a graph or the card: which curves a graph's or the card's `showState` and `showStats` are for:
+- **`showStateFor`, `showStatsFor`** — on an item or the card: which curves a graph's or the card's `showState` and `showStats` are for:
   - `all` — the default;
   - `first` — its first curve only, as mini-graph-card shows its first entity's; the others show theirs only when it's set on them (on the entity, or in `entityOptions`: mini-graph-card's `show_state` on an entity).
-- **`stateAdaptiveColor: false`** — mini-graph-card's `state_adaptive_color`, on the card, a graph, an entity or in `entityOptions`: a curve's values written in the text's color instead of its own (the default); its `showIndicator` dot keeps the curve's color.
+- **`stateAdaptiveColor: false`** — mini-graph-card's `state_adaptive_color`, on the card, an item, an entity or in `entityOptions`: a curve's values written in the text's color instead of its own (the default); its `showIndicator` dot keeps the curve's color.
 
 The values' place along their row: `alignState` — `left` (the default), `center`, `right`; their size: `fontSize`, a percentage (`80`); `showIndicator` on an entity: a dot in its color before its value.
 
-Above them, a graph's **header** — its name and its icon, as mini-graph-card shows them —, set on a graph or on the card:
+Above them, a graph's **header** — its name and its icon, as mini-graph-card shows them —, set on an item or on the card:
 - **the name** — the graph's `title`; `showName: true` without one, its first curve's name; `showName: false`, none;
 - **`showIcon: true`** — an icon: `iconImage` (an image's address), else `icon` (`mdi:home`), else the entity's own, else one by its device class (a thermometer for a temperature…);
 - **`alignHeader`** — `center` (the default), `default` (the name on the left, the icon on the right), `left`, `right`; **`alignIcon`** — `right` (the default), `left`, or `state`: with the values, at the end of their row;
 - **`fontSizeHeader`** — its size in pixels; **`nameAdaptiveColor`**, **`iconAdaptiveColor`** — the name, the icon in the color of the first curve now.
 
-`showCurrentValues: false` — on the card, a graph, an entity or in `entityOptions` — leaves a curve's value now out of its legend label.
+`showCurrentValues: false` — on the card, an item, an entity or in `entityOptions` — leaves a curve's value now out of its legend label.
 
 `showGraph: false` on an entity leaves its curve undrawn and out of the legend; its value is still shown over the graph. On a graph or the card, none of its curves is drawn: no plot, only the header and the values.
 
@@ -1672,7 +1703,7 @@ Also read as the card's own:
 - **The header and the values over the graph** (see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look)):
   - the header — `show.name`, `show.icon`, `icon`, `icon_image`, `align_header`, `align_icon`, `font_size_header`, `show.name_adaptive_color`, `show.icon_adaptive_color`;
   - the values — `align_state`, `font_size`; an entity's `show_state`, `state_adaptive_color`, `show_indicator`, `show_legend_state`, `show_graph`; `show.graph: false`;
-- **Accepted, without effect** — `animate`, `cache`, `compress`, `group`, `loading_indicator`: the card draws at once, loads what the screen shows (see [Long term statistics](#long-term-statistics)) and keeps nothing in the browser's cache.
+- **Accepted, without effect** — `animate`, `cache`, `compress`, `group`, `loading_indicator`: the card draws at once, loads what the screen shows (see [Long term statistics](#long-term-statistics)) and keeps nothing in the browser's cache. `group` there is mini-graph-card's, on the card (`group: true`: no padding nor shadow, for a card nested in another) — not the card's `group:` in `graphs`, a group of linked items (see [Linked graphs](#linked-graphs)); on the card, anything but `true` or `false` is left out, with a warning in the console.
 
 ### Default view and time ranges
 
@@ -1804,11 +1835,11 @@ A long time window holds far more values than the graph has pixels: a week of a 
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/decimation.png" alt="Five days of a value every minute, one point per column of pixels" width="912">
 
-`decimation` is accepted — on the card, a graph, an entity or in `entityOptions` — without effect: the card draws what the screen can show, and only that, for a faithful drawing with the best display performance.
+`decimation` is accepted — on the card, an item, an entity or in `entityOptions` — without effect: the card draws what the screen can show, and only that, for a faithful drawing with the best display performance.
 
 #### Aggregation
 
-Instead of a point per column of pixels, a curve can have a point per group of time chosen, each given by the function chosen. On the card, a graph, an entity or in `entityOptions` — the curve's own options: moved to another graph, a curve keeps them:
+Instead of a point per column of pixels, a curve can have a point per group of time chosen, each given by the function chosen. On the card, an item, an entity or in `entityOptions` — the curve's own options: moved to another graph, a curve keeps them:
 
 | Option | Values | |
 |---|---|---|
@@ -1816,7 +1847,7 @@ Instead of a point per column of pixels, a curve can have a point per group of t
 | `groupBy` (`group_by`) | `interval` (default), `hour`, `date` | `hour`: an hour each; `date`: a day each, from midnight to midnight — and a bar graph's interval hourly or daily, unless set |
 | `aggregateFunc` (`aggregate_func`) | `avg` (default), `median`, `min`, `max`, `first`, `last`, `sum`, `delta`, `diff` | each group's value: its mean (each value weighted by how long it lasted), median, lowest, highest, first, last, the sum of its values, its highest less its lowest, its last less its first |
 
-- **The same entity several times** — in the YAML, in one graph, each with its own `aggregateFunc` (its highest, its lowest and its mean, as mini-graph-card shows them); the card's gestures never put a curve twice in a graph;
+- **The same entity several times** — in the YAML, in one item, each with its own `aggregateFunc` (its highest, its lowest and its mean, as mini-graph-card shows them); the card's gestures never put a curve twice in a graph;
 - **Groups** — never narrower than a column of pixels; a group without any value carries the value before (`delta` and `diff`: 0);
 - **The min/max band** (`showMinMax`) — each group's lowest and highest, whatever the function;
 - **On a bar graph** — `aggregateFunc` gives each bar the function over its interval (`max`: the day's total of a sensor reset every day);
@@ -1865,7 +1896,7 @@ graphs:
 
 `process` is a JavaScript expression changing each value right before it's drawn — to filter or shape the data, scale it non-linearly, or turn it into another graph type's. It receives the value as `state` (a string or a number, by the graph and the source) and gives the new one. A complex expression slows the drawing down. 
 
-It works for the entities added from the card, the YAML's graphs and the info panel's.
+It works for the entities added from the card, the items of `graphs:` and the info panel's.
 
 A humidity shown as a timeline: below 30 %, `dry`; above 70 %, `wet`; in between, `normal`:
 
@@ -1918,8 +1949,8 @@ refresh:
 #### Gesture settings
 
 Every gesture is told apart by two thresholds, one pair for a mouse or a pen, one for a finger:
-- **the long-press duration** — a press held this long is a long-press; a second press this soon after a release, at the same place, is a double-click (or a tap-then-drag) — where a double-click means something else, a click acts once this long has passed without one; after a tap on a label, a graph's ⠿ zone or the Y axis, the page doesn't scroll from there for that long, so that a drag can follow;
-- **the precision** — a pointer that moved further than this is dragging; a second press within it of the first is at the same place; a label, a button or a curve within it of the pointer can be picked.
+- **the long-press duration** — a press held this long is a long-press; a second press this soon after a release is a double-click (or a tap-then-drag) — where a double-click means something else, a click acts once this long has passed without one; after a tap on a label, a graph's ⠿ zone or the Y axis, the page doesn't scroll from there for that long, so that a drag can follow;
+- **the precision** — a pointer that moved further than this is dragging; a label, a button or a curve within it of the pointer can be picked.
 
 And, for every pointer, **the reading time of a word**: a tooltip or a message stays up 0.5 s, plus this per word it holds.
 
@@ -1992,7 +2023,7 @@ uiColors:
   cursorLine: '#ff000080'   # its color (the grid lines' color by default)
 ```
 
-They are options of the graph, as its alignment: set on the card for every graph, on a graph, on an entity or in `entityOptions` for the graph the entity is in; the graph's own value wins. Each graph:
+They are options of the graph, as its alignment: set on the card for every graph, on an item, beside a `group:` for its items, on an entity or in `entityOptions` for the graph the entity is in; the graph's own value wins. Each graph:
 - `cursor.mode: auto` — the line on it, while the pointer is over it, when its type is listed in `cursor.types`;
 - `cursor.mode: all` — the line on it and on every other graph in `all`, at the same time — each at its own place for that time, whatever its plot's width —, as soon as the pointer is over one of them whose type is listed in `cursor.types`; a graph whose type isn't listed shows the line, without the pointer over it starting it;
 - `cursor.mode: hide` — no line on it;
@@ -2142,7 +2173,7 @@ With `densityOverride`, the density no longer follows the card's or the screen's
 
 The default values of the two options, when the YAML doesn't set them (see [Enabling persistence](#enabling-persistence-enablepersistence--enablemultidevicepersistence)):
 
-| Option | Default on a card with YAML graphs (`graphs:`) | Default on a card with only entities added from it |
+| Option | Default on a card with `graphs:` | Default on a card with only entities added from it |
 |---|---|---|
 | `enablePersistence` | `none` — but `entities` for the entities added from the card | `all` |
 | `enableMultidevicePersistence` | `none` — but `entities` for the entities added from the card | `all` |
@@ -2185,7 +2216,7 @@ enableMultidevicePersistence: range     # this device's time range syncs across 
 - **`enablePersistence`** — turns on persistence in local browser storage only. This device remembers its own changes; nothing syncs to or from the user's other devices.
 - **"Last one to speak wins"** — each source that can speak keeps its own image of what it said last: the YAML (what it said the previous time on this device), the Home Assistant account (what this device last received from it — never what it wrote there itself, which may not have landed yet), and this device's own UI.
   - **On each load** — every source is compared with its own image only; a difference means that source spoke: its image is updated, and its change applies.
-  - **Option by option** — the YAML wherever it sets one for the entity (its own line, its graph, `entityOptions` or the card): an option a source changed replaces what the others said of that option only (the entity's other options, and the other entities, are untouched); an option both the YAML and another source changed: the YAML's. Reordering graphs in the YAML counts as a change for every entity of the moved graphs.
+  - **Option by option** — the YAML wherever it sets one for the entity (its own line, its item, `entityOptions` or the card): an option a source changed replaces what the others said of that option only (the entity's other options, and the other entities, are untouched); an option both the YAML and another source changed: the YAML's. Reordering graphs in the YAML counts as a change for every entity of the moved graphs.
   - **Options the YAML doesn't set** — one it has never set (no `defaultTimeRange`) never speaks; one it stops setting speaks, on the card as on a curve: its default comes back, what was chosen on the card is lost.
   - **A new device** (or its browser storage cleared) — no image of its own yet: with `enableMultidevicePersistence`, it compares the YAML with the image saved in the Home Assistant account, so it gets what the user's other devices saved — unless the YAML changed since, which then wins there too; with `enablePersistence` alone, it gets the YAML.
 - **`enableMultidevicePersistence`** — syncs across devices: turns on persistence in both local storage *and* the Home Assistant user account, so this device's changes sync across the user's other devices too. Where both options cover the same field, `enableMultidevicePersistence` always wins — that field syncs across devices, `enablePersistence` on the same field only matters for what `enableMultidevicePersistence` doesn't already cover.
@@ -2321,20 +2352,20 @@ entityOptions:
 - **dict form** — the entry of the entity id if there is one, else the entry of its device class, else the entry of its domain (one entry only, never merged);
 - **list form** — every entry whose `match` (or `entity`) matches the entity id applies: the first one wins for each option, the later ones fill in the options it doesn't set. Device classes and domains aren't matched in this form — use a pattern (`sensor.*temperature*`).
 
-Either way, an option set on a graph or on the entity itself wins over `entityOptions` (see [The same options at every level](#the-same-options-at-every-level)).
+Either way, an option set on an item or on the entity itself wins over `entityOptions` (see [The same options at every level](#the-same-options-at-every-level)).
 
 ### The same options at every level
 
-Every option below can be set at four levels: on the card (for every graph), in `entityOptions`, on a graph (for its entities) and on an entity — the most specific one wins: **entity → graph → `entityOptions` → card**. Except:
-- **`type` and `name`** — an entity's only: on the card, `type` is the card's own and `name` mini-graph-card's title; on a graph, `type` is the graph's own and its `title` names it;
-- **`lineColor`** — a graph's or the card's: a color by place in a graph.
+Every option below can be set at four levels: on the card (for everything in it), in `entityOptions`, on an item of `graphs:` (for its entities) and on an entity — and beside a `group:`, for its items (but `title`); the most specific one wins: **entity → item → `group:` → `entityOptions` → card**. Except:
+- **`type` and `name`** — an entity's only: on the card, `type` is the card's own and `name` mini-graph-card's title; on an item, `type` is the item's own and its `title` names it;
+- **`lineColor`** — an item's or the card's: a color by place in a graph.
 
 What a curve keeps:
 - **Its own options** — how it's drawn, its values, its tooltip, its color: taken from the levels when it's added, and kept, also when it's moved to another graph (its color changed only when another curve there already has it);
 - **The graph's options** — its Y axes (`yAxis`), its values over it (`showState`, `showStats`, `showStateFor`, `showStatsFor`)…: a curve moved takes those of the graph it lands in;
 - **The YAML's changes** — a curve of the YAML follows every later change of the YAML, at whatever level, option by option (see "Last one to speak wins" in [Persistence](#persistence)); a curve added from the card isn't the YAML's: a change of the YAML doesn't reach it.
 
-**The graph's own options**, set on an entity or in `entityOptions`, apply to the graph the entity is shown in; the graph's own value wins:
+**The graph's own options**, set on an entity or in `entityOptions`, apply to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins:
 - **Y axes** — `ymin`, `ymax`, `yminRight`, `ymaxRight`, `yrange`, `yrangeRight`, `yScaleSteadiness`, `yScaleSteadinessRight`, `ystepSize`, `ylock`, `logarithmic`, `labelsLeft`, `labelsRight`, `alignment`, `yLabels`;
 - **The graph** — `stacked`, `barSpacing`, `height`, `showTimeLabels`, `showGrid`, `cursor.mode`, `cursor.types`, `tooltip.mode`;
 - **`height` on the card** — the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` set their own and win over it.
@@ -2343,7 +2374,7 @@ How options are read:
 - **Names** — an option is spelled the same at every level; its aliases (the names and values in the list below, mini-graph-card's among them) are accepted everywhere, mixed freely with the card's own names — an option set under two names: the card's own name wins;
 - **Values from a list** (`lineMode`, `interpolation`, `yAxis`, `tooltip.size`, `uiLayout.toolbar`…) — read whatever their case and spaces (`Curves`, `B-Spline`); an unknown one is left out, the option keeping its default, with a warning in the browser's console;
 - **A configuration that makes no sense** — kept as written, with a warning in the console (a `sizePoints` smaller than the line's width: its points hidden by it);
-- **A graph's options** — under its `options:`, or directly on the graph, next to `type:` and `entities:` (`options:` wins if both are set):
+- **An item's options** — under its `options:`, or directly on the item, next to `type:` and `entities:` (`options:` wins if both are set):
 
 ```yaml
 type: custom:history-explorer-card
@@ -2353,16 +2384,16 @@ graphs:
   - type: line
     lineMode: smart            # same as under options:
     options:
-      ylock: false             # this graph only
+      ylock: false             # this item only
     entities:
       - entity: sensor.outside_temperature
       - entity: sensor.inside_temperature
         interpolation: steffen # this curve only
 ```
 
-`fill`, `showMinMax`, `showState`, `showStats`, `dashMode`, `lineMode`, `interpolation`, `lineWidth`, `showPoints`, `netBars` and `exclude` set on a graph are the default of every entity of that graph; an entity's own value always wins.
+`fill`, `showMinMax`, `showState`, `showStats`, `dashMode`, `lineMode`, `interpolation`, `lineWidth`, `showPoints`, `netBars` and `exclude` set on an item are the default of every entity of that item; an entity's own value always wins.
 - **`options.exclude`** — the one exception to "most specific wins": it combines with each wildcard entity's own `exclude:`, both applying together;
-- **Several wildcard patterns** — sharing one graph: the common styling set once instead of on each pattern:
+- **Several wildcard patterns** — sharing one item: the common styling set once instead of on each pattern:
 
 ```yaml
 type: custom:history-explorer-card
@@ -2394,18 +2425,19 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 `auto`, wherever an option has it, is its default and means: do the best — the card chooses for you, as the screen and what it shows say (the card's width, the screen's size, the curves shown together…), the easy choice when starting. Its choices put first the curves' plot as large as possible, for the curves to be readable; then the curves meant to be compared lined up — a group's —; then a tidy look.
 
-#### Graph and entity options
+#### Item and entity options
 
 | Option | Description |
 |---|---|
-| **`graphs`** | **Default** not set: every entity added from the card<br>The graphs written in the YAML, shown each time the dashboard opens, before the entities added from the card. Each graph has its `type`, an optional `title`, its `entities` and its `options` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *the card's only* |
-| **`title`** | **Default** none<br>The graph's title, shown in its header. Without it, `showName: true` shows the first curve's name — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *a graph's only* |
-| **`entities`** | **Default** none<br>The graph's entities, in the order they are drawn. Each is an `entity:` with its own options; a wildcard (`sensor.*_power`) adds every matching entity — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *a graph's only* |
-| **`options`** | **Default** not set<br>The options of every curve of the graph; an entity's own value wins. They can also be written on the graph itself, beside `type:` — `options:` wins when both are set — see [The same options at every level](#the-same-options-at-every-level) — *a graph's only* |
+| **`graphs`** | **Default** not set: every entity added from the card<br>The entities shown each time the dashboard opens, before those added from the card: a list of items, each its `type`, an optional `title`, its `entities` and its `options`, or a `group` of items — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *the card's only* |
+| **`title`** | **Default** none<br>The item's title, shown in its graph's header. Without it, `showName: true` shows the first curve's name — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *an item's only* |
+| **`entities`** | **Default** none<br>The item's entities, in the order they are drawn. Each is an `entity:` with its own options; a wildcard (`sensor.*_power`) adds every matching entity — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an item's only* |
+| **`options`** | **Default** not set<br>The item's options, for its entities; an entity's own value wins. They can also be written on the item itself, beside `type:` (a `group:`'s too, beside `group:`) — `options:` wins when both are set — see [The same options at every level](#the-same-options-at-every-level) — *an item's only* |
+| **`group`** | **Default** not set<br>An element of `graphs` holding a list of its items, linked into one block, their plots lined up with each other. Its options are written beside `group:`, as an item's beside `entities:`, for its items; its `alignment` is the block's own, its items `justified` together unless one sets its own — see [Linked graphs](#linked-graphs) — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id. `*` is a wildcard (`sensor.*`), `exclude` leaves matches out. An attribute can follow the id: `climate.salon.current_temperature` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes, drawn instead of its state, from the history only (Home Assistant keeps no statistics of attributes). A number is drawn as a curve, anything else as a timeline. `forecast.0.temperature` reads a sub-attribute, level by level — see [Attributes](#attributes) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity's only* |
-| **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:` (`sensor.*`, but not `*fridge*`): a string, a list, or `{entity: '...'}`. A graph's `exclude` and an entity's combine — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *a graph and an entity only* |
+| **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:` (`sensor.*`, but not `*fridge*`): a string, a list, or `{entity: '...'}`. An item's `exclude` and an entity's combine — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the entity selector lists: a pattern (`sensor.*energy*`, `*` as a wildcard) or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
 | **`excludeFilterEntities`** | **Default** none<br>The entities left out of `filterEntities`' result: a pattern or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
@@ -2426,7 +2458,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showLine`**<br>*`show_line`* | **Default** `true`<br>`false`: the curve's points only, without the line between them — with `showPoints: true` to see them — see [Displaying individual samples](#displaying-individual-samples) |
 | **`showMinMax`** | **Default** `false`<br>A band between the minimum and the maximum around the curve, where several values fall in one point: `all` (or `true`), everywhere; `max` / `min`, only its half above / below the curve; `statistics` / `history`, only where the curve comes from them; `false`, none — see [Showing the min/max statistical range](#showing-the-minmax-statistical-range). An arrowline's: a light sector of a disc each side of its arrows (`max` clockwise, `min` anticlockwise) — see [Compass arrow graphs](#compass-arrow-graphs) |
 | **`hidden`** | **Default** `false`<br>`true`: the curve hidden when the card opens; its legend label is struck through, and a click on it shows the curve — see [Legend / entity labels](#legend--entity-labels) |
-| **`legendVisible`**<br>*`show_legend`* | **Default** `true`<br>`false`: no legend label for the curves it's set for — set on every one, the graph has no legend. `auto`, on a graph or the card: a graph's legend only when it has several labels — see [Legend / entity labels](#legend--entity-labels) |
+| **`legendVisible`**<br>*`show_legend`* | **Default** `true`<br>`false`: no legend label for the curves it's set for — set on every one, the graph has no legend. `auto`, on an item or the card: a graph's legend only when it has several labels — see [Legend / entity labels](#legend--entity-labels) |
 | **`legendPosition`** | **Default** `top`<br>`left`: the legend in a column left of the left Y axis' labels, in the room they leave — see [Legend / entity labels](#legend--entity-labels) |
 | **`showCurrentValues`**<br>*`show_legend_state`* | **Default** `true`<br>`false`: the legend label shows the curve's name only, without its current value — see [Showing current sensor values](#showing-current-sensor-values) |
 | **`showGraph`**<br>*`show_graph`* | **Default** `true`<br>`false`: the curve is neither drawn nor in the legend, but its value is still shown over the graph. A graph none of whose curves is drawn shows only its header and its values — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
@@ -2455,7 +2487,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`color`**<br>*`color_thresholds`* | **Default** automatic: the color of what it measures (its device class, else its unit), else the palette's<br>The color of the curve or the bars. A color; thresholds on the value (`{ 0: blue, 20: red }`, or a list); thresholds on another entity's or attribute's value (with `entity:`, `attribute:`); or an entity or attribute whose state is the color. Without it, a color of the automatic palette — see [Colors of curves and bars](#colors-of-curves-and-bars) |
 | **`fill`**<br>*`show_fill`* | **Default** `light` — `false` when the color is defined; a bar, a timeline: `solid`<br>The area under the curve, a bar's area, a timeline's blocks: a color (not a timeline's); `false`, none; `fade`, the color fading out downwards; `light` (alias `true`), the color, light; `solid`, the color. It also takes thresholds or an entity, as `color` does — see [Colors of curves and bars](#colors-of-curves-and-bars) |
 | **`colorTransition`**<br>*`color_thresholds_transition`* | **Default** `hard`<br>How the color changes between number thresholds: `hard`, each value takes its threshold's color; `smooth`, the color is blended from one threshold to the next — see [Colors of curves and bars](#colors-of-curves-and-bars) |
-| **`lineColor`**<br>*`line_color`* | **Default** not set: each curve its own color<br>A color, or a list of colors given by place: the first curve of a graph takes the first color, and so on. A curve with its own `color` keeps it. A graph's `lineColor` wins over its `color`; the card's is below `entityOptions` — see [Colors of curves and bars](#colors-of-curves-and-bars) — *the card and a graph only* |
+| **`lineColor`**<br>*`line_color`* | **Default** not set: each curve its own color<br>A color, or a list of colors given by place: the first curve of a graph takes the first color, and so on. A curve with its own `color` keeps it. A graph's `lineColor` wins over its `color`; the card's is below `entityOptions` — see [Colors of curves and bars](#colors-of-curves-and-bars) — *the card and an item only* |
 | **`stateColors`** | **Default** automatic colors<br>The timelines' colors: an entity, a device class or a domain followed by the state (`door.on`, `binary_sensor.off`), or a state alone (`off`) — see [Customizing state colors](#customizing-state-colors) — *the card's only* |
 | **`stateColorSeed`** | **Default** `137`<br>The seed of the timelines' automatic colors: another number gives other colors to the states without their own — see [Customizing state colors](#customizing-state-colors) — *the card's only* |
 
@@ -2465,21 +2497,21 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 |---|---|
 | **`showState`**<br>*`show_state`* | **Default** `false`<br>`true`: the curve's current value written large over the graph, in its color and unit. `showStateFor` chooses which curves show it — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
 | **`showStats`**<br>*`show.extrema`, `show.average`* | **Default** `false`<br>The curve's `min`, `average` and `max` over the window shown, written over the graph: one name, a list of names, or `true` for all three. They follow the window as it is panned and zoomed — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
-| **`showStateFor` / `showStatsFor`** | **Default** `all`<br>Which curves the graph's or the card's `showState` (`showStateFor`) and `showStats` (`showStatsFor`) are for: `all`, every curve; `first`, its first curve only, as mini-graph-card shows its first entity's. A curve's own setting always wins — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
+| **`showStateFor` / `showStatsFor`** | **Default** `all`<br>Which curves the graph's or the card's `showState` (`showStateFor`) and `showStats` (`showStatsFor`) are for: `all`, every curve; `first`, its first curve only, as mini-graph-card shows its first entity's. A curve's own setting always wins — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`showIndicator`**<br>*`show_indicator`* | **Default** `false`<br>`true`: a dot in the curve's color before its value over the graph, to tell several values apart — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
 | **`stateAdaptiveColor`**<br>*`state_adaptive_color`* | **Default** `true`<br>`false`: the values over the graph drawn in the text's color instead of their curve's color — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
-| **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center` or `right` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % of their usual size (`150`: half as large again) — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
+| **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center` or `right` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % of their usual size (`150`: half as large again) — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`rounding`**<br>*`decimals`* | **Default** not set: 2 decimals at most<br>How many decimals the values are written with, in the legend, the tooltip and over the graph: set, exactly that many (`1`: 20.0); not set, at most 2 — see [Rounding](#rounding) |
 | **`stateTextMode`** | **Default** `auto`<br>The states' names in the timelines: `auto`, Home Assistant's for the device class (*Open*, *Detected*); `raw`, the state itself (`on`); `hide`, none — see [Timeline graphs](#timeline-graphs) — *the card's only* |
-| **`showName`**<br>*`show_name`* | **Default** the graph's `title`, when it has one<br>The header shows a name: `true`, the graph's `title`, else its first curve's name; `false`, none — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — `iconImage`, else `icon`, else the entity's own icon — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`icon`** | **Default** the entity's own icon<br>The header's icon, a Material Design icon (`mdi:home`), shown with `showIcon: true` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`iconImage`**<br>*`icon_image`* | **Default** not set<br>An image's address (`/local/logo.png`) shown as the header's icon, instead of `icon` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`alignHeader`**<br>*`align_header`* | **Default** `center`<br>Where the header's name and icon go: `center`; `default`, the name left and the icon right; `left`; `right` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`alignIcon`**<br>*`align_icon`* | **Default** `right`<br>Where the header's icon goes: `right`, `left`, or `state`, beside the values over the graph — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`fontSizeHeader`**<br>*`font_size_header`* | **Default** the theme's size<br>The size of the header's name, in px — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
-| **`nameAdaptiveColor` / `iconAdaptiveColor`**<br>*`show_name_adaptive_color` / `show_icon_adaptive_color`* | **Default** `false`<br>`nameAdaptiveColor: true`: the header's name drawn in the first curve's current color. `iconAdaptiveColor: true`: its icon — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and a graph only* |
+| **`showName`**<br>*`show_name`* | **Default** the item's `title`, when it has one<br>The header shows a name: `true`, the item's `title`, else its first curve's name; `false`, none — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — `iconImage`, else `icon`, else the entity's own icon — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`icon`** | **Default** the entity's own icon<br>The header's icon, a Material Design icon (`mdi:home`), shown with `showIcon: true` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`iconImage`**<br>*`icon_image`* | **Default** not set<br>An image's address (`/local/logo.png`) shown as the header's icon, instead of `icon` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`alignHeader`**<br>*`align_header`* | **Default** `center`<br>Where the header's name and icon go: `center`; `default`, the name left and the icon right; `left`; `right` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`alignIcon`**<br>*`align_icon`* | **Default** `right`<br>Where the header's icon goes: `right`, `left`, or `state`, beside the values over the graph — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`fontSizeHeader`**<br>*`font_size_header`* | **Default** the theme's size<br>The size of the header's name, in px — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
+| **`nameAdaptiveColor` / `iconAdaptiveColor`**<br>*`show_name_adaptive_color` / `show_icon_adaptive_color`* | **Default** `false`<br>`nameAdaptiveColor: true`: the header's name drawn in the first curve's current color. `iconAdaptiveColor: true`: its icon — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`look`** | **Default** not set: the card's own look<br>`mini`: mini-graph-card's look at once — no toolbar, the value over the graph, a faded fill, a curve without grid nor time labels. It's a set of defaults: any option set on the card wins — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card's only* |
 | **`show`** | **Default** not set<br>mini-graph-card's `show:` block, read as the options it names: `show: { points: true }` is `showPoints: true` — see [mini-graph-card compatibility](#mini-graph-card-compatibility) |
 

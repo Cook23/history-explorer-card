@@ -513,10 +513,10 @@ export class CardHistory
     cachedHistory(entity, T0, T1, layers = null)
     {
         const _layers = layers ?? LAYERS, _end = x => msOf(x.statistics?.end ?? x.last_changed);
-        // (each layer's rows from the one before T0 to the one after T1, and where it has some:
-        // in each of its spans, from its first row there to its last one's end — the history's
-        // last one lasting to the span's end, its first from the span's start where the value in
-        // force there is known)
+        // (each layer's rows from the one before T0 to the one after T1, and the time it covers —
+        // the time it has a value for —: the history in each of its spans from its first row there
+        // to the span's end, from the span's start where the value in force there is known;
+        // statistics, their periods — a period Home Assistant compiled none for, not covered)
         const _parts = _layers.map(l => {
             const tr = this._track(l, entity);
             if( !tr ) return null;
@@ -531,18 +531,58 @@ export class CardHistory
                     // the row before it, nothing unknown between —, the value lasting; statistics:
                     // their periods there)
                     if( l === 'hist' && k0 && this._knownSince(tr, tr.rows[k0 - 1], { last_changed: s.a }) ) has.push([s.a, s.b]);
-                    else if( k1 > k0 ) has.push([msOf(tr.rows[k0].last_changed), tr.rows[k1 - 1].statistics ? _end(tr.rows[k1 - 1]) : s.b]);
+                    else if( l === 'hist' && k1 > k0 ) has.push([msOf(tr.rows[k0].last_changed), s.b]);
+                    else {
+                        // (its periods around the window — those read —, the span's own ends past them)
+                        const ka = Math.max(k0, i0), kb = Math.min(k1, i1), h0 = has.length;
+                        for( let k = ka; k < kb; k++ ) {
+                            const a = msOf(tr.rows[k].last_changed), b = _end(tr.rows[k]), last = has[has.length - 1];
+                            if( has.length > h0 && last[1] >= a ) last[1] = Math.max(last[1], b); else has.push([a, b]);
+                        }
+                        if( has.length > h0 ) {
+                            if( ka > k0 ) has[h0][0] = msOf(tr.rows[k0].last_changed);
+                            if( kb < k1 ) has[has.length - 1][1] = _end(tr.rows[k1 - 1]);
+                        }
+                    }
                 }
             }
             return { rows, has, spans: tr.spans };
         });
+        // (the layers merged from the least wanted: where a layer covers, its rows; elsewhere,
+        // the ones below it — a period across an edge of what it covers kept for its part
+        // outside; the history's value in force at the end of a time it covers, known up to
+        // there, again from that end: carried, a value in force, not one recorded)
+        const _hist = this._track('hist', entity);
         let r;
         for( let k = _parts.length - 1; k >= 0; k-- ) {
             const p = _parts[k];
             if( !p ) continue;
             if( !r?.length ) { r = p.rows; continue; }
-            const _kept = r.filter(x => !p.has.some(([f, l]) => msOf(x.last_changed) < l && _end(x) > f));
-            r = _kept.length ? mergeRows(_kept, p.rows) : p.rows;
+            // (the rows and the times covered both in time order: walked together)
+            const H = p.has, _kept = [], _carried = [];
+            let j = 0;
+            for( const x of r ) {
+                const t = msOf(x.last_changed);
+                while( j < H.length && H[j][1] <= t ) j++;
+                if( !x.statistics ) { if( !( j < H.length && t > H[j][0] ) ) _kept.push(x); continue; }
+                let a = t;
+                const e = _end(x), _out = [];
+                for( let q = j; q < H.length && H[q][0] < e; q++ ) {
+                    if( H[q][0] > a ) _out.push([a, H[q][0]]);
+                    a = Math.max(a, H[q][1]);
+                }
+                if( a < e ) _out.push([a, e]);
+                for( const [pa, pb] of _out ) _kept.push(pa === t && pb === e ? x : { ...x, last_changed: pa, statistics: { ...x.statistics, end: pb } });
+            }
+            // (a period's part kept may start after a row that follows it: in time order again)
+            if( _kept.some((x, i) => i && msOf(x.last_changed) < msOf(_kept[i - 1].last_changed)) ) _kept.sort((x, y) => msOf(x.last_changed) - msOf(y.last_changed));
+            for( const [, l] of H ) {
+                const x = r[rowIndex(r, l) - 1], i = rowIndex(_kept, l);
+                if( x && !x.statistics && _hist && !( i < _kept.length && msOf(_kept[i].last_changed) === l ) && this._knownSince(_hist, x, { last_changed: l }) )
+                    _carried.push({ last_changed: l, state: x.state, carried: true });
+            }
+            const _below = _carried.length ? mergeRows(_kept, _carried) : _kept;
+            r = _below.length ? mergeRows(_below, p.rows) : p.rows;
         }
         const all = heldRuns(withoutRepeats(r ?? []));
         // (the time asked of any of the layers)
