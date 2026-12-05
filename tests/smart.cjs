@@ -23,7 +23,8 @@ const draw = f => `(()=>{
     const day = i => M().subtract(i, 'day').startOf('day').valueOf();
     const H = (t, v) => ({ last_changed: t, state: String(v) });
     const S = (t, v) => ({ last_changed: t, state: v, statistics: { end: t + 300e3, min: v, mean: v, max: v } });
-    for( const { layer, slot, rows } of (${f})(day, now, H, S) ) if( rows.length ) I._mergeLayer(layer, id, rows, day(slot), slot === 0 ? now : day(slot - 1), now);
+    // (an answer covers what was asked: its day — or from, the last minutes' history asked alone)
+    for( const { layer, slot, rows, from } of (${f})(day, now, H, S) ) if( rows.length ) I._mergeLayer(layer, id, rows, Math.max(day(slot), from ?? -Infinity), slot === 0 ? now : day(slot - 1), now);
     I.generateGraphDataFromCache();
     const d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null && p.y !== undefined);
     const t = p => typeof p.x === 'number' ? p.x : Date.parse(p.x);
@@ -55,7 +56,7 @@ module.exports = async function()
                 { layer: 'fine', slot: 0, rows: every(day(0), now - 20 * 60e3, 300e3, t => 36, S) },
                 // (the last 15 minutes: the history after the statistics, 43 then 44 — each row in
                 // its day's answer, whatever the hour)
-                ...[1, 0].map(slot => ({ layer: 'hist', slot, rows: every(now - 15 * 60e3, now, 300e3, t => t < now - 8 * 60e3 ? 43 : 44, H).filter(r => ( r.last_changed < day(0) ) === ( slot === 1 )) })),
+                ...[1, 0].map(slot => ({ layer: 'hist', slot, from: now - 15 * 60e3, rows: every(now - 15 * 60e3, now, 300e3, t => t < now - 8 * 60e3 ? 43 : 44, H).filter(r => ( r.last_changed < day(0) ) === ( slot === 1 )) })),
             ]; }`));
         return r.source === 'fine' && r.n > 100 && r.back === -1 && r.wrong.length === 0 && r.plateaus === 0 ? true : JSON.stringify(r);
     });

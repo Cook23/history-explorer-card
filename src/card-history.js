@@ -532,9 +532,17 @@ export class CardHistory
                     // their periods there)
                     if( l === 'hist' && k0 && this._knownSince(tr, tr.rows[k0 - 1], { last_changed: s.a }) ) has.push([s.a, s.b]);
                     else if( l === 'hist' && k1 > k0 ) has.push([msOf(tr.rows[k0].last_changed), s.b]);
-                    else for( let k = k0; k < k1; k++ ) {
-                        const a = msOf(tr.rows[k].last_changed), b = _end(tr.rows[k]), last = has[has.length - 1];
-                        if( last && last[1] >= a ) last[1] = Math.max(last[1], b); else has.push([a, b]);
+                    else {
+                        // (its periods around the window — those read —, the span's own ends past them)
+                        const ka = Math.max(k0, i0), kb = Math.min(k1, i1), h0 = has.length;
+                        for( let k = ka; k < kb; k++ ) {
+                            const a = msOf(tr.rows[k].last_changed), b = _end(tr.rows[k]), last = has[has.length - 1];
+                            if( has.length > h0 && last[1] >= a ) last[1] = Math.max(last[1], b); else has.push([a, b]);
+                        }
+                        if( has.length > h0 ) {
+                            if( ka > k0 ) has[h0][0] = msOf(tr.rows[k0].last_changed);
+                            if( kb < k1 ) has[has.length - 1][1] = _end(tr.rows[k1 - 1]);
+                        }
                     }
                 }
             }
@@ -550,27 +558,31 @@ export class CardHistory
             const p = _parts[k];
             if( !p ) continue;
             if( !r?.length ) { r = p.rows; continue; }
-            const _kept = [];
+            // (the rows and the times covered both in time order: walked together)
+            const H = p.has, _kept = [], _carried = [];
+            let j = 0;
             for( const x of r ) {
                 const t = msOf(x.last_changed);
-                if( !x.statistics ) { if( !p.has.some(([f, l]) => t > f && t < l) ) _kept.push(x); continue; }
+                while( j < H.length && H[j][1] <= t ) j++;
+                if( !x.statistics ) { if( !( j < H.length && t > H[j][0] ) ) _kept.push(x); continue; }
                 let a = t;
                 const e = _end(x), _out = [];
-                for( const [f, l] of p.has ) {
-                    if( l <= a || f >= e ) continue;
-                    if( f > a ) _out.push([a, f]);
-                    a = Math.max(a, l);
+                for( let q = j; q < H.length && H[q][0] < e; q++ ) {
+                    if( H[q][0] > a ) _out.push([a, H[q][0]]);
+                    a = Math.max(a, H[q][1]);
                 }
                 if( a < e ) _out.push([a, e]);
                 for( const [pa, pb] of _out ) _kept.push(pa === t && pb === e ? x : { ...x, last_changed: pa, statistics: { ...x.statistics, end: pb } });
             }
-            for( const [, l] of p.has ) {
-                const x = r[rowIndex(r, l) - 1];
-                if( x && !x.statistics && _hist && !_kept.some(y => msOf(y.last_changed) === l) && this._knownSince(_hist, x, { last_changed: l }) )
-                    _kept.push({ last_changed: l, state: x.state, carried: true });
+            // (a period's part kept may start after a row that follows it: in time order again)
+            if( _kept.some((x, i) => i && msOf(x.last_changed) < msOf(_kept[i - 1].last_changed)) ) _kept.sort((x, y) => msOf(x.last_changed) - msOf(y.last_changed));
+            for( const [, l] of H ) {
+                const x = r[rowIndex(r, l) - 1], i = rowIndex(_kept, l);
+                if( x && !x.statistics && _hist && !( i < _kept.length && msOf(_kept[i].last_changed) === l ) && this._knownSince(_hist, x, { last_changed: l }) )
+                    _carried.push({ last_changed: l, state: x.state, carried: true });
             }
-            _kept.sort((x, y) => msOf(x.last_changed) - msOf(y.last_changed));
-            r = _kept.length ? mergeRows(_kept, p.rows) : p.rows;
+            const _below = _carried.length ? mergeRows(_kept, _carried) : _kept;
+            r = _below.length ? mergeRows(_below, p.rows) : p.rows;
         }
         const all = heldRuns(withoutRepeats(r ?? []));
         // (the time asked of any of the layers)
