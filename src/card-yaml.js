@@ -202,11 +202,11 @@ export class CardYaml
 
     // Curve e's options (their YAML names): its type, color and fill, those copied onto it
     // (curveOptionNames), those resolved from its graph (CURVE_GRAPH_KEYS) — the ones kept on
-    // each device aside —; complete, its name; exported alone, its interval
+    // each device aside —; exported alone, its interval
     _curveKeys(x, e)
     {
-        const _ks = [...CURVE_LOOK_KEYS, ...this.curveOptionNames(e), ...CURVE_GRAPH_KEYS, ...( x.full ? ['name'] : [] )].filter(k => !_LOCAL.has(CURVE_FIELD_OF[k] ?? k));
-        return [...new Set(x.root === 'curve' ? [..._ks, 'interval'] : _ks)];
+        const _ks = [...CURVE_LOOK_KEYS, ...this.curveOptionNames(e), ...CURVE_GRAPH_KEYS].filter(k => !_LOCAL.has(CURVE_FIELD_OF[k] ?? k));
+        return x.root === 'curve' ? [..._ks, 'interval'] : _ks;
     }
 
     // Curve e's option k as its entry holds it: its color when it's its own (colorSet — the
@@ -260,7 +260,8 @@ export class CardYaml
     {
         const _exported = x.root === 'card' ? this.graphs.flatMap(h => h.entities.map(e => [h, e])) : es.map(e => [g, e]);
         const _written = (h, e) => this._curveKeys(x, e).filter(k => { const v = this._curveOwn(x, e, k); return v !== undefined && !_same(v, this._curveBase(x, h, e, k)); });
-        const _keys = x.full ? new Set([..._exported.flatMap(([h, e]) => _written(h, e)), ..._exported.flatMap(([, e]) => this._curveKeys(x, e)).filter(k => k in x.look)]) : null;
+        // (complete: its name too, each curve's as it's shown)
+        const _keys = x.full ? new Set([..._exported.flatMap(([h, e]) => _written(h, e)), ..._exported.flatMap(([, e]) => this._curveKeys(x, e)).filter(k => k in x.look), 'name']) : null;
         // (what curve e shows of option k: its own, its color and fill as drawn, its name as
         // shown — nameMode's —, else what the levels give it)
         const _shown = (e, k) => this._curveOwn(x, e, k) ?? ( k === 'color' ? e.color : k === 'fill' ? e.fill : k === 'name' ? this.nameOf(e.entity, e) : undefined ) ?? this._curveBase(x, g, e, k);

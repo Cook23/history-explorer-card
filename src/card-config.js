@@ -3,7 +3,7 @@
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColor } from "./history-default-colors.js";
-import { seriesState, seriesId, seriesOf, seriesOfGraphs } from "./history-series.js";
+import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName } from "./history-series.js";
 import { shortNames } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
@@ -177,12 +177,14 @@ export class CardConfig
     // the user gave it, else its integration's without its device's (formatEntityName, Home
     // Assistant 2026.4 on; before it, the registry's name of an entity named within its
     // device, has_entity_name) —; none — a device's main entity, an entity of no device named
-    // by its own name —: the friendly name
+    // by its own name —: the friendly name. An attribute's series: its entity's then its
+    // attribute's (attributeSeriesName)
     _entityNameOf(id)
     {
-        const H = this._hass, e = seriesOf(id).entity, st = H?.states?.[e], reg = H?.entities?.[e];
+        const H = this._hass, { entity, attribute } = seriesOf(id), st = H?.states?.[entity], reg = H?.entities?.[entity];
         const n = H?.formatEntityName ? ( st ? H.formatEntityName(st, { type: 'entity' }) : '' ) : ( reg?.has_entity_name ? reg.name : '' );
-        return n || String(this.stateOf(id)?.attributes?.friendly_name || id);
+        if( !n ) return String(this.stateOf(id)?.attributes?.friendly_name || id);
+        return attribute ? attributeSeriesName(n, attribute) : n;
     }
 
     // How many of series ids have each entity's name alone (by nameKey: letters and digits, case
