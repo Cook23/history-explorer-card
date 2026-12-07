@@ -246,15 +246,15 @@ const mockConnection={ subscribeMessage:(cb,msg)=>{
   return Promise.resolve(()=>{}); } };
 function mkHass(){ return {
   connection: mockConnection,
-  states:{...Object.fromEntries(Object.keys(STATES).filter(id=>!(MOCK.absent||[]).includes(id)).map(id=>[id, inSeries(id) ? seriesState(id) : STATES[id]])), ...(MOCK.extraStates||{})}, entities:MOCK.entities||{}, devices:MOCK.devices||{}, config:{version:'2026.11.0', unit_system:{temperature:'°C', length:'km'}, ...(MOCK.timeZone ? { time_zone:MOCK.timeZone } : {})}, language:MOCK.language||'en', locale:{language:MOCK.language||'en'},
+  states:{...Object.fromEntries(Object.keys(STATES).filter(id=>!(MOCK.absent||[]).includes(id)).map(id=>[id, inSeries(id) ? seriesState(id) : STATES[id]])), ...(MOCK.extraStates||{})}, config:{version:'2026.11.0', unit_system:{temperature:'°C', length:'km'}, ...(MOCK.timeZone ? { time_zone:MOCK.timeZone } : {})}, language:MOCK.language||'en', locale:{language:MOCK.language||'en'},
   themes:{darkMode:!!MOCK.dark}, selectedTheme:null,
   // (no translation: an empty string, as Home Assistant gives for a key it doesn't know)
   user:{id:'u1',name:'u'}, localize:()=>'',
   // (the actions performed: [domain.service, data, target])
   callService:(d,sv,data,target)=>{ (window.__services=window.__services||[]).push([d+'.'+sv, data, target]); return Promise.resolve(); },
   // the entity and device registries (an entity's device: its name)
-  entities:{ 'sensor.power':{entity_id:'sensor.power',device_id:'d_ecowitt'}, 'sensor.power2':{entity_id:'sensor.power2',device_id:'d_mf'}, 'sensor.rain':{entity_id:'sensor.rain',device_id:'d_ecowitt'} },
-  devices:{ d_ecowitt:{id:'d_ecowitt',name:'Ecowitt'}, d_mf:{id:'d_mf',name:'Météo-France Villeveyrac'} },
+  entities:{ 'sensor.power':{entity_id:'sensor.power',device_id:'d_ecowitt'}, 'sensor.power2':{entity_id:'sensor.power2',device_id:'d_mf'}, 'sensor.rain':{entity_id:'sensor.rain',device_id:'d_ecowitt'}, ...(MOCK.entities||{}) },
+  devices:{ d_ecowitt:{id:'d_ecowitt',name:'Ecowitt'}, d_mf:{id:'d_mf',name:'Météo-France Villeveyrac'}, ...(MOCK.devices||{}) },
   callWS:(d)=>{
     __ws.push({at:Date.now(), type:d.type, start:d.start_time, end:d.end_time, ids:d.entity_ids||d.statistic_ids, period:d.period, attributes:d.no_attributes===false, allChanges:d.significant_changes_only===false});
     if((MOCK.fail||[]).includes(d.type)) return Promise.reject(new Error('mock failure: '+d.type));
