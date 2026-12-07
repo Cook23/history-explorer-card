@@ -4,6 +4,17 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.98] - 2026-12-07
+
+### Added
+- `nameMode`: the names shown — `full`, Home Assistant's friendly name (the device's and the entity's); `entity`, the entity's own (its friendly name less its device's); `auto`, the default, the entity's own, the full one where two curves of the card would have the same (letters and digits compared, case ignored) (`nameOf`). The entity selectors' lists take the card's only, `full` by default (`selectorNameMode`)
+- The card shown again — back on the page, the page back in front —: the entities the selectors list and its statistics' probes read again from Home Assistant, in the background (`shownAgain`, `refreshEntityList`)
+
+### Changed
+- `legendPosition: left`: the labels centred in the column's height, their rows spread toward two thirds of it (their spacing at most doubled); the left axis' unit right of them, half a line from its labels (`Chart.hecDrawLegendColumn`, `Chart.hecTicksWidth`, `Chart.hecTitleGap`)
+- The YAML export of an item drawn as several graphs: a `group:` of items, each its graph's type and entities, the title on the first, the item's options beside `group:` — no longer each item with the item's type, title and options (`_itemType`, `_firstOfItem`, `_groupValues`)
+
+
 ## [v1.2.97] - 2026-12-05
 
 ### Fixed

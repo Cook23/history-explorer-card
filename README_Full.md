@@ -363,6 +363,8 @@ It's written in the card's own syntax: each option under its own name, never a s
 - **Simplified** — what is necessary: those only. The card's `look:` and `entityOptions` are written as its YAML says them: the options they give are left to them. A curve's color is written when it was set (in the YAML, `entityOptions` or the menu), not when it's automatic.
 - **Complete** — what is useful to change it, the options at their default value included: those, plus, at each level, the options the look sets, and the ones any of its neighbours writes — the others of its level in the export: the card exported, every graph and every curve of the card; a graph, its curves; a curve alone, none —, each with its own value. No `entityOptions`: each curve writes what they give it.
 
+An item of `graphs:` drawn as several graphs — an entity of a type its graph can't show (see [Linked graphs](#linked-graphs)) — is written as a `group:` of items: each with its graph's type and entities, the title on the first, the item's options beside `group:`.
+
 **In Home Assistant's card editor** — it helps write a card's YAML: set the card up in the editor's preview with its menus (the entities added, their display, their look), export it from the options menu (▾), and paste it in place of the YAML there — it holds `type:` and `cardName:` too. In the editor's window, the card keeps room under itself for its menus to open; on the dashboard being edited, none.
 
 ```yaml
@@ -462,6 +464,8 @@ The card's entities are written in the YAML, or added and removed from the card 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: the field, the matching entities" width="924">
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
+
+The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, or the app back in front —, in the background: an entity created since is listed. The statistics the card may draw each entity from are checked again too.
 
 ```yaml
 type: custom:history-explorer-card
@@ -822,12 +826,27 @@ legendVisible: false
 
 On an entity, `legendVisible: false` leaves only that entity out of the legend: its curve is drawn, the other labels take its room.
 
-`legendPosition: left` (on the card or an item; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. A label is dragged up or down to reorder the curves:
+`legendPosition: left` (on the card or an item; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. The labels are centred in the column's height; with room to spare, their rows spread — their spacing at most doubled — toward two thirds of it. The left axis' unit stands right of the labels, half a line from its graduations. A label is dragged up or down to reorder the curves:
 
 ```yaml
 type: custom:history-explorer-card
 legendPosition: left
 labelAreaWidth: 160
+```
+
+**Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two curves of the card would then have the same one (their letters and digits alike, case ignored), the full name for those;
+- **`entity`** — the entity's own name, always;
+- **`full`** — Home Assistant's name, the device's and the entity's.
+
+The lists of the entity selectors (*Add an entity*, a graph's *Add ▸*) take the card's `nameMode` only — the same list wherever it's opened —, `full` by default: the list covers every entity, and a device's name tells them apart; `auto` there compares every entity of the list.
+
+```yaml
+type: custom:history-explorer-card
+nameMode: entity            # the curves and the selectors: the entities' own names
+entityOptions:
+  - match: sensor.plug_*
+    nameMode: full          # these: the device's name and the entity's
 ```
 
 #### Showing current sensor values
@@ -2437,6 +2456,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entity`** | **Default** none: required<br>The entity's id. `*` is a wildcard (`sensor.*`), `exclude` leaves matches out. An attribute can follow the id: `climate.salon.current_temperature` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes, drawn instead of its state, from the history only (Home Assistant keeps no statistics of attributes). A number is drawn as a curve, anything else as a timeline. `forecast.0.temperature` reads a sub-attribute, level by level — see [Attributes](#attributes) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity's only* |
+| **`nameMode`** | **Default** `auto` — `full` in the entity selectors' lists, which take the card's only<br>The names shown: `full`, Home Assistant's (the device's and the entity's); `entity`, the entity's own; `auto`, the entity's own, the full one where two curves would have the same — see [Legend / entity labels](#legend--entity-labels) |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:` (`sensor.*`, but not `*fridge*`): a string, a list, or `{entity: '...'}`. An item's `exclude` and an entity's combine — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the entity selector lists: a pattern (`sensor.*energy*`, `*` as a wildcard) or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
