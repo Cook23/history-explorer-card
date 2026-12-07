@@ -147,6 +147,14 @@ module.exports = async function()
                          picked: c._hecLegendIndexAt(hb[1].left + 4, hb[1].top + hb[1].height / 2) }; })()`);
             return r.h === 0 && r.left === r.oLeft && r.right === r.oRight && r.n === 2 && r.inside && r.twoLines && r.oneLine && r.picked === 1 ? true : JSON.stringify(r);
         });
+        await t.step('legendPosition: left, room to spare — the labels centred in the column, spread (their spacing at most doubled) toward two thirds of its height; the left axis\' unit right of them, half a line from its labels', async () => {
+            const r = await t.E(`(()=>{ const c = graphAt(0).chart, l = c.legend, ys = Object.values(c.scales).find(s => s.position === 'left');
+                const hb = l.legendHitBoxes.filter(b => b.width > 0), fs = l.options.labels.fontSize, lineH = Math.round(fs * 1.2);
+                const top = hb[0].top, bottom = hb[hb.length - 1].top + hb[hb.length - 1].height, gap = hb[1].top - ( hb[0].top + hb[0].height );
+                const C = window.HXLocal_Chart, end = ys.right - C.hecTicksWidth(ys, c.ctx) - C.hecTitleWidth(ys) - 6;
+                return { centre: Math.abs(( top + bottom ) / 2 - ( l.top + l.bottom ) / 2), gap, lineH, beforeUnit: hb.every(b => b.left + b.width <= end + 1) }; })()`);
+            return r.centre <= 2 && r.gap > 4 && r.gap <= r.lineH + 4 && r.beforeUnit ? true : JSON.stringify(r);
+        });
         await t.step('legendPosition: left, too many labels for the graph\'s height — one line each, the last row \'…\', the labels it hides shown on a hover', async () => {
             const r = await t.E(`(()=>{ const c = graphAt(1).chart, l = c.legend, m = l._hecColumnMore, fs = l.options.labels.fontSize;
                 const shown = l.legendHitBoxes.filter(b => b.width > 0);
@@ -213,6 +221,72 @@ module.exports = async function()
         });
         done(await t.close());
     }
+    // ── an item drawn as several graphs (an entity of a type its graph can't show): exported as a
+    // group: of items, each its own type, the title on the first, the item's options beside group: ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ type: 'line', title: 'Mixed', ymax: 5000, entities: ['sensor.power', { entity: 'binary_sensor.a', type: 'timeline' }] }] }, { height: 900, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('an item drawn as several graphs, exported: a group: of items, each its own type, the title on the first, the item\'s options beside group:', async () => {
+            const y = await t.E(`el.instance.yamlObject({ kind: 'card' }, false)`);
+            const g = y.graphs?.[0] ?? {}, items = g.group ?? [];
+            const r = { n: y.graphs?.length, ymax: g.ymax, items: items.map(i => Object.keys(i).join()), types: items.map(i => i.type), title: items.map(i => i.title ?? null), curves: items.flatMap(i => i.entities.map(e => Object.keys(e).join())) };
+            return r.n === 1 && r.ymax === 5000 && r.items.join('|') === 'type,title,entities|type,entities' && r.types.join() === 'line,timeline' && JSON.stringify(r.title) === '["Mixed",null]'
+                && r.curves.every(c => c === 'entity') ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
+    // ── nameMode: full (Home Assistant's friendly name), entity (the entity's own), auto (the
+    // default: the entity's own, the full one where two are alike); the selectors by the card's
+    // nameMode only, full by default ──
+    {
+        const lc = new Date().toISOString(), st = (id, fn) => ({ entity_id: id, state: '42', last_changed: lc, last_updated: lc, attributes: { friendly_name: fn, unit_of_measurement: 'W' } });
+        const mock = { series: true,
+            extraStates: { 'sensor.pool': st('sensor.pool', 'Channel 2 Électrolyseur Piscine'), 'sensor.a_power': st('sensor.a_power', 'Garage Power'), 'sensor.b_power': st('sensor.b_power', 'Cellar POWER.'), 'sensor.lonely': st('sensor.lonely', 'Lonely sensor') },
+            entities: { 'sensor.pool': { device_id: 'd1' }, 'sensor.a_power': { device_id: 'd2' }, 'sensor.b_power': { device_id: 'd3' } },
+            devices: { d1: { name: 'Channel 2' }, d2: { name: 'Garage' }, d3: { name: 'Cellar' } } };
+        const ids = ['sensor.pool', 'sensor.a_power', 'sensor.b_power', 'sensor.lonely'];
+        const names = async extra => {
+            const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, ...extra, graphs: [{ type: 'line', entities: ids }] }, { height: 900, mock });
+            await t.wait(1500);
+            const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: ${JSON.stringify(ids)}.map(id => el.instance._selectorNames?.get(id)) })`);
+            done(await t.close());
+            return r;
+        };
+        const full = ['Channel 2 Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor'];
+        const t0 = await names({}), t1 = await names({ nameMode: 'entity' }), t2 = await names({ entityOptions: { 'sensor.pool': { nameMode: 'full' } } });
+        const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
+        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case ignored); entity on the card, the selectors too; full for one entity; the selectors full by default', async () => {
+            const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
+                && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'POWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(t1.legend)
+                && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full);
+            return ok ? true : JSON.stringify({ t0, t1, t2 });
+        });
+        done(await t.close());
+    }
+
+    // ── the card shown again (back on the page, the page back in front): the entities listed and its
+    // statistics probed again, in the background ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', recordedEntitiesOnly: true, statistics: { enabled: true },
+            graphs: [{ type: 'line', entities: ['sensor.power'] }] }, { height: 900, mock: { series: true } });
+        await t.wait(3000);
+        await t.step('the card shown again — the page back in front, the card back on the page —: the entities listed and its statistics probed again, once each time', async () => {
+            await t.E(`(()=>{ const I = el.instance; window.__n = { list: 0, probe: 0 };
+                const c = I._collectEntities.bind(I); I._collectEntities = () => { __n.list++; c(); };
+                const p = I._probeFine.bind(I); I._probeFine = ids => { if( ids.length ) __n.probe++; p(ids); }; })()`);
+            await t.E(`Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
+            await t.wait(4000);
+            const a = await t.E('({ ...__n })');
+            await t.E(`(()=>{ const p = el.parentNode; p.removeChild(el); p.appendChild(el); })()`);
+            await t.wait(4000);
+            const b = await t.E('({ ...__n })');
+            return a.list === 1 && a.probe === 1 && b.list === 2 && b.probe === 2 ? true : JSON.stringify({ a, b });
+        });
+        done(await t.close());
+    }
+
     // ── the export read again: the same blocks, the same options at the same levels ──
     if( exportedGroup ) {
         const t = await openCard(exportedGroup, { height: 900, mock: { series: true } });
