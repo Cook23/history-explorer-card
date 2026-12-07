@@ -554,7 +554,7 @@ module.exports = async function()
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.tank' }] }] },
         { height: 900, mock: { series: true, fastStats: true, historyDays: 90 } });
     await t.wait(6000);
-    await t.step('a year: its last 5 months gone from the cache (a time it has nothing of — never a purge's: it keeps the window), the window drawn again, Home Assistant slow to answer: the curve stops where nothing is loaded yet — no line over the months asked again —; their answers come: drawn (the gaps counted within the window)', async () => {
+    await t.step('a year: its last 5 months gone from the cache (a time it has nothing of — never what a purge leaves: it keeps the window), the window drawn again, Home Assistant slow to answer: the curve stops where nothing is loaded yet — no line over the months asked again —; their answers come: drawn (the gaps counted within the window)', async () => {
         // (the gaps within the window only: the curve also reads the whole column at each of its
         // edges — rowsSpan —, past its end the time since the last request, asked after the
         // window shown — loading tells nothing of it —: a gap there while it comes, off the screen)
