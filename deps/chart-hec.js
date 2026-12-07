@@ -445,6 +445,24 @@
       return _withQualifier || cut(_base, '', p.tail) || _base.slice(0, 1) + '…';
     });
   };
+  // The width a left Y axis' labels take, measured as drawn (their padding included): the
+  // legend's column ends left of them, the axis' title between them (Chart.hecDrawLegendColumn)
+  Chart.hecTicksWidth = function (ys, ctx) {
+    var gd = Chart.defaults.global, vd = helpers.valueOrDefault, to = ys.options.ticks || {}, tw = 0;
+    if (to.display === false) return 0;
+    ctx.save();
+    ctx.font = helpers.fontString(vd(to.fontSize, gd.defaultFontSize), vd(to.fontStyle, gd.defaultFontStyle), vd(to.fontFamily, gd.defaultFontFamily));
+    (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
+    ctx.restore();
+    return tw + vd(to.padding, 0);
+  };
+
+  // The width a left Y axis' title takes (none: 0)
+  Chart.hecTitleWidth = function (ys) {
+    var sl = ys.options.scaleLabel || {};
+    return sl.display ? helpers.valueOrDefault(sl.fontSize, Chart.defaults.global.defaultFontSize) * 1.2 + 4 : 0;
+  };
+
   // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
   // the left Y axis' column (its hecWidth) leaves free — right of its title, left of its labels
   // — or, with no left axis drawn, left of the plot; from the plot's top to its bottom, the plot
@@ -460,24 +478,15 @@
   // chart's; ctx in the legend's font; o: { drawBox(x, y, item), swatchWidth(item), fontSize,
   // fontColor }
   Chart.hecDrawLegendColumn = function (legend, ctx, o) {
-    var c = legend.chart, a = c.chartArea, gd = Chart.defaults.global, vd = helpers.valueOrDefault;
+    var c = legend.chart, a = c.chartArea;
     var fs = o.fontSize, lineH = Math.round(fs * 1.2), GAP = 4;
-    // (the column: right of the left axis' title, left of its labels — measured as drawn)
+    // (the column: from the left axis' left, left of its title, then its labels — measured as drawn)
     var ys = null;
     helpers.each(c.scales, function (sc) { if (!ys && !sc.isHorizontal() && sc.position === 'left' && sc.options.display !== false && sc.width > 0) ys = sc; });
     var x0 = 4, x1 = a.left - 6;
     if (ys) {
-      var to = ys.options.ticks || {}, tw = 0;
-      if (to.display !== false) {
-        ctx.save();
-        ctx.font = helpers.fontString(vd(to.fontSize, gd.defaultFontSize), vd(to.fontStyle, gd.defaultFontStyle), vd(to.fontFamily, gd.defaultFontFamily));
-        (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
-        ctx.restore();
-        tw += vd(to.padding, 0);
-      }
-      var sl = ys.options.scaleLabel || {};
-      x0 = ys.left + ( sl.display ? vd(sl.fontSize, gd.defaultFontSize) * 1.2 + 4 : 4 );
-      x1 = ys.right - tw - 6;
+      x0 = ys.left + 4;
+      x1 = ys.right - Chart.hecTicksWidth(ys, ctx) - Chart.hecTitleWidth(ys) - 6;
     }
     // (below the floating icons over the column — the handle, the padlock: over a label, they
     // would hide it)

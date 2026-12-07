@@ -12702,7 +12702,9 @@
                 titleY = top + offset;
                 maxWidth = right - left;
               } else {
-                titleX = opts.position === 'left' ? left + offset : right - offset;
+                // (fork) the legend in a column on the left (Chart.hecDrawLegendColumn): the title
+                // right of it, against the labels
+                titleX = opts.position === 'left' ? ( me.chart.legend && me.chart.legend._hecColumn ? right - Chart.hecTicksWidth(me, ctx) - offset : left + offset ) : right - offset;
                 titleY = top + (bottom - top) / 2;
                 maxWidth = bottom - top;
                 rotation = Math.PI * (opts.position === 'left' ? -0.5 : 0.5);
