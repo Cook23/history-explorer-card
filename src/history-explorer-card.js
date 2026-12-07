@@ -465,6 +465,7 @@ class HistoryExplorerCard extends HTMLElement
     // back on it: its cache kept for a card made again meanwhile, see card-history.js)
     disconnectedCallback()
     {
+        document.removeEventListener('visibilitychange', this._onVisible);
         perf.add('card', 0, { step: 'off the page', card: this.instance?.cid });
         this.instance?.leavePage();
         // (let go PAGE_CARD_KEPT_MS later, unless back on the page or taken back meanwhile — see _letGo)
@@ -485,6 +486,9 @@ class HistoryExplorerCard extends HTMLElement
         if( this._pendingHass ) { const h = this._pendingHass; this._pendingHass = null; this.hass = h; }
         perf.add('card', 0, { step: 'on the page', card: this.instance?.cid });
         this.instance?.backOnPage();
+        // (the page back in front — the app back from the background —: the card shown again)
+        this._onVisible ??= () => { if( document.visibilityState === 'visible' ) this.instance?.shownAgain(); };
+        document.addEventListener('visibilitychange', this._onVisible);
         // (back itself: no longer for a card made again)
         this._leavePageCards();
     }

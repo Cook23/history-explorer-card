@@ -11,7 +11,9 @@ const CFG = { type: 'custom:history-explorer-card', defaultTimeRange: '24', stat
 
 module.exports = async function()
 {
-    const t = await openCard(CFG, { mock: { series: true } });
+    // (a year of history, as a recorder keeping it that long: the windows of years drawn from it
+    // where it's kept — an unlimited history would load millions of rows, which no Home Assistant gives)
+    const t = await openCard(CFG, { mock: { series: true, historyDays: 365 } });
     const E = x => t.E(x);
 
     // The hover tooltip of graph 0: its text while shown, else null
@@ -246,7 +248,8 @@ module.exports = async function()
         const ranges = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24, 48, 72, 96, 120, 144, 168, 336, 504, 720, 2184, 4368];
         const ok = out.every(x => x.a <= x.lo + 1000 && x.b >= x.hi - 1000 && ( x.h < 1 ? x.minutes == Math.ceil(x.h * 60) : ranges.includes(+x.hours) || +x.hours % 8760 === 0 ))
             && +out[1].hours === 4 && +out[2].hours === 336 && +out[7].hours === 8760 && +out[8].hours === 6 * 8760;
-        await E('el.instance.applyTimeRange(24, true)'); await t.wait(300);
+        // (back to the last 24 hours — a range change keeps the window's centre: years ago, out of the history)
+        await E('el.instance.applyTimeRange(24, true, Date.now(), 1)'); await t.wait(300);
         return ok ? true : JSON.stringify(out);
     });
     await t.step('a mouse drag mostly horizontal: the time panned as ever, no box, the Y axis as it was', async () => {

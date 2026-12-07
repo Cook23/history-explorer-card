@@ -445,6 +445,31 @@
       return _withQualifier || cut(_base, '', p.tail) || _base.slice(0, 1) + '…';
     });
   };
+
+  // The width a left Y axis' labels take, measured as drawn (their padding included): the
+  // legend's column ends left of them, the axis' title between them (Chart.hecDrawLegendColumn)
+  Chart.hecTicksWidth = function (ys, ctx) {
+    var gd = Chart.defaults.global, vd = helpers.valueOrDefault, to = ys.options.ticks || {}, tw = 0;
+    if (to.display === false) return 0;
+    ctx.save();
+    ctx.font = helpers.fontString(vd(to.fontSize, gd.defaultFontSize), vd(to.fontStyle, gd.defaultFontStyle), vd(to.fontFamily, gd.defaultFontFamily));
+    (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
+    ctx.restore();
+    return tw + vd(to.padding, 0);
+  };
+
+  // The room between a left Y axis' title and its labels, the legend in a column: half a line
+  // of the title's font (a line's spacing, as between two lines of text)
+  Chart.hecTitleGap = function (ys) {
+    return Math.round(helpers.valueOrDefault((ys.options.scaleLabel || {}).fontSize, Chart.defaults.global.defaultFontSize) / 2);
+  };
+
+  // The width a left Y axis' title takes, the room to its labels included (none: 0)
+  Chart.hecTitleWidth = function (ys) {
+    var sl = ys.options.scaleLabel || {};
+    return sl.display ? helpers.valueOrDefault(sl.fontSize, Chart.defaults.global.defaultFontSize) * 1.2 + 4 + Chart.hecTitleGap(ys) : 0;
+  };
+
   // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
   // the left Y axis' column (its hecWidth) leaves free — right of its title, left of its labels
   // — or, with no left axis drawn, left of the plot; from the plot's top to its bottom, the plot
@@ -453,29 +478,22 @@
   // when still too wide; the rows too many for the plot's height so: one line each, shortened
   // as the legend's (Chart.hecFitLegendTexts); still too many: the rows that fit, the last one
   // '…' — the rest shown in full on a hover or a click (_hecRevealAt), as a label shortened.
+  // Room to spare: the rows spread (their spacing up to doubled) to two thirds of its height,
+  // the block centred in it.
   // Sets the legend's hit boxes, its bounds (top, bottom, left, right: the column), its labels'
   // full texts where shortened (_hecColumnFull) and its '…' row (_hecColumnMore). legend: the
   // chart's; ctx in the legend's font; o: { drawBox(x, y, item), swatchWidth(item), fontSize,
   // fontColor }
   Chart.hecDrawLegendColumn = function (legend, ctx, o) {
-    var c = legend.chart, a = c.chartArea, gd = Chart.defaults.global, vd = helpers.valueOrDefault;
+    var c = legend.chart, a = c.chartArea;
     var fs = o.fontSize, lineH = Math.round(fs * 1.2), GAP = 4;
-    // (the column: right of the left axis' title, left of its labels — measured as drawn)
+    // (the column: from the left axis' left, left of its title, then its labels — measured as drawn)
     var ys = null;
     helpers.each(c.scales, function (sc) { if (!ys && !sc.isHorizontal() && sc.position === 'left' && sc.options.display !== false && sc.width > 0) ys = sc; });
     var x0 = 4, x1 = a.left - 6;
     if (ys) {
-      var to = ys.options.ticks || {}, tw = 0;
-      if (to.display !== false) {
-        ctx.save();
-        ctx.font = helpers.fontString(vd(to.fontSize, gd.defaultFontSize), vd(to.fontStyle, gd.defaultFontStyle), vd(to.fontFamily, gd.defaultFontFamily));
-        (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
-        ctx.restore();
-        tw += vd(to.padding, 0);
-      }
-      var sl = ys.options.scaleLabel || {};
-      x0 = ys.left + ( sl.display ? vd(sl.fontSize, gd.defaultFontSize) * 1.2 + 4 : 4 );
-      x1 = ys.right - tw - 6;
+      x0 = ys.left + 4;
+      x1 = ys.right - Chart.hecTicksWidth(ys, ctx) - Chart.hecTitleWidth(ys) - 6;
     }
     // (below the floating icons over the column — the handle, the padlock: over a label, they
     // would hide it)
@@ -523,12 +541,19 @@
         lines = lines.slice(0, _keep);
       }
     }
+    // (room to spare: the rows spread — a gap more between them, up to a line's height (the
+    // spacing doubled), until the block is two thirds of the column's height —, the block
+    // centred in the column's height)
+    var _block = lines.reduce(function (sum, l) { return sum + rowH(l.length); }, 0) - GAP + ( more.length ? GAP + lineH : 0 );
+    var _rows = lines.length + ( more.length ? 1 : 0 );
+    var _spread = _rows > 1 ? Math.max(0, Math.min(lineH, ( H * 2 / 3 - _block ) / ( _rows - 1 ))) : 0;
+    _block += _spread * ( _rows - 1 );
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = o.fontColor;
     ctx.strokeStyle = o.fontColor;
-    var y = y0;
+    var y = y0 + Math.max(0, Math.round(( H - _block ) / 2));
     shown.forEach(function (i, k) {
       var it = items[i], l = lines[k], tx = x0 + markW, w = 0;
       o.drawBox(x0, y, it);
@@ -544,7 +569,7 @@
       });
       hb[i] = { left: x0, top: y, width: markW + w, height: l.length * lineH };
       if (l.join(' ') !== full(i)) legend._hecColumnFull[i] = { text: full(i), left: tx };
-      y += rowH(l.length);
+      y += rowH(l.length) + _spread;
     });
     if (more.length) {
       ctx.fillText('…', x0 + markW, y + fs / 2);

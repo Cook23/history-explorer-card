@@ -377,6 +377,7 @@ export class CardHistory
     // again took it back, or this one came back (backOnPage)
     leavePage()
     {
+        this._offPage = true;
         const _page = PAGE_CACHES.get(this.pageKey);
         if( !_page || _page.cache !== this.cache ) return;
         clearTimeout(_page.tid);
@@ -389,6 +390,16 @@ export class CardHistory
         const _page = PAGE_CACHES.get(this.pageKey);
         if( _page?.cache === this.cache ) clearTimeout(_page.tid);
         else if( this._cacheReady() && !_page ) PAGE_CACHES.set(this.pageKey, { cache: this.cache });
+        if( this._offPage ) { this._offPage = false; this.shownAgain(); }
+    }
+
+    // The card shown again — back on the page, or the page back in front: what it read once
+    // from Home Assistant read again, in the background (see _background) — the entities the
+    // selectors list, the probes of its statistics
+    shownAgain()
+    {
+        this._readAgain = true;
+        if( this._cacheReady() ) this._askMissing();
     }
 
     // The time the cache holds widened by days days back (CACHE_MAX_DAYS at most)
@@ -1291,6 +1302,15 @@ export class CardHistory
     _background(plans, t0, t1, G, side, size)
     {
         if( !this._backgroundFree() ) return;
+        // (the card shown again: the entities listed, the curves' names and its statistics probed
+        // again, at once — a verdict changed, its graphs drawn again, see _probeFine)
+        if( this._readAgain ) {
+            this._readAgain = false;
+            this.refreshEntityList();
+            this.refreshCurveNames();
+            const _ids = this._statisticsIds().filter(id => SENSOR_GAPS.has(id));
+            if( _ids.length ) return void this._probeFine(_ids);
+        }
         const _now = this.askNow(), r = G.r;
         // (the first block some of ids lack: { a, b }, null for none)
         const _first = (kind, ids, blocks) => { for( const [a, b] of blocks ) if( ids.some(id => this._lacking(LAYER[kind], id, a, b).length) ) return { a, b }; return null; };

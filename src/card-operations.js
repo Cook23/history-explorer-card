@@ -417,7 +417,7 @@ export class CardOperations
             _g.groupId = _gid;
             _g.entities.forEach(e => { e.groupId = _gid; });
         }
-        return { name: this.stateOf(id)?.attributes?.friendly_name || id, g: _g ?? null };
+        return { name: this.nameOf(id), g: _g ?? null };
     }
 
     // Entity idx of graph g deleted for good — its graph rebuilt with the others (removed

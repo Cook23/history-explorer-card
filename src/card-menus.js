@@ -1137,7 +1137,7 @@ export class CardMenus
         const _starts = graph.entities.map(e => {
             // (words as Chart.hecUi.isWord counts them: an attribute's ':' between its
             // entity's name and its own is kept, not counted — "salon : Current...")
-            const _words = String(e.name ?? this.stateOf(e.entity)?.attributes?.friendly_name ?? e.entity).trim().split(/\s+/);
+            const _words = String(e.name ?? this.nameOf(e.entity, e)).trim().split(/\s+/);
             const _counted = _words.map((w, i) => _words.slice(0, i + 1).filter(Chart.hecUi.isWord).length);
             const _n = _counted.indexOf(2) + 1 || _words.length;
             return _words.slice(0, _n).join(' ') + ( _n < _words.length ? '...' : '' );

@@ -83,7 +83,7 @@ export class CardGraphs
         const o = k => this.graphOption(g, k);
         const _first = g.entities[0];
         const _title = this.graphConfig(g)?.title;
-        const _name = o('showName') === false ? undefined : _title ?? ( o('showName') === true && _first ? _first.name ?? this.stateOf(_first.entity)?.attributes?.friendly_name ?? _first.entity : undefined );
+        const _name = o('showName') === false ? undefined : _title ?? ( o('showName') === true && _first ? _first.name ?? this.nameOf(_first.entity, _first) : undefined );
         const _icon = o('showIcon') && o('alignIcon') !== 'state' ? this._graphIconElement(g) : null;
         _h.textContent = '';
         _h.style.display = ( _name === undefined && !_icon ) ? 'none' : 'flex';

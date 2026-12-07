@@ -52,6 +52,15 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     title); on a graph, `type` is the graph's own, written beside its `entities:`, and a `name`
     would name every curve alike (its `title` names the graph). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
+  - **`nameMode` has two defaults: `full` for the entity selectors' lists, `auto` everywhere
+    else** (`history-options.js` `OPTION_DEFAULTS`, both there). A `nameMode` set on the card
+    is the selectors' too, and goes down to every level below; the selectors never read a
+    graph's or an entity's. The user's reasons: a selector's list must be the same wherever it
+    is opened from (the card's field or a graph's *Add ▸*); a device's name may have nothing
+    to do with its entities' (a device hosting entities of other functions), so the list,
+    covering every entity, keeps Home Assistant's composed names unless the card says
+    otherwise, while the curves drawn take their entity's own name — the device's added only
+    to tell two curves of the same name apart (`auto`).
   - **`alignment` lines up the elements of one level only — never inherited from a group by
     its graphs** (`card-timerange.js` `_axisRoom`, `history-options.js` `GROUP_ALIGNMENT`).
     The graphs of a block of linked graphs are `justified` with each other unless a graph of a
@@ -294,6 +303,11 @@ it each time. So:
   function, only when it reads better split — when groups of its own function can be
   isolated, each with a name saying what it does. Never for its size alone: the one
   question is "is it more readable factored out?".
+- **a parameter set at a level goes down to every level below; its default doesn't** (set by
+  the user): a level that doesn't set it takes its default. In general an option's default is
+  the same at every level — the logic stays even, easy to understand —, but that is not an
+  obligation: a default that differs by level is allowed when it is justified, agreed by the
+  user (an exception, see STANDARD above), and written in the READMEs where the option is.
 - **a parameter's default** (`ARCHITECTURE.md` rule 9 — said by the user again and again):
   what a parameter (a YAML option mostly, a setting) takes when it isn't given. The
   obligation: every one is written once, all in the same place, the table of its family —
