@@ -465,7 +465,7 @@ The card's entities are written in the YAML, or added and removed from the card 
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
-The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, or the app back in front —, in the background: an entity created since is listed. The names of the curves shown, and the statistics they're drawn from, are read again too.
+The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, the app back in front, or back from an entity's dialog the card opened (a value's click, a curve's *Info*) —, in the background: an entity created since is listed. The names of the curves shown, and the statistics they're drawn from, are read again too.
 
 ```yaml
 type: custom:history-explorer-card

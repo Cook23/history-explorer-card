@@ -118,7 +118,19 @@ export class CardGestures
                                  fill: e.fill, width: e.width, dashMode: e.dashMode, showPoints: e.showPoints, showMinMax: e.showMinMax });
         const _ev = new Event('hass-more-info', { bubbles: true, composed: true });
         _ev.detail = { entityId: e.entity };
+        this._entityInfoOpen = true;
         this._this.dispatchEvent(_ev);
+    }
+
+    // Home Assistant's entity dialog closed: back from the one this card opened (openEntityInfo)
+    // — its info panel, from a value's click or a curve's Info —, the card shown again
+    // (shownAgain: what it read from Home Assistant read again, in the background); one it
+    // didn't open, nothing
+    entityInfoClosed()
+    {
+        if( !this._entityInfoOpen ) return;
+        this._entityInfoOpen = false;
+        this.shownAgain();
     }
 
     // Double-click: on the chain icon, the link to the graph above broken (unlinkGraphUp); on

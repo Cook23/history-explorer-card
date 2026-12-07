@@ -303,6 +303,18 @@ module.exports = async function()
             const b = await t.E('({ ...__n })');
             return a.list === 1 && a.probe === 1 && b.list === 2 && b.probe === 2 ? true : JSON.stringify({ a, b });
         });
+        await t.step('back from Home Assistant\'s entity dialog the card opened (its info panel: a value\'s click, a curve\'s Info): read again once, when it closes — not when it opens, not for another dialog, not for one it didn\'t open', async () => {
+            const closed = d => t.E(`(()=>{ const ev = new Event('dialog-closed', { bubbles: true, composed: true }); ev.detail = { dialog: '${d}' }; window.dispatchEvent(ev); })()`);
+            const n = () => t.E('({ ...__n })');
+            const n0 = await n();
+            await closed('ha-more-info-dialog'); await t.wait(2000); const alien = await n();
+            await t.E(`el.instance.openEntityInfo(el.instance.graphs[0].entities[0], el.instance.graphs[0])`); await t.wait(2000); const opened = await n();
+            await closed('dialog-box'); await t.wait(2000); const other = await n();
+            await closed('ha-more-info-dialog'); await t.wait(4000); const back = await n();
+            await closed('ha-more-info-dialog'); await t.wait(2000); const again = await n();
+            const same = (x, y) => x.list === y.list && x.probe === y.probe;
+            return same(alien, n0) && same(opened, n0) && same(other, n0) && back.list === n0.list + 1 && back.probe === n0.probe + 1 && same(again, back) ? true : JSON.stringify({ n0, alien, opened, other, back, again });
+        });
         await t.step('an entity renamed in Home Assistant, the card shown again: its curve\'s name follows, its graph not built again', async () => {
             const r = await t.E(`(()=>{ const g = el.instance.graphs[0], c = g.chart, h = el.instance._hass, st = h.states['sensor.power'];
                 el.hass = { ...h, states: { ...h.states, 'sensor.power': { ...st, attributes: { ...st.attributes, friendly_name: 'Renamed power' } } } };
