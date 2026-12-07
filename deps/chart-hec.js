@@ -453,6 +453,8 @@
   // when still too wide; the rows too many for the plot's height so: one line each, shortened
   // as the legend's (Chart.hecFitLegendTexts); still too many: the rows that fit, the last one
   // '…' — the rest shown in full on a hover or a click (_hecRevealAt), as a label shortened.
+  // Room to spare: the rows spread (their spacing up to doubled) to two thirds of its height,
+  // the block centred in it.
   // Sets the legend's hit boxes, its bounds (top, bottom, left, right: the column), its labels'
   // full texts where shortened (_hecColumnFull) and its '…' row (_hecColumnMore). legend: the
   // chart's; ctx in the legend's font; o: { drawBox(x, y, item), swatchWidth(item), fontSize,
@@ -523,12 +525,19 @@
         lines = lines.slice(0, _keep);
       }
     }
+    // (room to spare: the rows spread — a gap more between them, up to a line's height (the
+    // spacing doubled), until the block is two thirds of the column's height —, the block
+    // centred in the column's height)
+    var _block = lines.reduce(function (sum, l) { return sum + rowH(l.length); }, 0) - GAP + ( more.length ? GAP + lineH : 0 );
+    var _rows = lines.length + ( more.length ? 1 : 0 );
+    var _spread = _rows > 1 ? Math.max(0, Math.min(lineH, ( H * 2 / 3 - _block ) / ( _rows - 1 ))) : 0;
+    _block += _spread * ( _rows - 1 );
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = o.fontColor;
     ctx.strokeStyle = o.fontColor;
-    var y = y0;
+    var y = y0 + Math.max(0, Math.round(( H - _block ) / 2));
     shown.forEach(function (i, k) {
       var it = items[i], l = lines[k], tx = x0 + markW, w = 0;
       o.drawBox(x0, y, it);
@@ -544,7 +553,7 @@
       });
       hb[i] = { left: x0, top: y, width: markW + w, height: l.length * lineH };
       if (l.join(' ') !== full(i)) legend._hecColumnFull[i] = { text: full(i), left: tx };
-      y += rowH(l.length);
+      y += rowH(l.length) + _spread;
     });
     if (more.length) {
       ctx.fillText('…', x0 + markW, y + fs / 2);
