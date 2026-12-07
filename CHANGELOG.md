@@ -16,6 +16,7 @@ Changelog for the HA History Explorer Card.
 
 ### Tests
 - An arrow's circular mean (0°, 0° and 170° alternating): 9° or 10° — a zone's rows not always a whole number of the pattern
+- A year's last 5 months gone from the cache, then loaded: the gaps counted within the window — the time past its end, asked after it (`loading` tells nothing of it), a gap while it comes, off the screen
 - `mouse`: its mock's history a year long (`historyDays: 365`), the time range back to the present after the zoom box — the cache checked at each insertion made it run for hours
 
 ## [v1.2.97] - 2026-12-05
