@@ -465,7 +465,7 @@ The card's entities are written in the YAML, or added and removed from the card 
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
-The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, or the app back in front —, in the background: an entity created since is listed. The statistics the card may draw each entity from are checked again too.
+The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, or the app back in front —, in the background: an entity created since is listed. The names of the curves shown, and the statistics they're drawn from, are read again too.
 
 ```yaml
 type: custom:history-explorer-card
@@ -835,11 +835,13 @@ labelAreaWidth: 160
 ```
 
 **Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (an entity shown in two graphs alike with no other) (their letters and digits alike, case ignored), the full name for those;
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case ignored; an entity shown in two graphs alike with no other), the full name for those;
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
 The lists of the entity selectors (*Add an entity*, a graph's *Add ▸*) take the card's `nameMode` only — the same list wherever it's opened —, `full` by default: the list covers every entity, and a device's name tells them apart; `auto` there compares every entity of the list.
+
+The names are read again from Home Assistant each time the card is shown (see [Adding entities](#adding-entities)): an entity renamed since shows its new name — in the legend, a timeline's rows and the graph's header —; a `name:` set in the YAML stays.
 
 ```yaml
 type: custom:history-explorer-card
