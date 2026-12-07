@@ -296,6 +296,31 @@ export class CardCharts
         this.showValues(g);
     }
 
+    // The curves' names worked out again — the card shown again (card-history.js shownAgain):
+    // an entity renamed in Home Assistant, nameMode auto's names alike among the card's curves
+    // now — each graph's legend labels, rows and header set again where one changed, the graph
+    // redrawn as it is
+    refreshCurveNames()
+    {
+        const counts = this.nameCounts(this.graphs.flatMap(g => g.entities.map(x => x.entity)));
+        for( const g of this.graphs ) {
+            const c = g.chart;
+            if( !c ) continue;
+            let _changed = false;
+            g.entities.forEach((e, j) => {
+                const d = c.data.datasets[j], n = e.name ?? this.nameOf(e.entity, e, undefined, counts);
+                if( !d || d.name === n ) return;
+                d.name = n;
+                if( 'label' in d ) Object.assign(d, this._legendParts(d));
+                if( c.data.labels && j < c.data.labels.length && this.pconfig.labelsVisible ) c.data.labels[j] = n;
+                _changed = true;
+            });
+            if( !_changed ) continue;
+            this.redrawChart(g);
+            this.updateGraphHeader(g);
+        }
+    }
+
     // How a curve drawn in line mode `mode` bends
     _lineModeStyle(mode)
     {

@@ -284,6 +284,15 @@ module.exports = async function()
             const b = await t.E('({ ...__n })');
             return a.list === 1 && a.probe === 1 && b.list === 2 && b.probe === 2 ? true : JSON.stringify({ a, b });
         });
+        await t.step('an entity renamed in Home Assistant, the card shown again: its curve\'s name follows, its graph not built again', async () => {
+            const r = await t.E(`(()=>{ const g = el.instance.graphs[0], c = g.chart, h = el.hass, st = h.states['sensor.power'];
+                el.hass = { ...h, states: { ...h.states, 'sensor.power': { ...st, attributes: { ...st.attributes, friendly_name: 'Renamed power' } } } };
+                Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'));
+                window.__chart = c; return true; })()`);
+            await t.wait(4000);
+            const n = await t.E(`({ label: el.instance.graphs[0].chart.data.datasets[0].label, same: el.instance.graphs[0].chart === window.__chart })`);
+            return n.label === 'Renamed power' && n.same ? true : JSON.stringify(n);
+        });
         done(await t.close());
     }
 

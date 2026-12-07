@@ -1302,11 +1302,12 @@ export class CardHistory
     _background(plans, t0, t1, G, side, size)
     {
         if( !this._backgroundFree() ) return;
-        // (the card shown again: the entities listed and its statistics probed again, at once —
-        // a verdict changed, its graphs drawn again, see _probeFine)
+        // (the card shown again: the entities listed, the curves' names and its statistics probed
+        // again, at once — a verdict changed, its graphs drawn again, see _probeFine)
         if( this._readAgain ) {
             this._readAgain = false;
             this.refreshEntityList();
+            this.refreshCurveNames();
             const _ids = this._statisticsIds().filter(id => SENSOR_GAPS.has(id));
             if( _ids.length ) return void this._probeFine(_ids);
         }
