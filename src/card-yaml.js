@@ -118,13 +118,16 @@ export class CardYaml
         return o;
     }
 
-    // The options of block, a group of linked graphs written as a group:: its YAML group:'s;
-    // its alignment the block's — its first curve's own, else its YAML group:'s (card-timerange.js
-    // _axisRoom: an alignment lines up the elements of one level only, an exception agreed by
-    // the user — CLAUDE.md, STANDARD)
+    // The options of block, a group of linked graphs written as a group:: its YAML group:'s — or,
+    // the block one YAML item drawn as several graphs (an entity of a type its graph can't show),
+    // that item's: they were its entities', they are its graphs' —; its alignment the block's —
+    // its first curve's own, else its YAML group:'s (card-timerange.js _axisRoom: an alignment
+    // lines up the elements of one level only, an exception agreed by the user — CLAUDE.md,
+    // STANDARD)
     _groupValues(x, block)
     {
-        const _yaml = this.groupConfig(block[0]) ?? {};
+        const _item = block[0].graphId != null && block.every(g => g.graphId === block[0].graphId);
+        const _yaml = this.groupConfig(block[0]) ?? ( _item ? this.graphConfig(block[0]) : null ) ?? {};
         const o = Object.fromEntries(GRAPH_KEYS.filter(k => k !== 'interval' && _yaml[k] !== undefined).map(k => [k, _yaml[k]]));
         const _a = block[0].entities[0]?.alignment ?? _yaml.alignment;
         if( _a !== undefined ) o.alignment = _a;
