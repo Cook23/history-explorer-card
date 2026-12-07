@@ -1072,7 +1072,7 @@ export class CardCharts
             const _kind = this.entityKind({ type, interval }, d);
             datasets.push({
                 "kind": _kind,
-                "name": ( d.name === undefined ) ? this.stateOf(d.entity)?.attributes?.friendly_name : d.name,
+                "name": d.name ?? this.nameOf(d.entity, d),
                 "bColor": this.entityColor(d),
                 // (a bar entity shown as a raw curve — interval 4 — isn't filled like a bar;
                 // a bar, a curve, an arrowline's band: its fill — solid, its own color)

@@ -185,6 +185,9 @@ const GROUP_BY = ['interval', 'hour', 'date'];
 // band its extremes), where the toolbar and the selector are (or which one is sticky), the
 // bar interval selector hidden
 const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
+// The names a curve is shown with (nameMode): its entity's alone — Home Assistant's friendly name
+// less its device's name before it —, or the friendly name as Home Assistant composes it
+const NAME_MODES = ['entity', 'friendly'];
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // (a density's level: the steps it allows between two time labels, the most first — see
 // card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
@@ -412,6 +415,7 @@ const OPTION_VALUES = {
     // (a tooltip behavior, or auto — each screen's own default)
     tooltipBehavior    : oneOf('tooltipBehavior', [...TOOLTIP_BEHAVIORS, 'auto']),
     stateTextMode : oneOf('stateTextMode', STATE_TEXT_MODES),
+    nameMode      : oneOf('nameMode', NAME_MODES),
     look          : oneOf('look', () => Object.keys(LOOKS)),
     // (same values as lowpass_dt: none — or absent — auto-detects, false never, a number or
     // numeric text the period, 2pi 2π; anything else, or a period ≤ 0, off with a warning)
@@ -497,7 +501,7 @@ export const OPTION_DEFAULTS = {
     interval: 1,
     // (the card's — CardConfig.applyConfig; the info panel gives some its own, see
     // history-info-panel.js)
-    labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', interpolation: 'monotone', lineWidth: 2.0,
+    labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'entity', interpolation: 'monotone', lineWidth: 2.0,
     lineGraphHeight: 250, barGraphHeight: 150, timelineBarHeight: 24, timelineBarSpacing: 40,
     showUnavailable: false, showMissingState: false, showCurrentValues: true, axisAddMarginMin: false, axisAddMarginMax: false, recordedEntitiesOnly: false,
     defaultTimeRange: '24h', defaultMagnifierMode: 'xy',
@@ -535,7 +539,7 @@ export const ENTITY_OPTION_KEYS = ['color', 'hidden', 'name', 'scale', 'siConver
 export const ENTITY_ONLY_KEYS = ['type', 'name', 'siConversionFactor'];
 // The options of every curve the card can set (CardConfig.resolveOption: the entity's, else
 // its graph's, else entityOptions', else the card's, else OPTION_DEFAULTS)
-export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 'showLine', 'showIndicator', 'showGraph', 'fixedValue', 'stateAdaptiveColor',
+export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 'showLine', 'showIndicator', 'showGraph', 'fixedValue', 'stateAdaptiveColor', 'nameMode',
     'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'sizePoints',
     // (its aggregation — mini-graph-card's: a property of the curve, it follows it — see resolveAggregation)
     'pointsPerHour', 'aggregateFunc', 'groupBy'];
@@ -570,7 +574,7 @@ const _GRAPH_OPTIONS = [...ENTITY_OPTION_KEYS.filter(k => !ENTITY_ONLY_KEYS.incl
     'ymin', 'ymax', 'ystepSize', 'showTimeLabels', 'showGrid', 'yLabels', 'yAxis', 'tapAction', 'rounding', 'pointsPerHour', 'aggregateFunc', 'groupBy',
     'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ..._GRAPH_BLOCK_NAMES, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
     'showName', 'showIcon', 'icon', 'iconImage', 'alignHeader', 'alignIcon', 'alignState', 'fontSize', 'fontSizeHeader', 'nameAdaptiveColor', 'iconAdaptiveColor',
-    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'showStateFor', 'showStatsFor',
+    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor',
     'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'tooltipBehavior'];
 
 // A graph's header and values options (see card-graphs.js updateGraphHeader): the graph's,

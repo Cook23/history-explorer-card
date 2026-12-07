@@ -170,6 +170,20 @@ export class CardConfig
         return seriesState(this._hass, id);
     }
 
+    // The name series id is shown with (e: its curve, else the levels above an entity): Home
+    // Assistant's friendly name — or, nameMode entity (the default), its entity's name alone: the
+    // friendly name less its device's name before it, as Home Assistant composes it for an
+    // entity of a device
+    nameOf(id, e = { entity: id })
+    {
+        const fn = String(this.stateOf(id)?.attributes?.friendly_name || id);
+        if( this.resolveOption(e, 'nameMode') !== 'entity' ) return fn;
+        const _reg = this._hass?.entities?.[seriesOf(id).entity], _dev = _reg?.device_id ? this._hass?.devices?.[_reg.device_id] : null;
+        const dn = String(_dev?.name_by_user || _dev?.name || '');
+        const m = dn && fn.toLowerCase().startsWith(dn.toLowerCase()) ? fn.slice(dn.length).match(/^[\s:\-_]+(\S.*)$/) : null;
+        return m ? m[1] : fn;
+    }
+
     getDeviceClass(entity)
     {
         return getDeviceClassPure(this._hass, entity);
