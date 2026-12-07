@@ -8171,7 +8171,7 @@
                 // (fork) the legend in a column on the left (Chart.hecDrawLegendColumn): the unit
                 // right of it, against the labels
                 var _col = isLeft && me.chart && me.chart.legend && me.chart.legend._hecColumn;
-                scaleLabelX = _col ? me.right - Chart.hecTicksWidth(me, context) - halfLineHeight - scaleLabelPadding.top :
+                scaleLabelX = _col ? me.right - Chart.hecTicksWidth(me, context) - Chart.hecTitleGap(me) - halfLineHeight - scaleLabelPadding.top :
                 isLeft ?
                 me.left + halfLineHeight + scaleLabelPadding.top :
                 me.right - halfLineHeight - scaleLabelPadding.top;

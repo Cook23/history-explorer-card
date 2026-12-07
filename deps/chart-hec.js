@@ -458,10 +458,16 @@
     return tw + vd(to.padding, 0);
   };
 
-  // The width a left Y axis' title takes (none: 0)
+  // The room between a left Y axis' title and its labels, the legend in a column: half a line
+  // of the title's font (a line's spacing, as between two lines of text)
+  Chart.hecTitleGap = function (ys) {
+    return Math.round(helpers.valueOrDefault((ys.options.scaleLabel || {}).fontSize, Chart.defaults.global.defaultFontSize) / 2);
+  };
+
+  // The width a left Y axis' title takes, the room to its labels included (none: 0)
   Chart.hecTitleWidth = function (ys) {
     var sl = ys.options.scaleLabel || {};
-    return sl.display ? helpers.valueOrDefault(sl.fontSize, Chart.defaults.global.defaultFontSize) * 1.2 + 4 : 0;
+    return sl.display ? helpers.valueOrDefault(sl.fontSize, Chart.defaults.global.defaultFontSize) * 1.2 + 4 + Chart.hecTitleGap(ys) : 0;
   };
 
   // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
