@@ -269,6 +269,22 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── circular auto-detected for an entity's state in °: an angle, unless its name — its
+    // object_id or its own name — says it isn't a direction (elevation, altitude, zenith,
+    // inclination, latitude); measurement_angle always; the rule lowpass_dt has ──
+    {
+        const lc = new Date().toISOString(), st = (id, fn, sc = 'measurement') => ({ entity_id: id, state: '-67.68', last_changed: lc, last_updated: lc, attributes: { friendly_name: fn, unit_of_measurement: '°', state_class: sc } });
+        const mock = { series: true, extraStates: { 'sensor.sun_solar_elevation': st('sensor.sun_solar_elevation', 'Sun Solar elevation'), 'sensor.girouette': st('sensor.girouette', 'Girouette'),
+            'sensor.sun_a': st('sensor.sun_a', 'Sun Altitude du soleil'), 'sensor.tilt_elevation': st('sensor.tilt_elevation', 'Tilt', 'measurement_angle') },
+            entities: { 'sensor.sun_a': { device_id: 'ds', has_entity_name: true, name: 'Altitude du soleil' } }, devices: { ds: { name: 'Sun' } } };
+        const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
+        await t.step('circular for a state in °: the sun\'s elevation (its object_id) not circular, a line; a vane with a neutral name an angle, an arrowline; an altitude by its own name not circular; measurement_angle always circular', async () => {
+            const r = await t.E(`['sensor.sun_solar_elevation', 'sensor.girouette', 'sensor.sun_a', 'sensor.tilt_elevation'].map(id => [el.instance.circularPeriodOf({ entity: id }), el.instance.detectDefaultType(id).type])`);
+            return JSON.stringify(r) === JSON.stringify([[null, 'line'], [360, 'arrowline'], [null, 'line'], [360, 'arrowline']]) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── the card shown again (back on the page, the page back in front): the entities listed and its
     // statistics probed again, in the background ──
     {

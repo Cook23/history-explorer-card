@@ -133,6 +133,16 @@ export function isDirectionAttribute(attribute)
     return /bearing|direction|azimuth|heading|(^|_)yaw|wind_?dir/.test(_leafName(attribute));
 }
 
+// Does an entity's name say its state in ° isn't a direction — an angle that doesn't go round:
+// the sun's elevation (from -90 to 90), an altitude, a zenith angle, an inclination, a
+// latitude —, anywhere in it, case ignored? Its state is then not circular (circularPeriodOf).
+// A name saying neither stays an angle: the user names an entity, a direction may go by any
+// name. Same rule as lowpass_dt's (attributes.py is_not_around_a_circle)
+export function isNotDirectionName(name)
+{
+    return /elevation|altitude|zenith|inclin|latitude/.test(String(name).toLowerCase());
+}
+
 // The units Home Assistant knows an entity's attributes are in, by domain (its frontend's
 // DOMAIN_ATTRIBUTES_UNITS) — with the factor turning the value into it when it isn't
 // (a light's brightness, 0 to 255; a media player's volume, 0 to 1)
