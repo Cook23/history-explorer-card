@@ -445,6 +445,7 @@
       return _withQualifier || cut(_base, '', p.tail) || _base.slice(0, 1) + '…';
     });
   };
+
   // The width a left Y axis' labels take, measured as drawn (their padding included): the
   // legend's column ends left of them, the axis' title between them (Chart.hecDrawLegendColumn)
   Chart.hecTicksWidth = function (ys, ctx) {

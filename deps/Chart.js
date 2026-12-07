@@ -8168,7 +8168,11 @@
                 me.top + halfLineHeight + scaleLabelPadding.top;
               } else {
                 var isLeft = options.position === 'left';
-                scaleLabelX = isLeft ?
+                // (fork) the legend in a column on the left (Chart.hecDrawLegendColumn): the unit
+                // right of it, against the labels
+                var _col = isLeft && me.chart && me.chart.legend && me.chart.legend._hecColumn;
+                scaleLabelX = _col ? me.right - Chart.hecTicksWidth(me, context) - halfLineHeight - scaleLabelPadding.top :
+                isLeft ?
                 me.left + halfLineHeight + scaleLabelPadding.top :
                 me.right - halfLineHeight - scaleLabelPadding.top;
                 scaleLabelY = me.top + (me.bottom - me.top) / 2;
@@ -12702,9 +12706,7 @@
                 titleY = top + offset;
                 maxWidth = right - left;
               } else {
-                // (fork) the legend in a column on the left (Chart.hecDrawLegendColumn): the title
-                // right of it, against the labels
-                titleX = opts.position === 'left' ? ( me.chart.legend && me.chart.legend._hecColumn ? right - Chart.hecTicksWidth(me, ctx) - offset : left + offset ) : right - offset;
+                titleX = opts.position === 'left' ? left + offset : right - offset;
                 titleY = top + (bottom - top) / 2;
                 maxWidth = bottom - top;
                 rotation = Math.PI * (opts.position === 'left' ? -0.5 : 0.5);
