@@ -685,6 +685,20 @@ export class CardSelector
         this.ui.inputField[0] = this._this.querySelector(`#b7_0`);
         this.ui.inputField[1] = this._this.querySelector(`#b7_1`);
 
+        this._collectEntities();
+    }
+
+    // The entity selectors' list made again from Home Assistant — the card shown again (see
+    // card-history.js shownAgain): an entity created since listed
+    refreshEntityList()
+    {
+        if( this.entitiesPopulated && !this.ui.hideSelector ) this._collectEntities();
+    }
+
+    // The entities the selectors list, from Home Assistant: those it records (recordedEntitiesOnly
+    // — a value in the last hour), else all of them
+    _collectEntities()
+    {
         if( this.pconfig.recordedEntitiesOnly ) {
 
             const t0 = moment().subtract(1, "hour");
