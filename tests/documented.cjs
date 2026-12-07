@@ -248,20 +248,22 @@ module.exports = async function()
             devices: { d1: { name: 'Channel 2' }, d2: { name: 'Garage' }, d3: { name: 'Cellar' } } };
         const ids = ['sensor.pool', 'sensor.a_power', 'sensor.b_power', 'sensor.lonely'];
         const names = async extra => {
-            const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, ...extra, graphs: [{ type: 'line', entities: ids }] }, { height: 900, mock });
+            const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [{ type: 'line', entities: ids }], ...extra }, { height: 900, mock });
             await t.wait(1500);
             const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: ${JSON.stringify(ids)}.map(id => el.instance._selectorNames?.get(id)) })`);
             done(await t.close());
             return r;
         };
         const full = ['Channel 2 Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor'];
-        const t0 = await names({}), t1 = await names({ nameMode: 'entity' }), t2 = await names({ entityOptions: { 'sensor.pool': { nameMode: 'full' } } });
+        const t0 = await names({}), t1 = await names({ nameMode: 'entity' }), t2 = await names({ entityOptions: { 'sensor.pool': { nameMode: 'full' } } }),
+            t3 = await names({ graphs: [{ type: 'line', entities: ids }, { type: 'line', entities: ['sensor.pool'] }] });
         const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
-        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case ignored); entity on the card, the selectors too; full for one entity; the selectors full by default', async () => {
+        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case ignored); entity on the card, the selectors too; full for one entity; the selectors full by default; an entity in two graphs alike with no other', async () => {
             const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
                 && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'POWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(t1.legend)
-                && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full);
-            return ok ? true : JSON.stringify({ t0, t1, t2 });
+                && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full)
+                && JSON.stringify(t3.legend) === JSON.stringify(t0.legend);
+            return ok ? true : JSON.stringify({ t0, t1, t2, t3 });
         });
         done(await t.close());
     }
