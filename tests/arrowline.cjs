@@ -198,7 +198,8 @@ module.exports = async function()
         await t.step('an arrow\'s direction: Home Assistant\'s circular mean — the direction of the sum of unit vectors: 0°, 0° and 170° alternating, 9.7° (the mean by the shortest-way differences would give 56.7°)', async () => {
             await rows(1, 'k=>k%3==2?170:0', 'k=>undefined');
             const r = await drawn(1);
-            return r.a.length >= 1 && r.a.every(x => x === 10) ? true : JSON.stringify(r.a);
+            // (a zone's rows not always a whole number of the pattern — a 0° more: 9°, still Home Assistant's mean)
+            return r.a.length >= 1 && r.a.every(x => x === 9 || x === 10) ? true : JSON.stringify(r.a);
         });
         await t.step('extremes (showMinMax: all): a sector of a disc each side of the arrow, from its base, in its color at the min/max band\'s alpha (0.3); max only: the clockwise one', async () => {
             await rows(3, 'k=>k%2?10:350', 'k=>undefined', { min: true, max: true });
