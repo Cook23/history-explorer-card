@@ -6,11 +6,11 @@ Changelog for the HA History Explorer Card.
 
 ## [v1.2.99] - 2026-12-07
 
-### Changed
-- `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
-
 ### Added
 - Back from Home Assistant's entity dialog the card opened — its info panel, from a value's click or a curve's *Info* —: the card read again from Home Assistant, in the background, as when it's shown again — on its closing only, the dialog's `dialog-closed` (`entityInfoClosed`)
+
+### Changed
+- `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
 
 ### Fixed
 - `circular` automatic, an entity's state in `°`: not circular when its name — its object_id or its own name — says it isn't a direction (`elevation`, `altitude`, `zenith`, `inclin`, `latitude`, any case): the sun's elevation, −90 to 90, no longer an angle of 360 (−67.68° drawn as 292.32°), nor shown as arrows by default; `measurement_angle` always circular — lowpass_dt's rule (`isNotDirectionName`, `circularPeriodOf`)
