@@ -12,7 +12,7 @@
 //               curve alone, none —, each with its own; no entityOptions: each curve says
 //               what they give it
 
-import { OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT,
+import { OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
          CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS } from "./history-options.js";
 import { LOCAL_ONLY_FIELDS } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
@@ -138,6 +138,21 @@ export class CardYaml
         return x.card[k] ?? OPTION_DEFAULTS[k];
     }
 
+    // The type graph g is written as: its YAML item's — or, its item drawn as several graphs (an
+    // entity of a type its item's graph can't show, see card-graphs.js _combineTarget), its own
+    _itemType(g)
+    {
+        const t = this.graphConfig(g)?.type;
+        return t && typesCompatible(t, g.type) ? t : g.type;
+    }
+
+    // Whether graph g is the first one drawn of its YAML item (an item drawn as several graphs:
+    // its title written on the first only; a graph added from the card: its own)
+    _firstOfItem(g)
+    {
+        return g.graphId == null || this.graphsInDisplayOrder().find(h => h.graphId === g.graphId) === g;
+    }
+
     // Graph g's own option k: its YAML's — for its Y axis and size, else the first of its
     // curves setting it (see addGraph) —, else its YAML group:'s, unless written in a group:
     // (grp: its options), which holds them; its interval for a bar graph. In a group:, its
@@ -169,8 +184,8 @@ export class CardYaml
         const _written = g => GRAPH_KEYS.filter(k => ( k !== 'interval' || g.type === 'bar' ) && !_same(this._graphValue(x, g, k, groupOf(g)), this._graphBase(x, k, groupOf(g))));
         const _keys = x.full ? new Set([...gs.flatMap(_written), ...GRAPH_KEYS.filter(k => k in x.look)]) : null;
         return gs.map(g => {
-            const o = { type: this.graphConfig(g)?.type ?? g.type };
-            const _title = this.graphConfig(g)?.title;
+            const o = { type: this._itemType(g) };
+            const _title = this._firstOfItem(g) ? this.graphConfig(g)?.title : undefined;
             if( _title !== undefined ) o.title = _title;
             for( const k of GRAPH_KEYS.filter(k => _keys ? _keys.has(k) : _written(g).includes(k)) ) {
                 const v = _yamlValue(k, this._graphValue(x, g, k, groupOf(g)));
@@ -220,7 +235,7 @@ export class CardYaml
             // (its graph's, else its YAML group:'s — written beside group:, or on its graph
             // when exported alone —: the levels' chain, as resolveOption)
             const _gy = n => this.graphConfig(g)?.[n] ?? this.groupConfig(g)?.[n];
-            if( k === 'type' ) return _gy('type') ?? g.type;
+            if( k === 'type' ) return this._itemType(g);
             const _eo = x.root === 'card' && !x.full ? this.getEntityOptions(e.entity) ?? {} : {};
             const _card = ( x.root === 'card' && !_ENTITY_ONLY.has(k) && k !== 'type' ) || ( x.root === 'graph' && GRAPH_KEYS.includes(k) ) ? x.card[k] : undefined;
             const v = _gy(k) ?? _eo[k] ?? _card;
