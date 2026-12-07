@@ -234,6 +234,12 @@ module.exports = async function()
             return r.n === 1 && r.ymax === 5000 && r.items.join('|') === 'type,title,entities|type,entities' && r.types.join() === 'line,timeline' && JSON.stringify(r.title) === '["Mixed",null]'
                 && r.curves.every(c => c === 'entity') ? true : JSON.stringify(r);
         });
+        await t.step('the complete export: each curve its name, as it\'s shown (the legend\'s, a timeline\'s row) — the simplified one, none the YAML doesn\'t set', async () => {
+            const r = await t.E(`(()=>{ const y = el.instance.yamlObject({ kind: 'card' }, true), I = el.instance;
+                const names = (y.graphs[0].group ?? [y.graphs[0]]).flatMap(i => i.entities.map(e => [e.entity, e.name]));
+                return { names, shown: I.graphs.flatMap(g => g.entities.map(e => [e.entity, I.nameOf(e.entity, e)])) }; })()`);
+            return r.names.length === 2 && JSON.stringify(r.names) === JSON.stringify(r.shown) && r.names.every(([, n]) => typeof n === 'string' && n) ? true : JSON.stringify(r);
+        });
         done(await t.close());
     }
 

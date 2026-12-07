@@ -8,6 +8,7 @@ Changelog for the HA History Explorer Card.
 
 ### Added
 - Back from Home Assistant's entity dialog the card opened — its info panel, from a value's click or a curve's *Info* —: the card read again from Home Assistant, in the background, as when it's shown again — on its closing only, the dialog's `dialog-closed` (`entityInfoClosed`)
+- The complete YAML export: each curve its `name`, as it's shown (`_curveKeys`, `_curvesYaml`)
 
 ### Changed
 - `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
@@ -17,6 +18,7 @@ Changelog for the HA History Explorer Card.
 
 ### Tests
 - `nameMode`: the mock's registry names and `formatEntityName`, and without it (`noFormatEntityName`)
+- The complete export: each curve its name, as shown
 - The entity dialog's closing: read again once, only for the dialog the card opened
 - `circular`: an entity in `°` named as an elevation, an altitude, a vane with a neutral name, a `measurement_angle`
 
