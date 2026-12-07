@@ -185,9 +185,10 @@ const GROUP_BY = ['interval', 'hour', 'date'];
 // band its extremes), where the toolbar and the selector are (or which one is sticky), the
 // bar interval selector hidden
 const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
-// The names a curve is shown with (nameMode): its entity's alone — Home Assistant's friendly name
-// less its device's name before it —, or the friendly name as Home Assistant composes it
-const NAME_MODES = ['entity', 'friendly'];
+// The names a series is shown with (nameMode): full, Home Assistant's friendly name (its device's
+// name and its entity's); entity, its entity's alone; auto, its entity's alone unless another
+// series has the same — then the full one (see card-config.js nameOf)
+const NAME_MODES = ['full', 'entity', 'auto'];
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // (a density's level: the steps it allows between two time labels, the most first — see
 // card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
@@ -501,7 +502,11 @@ export const OPTION_DEFAULTS = {
     interval: 1,
     // (the card's — CardConfig.applyConfig; the info panel gives some its own, see
     // history-info-panel.js)
-    labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'entity', interpolation: 'monotone', lineWidth: 2.0,
+    labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'auto',
+    // (nameMode's default in the entity selectors' lists — every level's but theirs: auto. An
+    // exception agreed by the user (CLAUDE.md, STANDARD): a list the same wherever it's opened
+    // from, the card's nameMode only; Home Assistant's names unless the card says otherwise)
+    selectorNameMode: 'full', interpolation: 'monotone', lineWidth: 2.0,
     lineGraphHeight: 250, barGraphHeight: 150, timelineBarHeight: 24, timelineBarSpacing: 40,
     showUnavailable: false, showMissingState: false, showCurrentValues: true, axisAddMarginMin: false, axisAddMarginMax: false, recordedEntitiesOnly: false,
     defaultTimeRange: '24h', defaultMagnifierMode: 'xy',

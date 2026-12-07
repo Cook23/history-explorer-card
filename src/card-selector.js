@@ -320,7 +320,7 @@ export class CardSelector
         const _state = this._hass.states[entity_id];
         const _label = (name, state) => { const v = this._valueText(state); return v ? `${name} (${v})` : name; };
         const _item = (id, name) => ({ label: _label(name, this.stateOf(id)), series: id,
-            choose: () => this._selectSeries(idx, id, this.stateOf(id)?.attributes?.friendly_name || id) });
+            choose: () => this._selectSeries(idx, id, this.nameOf(id, { entity: id }, this.selectorNameMode())) });
         const _group = (k, name) => ({ label: name + ' ▸',
             choose: groupLine => {
                 const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
@@ -443,17 +443,25 @@ export class CardSelector
     // Fills the entity selectors' dropdowns with the candidate entities the card's
     // filterEntities / excludeFilterEntities keep, sorted by domain, friendly name and
     // entity id, each shown with its current value.
-    // Entity ids sorted as the entity selector lists them: by domain, friendly name, entity_id
-    sortEntities(ids)
+    // Entity ids sorted as the entity selector lists them: by domain, name (names: by id, the
+    // selectors' — selectorNames), entity_id
+    sortEntities(ids, names = this.selectorNames(ids))
     {
         return ids.sort((a, b) => {
             const da = a.split('.')[0], db = b.split('.')[0];
             if( da !== db ) return da.localeCompare(db);
-            const fa = this.stateOf(a)?.attributes?.friendly_name || a;
-            const fb = this.stateOf(b)?.attributes?.friendly_name || b;
+            const fa = names.get(a), fb = names.get(b);
             if( fa !== fb ) return fa.localeCompare(fb);
             return a.localeCompare(b);
         });
+    }
+
+    // The names series ids are listed with in the entity selectors: by the card's nameMode only
+    // (selectorNameMode) — auto: alike among ids → Map(id → name)
+    selectorNames(ids)
+    {
+        const mode = this.selectorNameMode(), counts = mode === 'auto' ? this.nameCounts(ids) : null;
+        return new Map(ids.map(id => [id, this.nameOf(id, { entity: id }, mode, counts)]));
     }
 
     // What a search text (filter) matches, as the entity selector filters its list: a line's
@@ -474,7 +482,8 @@ export class CardSelector
         const excludeRegex = this.buildFilterRegexList(this.pconfig.excludeFilterEntities);
         const entities = candidates.filter(e => this.matchRegexList(regex, e) && !this.matchExcludeRegexList(excludeRegex, e));
 
-        this.sortEntities(entities);
+        this._selectorNames = this.selectorNames(entities);
+        this.sortEntities(entities, this._selectorNames);
         this._listedEntities = entities;
         for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, entities);
 
@@ -502,7 +511,7 @@ export class CardSelector
             while( datalist.firstChild ) datalist.removeChild(datalist.firstChild);
 
             for( let entity of entities ) {
-                const friendly = this.stateOf(entity)?.attributes?.friendly_name || entity;
+                const friendly = this._selectorNames?.get(entity) ?? this.nameOf(entity, { entity }, this.selectorNameMode());
                 const _valStr = this._valueText(this.stateOf(entity));
                 const _label = _valStr ? `${friendly} (${_valStr})` : friendly;
                 const o = document.createElement('a');

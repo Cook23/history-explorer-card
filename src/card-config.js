@@ -9,6 +9,9 @@ import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
 
+// (a name reduced to its letters and digits, case ignored: two names alike — nameMode auto)
+const nameKey = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
 // render can happen before its instance is created). HistoryCardState's own methods
@@ -170,18 +173,45 @@ export class CardConfig
         return seriesState(this._hass, id);
     }
 
-    // The name series id is shown with (e: its curve, else the levels above an entity): Home
-    // Assistant's friendly name — or, nameMode entity (the default), its entity's name alone: the
-    // friendly name less its device's name before it, as Home Assistant composes it for an
-    // entity of a device
-    nameOf(id, e = { entity: id })
+    // Series id's entity's name alone: Home Assistant's friendly name less its device's name
+    // before it, as Home Assistant composes it for an entity of a device
+    _entityNameOf(id)
     {
         const fn = String(this.stateOf(id)?.attributes?.friendly_name || id);
-        if( this.resolveOption(e, 'nameMode') !== 'entity' ) return fn;
         const _reg = this._hass?.entities?.[seriesOf(id).entity], _dev = _reg?.device_id ? this._hass?.devices?.[_reg.device_id] : null;
         const dn = String(_dev?.name_by_user || _dev?.name || '');
         const m = dn && fn.toLowerCase().startsWith(dn.toLowerCase()) ? fn.slice(dn.length).match(/^[\s:\-_]+(\S.*)$/) : null;
         return m ? m[1] : fn;
+    }
+
+    // How many of series ids have each entity's name alone (by nameKey: letters and digits, case
+    // ignored) — the names nameMode auto may find alike
+    nameCounts(ids)
+    {
+        const m = new Map();
+        for( const id of ids ) { const k = nameKey(this._entityNameOf(id)); m.set(k, ( m.get(k) ?? 0 ) + 1); }
+        return m;
+    }
+
+    // The name series id is shown with, by its nameMode (mode: e's — its curve, else the levels
+    // above an entity): full, Home Assistant's friendly name; entity, its entity's alone; auto,
+    // its entity's alone unless another series has the same (counts: the names it may be alike
+    // with — by default the card's curves'), then the full one
+    nameOf(id, e = { entity: id }, mode = this.resolveOption(e, 'nameMode'), counts = null)
+    {
+        const full = String(this.stateOf(id)?.attributes?.friendly_name || id);
+        if( mode === 'full' ) return full;
+        const n = this._entityNameOf(id);
+        if( mode === 'entity' || n === full ) return n;
+        counts ??= this.nameCounts(this.graphs.flatMap(g => g.entities.map(x => x.entity)));
+        return ( counts.get(nameKey(n)) ?? 0 ) > 1 ? full : n;
+    }
+
+    // The entity selectors' nameMode: the card's, else theirs (OPTION_DEFAULTS.selectorNameMode,
+    // an exception agreed by the user: the same list wherever it's opened from)
+    selectorNameMode()
+    {
+        return this.pconfig.cardOptions?.nameMode ?? OPTION_DEFAULTS.selectorNameMode;
     }
 
     getDeviceClass(entity)
