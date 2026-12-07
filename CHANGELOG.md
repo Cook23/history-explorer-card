@@ -4,6 +4,15 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.99] - 2026-12-07
+
+### Changed
+- `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
+
+### Tests
+- `nameMode`: the mock's registry names and `formatEntityName`, and without it (`noFormatEntityName`)
+
+
 ## [v1.2.98] - 2026-12-07
 
 ### Added
