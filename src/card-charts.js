@@ -302,7 +302,7 @@ export class CardCharts
     // redrawn as it is
     refreshCurveNames()
     {
-        const counts = this.nameCounts(this.graphs.flatMap(g => g.entities.map(x => x.entity)));
+        const counts = this.nameCounts();
         for( const g of this.graphs ) {
             const c = g.chart;
             if( !c ) continue;

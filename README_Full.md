@@ -835,7 +835,7 @@ labelAreaWidth: 160
 ```
 
 **Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two curves of the card would then have the same one (their letters and digits alike, case ignored), the full name for those;
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (an entity shown in two graphs alike with no other) (their letters and digits alike, case ignored), the full name for those;
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
@@ -2456,7 +2456,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entity`** | **Default** none: required<br>The entity's id. `*` is a wildcard (`sensor.*`), `exclude` leaves matches out. An attribute can follow the id: `climate.salon.current_temperature` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes, drawn instead of its state, from the history only (Home Assistant keeps no statistics of attributes). A number is drawn as a curve, anything else as a timeline. `forecast.0.temperature` reads a sub-attribute, level by level — see [Attributes](#attributes) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity's only* |
-| **`nameMode`** | **Default** `auto` — `full` in the entity selectors' lists, which take the card's only<br>The names shown: `full`, Home Assistant's (the device's and the entity's); `entity`, the entity's own; `auto`, the entity's own, the full one where two curves would have the same — see [Legend / entity labels](#legend--entity-labels) |
+| **`nameMode`** | **Default** `auto` — `full` in the entity selectors' lists, which take the card's only<br>The names shown: `full`, Home Assistant's (the device's and the entity's); `entity`, the entity's own; `auto`, the entity's own, the full one where two entities shown would have the same — see [Legend / entity labels](#legend--entity-labels) |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:` (`sensor.*`, but not `*fridge*`): a string, a list, or `{entity: '...'}`. An item's `exclude` and an entity's combine — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the entity selector lists: a pattern (`sensor.*energy*`, `*` as a wildcard) or a list of them — see [Adding entities](#adding-entities) — *the card's only* |

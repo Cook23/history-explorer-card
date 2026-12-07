@@ -3,7 +3,7 @@
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColor } from "./history-default-colors.js";
-import { seriesState, seriesId, seriesOf } from "./history-series.js";
+import { seriesState, seriesId, seriesOf, seriesOfGraphs } from "./history-series.js";
 import { shortNames } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
@@ -185,8 +185,9 @@ export class CardConfig
     }
 
     // How many of series ids have each entity's name alone (by nameKey: letters and digits, case
-    // ignored) — the names nameMode auto may find alike
-    nameCounts(ids)
+    // ignored) — the names nameMode auto may find alike; by default the card's series, each once
+    // (a series shown in two graphs is alike with no other)
+    nameCounts(ids = seriesOfGraphs(this.graphs))
     {
         const m = new Map();
         for( const id of ids ) { const k = nameKey(this._entityNameOf(id)); m.set(k, ( m.get(k) ?? 0 ) + 1); }
@@ -203,7 +204,7 @@ export class CardConfig
         if( mode === 'full' ) return full;
         const n = this._entityNameOf(id);
         if( mode === 'entity' || n === full ) return n;
-        counts ??= this.nameCounts(this.graphs.flatMap(g => g.entities.map(x => x.entity)));
+        counts ??= this.nameCounts();
         return ( counts.get(nameKey(n)) ?? 0 ) > 1 ? full : n;
     }
 

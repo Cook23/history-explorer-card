@@ -7,7 +7,7 @@ Changelog for the HA History Explorer Card.
 ## [v1.2.98] - 2026-12-07
 
 ### Added
-- `nameMode`: the names shown — `full`, Home Assistant's friendly name (the device's and the entity's); `entity`, the entity's own (its friendly name less its device's); `auto`, the default, the entity's own, the full one where two curves of the card would have the same (letters and digits compared, case ignored) (`nameOf`). The entity selectors' lists take the card's only, `full` by default (`selectorNameMode`)
+- `nameMode`: the names shown — `full`, Home Assistant's friendly name (the device's and the entity's); `entity`, the entity's own (its friendly name less its device's); `auto`, the default, the entity's own, the full one where two entities shown on the card would have the same (letters and digits compared, case ignored) (`nameOf`). The entity selectors' lists take the card's only, `full` by default (`selectorNameMode`)
 - The card shown again — back on the page, the page back in front —: the entities the selectors list, the names of the curves shown and its statistics' probes read again from Home Assistant, in the background (`shownAgain`, `refreshEntityList`, `refreshCurveNames`)
 
 ### Changed
@@ -16,6 +16,7 @@ Changelog for the HA History Explorer Card.
 
 ### Tests
 - An arrow's circular mean (0°, 0° and 170° alternating): 9° or 10° — a zone's rows not always a whole number of the pattern
+- A year's last 5 months gone from the cache, then loaded: the gaps counted within the window — the time past its end, asked after it (`loading` tells nothing of it), a gap while it comes, off the screen
 - `mouse`: its mock's history a year long (`historyDays: 365`), the time range back to the present after the zoom box — the cache checked at each insertion made it run for hours
 
 ## [v1.2.97] - 2026-12-05
