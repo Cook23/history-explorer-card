@@ -4,15 +4,10 @@
 
 import { parseColor } from "./history-default-colors.js";
 import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName } from "./history-series.js";
-import { shortNames } from "./legend-names.js";
+import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
-
-// (a name reduced to its letters and digits, case and accents ignored — NFKD parts an accent from
-// its letter, then dropped as no letter, and gives a ligature or an exponent its letters, its
-// digit (ﬁ fi, ² 2): two names alike — nameMode auto)
-const nameKey = s => String(s).normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -189,8 +184,8 @@ export class CardConfig
         return attribute ? attributeSeriesName(n, attribute) : n;
     }
 
-    // How many of series ids have each entity's name alone (by nameKey: letters and digits, case
-    // and accents ignored) — the names nameMode auto may find alike; by default the card's series, each once
+    // How many of series ids have each entity's name alone (by nameKey, legend-names.js: letters
+    // and digits, case and accents ignored) — the names nameMode auto may find alike; by default the card's series, each once
     // (a series shown in two graphs is alike with no other)
     nameCounts(ids = seriesOfGraphs(this.graphs))
     {
@@ -635,11 +630,12 @@ export class CardConfig
             const _d = _did ? _hass?.devices?.[_did] : null;
             return _d ? ( _d.name_by_user || _d.name || null ) : null;
         };
-        // (a qualifier carried by 3 entities or more, counted once per states object)
+        // (a qualifier carried by 3 entities or more — found as the entity selector's filter finds a
+        // text, foldText —, counted once per states object)
         if( this._qualifierCount?.states !== _hass?.states ) this._qualifierCount = { states: _hass?.states, n: new Map() };
         const _frequent = q => {
             const _n = this._qualifierCount.n;
-            if( !_n.has(q) ) _n.set(q, Object.values(_hass?.states ?? {}).filter(st => String(st.attributes?.friendly_name ?? '').includes(q)).length);
+            if( !_n.has(q) ) _n.set(q, Object.values(_hass?.states ?? {}).filter(st => foldText(st.attributes?.friendly_name).includes(foldText(q))).length);
             return _n.get(q) >= 3;
         };
         return shortNames(items.map(d => ({ name: d.name, device: _device(d.entity_id) })),

@@ -479,7 +479,7 @@ type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-The entity selector shows the friendly names, and filters on the names and the ids at once; the id is shown in a tooltip on selection. With the keyboard:
+The entity selector shows the friendly names, and filters on the names and the ids at once (case, accents, ligatures and exponents ignored); the id is shown in a tooltip on selection. With the keyboard:
 
 - **ArrowUp / ArrowDown** — moves through the list;
 - **Enter** — chooses the highlighted entry (with a `*` pattern, the first Enter selects every match, a second one adds them);

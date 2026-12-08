@@ -272,6 +272,12 @@ module.exports = async function()
                 && JSON.stringify(t3.legend) === JSON.stringify(t0.legend) && JSON.stringify(t4) === JSON.stringify(t0);
             return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4 });
         });
+        await t.step('the entity selector\'s filter: case and accents ignored — `electrolyseur` finds Électrolyseur, `*ÉLECTRO*` too, `pôwer` both powers', async () => {
+            const shown = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400);
+                return t.E(`[...el.querySelectorAll('#es_0 a')].filter(a => a.style.display !== 'none').map(a => a.dataset.entity).filter(e => ${JSON.stringify(ids)}.includes(e)).sort()`); };
+            const r = [await shown('electrolyseur'), await shown('*ÉLECTRO*'), await shown('pôwer')];
+            return JSON.stringify(r) === JSON.stringify([['sensor.pool'], ['sensor.pool'], ['sensor.a_power', 'sensor.b_power']]) ? true : JSON.stringify(r);
+        });
         done(await t.close());
     }
 

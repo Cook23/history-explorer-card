@@ -9,7 +9,7 @@ const load = () => import('data:text/javascript;base64,' +
 
 module.exports = async function()
 {
-    const { shortNames, abbreviatePrefix } = await load();
+    const { shortNames, abbreviatePrefix, foldText, nameKey } = await load();
     let passed = 0, failed = 0;
     const step = (name, fn) => {
         let res;
@@ -50,6 +50,12 @@ module.exports = async function()
     step('always four forms, step by step side by side — a step that changes nothing giving the same form', () =>
         expect(shortNames([{ name: 'Power' }, { name: 'Ecowitt Vent (Filtered)', device: 'Ecowitt' }], { frequent: many }),
                [['Power', 'Power', 'Power', 'Power'], ['Ecowitt Vent (F)', 'E Vent (F)', 'E Vent (F)', 'Vent (F)']]));
+    step('texts compared as read: foldText — case, accents, ligatures and exponents aside, the rest kept; nameKey — its letters and digits only', () =>
+        expect([foldText('Température (Salon) ﬁn ²'), nameKey('Température (Salon) ﬁn ²'), nameKey('temperature salon-fin 2')], ['temperature (salon) fin 2', 'temperaturesalonfin2', 'temperaturesalonfin2']));
+    step('the device found whatever the case and the accents; two curves alike whatever their accents, their case, their punctuation: the prefix kept', () =>
+        expect([shortNames([{ name: 'Ecowitt Vent', device: 'ÉCOWITT' }])[0][3],
+                shortNames([{ name: 'Ecowitt Température', device: 'Ecowitt' }, { name: 'Météo temperature.', device: 'Météo' }]).map(f => f[3])],
+               ['Vent', ['E Température', 'M temperature.']]));
     step('thousands of names in linear time', () => {
         const _list = Array.from({ length: 3000 }, (_, i) => ({ name: `Device ${i % 50} Sensor number ${i}` }));
         const t = Date.now(); shortNames(_list); const ms = Date.now() - t;
