@@ -9,7 +9,7 @@ Changelog for the HA History Explorer Card.
 ### Added
 - Back from Home Assistant's entity dialog the card opened — its info panel, from a value's click or a curve's *Info* —: the card read again from Home Assistant, in the background, as when it's shown again — on its closing only, the dialog's `dialog-closed` (`entityInfoClosed`)
 - The complete YAML export: each curve its `name`, as it's shown (`_curvesYaml`)
-- A curve's *Info* in its menu: *Info ▸* but for an entity's own state, the curve's own entity marked — an attribute's: *Entity*, its entity's dialog (the attribute's id was sent to Home Assistant, whose dialog shows it unavailable); a lowpass_dt entity's: *Entity*, *Source* (its `source` attribute); one filtering an attribute (`source: entity.attribute`): *Filtered entity* (the one filtering the source's state — its entity_id less `_` + the attribute's slug, lowpass_dt's naming —, when it exists), *Filtered attribute*, *Source entity*; never an attribute's line: Home Assistant's dialog can show none, nor the info panel in it (`infoTargets`, `slugOf`)
+- A curve's *Info* in its menu: *Info ▸* but for an entity's own state, the curve's own entity marked — an attribute's: *Entity*, its entity's dialog; a lowpass_dt entity's: *Entity*, *Source* (its `source` attribute); one filtering an attribute (`source: entity.attribute`): *Filtered entity* (the one filtering the source's state — its entity_id less `_` + the attribute's slug, lowpass_dt's naming —, when it exists), *Filtered attribute*, *Source entity*; never an attribute's line: Home Assistant's dialog can show none, nor the info panel in it (`infoTargets`, `slugOf`)
 
 ### Changed
 - `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name; an attribute's curve, that name then its attribute's (`attributeSeriesName`) — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
@@ -18,6 +18,7 @@ Changelog for the HA History Explorer Card.
 ### Fixed
 - `circular` automatic, an entity's state in `°`: not circular when its name — its object_id or its own name — says it isn't a direction (`elevation`, `altitude`, `zenith`, `inclin`, `latitude`, any case): the sun's elevation, −90 to 90, no longer an angle of 360 (−67.68° drawn as 292.32°), nor shown as arrows by default; `measurement_angle` always circular — lowpass_dt's rule (`isNotDirectionName`, `circularPeriodOf`)
 - Every entity pattern read alike — an entity's, `filterEntities`, `excludeFilterEntities`, `entityOptions`' `match`, the entity selector's `*` —: Home Assistant's wildcards, `*`, `?`, `[abc]`, `[!abc]`, the case ignored; `?` was a character in an entity's and the filters', the case counted in `match` (two implementations: `_matchGlob` removed, `matchWildcardPattern`)
+- A click on an attribute's value, its *Info*: its entity's dialog — the attribute's id was sent to Home Assistant, whose dialog showed it unavailable (`openEntityInfo`)
 
 ### Tests
 - `nameMode`: the mock's registry names and `formatEntityName`, and without it (`noFormatEntityName`); two names alike but for an accent and the case
@@ -28,6 +29,7 @@ Changelog for the HA History Explorer Card.
 - `circular`: an entity in `°` named as an elevation, an altitude, a vane with a neutral name, a `measurement_angle`
 - *Info ▸*: an attribute's, a lowpass_dt entity's, one filtering an attribute with and without its filtered entity — each line's dialog, the curve's own marked; another integration's entity with a `source` attribute: *Info*
 - The background's requests after the window's: told apart by the window's start, not by an hour after it (the window asked in two just past a whole hour)
+- A click on an attribute's value: its entity's dialog
 
 
 ## [v1.2.98] - 2026-12-07

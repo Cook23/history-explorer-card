@@ -224,6 +224,11 @@ module.exports = async function()
                           ['Info ▸', ['Entity'], ['climate.salon']]];
             return JSON.stringify(r) === JSON.stringify(want) ? true : JSON.stringify(r);
         });
+        await t.step('a click on an attribute\'s value: its entity\'s dialog, as Info ▸ Entity — never the attribute (Home Assistant\'s dialog shows it unavailable)', async () => {
+            const v = await valueOf(4); await t.page.mouse.click(v.x, v.y); await t.wait(500);
+            const r = await t.E('__mi.splice(0)');
+            return r.join() === 'climate.salon' ? true : JSON.stringify(r);
+        });
         done(await t.close());
     }
 
