@@ -398,6 +398,21 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── Every entity pattern read alike — an entity's, filterEntities, entityOptions' match —:
+    // Home Assistant's wildcards (* ? [abc] [!abc]), the case ignored ──
+    {
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            filterEntities: 'Sensor.Pow*', entityOptions: [{ match: 'SENSOR.POWER[!_]', lineMode: 'stepped' }],
+            graphs: [{ type: 'line', entities: [{ entity: 'Sensor.Power?' }, { entity: 'sensor.[rt]a*' }] }] }, { height: 600 });
+        await t.wait(1500);
+        await t.step('entity patterns, Home Assistant\'s wildcards, the case ignored, alike everywhere: an entity\'s (? one character, [rt] one of them), filterEntities, entityOptions\' match ([!_] none of them)', async () => {
+            const r = await t.E(`(()=>{ const I = el.instance; return { curves: I.graphs[0].entities.map(e => e.entity).sort(), listed: [...el.querySelectorAll('#es_0 a')].map(a => a.dataset.entity).filter(e => !e.startsWith('sensor.pow')).length,
+                modes: ['sensor.power2', 'sensor.power_kw'].map(e => I.getEntityOptions(e)?.lineMode ?? null) }; })()`);
+            return JSON.stringify(r) === JSON.stringify({ curves: ['sensor.power2', 'sensor.rain', 'sensor.tank'], listed: 0, modes: ['stepped', null] }) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── The time ranges: minutes, hours, days, weeks, months, a year ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [] }, { height: 600 });

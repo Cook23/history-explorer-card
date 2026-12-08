@@ -740,15 +740,25 @@ export class CardSelector
     // Dynamic entity adding
     // --------------------------------------------------------------------------------------
 
+    // The one reading of an entity pattern — every pattern of the YAML (an entity's, filterEntities,
+    // excludeFilterEntities, entityOptions' match) and the entity selector's `*`: Home Assistant's
+    // globs (fnmatch) — `*` any characters, `?` one, `[abc]` one of them, `[!abc]` none of them —,
+    // the case ignored (an entity_id is lowercase: Sensor.* is sensor.*). → a RegExp, or null
     matchWildcardPattern(s)
     {
         if( typeof s !== 'string' || s === '' ) {
             configWarning('entity', s, 'not an entity pattern (a non-empty text) — ignored');
             return null;
         }
-        s = s.replace(new RegExp('[.\\\\+*?\\[\\^\\]$(){}=!<>|:\\-]', 'g'), '\\$&');
-        s = s.replace(/\\\*/g, '.*')
-        return new RegExp('^'+s+'$', 'i');
+        let re = '';
+        for( let i = 0; i < s.length; i++ ) {
+            const c = s[i], j = c === '[' ? s.indexOf(']', i + 2) : -1;
+            if( c === '*' ) re += '.*';
+            else if( c === '?' ) re += '.';
+            else if( j > 0 ) { const set = s.slice(i + 1, j), not = set[0] === '!'; re += '[' + ( not ? '^' : '' ) + ( not ? set.slice(1) : set ).replace(/[\\\]^]/g, '\\$&') + ']'; i = j; }
+            else re += c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+        }
+        return new RegExp('^' + re + '$', 'i');
     }
 
     // Shows the add/already-exists tooltip for a given entity_id, without any of the

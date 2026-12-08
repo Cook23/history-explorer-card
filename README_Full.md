@@ -216,7 +216,7 @@ graphs:
 
 The same entity (or attribute) written several times in the YAML is a curve each time — in several items, or in one (mini-graph-card's way of showing a sensor's highest, lowest and mean values, each with its `aggregateFunc`) —, each with its own options, saved on its own. From the card, a second curve of an entity already shown is created after a choice (see [Adding entities](#adding-entities)); a curve dropped or pasted onto a graph already showing it is refused, saying so.
 
-**Wildcards** — an `entity:` with `*` adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
+**Wildcards** — an `entity:` with a wildcard adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). The wildcards are Home Assistant's: `*` any characters, `?` a single one, `[abc]` one of them, `[!abc]` none of them — the case ignored; every pattern of the card reads them so. Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
 
 ```yaml
 type: custom:history-explorer-card
@@ -2365,7 +2365,7 @@ entityOptions:
     color: red
 ```
 
-`match` takes a glob pattern or a list of them — `*` any sequence of characters, `?` a single one —, tested against the full entity id (`sensor.outside_temperature`); `entity` instead of `match`: an exact entity id.
+`match` takes a glob pattern or a list of them — the [wildcards](#yaml-configuration-for-preconfigured-graphs) of every pattern —, tested against the full entity id (`sensor.outside_temperature`); `entity` instead of `match`: an exact entity id.
 
 ##### Priority rules
 

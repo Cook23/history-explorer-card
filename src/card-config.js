@@ -248,7 +248,7 @@ export class CardConfig
             for( const p of this.pconfig.entityOptions ) {
                 const key = p.match ?? p.entity;
                 if( !key ) continue;
-                if( this._matchGlob(entity, key) ) {
+                if( [key].flat().some(p => this.matchWildcardPattern(p)?.test(entity)) ) {
                     const { match, entity: _e, ...opts } = p;
                     for( const k in opts ) {
                         if( !(k in patched) ) patched[k] = opts[k];
@@ -380,18 +380,6 @@ export class CardConfig
         return this.resolveOption(e, 'tapAction');
     }
 
-    _matchGlob(str, pattern)
-    {
-        // Supports * (any chars) and ? (single char); pattern can be a string or array of strings
-        if( Array.isArray(pattern) ) return pattern.some(p => this._matchGlob(str, p));
-        const parts = pattern.split('*');
-        const escaped = parts.map(function(seg) {
-            return seg.split('?').map(function(part) {
-                return part.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-            }).join('.');
-        });
-        return new RegExp('^' + escaped.join('.*') + '$').test(str);
-    }
 
     isNumericEntity(entity_id)
     {
@@ -562,7 +550,7 @@ export class CardConfig
                 configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, e, 'not an entity (an entity id, or an object with a non-empty entity) — skipped');
                 continue;
             }
-            if( e.entity.indexOf('*') >= 0 ) {
+            if( /[*?[]/.test(e.entity) ) {
                 // the item's exclude (else its group:'s) applies to every wildcard entity in it;
                 // combined with (not replacing) this entity's own exclude, same pattern
                 // as the other graph-level defaults above.
