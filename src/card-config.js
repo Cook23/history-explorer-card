@@ -9,8 +9,9 @@ import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
 
-// (a name reduced to its letters and digits, case ignored: two names alike — nameMode auto)
-const nameKey = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+// (a name reduced to its letters and digits, case and accents ignored — NFD parts an accent from
+// its letter, then dropped as no letter: two names alike — nameMode auto)
+const nameKey = s => String(s).normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -188,7 +189,7 @@ export class CardConfig
     }
 
     // How many of series ids have each entity's name alone (by nameKey: letters and digits, case
-    // ignored) — the names nameMode auto may find alike; by default the card's series, each once
+    // and accents ignored) — the names nameMode auto may find alike; by default the card's series, each once
     // (a series shown in two graphs is alike with no other)
     nameCounts(ids = seriesOfGraphs(this.graphs))
     {

@@ -249,8 +249,8 @@ module.exports = async function()
     {
         const lc = new Date().toISOString(), st = (id, fn) => ({ entity_id: id, state: '42', last_changed: lc, last_updated: lc, attributes: { friendly_name: fn, unit_of_measurement: 'W' } });
         const mock = { series: true,
-            extraStates: { 'sensor.pool': st('sensor.pool', 'Channel 2 Électrolyseur Piscine'), 'sensor.a_power': st('sensor.a_power', 'Garage Power'), 'sensor.b_power': st('sensor.b_power', 'Cellar POWER.'), 'sensor.lonely': st('sensor.lonely', 'Lonely sensor') },
-            entities: { 'sensor.pool': { device_id: 'd1', has_entity_name: true, name: 'Électrolyseur Piscine' }, 'sensor.a_power': { device_id: 'd2', has_entity_name: true, name: 'Power' }, 'sensor.b_power': { device_id: 'd3', has_entity_name: true, name: 'POWER.' } },
+            extraStates: { 'sensor.pool': st('sensor.pool', 'Channel 2 Électrolyseur Piscine'), 'sensor.a_power': st('sensor.a_power', 'Garage Power'), 'sensor.b_power': st('sensor.b_power', 'Cellar PÖWER.'), 'sensor.lonely': st('sensor.lonely', 'Lonely sensor') },
+            entities: { 'sensor.pool': { device_id: 'd1', has_entity_name: true, name: 'Électrolyseur Piscine' }, 'sensor.a_power': { device_id: 'd2', has_entity_name: true, name: 'Power' }, 'sensor.b_power': { device_id: 'd3', has_entity_name: true, name: 'PÖWER.' } },
             devices: { d1: { name: 'Channel 2' }, d2: { name: 'Garage' }, d3: { name: 'Cellar' } } };
         const ids = ['sensor.pool', 'sensor.a_power', 'sensor.b_power', 'sensor.lonely'];
         const names = async (extra, more = {}) => {
@@ -260,14 +260,14 @@ module.exports = async function()
             done(await t.close());
             return r;
         };
-        const full = ['Channel 2 Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor'];
+        const full = ['Channel 2 Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor'];
         const t0 = await names({}), t1 = await names({ nameMode: 'entity' }), t2 = await names({ entityOptions: { 'sensor.pool': { nameMode: 'full' } } }),
             t3 = await names({ graphs: [{ type: 'line', entities: ids }, { type: 'line', entities: ['sensor.pool'] }] }),
             t4 = await names({}, { noFormatEntityName: true });
         const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
-        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case ignored); entity on the card, the selectors too; full for one entity; the selectors full by default; an entity in two graphs alike with no other; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
-            const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
-                && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'POWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(t1.legend)
+        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case and accents ignored); entity on the card, the selectors too; full for one entity; the selectors full by default; an entity in two graphs alike with no other; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
+            const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
+                && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'PÖWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(t1.legend)
                 && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full)
                 && JSON.stringify(t3.legend) === JSON.stringify(t0.legend) && JSON.stringify(t4) === JSON.stringify(t0);
             return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4 });
