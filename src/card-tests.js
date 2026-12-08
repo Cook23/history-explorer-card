@@ -128,14 +128,12 @@ ul.checks li { display: flex; gap: 10px; align-items: baseline; }
   color: var(--secondary-text-color, #5d6b79); min-width: 3.2em; text-align: center; flex: none; }
 .pill.yes { color: var(--success-color, #1d7a46); border-color: currentColor; }
 .pill.warn { color: var(--error-color, #a33a2c); border-color: currentColor; }
-.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pads { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 @media (max-width: 520px) { .pads { grid-template-columns: 1fr; } }
 .pad { background: var(--secondary-background-color, #e8eef4); border: 1px dashed var(--divider-color, #d5dde5); border-radius: 8px;
   height: 180px; display: grid; place-items: center; text-align: center; padding: 10px; font-size: .9rem;
   color: var(--secondary-text-color, #5d6b79); user-select: none; -webkit-user-select: none; }
 .pad b { color: var(--primary-text-color, #1b2530); display: block; margin-bottom: 4px; }
-#padScroll { touch-action: pan-y; }
-#padFree { touch-action: none; }
 .now { overflow-x: auto; white-space: nowrap; }
 .log { max-height: 260px; overflow: auto; margin: 0; white-space: pre; line-height: 1.45; }
 `;
@@ -170,10 +168,15 @@ const PEN_LOG_MAX = 300;
 const PEN_MOVE_LOG_MS = 120;   // (moves logged at most this often, so that the log stays readable)
 const PEN_TAP_SLOP = 10;       // px: within this, a contact is a tap (the card's drag threshold)
 const PEN_SCROLL_CHECK_MS = 250;   // after a cancel: has anything scrolled by then?
+// The zones' touch-action at rest: like a graph, not scrolling, like a graph with its tap then drag
+const PEN_PAD_TOUCH_ACTION = { padScroll: 'pan-y', padFree: 'none', padTap: 'pan-y' };
+const PEN_SWIPE_STEPS = [3, 6, 12];   // px: where a contact's way is noted (12: a finger's drag threshold)
+const PEN_SWIPES_MAX = 30;            // the contacts' summaries kept
 // The trials, each with its "Mark" button
 const PEN_MARKS = [
     ['taps', 'taps with the tip'], ['swipes', 'short swipes up'], ['long', 'long press with the tip'],
     ['btnTap', 'taps with the pen\'s button held'], ['btnAlone', 'the pen\'s button alone, tip down'], ['hover', 'hovering'],
+    ['horiz', 'swipes starting exactly sideways'], ['vertHoriz', 'swipes starting up or down, then sideways'], ['tapDrag', 'taps then drags'],
 ];
 
 function buildPenEventsTest(body)
@@ -184,7 +187,13 @@ function buildPenEventsTest(body)
         <div class="pads">
             <div class="pad" id="padScroll"><div><b>Like a graph</b>a vertical swipe may scroll</div></div>
             <div class="pad" id="padFree"><div><b>No scrolling</b>every gesture reaches the card</div></div>
+            <div class="pad" id="padTap"><div><b>Like a graph, tap then drag</b>a tap, then press again right away and drag: never scrolls</div></div>
         </div>
+        <section class="box"><h2>Swipes: their first pixels, and how they ended</h2>
+            <p>One line per contact, finger or pen: its first move (dx, dy: right and down positive), its way when it had gone ${PEN_SWIPE_STEPS.join(', ')} px, the moves received, and how it ended — released by the finger (up), or taken by the browser (cancel: a scroll); the zone's touch-action at the press. A swipe the browser leaves to the card goes on to its end; one it takes ends in a cancel.</p>
+            <pre class="log mono" id="swipes">— no swipe yet —</pre>
+            <div class="row"><button id="copySwipes" type="button">Copy the swipes</button></div>
+            <span class="hint" id="swipesHint"></span></section>
         <section class="box"><h2>Device</h2><pre class="log mono" id="device"></pre></section>
         <section class="box"><h2>Hover: time between two moves</h2>
             <p>Hold the pen still above a zone, then move it away: a pen hovers only while it sends moves (the card ends its hover after ${Chart.hecUi.PEN_HOVER_TIMEOUT / 1000} s without one). Every move with no contact counts, whatever type it's reported as, each kind of event apart.</p>
@@ -286,17 +295,57 @@ function buildPenEventsTest(body)
         if( lines.length > PEN_LOG_MAX ) lines.pop();
         $('log').textContent = lines.join('\n');
     };
+    // The contacts' summaries — the way each one started and how it ended (#342: does the
+    // browser leave a swipe to the card, by the way its first pixels go?)
+    const swipes = [];
+    const way = v => v ? `dx=${v.dx} dy=${v.dy} (${v.ms}ms, ${Math.abs(v.dx) >= Math.abs(v.dy) ? 'sideways' : 'up/down'})` : '-';
+    const swipeText = w => `${w.stamp} ${w.where.padEnd(5)} ${String(w.type).padEnd(5)} touch-action=${w.touchAction} | first: ${way(w.first)} | `
+        + PEN_SWIPE_STEPS.map(k => `${k}px: ${way(w.steps[k])}`).join(' | ')
+        + ` | ${w.moves} moves | ${w.end} at dx=${w.dx} dy=${w.dy}, ${w.ms}ms` + ( w.scrolled === undefined ? '' : w.scrolled ? `, scrolled ${w.scrolled}px` : ', nothing scrolled' );
+    const renderSwipes = () => { $('swipes').textContent = swipes.length ? swipes.map(swipeText).join('\n') : '— no swipe yet —'; };
+    const swipeEnded = (c, end, x, y) => {
+        // (a tap: no line — what's asked is how a swipe goes)
+        if( c.max <= PEN_TAP_SLOP && end === 'up' ) return;
+        c.summary = { stamp: stamp(), where: c.where, type: c.type, touchAction: c.touchAction, first: c.first, steps: c.steps, moves: c.moves, end,
+                      dx: Math.round(x - c.x), dy: Math.round(y - c.y), ms: Math.round(performance.now() - c.t) };
+        swipes.unshift(c.summary);
+        if( swipes.length > PEN_SWIPES_MAX ) swipes.pop();
+        renderSwipes();
+    };
+    // The tap then drag zone, as the card's graph: a tap (no move) sets touch-action none for
+    // the long-press duration; a press within it keeps it to its release — the drag that
+    // follows never scrolls (deps/chart-hec.js _hecTouchClickArmed, _hecTouchDragAllowed)
+    let tapArmed = null, tapHeld = false;
+    const tapPad = () => $('padTap');
+    const tapPadAction = () => { tapPad().style.touchAction = tapArmed || tapHeld ? 'none' : PEN_PAD_TOUCH_ACTION.padTap; };
+    const onTapPad = (e) => {
+        if( e.type === 'pointerdown' ) { if( tapArmed ) { clearTimeout(tapArmed); tapArmed = null; tapHeld = true; } tapPadAction(); }
+        if( e.type === 'pointerup' || e.type === 'pointercancel' ) {
+            const _c = contacts[e.pointerId], _tap = e.type === 'pointerup' && _c && !tapHeld && _c.max <= PEN_TAP_SLOP;
+            tapHeld = false;
+            if( _tap ) tapArmed = setTimeout(() => { tapArmed = null; tapPadAction(); }, Chart.hecGestures(e.pointerType).longPressMs);
+            tapPadAction();
+        }
+    };
     const onEvent = (e) => {
-        const where = e.currentTarget?.id === 'padScroll' ? 'graph' : e.currentTarget?.id === 'padFree' ? 'free' : 'page';
+        const where = e.currentTarget?.id === 'padScroll' ? 'graph' : e.currentTarget?.id === 'padFree' ? 'free' : e.currentTarget?.id === 'padTap' ? 'tap' : 'page';
         const pt = e.pointerType, b = e.buttons ?? 0;
         // A contact: how far and how long, and, taken over by the browser, did anything scroll
         let _extra = '';
         if( e.type === 'pointerdown' ) {
             contact = true;
-            contacts[e.pointerId] = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), max: 0, scroll: scrollPos() };
+            contacts[e.pointerId] = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), max: 0, scroll: scrollPos(),
+                where, type: e.pointerType, moves: 0, first: null, steps: {}, touchAction: e.currentTarget?.style?.touchAction };
         }
         const _c = contacts[e.pointerId];
-        if( _c && e.type === 'pointermove' ) { _c.lx = e.clientX; _c.ly = e.clientY; _c.max = Math.max(_c.max, dist(_c, e.clientX, e.clientY)); }
+        if( _c && e.type === 'pointermove' ) {
+            _c.lx = e.clientX; _c.ly = e.clientY; _c.max = Math.max(_c.max, dist(_c, e.clientX, e.clientY));
+            // (the way it goes: its first move, and where it was as it passed each step)
+            const _dx = Math.round(e.clientX - _c.x), _dy = Math.round(e.clientY - _c.y), _ms = Math.round(performance.now() - _c.t);
+            _c.moves++;
+            if( !_c.first && ( _dx || _dy ) ) _c.first = { dx: _dx, dy: _dy, ms: _ms };
+            for( const k of PEN_SWIPE_STEPS ) if( !_c.steps[k] && Math.hypot(_dx, _dy) >= k ) _c.steps[k] = { dx: _dx, dy: _dy, ms: _ms };
+        }
         if( _c && ( e.type === 'pointerup' || e.type === 'pointercancel' ) ) {
             contact = false;
             delete contacts[e.pointerId];
@@ -305,11 +354,13 @@ function buildPenEventsTest(body)
             const _d = dist(_c, _ex, _ey);
             _c.max = Math.max(_c.max, _d);
             _extra = ` d=${_d}px max=${_c.max}px ${Math.round(performance.now() - _c.t)}ms`;
+            swipeEnded(_c, e.type === 'pointercancel' ? 'cancel' : 'up', _ex, _ey);
             lastContact[where] = { x: _ex, y: _ey, t: performance.now() };
             if( e.type === 'pointercancel' ) setTimeout(() => {
                 const _s = Math.round(scrollPos() - _c.scroll);
                 if( _s === 0 && _c.max <= PEN_TAP_SLOP ) seen.tapCancel = true;
                 push(`${stamp()} ${where.padEnd(6)} (after the cancel: ${_s ? `scrolled ${_s}px` : 'nothing scrolled'})`);
+                _c.summary.scrolled = _s; renderSwipes();
                 renderChecks();
             }, PEN_SCROLL_CHECK_MS);
         }
@@ -354,7 +405,9 @@ function buildPenEventsTest(body)
     };
     const onSelectionChange = (e) => { const _n = performance.now(); if( _n - lastSel > 300 ) { lastSel = _n; onEvent(e); } };
 
-    for( const id of ['padScroll', 'padFree'] ) for( const t of PEN_PAD_EVENTS ) $(id).addEventListener(t, onEvent);
+    for( const [id, a] of Object.entries(PEN_PAD_TOUCH_ACTION) ) $(id).style.touchAction = a;
+    for( const t of ['pointerdown', 'pointerup', 'pointercancel'] ) tapPad().addEventListener(t, onTapPad);
+    for( const id of Object.keys(PEN_PAD_TOUCH_ACTION) ) for( const t of PEN_PAD_EVENTS ) $(id).addEventListener(t, onEvent);
     // (keys, and a text selection starting anywhere, don't belong to a zone)
     for( const t of PEN_PAGE_EVENTS ) document.addEventListener(t, onEvent);
     document.addEventListener('selectionchange', onSelectionChange);
@@ -371,21 +424,25 @@ function buildPenEventsTest(body)
         $('log').textContent = '';
         $('now').textContent = '— nothing yet —';
         $('statsHint').textContent = '';
+        swipes.length = 0; renderSwipes(); $('swipesHint').textContent = '';
         renderChecks();
     };
     $('clear').addEventListener('click', restart);
     $('restart').addEventListener('click', restart);
     $('copyStats').addEventListener('click', () => copyText('Hover, time between two moves:\n' + gapsText(), $('statsHint')));
+    $('copySwipes').addEventListener('click', () => copyText('Swipes:\n' + deviceText + '\n\n' + swipes.map(swipeText).join('\n'), $('swipesHint')));
     // What the browser says of its pointers (the media queries) and of the device
     const _mq = q => window.matchMedia(q).matches;
     const deviceText = ['pointer', 'any-pointer'].map(f => `${f}: ${['coarse', 'fine', 'none'].filter(v => _mq(`(${f}: ${v})`)).join(' ') || '-'}`)
         .concat(['hover', 'any-hover'].map(f => `${f}: ${['hover', 'none'].filter(v => _mq(`(${f}: ${v})`)).join(' ') || '-'}`))
-        .concat([`maxTouchPoints: ${navigator.maxTouchPoints}`, `devicePixelRatio: ${window.devicePixelRatio}`, navigator.userAgent]).join('\n');
+        .concat([`maxTouchPoints: ${navigator.maxTouchPoints}`, `devicePixelRatio: ${window.devicePixelRatio}`,
+                 `WebKit (GestureEvent): ${typeof window.GestureEvent !== 'undefined' ? 'yes' : 'no'}`, `card: ${Version}`, navigator.userAgent]).join('\n');
     $('device').textContent = deviceText;
     renderChecks();
 
     return {
-        report: () => PEN_CHECKS.map(([k, l]) => `${seen[k] ? 'YES' : ' - '}  ${l}`).join('\n') + '\n\nDevice:\n' + deviceText + '\n\nHover, time between two moves: ' + gapsText() + '\n\n' + lines.join('\n'),
+        report: () => PEN_CHECKS.map(([k, l]) => `${seen[k] ? 'YES' : ' - '}  ${l}`).join('\n') + '\n\nDevice:\n' + deviceText + '\n\nHover, time between two moves: ' + gapsText()
+            + '\n\nSwipes:\n' + ( swipes.map(swipeText).join('\n') || '-' ) + '\n\n' + lines.join('\n'),
         dispose: () => {
             for( const t of PEN_PAGE_EVENTS ) document.removeEventListener(t, onEvent);
             document.removeEventListener('selectionchange', onSelectionChange);
