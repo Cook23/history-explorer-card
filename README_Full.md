@@ -216,7 +216,7 @@ graphs:
 
 The same entity (or attribute) written several times in the YAML is a curve each time — in several items, or in one (mini-graph-card's way of showing a sensor's highest, lowest and mean values, each with its `aggregateFunc`) —, each with its own options, saved on its own. From the card, a second curve of an entity already shown is created after a choice (see [Adding entities](#adding-entities)); a curve dropped or pasted onto a graph already showing it is refused, saying so.
 
-**Wildcards** — an `entity:` with `*` adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
+**Wildcards** — an `entity:` with a wildcard adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). The wildcards are Home Assistant's: `*` any characters, `?` a single one, `[abc]` one of them, `[!abc]` none of them — the case ignored; every pattern of the card reads them so. Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
 
 ```yaml
 type: custom:history-explorer-card
@@ -479,7 +479,7 @@ type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-The entity selector shows the friendly names, and filters on the names and the ids at once; the id is shown in a tooltip on selection. With the keyboard:
+The entity selector shows the friendly names, and filters on the names and the ids at once (case, accents, ligatures and exponents ignored); the id is shown in a tooltip on selection. With the keyboard:
 
 - **ArrowUp / ArrowDown** — moves through the list;
 - **Enter** — chooses the highlighted entry (with a `*` pattern, the first Enter selects every match, a second one adds them);
@@ -807,7 +807,7 @@ A drag shows a ghost of what is moved and a line where it goes; every change is 
 ### Legend / entity labels
 
 - **A click on the name** — hides the entity, its name struck through (once no second click follows: a double-click takes the curve out); another click shows it again. Kept on this device only, as the card's persistence options say — never synced across devices, as its points shown (`showPoints`);
-- **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu;
+- **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu — *Info ▸* but for an entity's own state, the curve's own entity in bold: an attribute's, *Entity*; a [lowpass_dt](https://github.com/Cook23/lowpass_dt) entity's, *Entity* and *Source*, the entity it filters; filtering an attribute, *Filtered entity* (the one filtering its source's state, when there is one), *Filtered attribute* and *Source entity*. An attribute is never offered: Home Assistant's dialog shows none, nor the info panel in it — a click on an attribute's value opens its entity's dialog too;
 - **Hidden when the card opens** — `hidden: true`, on the entity, its item, in `entityOptions` or on the card (see the complete example of [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)).
 
 A text shortened or hidden — a legend's label shortened, a timeline's row name cut, a timeline's state too long for its bar — is shown in full where it is while hovered; a click or a tap on a row name or on a legend label shows it too, for a while.
@@ -835,7 +835,7 @@ labelAreaWidth: 160
 ```
 
 **Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is Home Assistant's: the one given to it, else its integration's without the device's (on a Home Assistant before 2026.4, the registry's); an entity without one — a device's main entity — keeps the full name. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case ignored; an entity shown in two graphs alike with no other), the full name for those;
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case and accents ignored, a ligature or an exponent as its letters or its digit; an entity shown in two graphs alike with no other), the full name for those;
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
@@ -2365,7 +2365,7 @@ entityOptions:
     color: red
 ```
 
-`match` takes a glob pattern or a list of them — `*` any sequence of characters, `?` a single one —, tested against the full entity id (`sensor.outside_temperature`); `entity` instead of `match`: an exact entity id.
+`match` takes a glob pattern or a list of them — the [wildcards](#yaml-configuration-for-preconfigured-graphs) of every pattern —, tested against the full entity id (`sensor.outside_temperature`); `entity` instead of `match`: an exact entity id.
 
 ##### Priority rules
 

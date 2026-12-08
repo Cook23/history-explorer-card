@@ -149,6 +149,15 @@ export function isNotDirectionName(name)
     return /elevation|altitude|zenith|inclin|latitude/.test(String(name).toLowerCase());
 }
 
+// A text as lowpass_dt writes it in an entity_id — an attribute's path after the object_id of
+// the entity filtering it (sensor.lp_salon_current_temperature): lowercased, every character
+// neither a letter nor a digit a '_', none doubled nor at an end. Same rule as lowpass_dt's
+// (config.py slugify_name)
+export function slugOf(text)
+{
+    return String(text).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+}
+
 // The units Home Assistant knows an entity's attributes are in, by domain (its frontend's
 // DOMAIN_ATTRIBUTES_UNITS) — with the factor turning the value into it when it isn't
 // (a light's brightness, 0 to 255; a media player's volume, 0 to 1)

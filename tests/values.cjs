@@ -183,6 +183,55 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── Info ▸ (infoTargets): an entity's state, not lowpass_dt's: Info, a line; an attribute:
+    // its entity — never the attribute (Home Assistant's dialog can't show one, nor the info
+    // panel in it); a lowpass_dt entity: itself and its source; filtering an attribute, the
+    // entity filtering its source's state when there is one, itself, its source's entity ──
+    {
+        const lc = new Date().toISOString(), st = (id, src) => ({ entity_id: id, state: '42', last_changed: lc, last_updated: lc, attributes: { friendly_name: id, unit_of_measurement: 'W', ...( src ? { source: src } : {} ) } });
+        const lp = id => ({ entity_id: id, platform: 'lowpass_dt' });
+        const ids = ['sensor.power_lp', 'sensor.power_other', 'sensor.lp_tank_friendly_name', 'sensor.lp_rain_friendly_name', 'climate.salon.current_temperature'];
+        t = await openCard(card({ graphs: [{ type: 'line', entities: ids.map(entity => ({ entity })) }] }),
+            { mock: { series: true, extraStates: { 'sensor.power_lp': st('sensor.power_lp', 'sensor.power'), 'sensor.power_other': st('sensor.power_other', 'sensor.power'),
+                'sensor.lp_tank': st('sensor.lp_tank', 'sensor.tank'), 'sensor.lp_tank_friendly_name': st('sensor.lp_tank_friendly_name', 'sensor.tank.friendly_name'),
+                'sensor.lp_rain_friendly_name': st('sensor.lp_rain_friendly_name', 'sensor.rain.friendly_name') },
+              entities: { 'sensor.power_lp': lp('sensor.power_lp'), 'sensor.power_other': { entity_id: 'sensor.power_other', platform: 'template' }, 'sensor.lp_tank': lp('sensor.lp_tank'),
+                'sensor.lp_tank_friendly_name': lp('sensor.lp_tank_friendly_name'), 'sensor.lp_rain_friendly_name': lp('sensor.lp_rain_friendly_name') } }, height: 800 });
+        await t.wait(1200);
+        await t.E(`window.__mi=[]; document.addEventListener('hass-more-info', e => __mi.push(e.detail.entityId))`);
+        const at = i => t.E(`(()=>{ const c=graphAt(0).chart, b=c.legend.legendHitBoxes[${i}], r=c.canvas.getBoundingClientRect(); return { x: r.left+b.left+Math.min(b.width*0.3, 20), y: r.top+b.top+b.height/2 }; })()`);
+        // (Info's label; its submenu's lines, the marked one with a *; what each opens)
+        const info = async i => {
+            const open = async () => { await t.longPress(await at(i)); await t.wait(300); return t.E(`el.querySelector('#et_0_info')?.textContent.trim() ?? null`); };
+            const label = await open();
+            await t.E(`el.querySelector('#et_0_info').click()`); await t.wait(300);
+            const lines = await t.E(`[...el.querySelectorAll('[id^="et_0_info_"]:not([id$="_sub"])')].filter(x => x.offsetParent).map(x => x.textContent.trim() + ( x.style.fontWeight === 'bold' ? '*' : '' ))`);
+            const opened = [];
+            if( !lines.length ) opened.push(...await t.E('__mi.splice(0)'));
+            else for( const k of await t.E(`[...el.querySelectorAll('[id^="et_0_info_"]:not([id$="_sub"])')].filter(x => x.offsetParent).map(x => x.id)`) ) {
+                await open(); await t.E(`el.querySelector('#et_0_info').click()`); await t.wait(300);
+                await t.E(`el.querySelector('#${k}').click()`); await t.wait(300); opened.push(...await t.E('__mi.splice(0)'));
+            }
+            await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape');
+            return [label, lines, opened];
+        };
+        await t.step('Info: an entity\'s state, another integration\'s (a source attribute): Info, its dialog; an attribute: Info ▸ Entity, its entity — never the attribute; a lowpass_dt entity: Entity*, Source; filtering an attribute: Filtered entity (when it exists), Filtered attribute*, Source entity — the curve\'s own marked', async () => {
+            const r = []; for( let i = 0; i < ids.length; i++ ) r.push(await info(i));
+            const want = [['Info ▸', ['Entity*', 'Source'], ['sensor.power_lp', 'sensor.power']],
+                          ['Info', [], ['sensor.power_other']],
+                          ['Info ▸', ['Filtered entity', 'Filtered attribute*', 'Source entity'], ['sensor.lp_tank', 'sensor.lp_tank_friendly_name', 'sensor.tank']],
+                          ['Info ▸', ['Filtered attribute*', 'Source entity'], ['sensor.lp_rain_friendly_name', 'sensor.rain']],
+                          ['Info ▸', ['Entity'], ['climate.salon']]];
+            return JSON.stringify(r) === JSON.stringify(want) ? true : JSON.stringify(r);
+        });
+        await t.step('a click on an attribute\'s value: its entity\'s dialog, as Info ▸ Entity — never the attribute (Home Assistant\'s dialog shows it unavailable)', async () => {
+            const v = await valueOf(4); await t.page.mouse.click(v.x, v.y); await t.wait(500);
+            const r = await t.E('__mi.splice(0)');
+            return r.join() === 'climate.salon' ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── A hover: the value it's on in its curve's place, texts cut shown in full, the Y labels near it opaque ──
     // (a narrow card's tooltip: selected — a hover shows the dot and its value, never the tooltip)
     t = await openCard(card({ look: 'mini', smallChartTooltip: 'selected', showStateFor: 'all', showStatsFor: 'all', showStats: ['min', 'max'], graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', name: 'Rafales du vent mesurées au sommet du mât' },

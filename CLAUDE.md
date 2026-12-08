@@ -699,7 +699,7 @@ and any one to come):
 ## Shared logic with lowpass_dt
 
 [Cook23/lowpass_dt](https://github.com/Cook23/lowpass_dt) (a Home Assistant integration,
-Python) is a different project by the same author. The card applies four of its rules
+Python) is a different project by the same author. The card applies five of its rules
 (below), and the documentation of both projects says they are the same — the card's
 README_Full gives the silences as "the rules of the lowpass_dt integration" and `circular`
 as "the same values as the `circular` option of lowpass_dt". A rule changed on one side
@@ -801,3 +801,23 @@ value's, or an estimate's). The min and the max: the mean plus the extreme short
 difference `wrap(x − m)`, `wrap(d) = ((d + P/2) mod P) − P/2` (Home Assistant keeps none for
 an angle). Home Assistant combines periods by each one's mean weighted by the length of its
 sum (`mean_weight`) — exact; the card, given only their means, weights them by how long.
+
+### 5. A lowpass_dt entity, its source and its entity_id — the card reads what lowpass_dt writes
+
+| card 1.2 | lowpass_dt |
+|---|---|
+| `history-series.js` `slugOf`; `card-config.js` `infoTargets` (a curve's *Info ▸*) | `config.py` `slugify_name`; `sensor.py` (its `entity_id`, its `source` attribute), `publisher.py` |
+
+- A lowpass_dt entity is known by its integration in Home Assistant's registry
+  (`hass.entities[id].platform === 'lowpass_dt'`) — never by a `source` attribute alone: other
+  integrations have one (a `media_player`'s input).
+- Its `source` attribute names what it filters, as written in its configuration: an entity id
+  (`sensor.x`), or an attribute as a series id (`climate.salon.current_temperature`, sub-attributes
+  dotted too: `weather.home.forecast.0.temperature` — lowpass_dt 1.4.8 on). The card reads it with
+  `seriesOf`.
+- An entity filtering an attribute is named `sensor.<prefix><source's object_id>_<slug(attribute)>`
+  (when no name is given); the entity filtering the source's state, `sensor.<prefix><source's
+  object_id>` — the card finds it by taking `_` + slug(attribute) off the entity_id.
+- The slug: lowercased, every character neither a letter nor a digit (Python's `isalnum`, the
+  card's `\p{L}\p{N}`) a `_`, none doubled nor at an end.
+

@@ -5,6 +5,7 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { keepInfoLook } from "./card-storage.js";
+import { seriesOf } from "./history-series.js";
 
 // The gestures that act (a hover or a drag under way doesn't): they end a cut or the magnifier
 const ACTION_GESTURES = ['click', 'dblclickdown', 'dblclick', 'longpress', 'dragstart'];
@@ -110,14 +111,17 @@ export class CardGestures
 
     // Home Assistant's dialog of the entity of curve e of graph g — with the card's info panel
     // in it, when it's on, showing that curve as it looks here (keepInfoLook) — from a click on
-    // its value (its tapAction, by default) or its menu's Info
+    // its value (its tapAction, by default) or its menu's Info. An attribute's curve: its
+    // entity's dialog, as the entity looks there (the dialog can't show an attribute, nor the
+    // info panel in it — see card-config.js infoTargets)
     openEntityInfo(e, g)
     {
         if( !e?.entity ) return;
-        keepInfoLook(e.entity, { type: e.type ?? g?.type, lineMode: e.lineMode, interpolation: e.interpolation, color: e.color,
-                                 fill: e.fill, width: e.width, dashMode: e.dashMode, showPoints: e.showPoints, showMinMax: e.showMinMax });
+        const { entity, attribute } = seriesOf(e.entity);
+        if( !attribute ) keepInfoLook(entity, { type: e.type ?? g?.type, lineMode: e.lineMode, interpolation: e.interpolation, color: e.color,
+                                                fill: e.fill, width: e.width, dashMode: e.dashMode, showPoints: e.showPoints, showMinMax: e.showMinMax });
         const _ev = new Event('hass-more-info', { bubbles: true, composed: true });
-        _ev.detail = { entityId: e.entity };
+        _ev.detail = { entityId: entity };
         this._entityInfoOpen = true;
         this._this.dispatchEvent(_ev);
     }

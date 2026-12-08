@@ -378,10 +378,10 @@ module.exports = async function()
             return ok ? true : JSON.stringify(r);
         });
         if( range === '24h' ) await t.step('the user idle: the history of the day before the window, quietly, in the background; one request at a time, a second at least between two', async () => {
-            await settle(t, 40000, `(()=>{ const t0 = Date.parse(el.instance.startTime); return !el.instance.state.loading && __ws.some(w => w.type === 'history/history_during_period' && Date.parse(w.end) <= t0 + 3600e3 && Date.parse(w.start) < t0 - 3600e3); })()`);
+            await settle(t, 40000, `(()=>{ const t0 = Date.parse(el.instance.startTime); return !el.instance.state.loading && __ws.some(w => w.type === 'history/history_during_period' && Date.parse(w.end) <= t0 && Date.parse(w.start) < t0 - 3600e3); })()`);
             await t.wait(1500);
             const r = await t.E(`(()=>{ const I = el.instance, t0 = Date.parse(I.startTime);
-                const fine = __ws.some(w => w.type === 'history/history_during_period' && Date.parse(w.end) <= t0 + 3600e3 && Date.parse(w.start) < t0 - 3600e3);
+                const fine = __ws.some(w => w.type === 'history/history_during_period' && Date.parse(w.end) <= t0 && Date.parse(w.start) < t0 - 3600e3);
                 // (the background: what's asked after the first display's requests, a second at least after them)
                 const all = __ws.filter(w => /during_period/.test(w.type)).map(w => w.at), k0 = all.findIndex((a, k) => k && a - all[k - 1] >= 900), at = k0 < 0 ? [] : all.slice(k0), gaps = at.slice(1).map((a, k) => a - at[k]);
                 return { fine, loading: I.state.loading, n: at.length, minGap: gaps.length ? Math.min(...gaps) : null }; })()`);
@@ -861,10 +861,13 @@ module.exports = async function()
     t = await openCard(card('24h', { statistics: { enabled: false } }), { height: 900, mock: { series: true, historyDelay: 300 } });
     await t.wait(2500);
     await t.step('the statistics off: the window\'s history first; then the day before it, in the background — a second after the window was shown', async () => {
-        // (the block before the window: ending where the window starts, at its whole hour)
+        // (the block before the window: ending at the window's start or before — its whole hour; the
+        // window's: ending after its start, starting before its last hour — never the next hour's,
+        // asked as it comes. Not by an hour's margin: past a whole hour by a few seconds, the
+        // window is asked in two, its first part ending within the hour after its start)
         const r = await t.E(`(()=>{ const I = el.instance, t0 = Date.parse(I.startTime);
             const h = __ws.filter(w => w.type === 'history/history_during_period');
-            const win = h.filter(w => Date.parse(w.end) > t0 + 3600e3), side = h.find(w => Date.parse(w.end) <= t0 + 3600e3);
+            const win = h.filter(w => Date.parse(w.end) > t0 && Date.parse(w.start) < t0 + 23 * 3600e3), side = h.find(w => Date.parse(w.end) <= t0);
             return { win: win.length, last: win.length ? Math.max(...win.map(w => w.at)) : null, side: side ? side.at : null }; })()`);
         return r.win >= 1 && r.side !== null && r.side > r.last ? true : JSON.stringify(r);
     });

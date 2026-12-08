@@ -6,6 +6,7 @@ import { i18n } from "./languages.js";
 import { formatNumber, unitOfState, isMissingState } from "./history-units.js";
 import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel } from "./history-series.js";
 import { configWarning } from "./history-options.js";
+import { foldText } from "./legend-names.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
 // visual confirmation the add was taken — nothing to read, they were shown before
@@ -141,11 +142,14 @@ export class CardSelector
             this.alignFieldText(input_idx);
             // (kept on its field — see followAnchor)
             this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.setDropdownVisibility(input_idx, false); });
-            const filter = input.value.toLowerCase();
+            const filter = input.value;
             const isWildcard = filter.indexOf('*') >= 0;
             const _matches = this.entityMatcher(filter);
             for( let i of dropdown.getElementsByTagName('a') ) {
-                const match = _matches(i.dataset.label, i.dataset.entity);
+                // (a line's label and entity folded once, at its first search — a line is built
+                // anew when its label changes: each keystroke compares only)
+                i._folded ??= [foldText(i.dataset.label), foldText(i.dataset.entity)];
+                const match = _matches(i._folded[0], i._folded[1]);
                 i.style.display = match ? 'block' : 'none';
                 i.style.fontWeight = (match && isWildcard) ? 'bold' : 'normal';
             }
@@ -466,14 +470,16 @@ export class CardSelector
 
     // What a search text (filter) matches, as the entity selector filters its list: a line's
     // label (its name and value) or its entity_id containing it — with `*`, a wildcard pattern
-    // on the label, the entity_id or its object id; empty, everything. → (label, entity) → bool
+    // on the label, the entity_id or its object id; empty, everything. Case, accents, ligatures
+    // and exponents aside: the filter folded here, the label and the entity_id given folded
+    // (foldText — folded once per line by its caller). → (label, entity) → bool
     entityMatcher(filter)
     {
-        filter = ( filter ?? '' ).toLowerCase();
+        filter = foldText(filter);
         if( !filter ) return () => true;
-        if( filter.indexOf('*') < 0 ) return (label, entity) => ( label ?? '' ).toLowerCase().indexOf(filter) >= 0 || ( entity ?? '' ).toLowerCase().indexOf(filter) >= 0;
+        if( filter.indexOf('*') < 0 ) return (label, entity) => label.includes(filter) || entity.includes(filter);
         const wc = this.matchWildcardPattern(filter);
-        return (label, entity) => { entity = ( entity ?? '' ).toLowerCase(); return wc.test(( label ?? '' ).toLowerCase()) || wc.test(entity) || wc.test(entity.split('.')[1] || ''); };
+        return (label, entity) => wc.test(label) || wc.test(entity) || wc.test(entity.split('.')[1] || '');
     }
 
     _fillEntitySelectors(candidates)
@@ -734,15 +740,25 @@ export class CardSelector
     // Dynamic entity adding
     // --------------------------------------------------------------------------------------
 
+    // The one reading of an entity pattern — every pattern of the YAML (an entity's, filterEntities,
+    // excludeFilterEntities, entityOptions' match) and the entity selector's `*`: Home Assistant's
+    // globs (fnmatch) — `*` any characters, `?` one, `[abc]` one of them, `[!abc]` none of them —,
+    // the case ignored (an entity_id is lowercase: Sensor.* is sensor.*). → a RegExp, or null
     matchWildcardPattern(s)
     {
         if( typeof s !== 'string' || s === '' ) {
             configWarning('entity', s, 'not an entity pattern (a non-empty text) — ignored');
             return null;
         }
-        s = s.replace(new RegExp('[.\\\\+*?\\[\\^\\]$(){}=!<>|:\\-]', 'g'), '\\$&');
-        s = s.replace(/\\\*/g, '.*')
-        return new RegExp('^'+s+'$', 'i');
+        let re = '';
+        for( let i = 0; i < s.length; i++ ) {
+            const c = s[i], j = c === '[' ? s.indexOf(']', i + 2) : -1;
+            if( c === '*' ) re += '.*';
+            else if( c === '?' ) re += '.';
+            else if( j > 0 ) { const set = s.slice(i + 1, j), not = set[0] === '!'; re += '[' + ( not ? '^' : '' ) + ( not ? set.slice(1) : set ).replace(/[\\\]^]/g, '\\$&') + ']'; i = j; }
+            else re += c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+        }
+        return new RegExp('^' + re + '$', 'i');
     }
 
     // Shows the add/already-exists tooltip for a given entity_id, without any of the

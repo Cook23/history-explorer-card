@@ -3,14 +3,11 @@
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColor } from "./history-default-colors.js";
-import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName } from "./history-series.js";
-import { shortNames } from "./legend-names.js";
+import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, slugOf } from "./history-series.js";
+import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
-
-// (a name reduced to its letters and digits, case ignored: two names alike — nameMode auto)
-const nameKey = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -187,8 +184,37 @@ export class CardConfig
         return attribute ? attributeSeriesName(n, attribute) : n;
     }
 
-    // How many of series ids have each entity's name alone (by nameKey: letters and digits, case
-    // ignored) — the names nameMode auto may find alike; by default the card's series, each once
+    // What a curve's Info opens, series id's: Home Assistant's entity dialog — the card's info
+    // panel in it, when on — on each entity it stands for → null: Info, a line (an entity's
+    // state, not lowpass_dt's); else Info ▸'s lines, [{ key, entity, current }] (key: the
+    // line's label, ui.menu.entity_info_<key>; current: the curve's own entity, the line marked):
+    // - an attribute: its entity;
+    // - a lowpass_dt entity filtering its source's state (its `source` attribute: an entity id):
+    //   the entity, its source;
+    // - one filtering an attribute of its source (`source`: entity.attribute — a series id): the
+    //   entity filtering the source's state, when there is one (its entity_id without
+    //   '_' + slugOf(attribute) — lowpass_dt's naming), the entity, the source's entity.
+    // An attribute is never offered — the attribute curve's, a source's: the info panel can draw
+    // one (it's a card), but it's only ever created inside Home Assistant's dialog, which, given
+    // an attribute (no state of its own), shows the entity unavailable and never creates the
+    // history the panel takes the place of (Home Assistant's ha-more-info-info.ts) — the panel
+    // never gets to show it; Home Assistant's own dialog shows none either. So no line for an
+    // attribute: a line exists only for what the dialog can show
+    infoTargets(id)
+    {
+        const H = this._hass, { entity, attribute } = seriesOf(id ?? '');
+        if( attribute ) return [{ key: 'entity', entity, current: false }];
+        const _source = H?.entities?.[entity]?.platform === 'lowpass_dt' ? H?.states?.[entity]?.attributes?.source : null;
+        const s = typeof _source === 'string' ? seriesOf(_source) : null;
+        if( !s || !H.states[s.entity] ) return null;
+        if( !s.attribute ) return [{ key: 'entity', entity, current: true }, { key: 'source', entity: s.entity, current: false }];
+        const _tail = '_' + slugOf(s.attribute), _filtered = entity.endsWith(_tail) ? entity.slice(0, -_tail.length) : null;
+        return [...( _filtered && H.states[_filtered] ? [{ key: 'filtered_entity', entity: _filtered, current: false }] : [] ),
+                { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
+    }
+
+    // How many of series ids have each entity's name alone (by nameKey, legend-names.js: letters
+    // and digits, case and accents ignored) — the names nameMode auto may find alike; by default the card's series, each once
     // (a series shown in two graphs is alike with no other)
     nameCounts(ids = seriesOfGraphs(this.graphs))
     {
@@ -251,7 +277,7 @@ export class CardConfig
             for( const p of this.pconfig.entityOptions ) {
                 const key = p.match ?? p.entity;
                 if( !key ) continue;
-                if( this._matchGlob(entity, key) ) {
+                if( [key].flat().some(p => this.matchWildcardPattern(p)?.test(entity)) ) {
                     const { match, entity: _e, ...opts } = p;
                     for( const k in opts ) {
                         if( !(k in patched) ) patched[k] = opts[k];
@@ -383,18 +409,6 @@ export class CardConfig
         return this.resolveOption(e, 'tapAction');
     }
 
-    _matchGlob(str, pattern)
-    {
-        // Supports * (any chars) and ? (single char); pattern can be a string or array of strings
-        if( Array.isArray(pattern) ) return pattern.some(p => this._matchGlob(str, p));
-        const parts = pattern.split('*');
-        const escaped = parts.map(function(seg) {
-            return seg.split('?').map(function(part) {
-                return part.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-            }).join('.');
-        });
-        return new RegExp('^' + escaped.join('.*') + '$').test(str);
-    }
 
     isNumericEntity(entity_id)
     {
@@ -565,7 +579,7 @@ export class CardConfig
                 configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, e, 'not an entity (an entity id, or an object with a non-empty entity) — skipped');
                 continue;
             }
-            if( e.entity.indexOf('*') >= 0 ) {
+            if( /[*?[]/.test(e.entity) ) {
                 // the item's exclude (else its group:'s) applies to every wildcard entity in it;
                 // combined with (not replacing) this entity's own exclude, same pattern
                 // as the other graph-level defaults above.
@@ -633,11 +647,15 @@ export class CardConfig
             const _d = _did ? _hass?.devices?.[_did] : null;
             return _d ? ( _d.name_by_user || _d.name || null ) : null;
         };
-        // (a qualifier carried by 3 entities or more, counted once per states object)
+        // (a qualifier carried by 3 entities or more — found as the entity selector's filter finds a
+        // text, foldText —, counted once per states object; each friendly name folded once, kept
+        // for the next states objects: a name changes seldom, a state often)
         if( this._qualifierCount?.states !== _hass?.states ) this._qualifierCount = { states: _hass?.states, n: new Map() };
+        const _folded = this._foldedNames ??= new Map();
+        const _fold = s => { let f = _folded.get(s); if( f === undefined ) _folded.set(s, f = foldText(s)); return f; };
         const _frequent = q => {
             const _n = this._qualifierCount.n;
-            if( !_n.has(q) ) _n.set(q, Object.values(_hass?.states ?? {}).filter(st => String(st.attributes?.friendly_name ?? '').includes(q)).length);
+            if( !_n.has(q) ) { const _q = foldText(q); _n.set(q, Object.values(_hass?.states ?? {}).filter(st => _fold(st.attributes?.friendly_name ?? '').includes(_q)).length); }
             return _n.get(q) >= 3;
         };
         return shortNames(items.map(d => ({ name: d.name, device: _device(d.entity_id) })),
