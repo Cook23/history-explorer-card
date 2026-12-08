@@ -4,7 +4,7 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
-## [v1.2.99] - 2026-12-07
+## [v1.2.99] - 2026-12-08
 
 ### Added
 - Back from Home Assistant's entity dialog the card opened — its info panel, from a value's click or a curve's *Info* —: the card read again from Home Assistant, in the background, as when it's shown again — on its closing only, the dialog's `dialog-closed` (`entityInfoClosed`)
@@ -18,7 +18,7 @@ Changelog for the HA History Explorer Card.
 
 ### Tests
 - `nameMode`: the mock's registry names and `formatEntityName`, and without it (`noFormatEntityName`)
-- The complete export: each curve its name, as shown
+- The complete export: each curve its name, as shown — from the card's, a graph's and a curve's menus
 - The entity dialog's closing: read again once, only for the dialog the card opened
 - `circular`: an entity in `°` named as an elevation, an altitude, a vane with a neutral name, a `measurement_angle`
 

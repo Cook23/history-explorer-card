@@ -265,10 +265,10 @@ module.exports = async function()
                           '  - type: line\n    title: Power\n    entities:\n      - entity: sensor.power\n        dashMode: points\n      - entity: sensor.rain\n  - type: line\n    entities:\n      - entity: sensor.power_kw\n'];
             return want.every(w => text.includes(w)) && !/showPoints/.test(text) && message === 'YAML copied to the clipboard' ? true : JSON.stringify({ text, message });
         });
-        await t.step('the card\'s menu: Export ▸ YAML ▸ Complete — no entityOptions: each curve says what they give it; what any curve of the card sets (its neighbours: every curve exported), each curve its own — another graph\'s too', async () => {
+        await t.step('the card\'s menu: Export ▸ YAML ▸ Complete — no entityOptions: each curve says what they give it; what any curve of the card sets (its neighbours: every curve exported), each curve its own — another graph\'s too; each curve its name, as it\'s shown', async () => {
             const { text } = await yaml(options, 'eo_0', 'full');
-            return !/entityOptions/.test(text) && text.includes('      - entity: sensor.power\n        dashMode: points\n        lineMode: curves\n      - entity: sensor.rain\n        dashMode: solid\n        lineMode: stepped\n')
-                && text.includes('      - entity: sensor.power_kw\n        dashMode: solid\n        lineMode: curves\n') ? true : text;
+            return !/entityOptions/.test(text) && text.includes('      - entity: sensor.power\n        dashMode: points\n        lineMode: curves\n        name: power\n      - entity: sensor.rain\n        dashMode: solid\n        lineMode: stepped\n        name: rain\n')
+                && text.includes('      - entity: sensor.power_kw\n        dashMode: solid\n        lineMode: curves\n        name: power kw\n') ? true : text;
         });
         const graphMenu = async () => { await t.longPress(await t.E('moPt(0)')); await t.wait(400); };
         await t.step('a graph\'s menu: Export ▸ YAML ▸ Simplified — that graph only, with what the card gives it', async () => {
@@ -277,7 +277,7 @@ module.exports = async function()
         });
         await t.step('a graph\'s menu: Export ▸ YAML ▸ Complete — its curves each other\'s neighbours, none of another graph\'s', async () => {
             const { text } = await yaml(graphMenu, 'et_0', 'full');
-            return text.includes('entities:\n  - entity: sensor.power\n    dashMode: points\n    lineMode: curves\n  - entity: sensor.rain\n    dashMode: solid\n    lineMode: stepped\n') ? true : text;
+            return text.includes('entities:\n  - entity: sensor.power\n    dashMode: points\n    lineMode: curves\n    name: power\n  - entity: sensor.rain\n    dashMode: solid\n    lineMode: stepped\n    name: rain\n') ? true : text;
         });
         const curveMenu = async () => { await t.longPress(await t.E('legendPt(0,1)')); await t.wait(400); };
         await t.step('a curve\'s menu: Export ▸ YAML ▸ Simplified — that curve only, with what the levels above give it', async () => {
@@ -286,7 +286,7 @@ module.exports = async function()
         });
         await t.step('a curve\'s menu: Export ▸ YAML ▸ Complete — no neighbour: what it sets only (not the dashes the other curve of its graph sets)', async () => {
             const { text } = await yaml(curveMenu, 'et_0', 'full');
-            return text === 'entity: sensor.rain\nlineWidth: 3\nlineMode: stepped\n' ? true : text;
+            return text === 'entity: sensor.rain\nlineWidth: 3\nlineMode: stepped\nname: rain\n' ? true : text;
         });
         await t.step('the clipboard refused (and no copy through a selection): nothing copied, said so', async () => {
             await t.E(`(()=>{ window.__refuse = true; document.execCommand = () => false; })()`);
