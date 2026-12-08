@@ -297,12 +297,11 @@ module.exports = async function()
         mock: { rows: { 'sensor.power': _rows(400) } } });
     const tip = () => t3.E(`(()=>{ const c=graphAt(0).chart, el=c.tooltip._hecHoverTooltipEl; return { mode: !!c._hecTooltipMode, tip: !!(el && el.isConnected && el.style.opacity !== '0') }; })()`);
     await t3.step('under WebKit, a finger\'s tap on a curve: its tooltip at its single click (none at once, shown after the long-press duration); a tap then drag on it: the time panned, no tooltip', async () => {
-        const p = await t3.E('pointPt(0,0.5)');
-        await t3.tap(p); await t3.wait(150); const atOnce = await tip(); await t3.wait(800); const later = await tip();
-        await t3.tap({ x: 5, y: 5 }); await t3.wait(1300);
         const t0 = await t3.E('timeRange()'), q = await t3.E('pointPt(0,0.4)');
         await t3.tapDrag(q, { x: q.x + 150, y: q.y });
         const t1 = await t3.E('timeRange()'), dragged = await tip();
+        const p = await t3.E('pointPt(0,0.5)');
+        await t3.tap(p); await t3.wait(150); const atOnce = await tip(); await t3.wait(800); const later = await tip();
         return !atOnce.tip && later.tip && t0[0] !== t1[0] && !dragged.tip && !dragged.mode ? true : JSON.stringify({ atOnce, later, t0, t1, dragged });
     });
     const r3 = await t3.close();

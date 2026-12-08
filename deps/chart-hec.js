@@ -2098,6 +2098,9 @@
     var _truncated = truncatedYAxisLabelAt(c, _yIdx);
     // (a tap on the curves: at its click, or at its singleclick — tapAtSingleClick)
     if (gestureType === (tapAtSingleClick(c.pointerType) ? 'singleclick' : 'click')) me._hecTap({ type: e.type, x: _hx, y: _hy, native: e.native });
+    // (at its single click, out of the event that set it — its timer —: what it made active
+    // applied and shown here, as handleEvent does for one at its click)
+    if (gestureType === 'singleclick' && tapAtSingleClick(c.pointerType) && me._hecApplyActive({ type: 'singleclick' })) me._hecHoverChanged();
     if (gestureType === 'click') {
       if (typeof me.options.onClick === 'function') {
         me.options.onClick.call(me, e.native, me.active);
