@@ -205,10 +205,10 @@ module.exports = async function()
             const open = async () => { await t.longPress(await at(i)); await t.wait(300); return t.E(`el.querySelector('#et_0_info')?.textContent.trim() ?? null`); };
             const label = await open();
             await t.E(`el.querySelector('#et_0_info').click()`); await t.wait(300);
-            const lines = await t.E(`[...el.querySelectorAll('[id^="et_0_info_"]')].filter(x => x.offsetParent).map(x => x.textContent.trim() + ( x.style.fontWeight === 'bold' ? '*' : '' ))`);
+            const lines = await t.E(`[...el.querySelectorAll('[id^="et_0_info_"]:not([id$="_sub"])')].filter(x => x.offsetParent).map(x => x.textContent.trim() + ( x.style.fontWeight === 'bold' ? '*' : '' ))`);
             const opened = [];
             if( !lines.length ) opened.push(...await t.E('__mi.splice(0)'));
-            else for( const k of await t.E(`[...el.querySelectorAll('[id^="et_0_info_"]')].filter(x => x.offsetParent).map(x => x.id)`) ) {
+            else for( const k of await t.E(`[...el.querySelectorAll('[id^="et_0_info_"]:not([id$="_sub"])')].filter(x => x.offsetParent).map(x => x.id)`) ) {
                 await open(); await t.E(`el.querySelector('#et_0_info').click()`); await t.wait(300);
                 await t.E(`el.querySelector('#${k}').click()`); await t.wait(300); opened.push(...await t.E('__mi.splice(0)'));
             }
