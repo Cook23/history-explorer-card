@@ -12,7 +12,7 @@ Changelog for the HA History Explorer Card.
 
 ### Changed
 - `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name; an attribute's curve, that name then its attribute's (`attributeSeriesName`) — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
-- `nameMode: auto`: two names alike whatever their accents too, as their case (`Température`, `temperature`) (`nameKey`)
+- `nameMode: auto`: two names alike whatever their accents too, as their case (`Température`, `temperature`), a ligature or an exponent as its letters or its digit (`ﬁ` `fi`, `²` `2`) (`nameKey`)
 
 ### Fixed
 - `circular` automatic, an entity's state in `°`: not circular when its name — its object_id or its own name — says it isn't a direction (`elevation`, `altitude`, `zenith`, `inclin`, `latitude`, any case): the sun's elevation, −90 to 90, no longer an angle of 360 (−67.68° drawn as 292.32°), nor shown as arrows by default; `measurement_angle` always circular — lowpass_dt's rule (`isNotDirectionName`, `circularPeriodOf`)
