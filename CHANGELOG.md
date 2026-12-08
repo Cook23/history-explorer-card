@@ -10,10 +10,12 @@ Changelog for the HA History Explorer Card.
 - Back from Home Assistant's entity dialog the card opened — its info panel, from a value's click or a curve's *Info* —: the card read again from Home Assistant, in the background, as when it's shown again — on its closing only, the dialog's `dialog-closed` (`entityInfoClosed`)
 - The complete YAML export: each curve its `name`, as it's shown (`_curvesYaml`)
 - A curve's *Info* in its menu: *Info ▸* but for an entity's own state, the curve's own entity marked — an attribute's: *Entity*, its entity's dialog; a lowpass_dt entity's: *Entity*, *Source* (its `source` attribute); one filtering an attribute (`source: entity.attribute`): *Filtered entity* (the one filtering the source's state — its entity_id less `_` + the attribute's slug, lowpass_dt's naming —, when it exists), *Filtered attribute*, *Source entity*; never an attribute's line: Home Assistant's dialog can show none, nor the info panel in it (`infoTargets`, `slugOf`)
+- The time panned by a finger or a pen with a tap then a press and a drag on the curves too — the alias of a swipe left or right: `touch-action: none` on the canvas from the tap to the end of the drag, the page never scrolled by it, whatever way the finger goes (#342) (`_hecUpdateDragTouchOverlays`; `_hecLabelClickArmed`, `_hecLabelDragAllowed` renamed `_hecTouchClickArmed`, `_hecTouchDragAllowed`)
 
 ### Changed
 - `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name; an attribute's curve, that name then its attribute's (`attributeSeriesName`) — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
 - Names and searched texts compared by one rule (`legend-names.js` `foldText`, `nameKey`): case, accents, ligatures and exponents aside (`Température`, `temperature`; `ﬁ` `fi`, `²` `2`) — two names alike also by their letters and digits only: `nameMode: auto`, the shorter forms kept apart, the prefix they share, a name starting with its device's (the case only aside before, the punctuation and the accents counting); the entity selector's filter, and a qualifier counted (the case counting before) — each line of the selector folded once, at its first search
+- Under WebKit (an iPhone, an iPad), a finger's or a pen's tap on the curves acts at its single click, half a second later: the first tap of a tap then drag opens no tooltip (#342) (`WEBKIT`, `tapAtSingleClick`)
 
 ### Fixed
 - `circular` automatic, an entity's state in `°`: not circular when its name — its object_id or its own name — says it isn't a direction (`elevation`, `altitude`, `zenith`, `inclin`, `latitude`, any case): the sun's elevation, −90 to 90, no longer an angle of 360 (−67.68° drawn as 292.32°), nor shown as arrows by default; `measurement_angle` always circular — lowpass_dt's rule (`isNotDirectionName`, `circularPeriodOf`)
@@ -32,6 +34,7 @@ Changelog for the HA History Explorer Card.
 - The background's requests after the window's: told apart by the window's start, not by an hour after it (the window asked in two just past a whole hour)
 - A click on an attribute's value: its entity's dialog
 - The info panel's graph within the dialog, a right axis' unit whole
+- A tap then drag on the curves: the time panned, the page not scrolled by its vertical part; the canvas' `touch-action` none from the tap, back to `pan-y` after the long-press duration; under WebKit (`GestureEvent` defined), a tap's tooltip at its single click, none for a tap then drag
 
 
 ## [v1.2.98] - 2026-12-07

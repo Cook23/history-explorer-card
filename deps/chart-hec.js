@@ -26,6 +26,20 @@
   // one on that side is picked, however close they are; two on top of each other (on the
   // same pixel) are one place: the first one — for curves, the one drawn over the other.
   var PICK_BETWEEN = -2;
+
+  // WebKit, Apple's engine — every browser on an iPhone or an iPad, Home Assistant's app there
+  // —: told by GestureEvent, its own (an iPad's user agent says a Mac). Under it, a finger's or
+  // a pen's tap on the curves acts at its singleclick, not at its click (see tapAtSingleClick)
+  var WEBKIT = typeof window !== 'undefined' && typeof window.GestureEvent !== 'undefined';
+
+  // Whether a tap on the curves (_hecTap: the tooltip, the point, the tooltip mode) acts at its
+  // singleclick rather than at its click: a finger's or a pen's under WebKit only — an exception
+  // agreed by the user (CLAUDE.md, #342). The reason: under WebKit, a finger's horizontal swipe
+  // on the curves isn't reliably left to the card (the browser may take it for its own
+  // scrolling), so the time is panned by its alias, a tap then a press and a drag
+  // (touch-action: none from the tap, _hecTouchClickArmed); that tap must not open a tooltip,
+  // it only starts the gesture. Everywhere else, a tap acts at once, at its click
+  function tapAtSingleClick(pointerType) { return WEBKIT && pointerType !== 'mouse'; }
   // The pointer type of the gesture being resolved (each event's, see _hecGestureHandler):
   // its immobility distance is the picking margin
   var pickPointerType = 'mouse';
@@ -2044,14 +2058,15 @@
       }
     }
     if (gestureType === 'dblclickdown') {
-      // Simplified touch-action workaround for legend/timeline label drag
-      // (touch only — mouse/pen never need this): touch-action:none was
+      // Simplified touch-action workaround for a finger's tap then drag — a label, a
+      // timeline row, the curves (the time panned) — (touch only — a mouse never needs
+      // this): touch-action:none was
       // already applied at the FIRST click of this double-click (see the
       // click branch below), covering the whole gap up to now. Setting
       // this flag true just keeps that block in effect through the drag
       // that follows — it doesn't need to itself trigger anything at this
       // exact instant, since the block never lapsed.
-      me._hecLabelDragAllowed = true;
+      me._hecTouchDragAllowed = true;
       me._hecUpdateDragTouchOverlays();
     }
     // Grouped lock+handle zone: a true single click toggles the lock (singleclick — a
@@ -2081,8 +2096,9 @@
     }
     var _yIdx = yAxisIndexAt(c, _hx, _hy);
     var _truncated = truncatedYAxisLabelAt(c, _yIdx);
+    // (a tap on the curves: at its click, or at its singleclick — tapAtSingleClick)
+    if (gestureType === (tapAtSingleClick(c.pointerType) ? 'singleclick' : 'click')) me._hecTap({ type: e.type, x: _hx, y: _hy, native: e.native });
     if (gestureType === 'click') {
-      me._hecTap({ type: e.type, x: _hx, y: _hy, native: e.native });
       if (typeof me.options.onClick === 'function') {
         me.options.onClick.call(me, e.native, me.active);
       }
@@ -2101,16 +2117,17 @@
           me._hecUpdateYAxisState();
         }, c.cfg.longPressMs);
       }
-      // Same click-armed mechanism, for the legend/timeline label drag
-      // workaround: a click ANYWHERE on the canvas arms this temporary
-      // flag, covering the gap up to a possible next click on the label
-      // zone — touch-action:none stays applied through that gap even
-      // before the dblclick itself (below) confirms drag is allowed.
-      me._hecLabelClickArmed = true;
+      // Same click-armed mechanism, for a finger's tap then drag — a label, a timeline row,
+      // the ⠿ handle, and the curves themselves (the time panned, the alias of a swipe): a
+      // click ANYWHERE on the canvas arms this temporary flag, covering the gap up to a
+      // possible next press — touch-action:none stays applied through that gap (the canvas'
+      // and the zones', _hecUpdateDragTouchOverlays) even before the dblclickdown itself
+      // (above) confirms the drag.
+      me._hecTouchClickArmed = true;
       me._hecUpdateDragTouchOverlays();
-      clearTimeout(me._hecLabelClickArmedTimer);
-      me._hecLabelClickArmedTimer = setTimeout(function () {
-        me._hecLabelClickArmed = false;
+      clearTimeout(me._hecTouchClickArmedTimer);
+      me._hecTouchClickArmedTimer = setTimeout(function () {
+        me._hecTouchClickArmed = false;
         me._hecUpdateDragTouchOverlays();
       }, c.cfg.longPressMs);
     }
@@ -2590,8 +2607,8 @@
     // Legend/timeline label drag workaround: armed by the second press
     // (dblclickdown), always disarmed here on the raw mouseup itself — not
     // at the end of a drag — so it never stays stuck armed when no drag followed.
-    if (me._hecLabelDragAllowed) {
-      me._hecLabelDragAllowed = false;
+    if (me._hecTouchDragAllowed) {
+      me._hecTouchDragAllowed = false;
       me._hecUpdateDragTouchOverlays();
     }
     if (gs.pinch && (pid == gs.pinch.p1id || pid == gs.pinch.p2id)) {
@@ -4691,14 +4708,14 @@
       return _el;
     },
 
-    // Dynamic touch-blocking overlays for the legend (line/bar) and label
-    // column (timeline/arrowline).
+    // Dynamic touch-blocking for the canvas (the curves: a tap then drag pans the time) and
+    // the overlays for the legend (line/bar) and label column (timeline/arrowline).
     // Mouse/pen: touch-action is irrelevant to them, drag always works via
     // the movement past the slop, same as everywhere else.
-    // Touch: touch-action:none is only applied while me._hecLabelDragAllowed
-    // is true — set on dblclick on either zone (single flag shared by legend
-    // and timeline on the same graph, since a graph never has both at once),
-    // cleared on mouseup. The armed window used for the Y-axis zone
+    // Touch: touch-action:none is only applied while me._hecTouchClickArmed (a tap, for the
+    // long-press duration) or me._hecTouchDragAllowed is true — set on dblclickdown, wherever
+    // (single flags shared by the canvas, the legend and the timeline's labels), cleared on
+    // mouseup. The armed window used for the Y-axis zone
     // isn't needed here: touch-action:none set at the FIRST click of the
     // double-click already covers the whole gap up to the second click — once
     // that second mousedown fires (drag can now start), the block is already
@@ -4711,14 +4728,15 @@
       if (!me.canvas || !me.chartArea) return;
 
       // (the canvas: a finger's vertical move scrolls the page — except in zoom select mode,
-      // where every finger's drag is the elastic box's: the canvas takes the gesture, as a
-      // zone does — hecKeepTouches)
-      me.canvas.style.touchAction = me.options.zoomSelectMode === true ? 'none' : 'pan-y';
+      // where every finger's drag is the elastic box's, and from a tap to the end of the drag
+      // that may follow it (a tap then a press and a drag: the time panned, whatever the way
+      // the finger goes): the canvas takes the gesture, as a zone does — hecKeepTouches)
+      me.canvas.style.touchAction = me.options.zoomSelectMode === true || me._hecTouchClickArmed || me._hecTouchDragAllowed ? 'none' : 'pan-y';
       if (!me._hecCanvasTouchesKept) { hecKeepTouches(me.canvas); me._hecCanvasTouchesKept = true; }
 
       function ensureOverlay(key) {
         var _el = me._hecTouchOverlay(key, 'move');
-        _el.style.touchAction = (me._hecLabelDragAllowed || me._hecLabelClickArmed) ? 'none' : '';
+        _el.style.touchAction = (me._hecTouchDragAllowed || me._hecTouchClickArmed) ? 'none' : '';
         return _el;
       }
 
