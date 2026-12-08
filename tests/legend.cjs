@@ -56,10 +56,10 @@ module.exports = async function()
         expect([shortNames([{ name: 'Ecowitt Vent', device: 'ÉCOWITT' }])[0][3],
                 shortNames([{ name: 'Ecowitt Température', device: 'Ecowitt' }, { name: 'Météo temperature.', device: 'Météo' }]).map(f => f[3])],
                ['Vent', ['E Température', 'M temperature.']]));
-    step('thousands of names in linear time', () => {
-        const _list = Array.from({ length: 3000 }, (_, i) => ({ name: `Device ${i % 50} Sensor number ${i}` }));
-        const t = Date.now(); shortNames(_list); const ms = Date.now() - t;
-        return ms < 500 ? true : `${ms} ms`;
+    step('thousands of names in linear time — in ASCII, or with accents (each folded once)', () => {
+        const _ms = make => { const _list = Array.from({ length: 3000 }, (_, i) => ({ name: make(i), device: i % 3 ? make(i).split(' ')[0] : null })); const t = Date.now(); shortNames(_list, { lang: 'fr' }); return Date.now() - t; };
+        const ms = [_ms(i => `Device ${i % 50} Sensor number ${i}`), _ms(i => `Météo-${i % 50} Température extérieure ${i}`)];
+        return ms.every(m => m < 500) ? true : `${ms.join(', ')} ms`;
     });
 
     return { passed, failed };

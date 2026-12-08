@@ -31,9 +31,12 @@ const clean = s => s.replace(/\s+/g, ' ').trim();
 // NFKD parts an accent from its letter — dropped — and gives a ligature or an exponent its
 // letters, its digit: ﬁ fi, ² 2) — what a text searched is found in (the entity selector's
 // filter, a qualifier counted). nameKey: that, reduced to its letters and digits — two names
-// alike (nameMode auto, the shorter forms kept apart, their prefixes shared)
-export const foldText = s => String(s ?? '').toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '');
+// alike (nameMode auto, the shorter forms kept apart, their prefixes shared). (A text all in
+// ASCII has no accent, ligature nor exponent: lowercased only — the same, at a tenth of the cost)
+export const foldText = s => { s = String(s ?? '').toLowerCase(); return /^[\x00-\x7f]*$/.test(s) ? s : s.normalize('NFKD').replace(/\p{M}+/gu, ''); };
 export const nameKey = s => foldText(s).replace(/[^\p{L}\p{N}]+/gu, '');
+// (nameKey kept for each text met — a list's names compared again and again, step by step)
+const nameKeys = () => { const _k = new Map(); return s => { let k = _k.get(s); if( k === undefined ) _k.set(s, k = nameKey(s)); return k; }; };
 
 // A name's qualifiers in parentheses carried by many entities (frequent(q), q: '(Filtered)')
 // as their initials — a qualifier with a digit (a value, a unit) stays as it is
@@ -72,12 +75,12 @@ function withoutArticles(name, lang)
 // at least left after it, the qualifiers in parentheses at its end aside. (Counted once for
 // the whole list — each name's first words, a key per count of them —, not name by name
 // against every other: a selector's list holds thousands)
-function prefixes(names, devices)
+function prefixes(names, devices, keyOf)
 {
-    const _words = names.map(n => n.split(' '));
+    const _words = names.map(n => n.split(' ')), _wordKeys = _words.map(w => w.map(keyOf));
     // (how many words can be a prefix: all but the last one before the qualifiers at the end)
     const _most = names.map((n, i) => n.replace(/(\s*\([^()]*\))+$/, '').split(' ').length - 1);
-    const _key = (i, k) => _words[i].slice(0, k).map(nameKey).join(' ');
+    const _key = (i, k) => _wordKeys[i].slice(0, k).join(' ');
     const _count = new Map();
     _words.forEach((w, i) => { for( let k = 1; k <= _most[i]; k++ ) _count.set(_key(i, k), (_count.get(_key(i, k)) ?? 0) + 1); });
     return names.map((n, i) => {
@@ -86,7 +89,7 @@ function prefixes(names, devices)
         const _shared = _words[i].slice(0, k).join(' ');
         // (the device's name, its words alike with the name's first ones, a word at least left after them)
         const _d = devices[i] ? clean(String(devices[i])).split(' ') : [];
-        const _device = _d.length && _d.length <= _most[i] && _d.every((w, j) => nameKey(w) === nameKey(_words[i][j])) ? _words[i].slice(0, _d.length).join(' ') : '';
+        const _device = _d.length && _d.length <= _most[i] && _d.every((w, j) => keyOf(w) === _wordKeys[i][j]) ? _words[i].slice(0, _d.length).join(' ') : '';
         return _device.length > _shared.length ? _device : _shared;
     });
 }
@@ -102,7 +105,8 @@ export function shortNames(curves, { frequent = () => false, lang = 'en' } = {})
     const _names = curves.map(c => clean(String(c.name ?? '')));
     // (whether a name is another one's too, alike by nameKey — counted once for the whole list, not
     // name by name against every other: a selector's list holds thousands)
-    const twice = list => { const _n = new Map(); for( const m of list ) { const k = nameKey(m); _n.set(k, (_n.get(k) ?? 0) + 1); } return n => _n.get(nameKey(n)) > 1; };
+    const keyOf = nameKeys();
+    const twice = list => { const _n = new Map(); for( const m of list ) { const k = keyOf(m); _n.set(k, (_n.get(k) ?? 0) + 1); } return n => _n.get(keyOf(n)) > 1; };
     // A step applied to every curve, each kept as it was where it would make two curves the same
     const step = (prev, fn) => {
         const _next = prev.map((n, i) => clean(fn(n, i)) || n);
@@ -112,7 +116,7 @@ export function shortNames(curves, { frequent = () => false, lang = 'en' } = {})
     const s1 = step(_names, n => initialsOfQualifiers(n, frequent));
     // (each name as its prefix and the rest after it — the prefix abbreviated where that
     // keeps the curves apart)
-    const _prefix = prefixes(s1, curves.map(c => c.device));
+    const _prefix = prefixes(s1, curves.map(c => c.device), keyOf);
     const _rest = s1.map((n, i) => n.slice(_prefix[i].length).trim());
     const _abbr = _prefix.map(p => p ? abbreviatePrefix(p, lang) : '');
     const s2 = step(s1, (n, i) => _abbr[i] ? _abbr[i] + ' ' + _rest[i] : n);

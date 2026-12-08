@@ -631,11 +631,14 @@ export class CardConfig
             return _d ? ( _d.name_by_user || _d.name || null ) : null;
         };
         // (a qualifier carried by 3 entities or more — found as the entity selector's filter finds a
-        // text, foldText —, counted once per states object)
+        // text, foldText —, counted once per states object; each friendly name folded once, kept
+        // for the next states objects: a name changes seldom, a state often)
         if( this._qualifierCount?.states !== _hass?.states ) this._qualifierCount = { states: _hass?.states, n: new Map() };
+        const _folded = this._foldedNames ??= new Map();
+        const _fold = s => { let f = _folded.get(s); if( f === undefined ) _folded.set(s, f = foldText(s)); return f; };
         const _frequent = q => {
             const _n = this._qualifierCount.n;
-            if( !_n.has(q) ) _n.set(q, Object.values(_hass?.states ?? {}).filter(st => foldText(st.attributes?.friendly_name).includes(foldText(q))).length);
+            if( !_n.has(q) ) { const _q = foldText(q); _n.set(q, Object.values(_hass?.states ?? {}).filter(st => _fold(st.attributes?.friendly_name ?? '').includes(_q)).length); }
             return _n.get(q) >= 3;
         };
         return shortNames(items.map(d => ({ name: d.name, device: _device(d.entity_id) })),
