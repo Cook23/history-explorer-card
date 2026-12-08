@@ -318,7 +318,7 @@ function hxHookInfoPanel()
                     </div>
                     <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;flex:0 0 auto;"></div>
                 </div>
-                <div id='graphlist' style="margin-left:-2px;margin-right:-10px">
+                <div id='graphlist'>
                 </div>
                 </div>
                 `;
@@ -327,7 +327,7 @@ function hxHookInfoPanel()
 
             return html`
                 <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
-                <div id='graphlist' style="margin-left:-2px;margin-right:-10px">
+                <div id='graphlist'>
                 </div>
                 </div>
                 `;
