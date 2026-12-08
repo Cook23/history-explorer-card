@@ -4681,7 +4681,6 @@
             var me = this;
             var options = me.options || {};
             var hoverOptions = options.hover;
-            var changed = false;
             var HOVER_MOVE_THRESHOLD_SQ = 16; // 4px radius
 
             me.active = me.active || [];
@@ -4841,6 +4840,17 @@
             // and customEvent all share, on an actual resolved click (mouseup without
             // drag), not on the initial press.
 
+            return me._hecApplyActive(e);
+          },
+
+          // (fork) The active elements (me.active, set by the gesture detector — a tap,
+          // _hecTap — or by the hover) applied: their hover look, the tooltip driven by them;
+          // → whether they changed. Called at the end of handleEvent, and by a tap acting
+          // later, at its single click (chart-hec.js tapAtSingleClick), out of any event
+          _hecApplyActive: function (e) {
+            var me = this;
+            var hoverOptions = me.options.hover;
+            var changed;
             // Remove styling for last active (even if it may still be active)
             if (me.lastActive.length) {
               me.updateHoverStyle(me.lastActive, hoverOptions.mode, false);

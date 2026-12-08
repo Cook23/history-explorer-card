@@ -52,6 +52,13 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     title); on a graph, `type` is the graph's own, written beside its `entities:`, and a `name`
     would name every curve alike (its `title` names the graph). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
+  - **Under WebKit, a finger's or a pen's tap on the curves acts at its `singleclick`, not at its
+    `click`** (`deps/chart-hec.js` `WEBKIT`, `tapAtSingleClick`: the tooltip, the point, the
+    tooltip mode half a second later). The user's reason (#342: on an iPhone and an iPad the
+    time pans badly by a swipe, fine on Android): a dedicated workaround for WebKit with a finger
+    or a pen — there the pan's alias, a tap then a press and a drag (`touch-action: none` from
+    the tap, everywhere, on every browser), must not have its first tap open a tooltip. WebKit is
+    told by `GestureEvent` (an iPad's user agent says a Mac).
   - **`nameMode` has two defaults: `full` for the entity selectors' lists, `auto` everywhere
     else** (`history-options.js` `OPTION_DEFAULTS`, both there). A `nameMode` set on the card
     is the selectors' too, and goes down to every level below; the selectors never read a

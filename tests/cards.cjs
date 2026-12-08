@@ -112,6 +112,26 @@ module.exports = async function()
         return entries === 'Pen events,Performance' && /^Pen events — history-explorer-card \d+\.\d+\.\d+(b\d+)?$/.test(title) && /^yes/.test(check) && /free\s+pointerdown\s+pen/.test(log) && /pointerup .* d=0px max=0px \d+ms/.test(log) && !menuOpen && gone
             ? true : JSON.stringify({ entries, title, check, log, menuOpen, gone });
     });
+    await t.step('Tests ▸ Pen events: each swipe summed up (#342) — its first move\'s way, its way at 3, 6 and 12 px, its moves, released or taken by the browser; the tap then drag zone in touch-action none from a tap to the release of the drag that follows; WebKit said', async () => {
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#eo_0_tests').click()`); await t.wait(200);
+        await t.E(`el.querySelector('#eo_0_test_pen').click()`); await t.wait(300);
+        const r = await t.E(`(()=>{ const R=${dlg}.shadowRoot, ev=(id, type, x, y) => R.getElementById(id).dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', isPrimary: true, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1, button: 0, clientX: x, clientY: y, bubbles: true }));
+            // (a swipe sideways whose first pixel goes down, released; another taken by the browser)
+            ev('padScroll', 'pointerdown', 100, 100); ev('padScroll', 'pointermove', 100, 101); for( let i = 1; i <= 8; i++ ) ev('padScroll', 'pointermove', 100 + 3 * i, 101); ev('padScroll', 'pointerup', 124, 101);
+            ev('padScroll', 'pointerdown', 100, 100); ev('padScroll', 'pointermove', 100, 104); ev('padScroll', 'pointermove', 100, 110); ev('padScroll', 'pointercancel', 0, 0);
+            const pad = () => R.getElementById('padTap').style.touchAction, before = pad();
+            ev('padTap', 'pointerdown', 50, 50); ev('padTap', 'pointerup', 50, 50); const armed = pad();
+            ev('padTap', 'pointerdown', 50, 50); const held = pad(); ev('padTap', 'pointermove', 50, 90); ev('padTap', 'pointerup', 50, 90); const after = pad();
+            return { swipes: R.getElementById('swipes').textContent.split('\\n'), device: R.getElementById('device').textContent, before, armed, held, after }; })()`);
+        await t.page.keyboard.press('Escape'); await t.wait(200);
+        const [drag, cancel, up] = r.swipes;
+        const ok = /^\s*\d+ms tap\s+touch touch-action=none \| first: dx=0 dy=40/.test(drag) && /up at dx=0 dy=40/.test(drag)
+            && /graph\s+touch touch-action=pan-y \| first: dx=0 dy=4 .*up\/down.*\| 2 moves \| cancel at dx=0 dy=10/.test(cancel)
+            && /graph\s+touch touch-action=pan-y \| first: dx=0 dy=1 .*up\/down\) \| 3px: dx=3 dy=1 .*sideways\) \| 6px: dx=6 dy=1 .* \| 12px: dx=12 dy=1 .* \| 9 moves \| up at dx=24 dy=1/.test(up)
+            && /WebKit \(GestureEvent\): no/.test(r.device) && r.before === 'pan-y' && r.armed === 'none' && r.held === 'none' && r.after === 'pan-y';
+        return ok ? true : JSON.stringify(r);
+    });
     await t.step('Tests ▸ Pen events: the time between two hover moves, each kind of event apart (pointermove, pointerrawupdate, mousemove)', async () => {
         await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
         await t.E(`el.querySelector('#eo_0_tests').click()`); await t.wait(200);

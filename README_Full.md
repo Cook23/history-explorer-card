@@ -602,7 +602,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 
 The card opens on the last 24 hours (see [Default view and time ranges](#default-view-and-time-ranges)).
 
-- **Pan** — drag a graph left or right to slide it through time. The card loads what comes into view as the graph moves (see [Long term statistics](#long-term-statistics)): on a slow database (on an SD card, for example), parts of the window may stay empty for a moment, filled as the data comes in. Released, the Y axes readjust to the new data, and every graph of the card shows the same time.
+- **Pan** — drag a graph left or right to slide it through time; with a finger or a pen, either a swipe left or right, or a tap then a press again right away and a drag (the page doesn't scroll during it, whatever way the finger goes — the gesture to use where the browser takes a swipe for its own scrolling). The card loads what comes into view as the graph moves (see [Long term statistics](#long-term-statistics)): on a slow database (on an SD card, for example), parts of the window may stay empty for a moment, filled as the data comes in. Released, the Y axes readjust to the new data, and every graph of the card shows the same time.
 - **Zoom** — the time range selector (top right: up to 10 years), the magnifiers − and + on each side of it (each a step: an hour, a day — 1 to 6 —, a week, a month, a year — 1 to 10), or the mouse wheel with Ctrl. Under the pointer — a mouse, a pen above the screen, a finger while it presses —, each magnifier is shown twice as large, to see which one is clicked.
 - **Elastic box** — with a mouse, a drag mostly up or down on a graph draws a box (a drag mostly sideways pans; a finger's or a pen's vertical move scrolls the page); the magnifying glass turns green while it's drawn, Escape cancels it:
   - released, the time zooms to it — the round duration that covers it, centred on it — and every Y axis of the graph to its values, the padlock closed;
@@ -621,11 +621,11 @@ Where a zoom keeps the window:
 
 The last one to speak wins, whatever is loading: a range chosen, a zoom, a drag, a day before or after, a curve added while the card is still loading is taken at once — drawn with what's already there, the rest asked; what was asked before keeps coming and is kept. A page left open past midnight goes on with the new day.
 
-**With a pen** — the tip works as a finger (a swipe scrolls the page, tap then press again to drag, double tap, long-press). Its button isn't passed on to web pages by every browser: in Chrome and the Home Assistant app (Android), a tap with it held on a label opens its curve menu, as a right click does; elsewhere, a long-press does the same. To see what a browser or app reports of a pen: the options menu, *Tests (beta) ▸ Pen events*.
+**With a pen** — the tip works as a finger (a swipe scrolls the page, tap then press again to drag, double tap, long-press). Its button isn't passed on to web pages by every browser: in Chrome and the Home Assistant app (Android), a tap with it held on a label opens its curve menu, as a right click does; elsewhere, a long-press does the same. To see what a browser or app reports of a pen or a finger — its events, and for each swipe the way its first pixels went and whether the browser took it for its scrolling: the options menu, *Tests (beta) ▸ Pen events*.
 
 ### Tooltip
 
-A click or a tap near a curve puts it in the tooltip, at the value pointed at — near a value, in time and in height:
+A click or a tap near a curve puts it in the tooltip, at the value pointed at — near a value, in time and in height; on an iPhone or an iPad, a tap does so half a second later, once it's sure not to start a tap then drag (see [Interactive navigation](#interactive-navigation)):
 - **Real values only** — never a point of the line between two: a click on the line far from its values shows none;
 - **Several curves** — a click near another curve adds it; a click beside the curves changes nothing;
 - **Near the plot's edge** — under the legend, beside the Y labels, a click goes to what's nearest, a curve or a label: a value on the plot's edge opens its tooltip, a click on a label is the label's; leaving the plot area closes the tooltip;

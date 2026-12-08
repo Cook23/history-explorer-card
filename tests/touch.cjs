@@ -124,6 +124,14 @@ module.exports = async function()
         const t1 = await E('timeRange()');
         return t0[0] !== t1[0] ? true : 'unchanged';
     });
+    await step('tap then drag on the plot pans the time — the alias of a swipe: the canvas in touch-action none from the tap, the page not scrolled by the drag\'s vertical part; back to pan-y after the long-press duration', async () => {
+        const a = await E('graphPtAt(0,0.7)'), ta = () => E('graphAt(0).chart.canvas.style.touchAction');
+        await t.tap(a); await t.wait(80); const armed = await ta(); await t.wait(700); const after = await ta();
+        const t0 = await E('timeRange()');
+        await t.tapDrag(a, { x: a.x + 150, y: a.y - 200 });
+        const t1 = await E('timeRange()'), y = await t.scrollY(), end = await ta();
+        return armed === 'none' && after === 'pan-y' && t0[0] !== t1[0] && y === 0 && end === 'pan-y' ? true : JSON.stringify({ armed, after, t0, t1, y, end });
+    });
     await step('two-finger vertical pinch zooms the Y axis, page not scrolled', async () => {
         const li = await lineGraph(); const r0 = await E(`yRange(${li})`);
         await t.pinch(await E(`graphPtAt(${li},0.6)`), { x: 0, y: -6 }, { x: 0, y: 6 }, 10);
@@ -282,5 +290,20 @@ module.exports = async function()
         return r.length > 1 && r.every(x => x === 'none/none') ? true : JSON.stringify(r);
     });
     const r2 = await t2.close();
-    return { passed: r.passed + r2.passed, failed: r.failed + r2.failed };
+
+    // ── WebKit (GestureEvent defined: an iPhone, an iPad): a finger's tap on the curves acts at
+    // its single click — the first tap of a tap then drag opens no tooltip ──
+    const t3 = await openCard(CFG, { touch: true, height: 1300, init: 'window.GestureEvent = function () {};',
+        mock: { rows: { 'sensor.power': _rows(400) } } });
+    const tip = () => t3.E(`(()=>{ const c=graphAt(0).chart, el=c.tooltip._hecHoverTooltipEl; return { mode: !!c._hecTooltipMode, tip: !!(el && el.isConnected && el.style.opacity !== '0') }; })()`);
+    await t3.step('under WebKit, a finger\'s tap on a curve: its tooltip at its single click (none at once, shown after the long-press duration); a tap then drag on it: the time panned, no tooltip', async () => {
+        const t0 = await t3.E('timeRange()'), q = await t3.E('pointPt(0,0.4)');
+        await t3.tapDrag(q, { x: q.x + 150, y: q.y });
+        const t1 = await t3.E('timeRange()'), dragged = await tip();
+        const p = await t3.E('pointPt(0,0.5)');
+        await t3.tap(p); await t3.wait(150); const atOnce = await tip(); await t3.wait(800); const later = await tip();
+        return !atOnce.tip && later.tip && t0[0] !== t1[0] && !dragged.tip && !dragged.mode ? true : JSON.stringify({ atOnce, later, t0, t1, dragged });
+    });
+    const r3 = await t3.close();
+    return { passed: r.passed + r2.passed + r3.passed, failed: r.failed + r2.failed + r3.failed };
 };
