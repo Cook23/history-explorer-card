@@ -128,9 +128,25 @@ const WEATHER_UNITS = { temperature: 'temperature', apparent_temperature: 'tempe
 // Is attribute a direction — an angle that goes round (0 and 360 the same), by its name: a
 // bearing, an azimuth, a heading… An attribute in ° that isn't one (the sun's elevation,
 // from -90 to 90) is not circular. Same rule as lowpass_dt's attribute sources.
+// The name of an attribute's series: its entity's name, then the attribute's label
+export function attributeSeriesName(entityName, attribute)
+{
+    return entityName + ' : ' + attributeLabel(attribute);
+}
+
 export function isDirectionAttribute(attribute)
 {
     return /bearing|direction|azimuth|heading|(^|_)yaw|wind_?dir/.test(_leafName(attribute));
+}
+
+// Does an entity's name say its state in ° isn't a direction — an angle that doesn't go round:
+// the sun's elevation (from -90 to 90), an altitude, a zenith angle, an inclination, a
+// latitude —, anywhere in it, case ignored? Its state is then not circular (circularPeriodOf).
+// A name saying neither stays an angle: the user names an entity, a direction may go by any
+// name. Same rule as lowpass_dt's (attributes.py is_not_around_a_circle)
+export function isNotDirectionName(name)
+{
+    return /elevation|altitude|zenith|inclin|latitude/.test(String(name).toLowerCase());
 }
 
 // The units Home Assistant knows an entity's attributes are in, by domain (its frontend's
@@ -251,7 +267,7 @@ export function seriesState(hass, id)
     const { value: _v, unit: _valueUnit } = _seriesValue(entity, attribute, _raw);
     const _unit = _valueUnit ?? attributeUnitOf(hass, _s, attribute);
     return { entity_id: id, state: _v === null ? 'unknown' : String(_v), last_changed: _s.last_updated, last_updated: _s.last_updated,
-             attributes: { friendly_name: ( _s.attributes.friendly_name ?? entity ) + ' : ' + attributeLabel(attribute),
+             attributes: { friendly_name: attributeSeriesName(_s.attributes.friendly_name ?? entity, attribute),
                            ...( _unit ? { unit_of_measurement: _unit } : {} ),
                            ...( typeof _v === 'number' ? { state_class: 'measurement' } : {} ) } };
 }

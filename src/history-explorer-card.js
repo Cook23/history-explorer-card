@@ -466,6 +466,7 @@ class HistoryExplorerCard extends HTMLElement
     disconnectedCallback()
     {
         document.removeEventListener('visibilitychange', this._onVisible);
+        window.removeEventListener('dialog-closed', this._onDialogClosed);
         perf.add('card', 0, { step: 'off the page', card: this.instance?.cid });
         this.instance?.leavePage();
         // (let go PAGE_CARD_KEPT_MS later, unless back on the page or taken back meanwhile — see _letGo)
@@ -489,6 +490,11 @@ class HistoryExplorerCard extends HTMLElement
         // (the page back in front — the app back from the background —: the card shown again)
         this._onVisible ??= () => { if( document.visibilityState === 'visible' ) this.instance?.shownAgain(); };
         document.addEventListener('visibilitychange', this._onVisible);
+        // (Home Assistant's entity dialog closed — its frontend's ha-more-info-dialog tells it on
+        // window, dialog-closed —: back from it, the card shown again if it opened it, see
+        // card-gestures.js entityInfoClosed)
+        this._onDialogClosed ??= ev => { if( ev.detail?.dialog === 'ha-more-info-dialog' ) this.instance?.entityInfoClosed(); };
+        window.addEventListener('dialog-closed', this._onDialogClosed);
         // (back itself: no longer for a card made again)
         this._leavePageCards();
     }

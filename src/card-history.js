@@ -393,7 +393,8 @@ export class CardHistory
         if( this._offPage ) { this._offPage = false; this.shownAgain(); }
     }
 
-    // The card shown again — back on the page, or the page back in front: what it read once
+    // The card shown again — back on the page, the page back in front, or back from the entity
+    // dialog it opened (card-gestures.js entityInfoClosed): what it read once
     // from Home Assistant read again, in the background (see _background) — the entities the
     // selectors list, the probes of its statistics
     shownAgain()

@@ -44,6 +44,8 @@
 //               administrator: a Raspberry Pi 5, Home Assistant OS, MariaDB — else nothing
 // The entity and device registries (hass.entities, hass.devices) give sensor.power and
 // sensor.rain the device 'Ecowitt', sensor.power2 'Météo-France Villeveyrac'.
+// MOCK.entities, MOCK.devices: more of them; hass.formatEntityName as Home Assistant 2026.4 on —
+// MOCK.noFormatEntityName: none, as before it.
 // Every WS request is logged in window.__ws ({type, start, end, ids, period}).
 // setState(id, value, attributes) pushes the change to every element in window.hassTargets.
 window.logs=[]; window.onerror=(m)=>{logs.push('ERR '+m)};
@@ -255,6 +257,14 @@ function mkHass(){ return {
   // the entity and device registries (an entity's device: its name)
   entities:{ 'sensor.power':{entity_id:'sensor.power',device_id:'d_ecowitt'}, 'sensor.power2':{entity_id:'sensor.power2',device_id:'d_mf'}, 'sensor.rain':{entity_id:'sensor.rain',device_id:'d_ecowitt'}, ...(MOCK.entities||{}) },
   devices:{ d_ecowitt:{id:'d_ecowitt',name:'Ecowitt'}, d_mf:{id:'d_mf',name:'Météo-France Villeveyrac'}, ...(MOCK.devices||{}) },
+  // (an entity's name as Home Assistant gives it, 2026.4 on — the entity's alone: the registry's of
+  // an entity named within its device, has_entity_name, empty for its device's main one; else its
+  // friendly name; the device's: its name —, the names joined by a space, those empty left out;
+  // MOCK.noFormatEntityName: a Home Assistant before 2026.4, without it)
+  ...(MOCK.noFormatEntityName ? {} : { formatEntityName(st, name, o={}){ const reg=this.entities[st.entity_id], dev=reg?.device_id ? this.devices[reg.device_id] : null;
+    const one=x=>x.type==='entity' ? ( reg?.has_entity_name ? reg.name ?? '' : st.attributes?.friendly_name ?? st.entity_id ) : x.type==='device' ? dev?.name_by_user || dev?.name || '' : x.type==='text' ? x.text : '';
+    if(name===undefined) return st.attributes?.friendly_name ?? st.entity_id; if(typeof name==='string') return name;
+    return [].concat(name).map(one).filter(Boolean).join(o.separator ?? ' '); } }),
   callWS:(d)=>{
     __ws.push({at:Date.now(), type:d.type, start:d.start_time, end:d.end_time, ids:d.entity_ids||d.statistic_ids, period:d.period, attributes:d.no_attributes===false, allChanges:d.significant_changes_only===false});
     if((MOCK.fail||[]).includes(d.type)) return Promise.reject(new Error('mock failure: '+d.type));

@@ -234,6 +234,12 @@ module.exports = async function()
             return r.n === 1 && r.ymax === 5000 && r.items.join('|') === 'type,title,entities|type,entities' && r.types.join() === 'line,timeline' && JSON.stringify(r.title) === '["Mixed",null]'
                 && r.curves.every(c => c === 'entity') ? true : JSON.stringify(r);
         });
+        await t.step('the complete export: each curve its name, as it\'s shown (the legend\'s, a timeline\'s row) — the simplified one, none the YAML doesn\'t set', async () => {
+            const r = await t.E(`(()=>{ const y = el.instance.yamlObject({ kind: 'card' }, true), I = el.instance;
+                const names = (y.graphs[0].group ?? [y.graphs[0]]).flatMap(i => i.entities.map(e => [e.entity, e.name]));
+                return { names, shown: I.graphs.flatMap(g => g.entities.map(e => [e.entity, I.nameOf(e.entity, e)])) }; })()`);
+            return r.names.length === 2 && JSON.stringify(r.names) === JSON.stringify(r.shown) && r.names.every(([, n]) => typeof n === 'string' && n) ? true : JSON.stringify(r);
+        });
         done(await t.close());
     }
 
@@ -244,11 +250,11 @@ module.exports = async function()
         const lc = new Date().toISOString(), st = (id, fn) => ({ entity_id: id, state: '42', last_changed: lc, last_updated: lc, attributes: { friendly_name: fn, unit_of_measurement: 'W' } });
         const mock = { series: true,
             extraStates: { 'sensor.pool': st('sensor.pool', 'Channel 2 Électrolyseur Piscine'), 'sensor.a_power': st('sensor.a_power', 'Garage Power'), 'sensor.b_power': st('sensor.b_power', 'Cellar POWER.'), 'sensor.lonely': st('sensor.lonely', 'Lonely sensor') },
-            entities: { 'sensor.pool': { device_id: 'd1' }, 'sensor.a_power': { device_id: 'd2' }, 'sensor.b_power': { device_id: 'd3' } },
+            entities: { 'sensor.pool': { device_id: 'd1', has_entity_name: true, name: 'Électrolyseur Piscine' }, 'sensor.a_power': { device_id: 'd2', has_entity_name: true, name: 'Power' }, 'sensor.b_power': { device_id: 'd3', has_entity_name: true, name: 'POWER.' } },
             devices: { d1: { name: 'Channel 2' }, d2: { name: 'Garage' }, d3: { name: 'Cellar' } } };
         const ids = ['sensor.pool', 'sensor.a_power', 'sensor.b_power', 'sensor.lonely'];
-        const names = async extra => {
-            const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [{ type: 'line', entities: ids }], ...extra }, { height: 900, mock });
+        const names = async (extra, more = {}) => {
+            const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [{ type: 'line', entities: ids }], ...extra }, { height: 900, mock: { ...mock, ...more } });
             await t.wait(1500);
             const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: ${JSON.stringify(ids)}.map(id => el.instance._selectorNames?.get(id)) })`);
             done(await t.close());
@@ -256,14 +262,31 @@ module.exports = async function()
         };
         const full = ['Channel 2 Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor'];
         const t0 = await names({}), t1 = await names({ nameMode: 'entity' }), t2 = await names({ entityOptions: { 'sensor.pool': { nameMode: 'full' } } }),
-            t3 = await names({ graphs: [{ type: 'line', entities: ids }, { type: 'line', entities: ['sensor.pool'] }] });
+            t3 = await names({ graphs: [{ type: 'line', entities: ids }, { type: 'line', entities: ['sensor.pool'] }] }),
+            t4 = await names({}, { noFormatEntityName: true });
         const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
-        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case ignored); entity on the card, the selectors too; full for one entity; the selectors full by default; an entity in two graphs alike with no other', async () => {
+        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case ignored); entity on the card, the selectors too; full for one entity; the selectors full by default; an entity in two graphs alike with no other; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
             const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar POWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
                 && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'POWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(t1.legend)
                 && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full)
-                && JSON.stringify(t3.legend) === JSON.stringify(t0.legend);
-            return ok ? true : JSON.stringify({ t0, t1, t2, t3 });
+                && JSON.stringify(t3.legend) === JSON.stringify(t0.legend) && JSON.stringify(t4) === JSON.stringify(t0);
+            return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4 });
+        });
+        done(await t.close());
+    }
+
+    // ── circular auto-detected for an entity's state in °: an angle, unless its name — its
+    // object_id or its own name — says it isn't a direction (elevation, altitude, zenith,
+    // inclination, latitude); measurement_angle always; the rule lowpass_dt has ──
+    {
+        const lc = new Date().toISOString(), st = (id, fn, sc = 'measurement') => ({ entity_id: id, state: '-67.68', last_changed: lc, last_updated: lc, attributes: { friendly_name: fn, unit_of_measurement: '°', state_class: sc } });
+        const mock = { series: true, extraStates: { 'sensor.sun_solar_elevation': st('sensor.sun_solar_elevation', 'Sun Solar elevation'), 'sensor.girouette': st('sensor.girouette', 'Girouette'),
+            'sensor.sun_a': st('sensor.sun_a', 'Sun Altitude du soleil'), 'sensor.tilt_elevation': st('sensor.tilt_elevation', 'Tilt', 'measurement_angle') },
+            entities: { 'sensor.sun_a': { device_id: 'ds', has_entity_name: true, name: 'Altitude du soleil' } }, devices: { ds: { name: 'Sun' } } };
+        const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
+        await t.step('circular for a state in °: the sun\'s elevation (its object_id) not circular, a line; a vane with a neutral name an angle, an arrowline; an altitude by its own name not circular; measurement_angle always circular', async () => {
+            const r = await t.E(`['sensor.sun_solar_elevation', 'sensor.girouette', 'sensor.sun_a', 'sensor.tilt_elevation'].map(id => [el.instance.circularPeriodOf({ entity: id }), el.instance.detectDefaultType(id).type])`);
+            return JSON.stringify(r) === JSON.stringify([[null, 'line'], [360, 'arrowline'], [null, 'line'], [360, 'arrowline']]) ? true : JSON.stringify(r);
         });
         done(await t.close());
     }
@@ -285,6 +308,18 @@ module.exports = async function()
             await t.wait(4000);
             const b = await t.E('({ ...__n })');
             return a.list === 1 && a.probe === 1 && b.list === 2 && b.probe === 2 ? true : JSON.stringify({ a, b });
+        });
+        await t.step('back from Home Assistant\'s entity dialog the card opened (its info panel: a value\'s click, a curve\'s Info): read again once, when it closes — not when it opens, not for another dialog, not for one it didn\'t open', async () => {
+            const closed = d => t.E(`(()=>{ const ev = new Event('dialog-closed', { bubbles: true, composed: true }); ev.detail = { dialog: '${d}' }; window.dispatchEvent(ev); })()`);
+            const n = () => t.E('({ ...__n })');
+            const n0 = await n();
+            await closed('ha-more-info-dialog'); await t.wait(2000); const alien = await n();
+            await t.E(`el.instance.openEntityInfo(el.instance.graphs[0].entities[0], el.instance.graphs[0])`); await t.wait(2000); const opened = await n();
+            await closed('dialog-box'); await t.wait(2000); const other = await n();
+            await closed('ha-more-info-dialog'); await t.wait(4000); const back = await n();
+            await closed('ha-more-info-dialog'); await t.wait(2000); const again = await n();
+            const same = (x, y) => x.list === y.list && x.probe === y.probe;
+            return same(alien, n0) && same(opened, n0) && same(other, n0) && back.list === n0.list + 1 && back.probe === n0.probe + 1 && same(again, back) ? true : JSON.stringify({ n0, alien, opened, other, back, again });
         });
         await t.step('an entity renamed in Home Assistant, the card shown again: its curve\'s name follows, its graph not built again', async () => {
             const r = await t.E(`(()=>{ const g = el.instance.graphs[0], c = g.chart, h = el.instance._hass, st = h.states['sensor.power'];

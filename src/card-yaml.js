@@ -10,7 +10,7 @@
 //               its neighbours writes — the others of its level in the export: the card
 //               exported, every graph and every curve of the card; a graph, its curves; a
 //               curve alone, none —, each with its own; no entityOptions: each curve says
-//               what they give it
+//               what they give it; each curve its name, as it's shown
 
 import { OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
          CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS } from "./history-options.js";
@@ -260,10 +260,11 @@ export class CardYaml
     {
         const _exported = x.root === 'card' ? this.graphs.flatMap(h => h.entities.map(e => [h, e])) : es.map(e => [g, e]);
         const _written = (h, e) => this._curveKeys(x, e).filter(k => { const v = this._curveOwn(x, e, k); return v !== undefined && !_same(v, this._curveBase(x, h, e, k)); });
-        const _keys = x.full ? new Set([..._exported.flatMap(([h, e]) => _written(h, e)), ..._exported.flatMap(([, e]) => this._curveKeys(x, e)).filter(k => k in x.look)]) : null;
-        // (what curve e shows of option k: its own, its color and fill as drawn, else what the
-        // levels give it)
-        const _shown = (e, k) => this._curveOwn(x, e, k) ?? ( k === 'color' ? e.color : k === 'fill' ? e.fill : undefined ) ?? this._curveBase(x, g, e, k);
+        // (complete: its name too, each curve's as it's shown)
+        const _keys = x.full ? new Set([..._exported.flatMap(([h, e]) => _written(h, e)), ..._exported.flatMap(([, e]) => this._curveKeys(x, e)).filter(k => k in x.look), 'name']) : null;
+        // (what curve e shows of option k: its own, its color and fill as drawn, its name as
+        // shown — nameMode's —, else what the levels give it)
+        const _shown = (e, k) => this._curveOwn(x, e, k) ?? ( k === 'color' ? e.color : k === 'fill' ? e.fill : k === 'name' ? this.nameOf(e.entity, e) : undefined ) ?? this._curveBase(x, g, e, k);
         return es.map(e => {
             const { entity, attribute } = seriesOf(e.entity);
             const o = { entity };

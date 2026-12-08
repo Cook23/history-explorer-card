@@ -549,7 +549,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showTimeLabels`** | **Default** `true`<br>`false`: no time labels under the graph — see *2 |
 | **`labelsVisible`** | **Default** `true`<br>`false`: no names left of a timeline's rows — *the card's only* |
 
-*1 — `circular`: automatic for an angle (unit `°`, state class `measurement_angle`, an attribute named as a direction); `false` off; a number the period; `2pi` 2π. On an arrowline: a full turn of the arrows.
+*1 — `circular`: automatic for an angle (unit `°` — not an entity named elevation, altitude… —, state class `measurement_angle`, an attribute named as a direction); `false` off; a number the period; `2pi` 2π. On an arrowline: a full turn of the arrows.
 
 *2 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
 

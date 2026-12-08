@@ -3,7 +3,7 @@
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColor } from "./history-default-colors.js";
-import { seriesState, seriesId, seriesOf, seriesOfGraphs } from "./history-series.js";
+import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName } from "./history-series.js";
 import { shortNames } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
@@ -173,15 +173,18 @@ export class CardConfig
         return seriesState(this._hass, id);
     }
 
-    // Series id's entity's name alone: Home Assistant's friendly name less its device's name
-    // before it, as Home Assistant composes it for an entity of a device
+    // Series id's entity's name alone, as Home Assistant names it — its registry's: the name
+    // the user gave it, else its integration's without its device's (formatEntityName, Home
+    // Assistant 2026.4 on; before it, the registry's name of an entity named within its
+    // device, has_entity_name) —; none — a device's main entity, an entity of no device named
+    // by its own name —: the friendly name. An attribute's series: its entity's then its
+    // attribute's (attributeSeriesName)
     _entityNameOf(id)
     {
-        const fn = String(this.stateOf(id)?.attributes?.friendly_name || id);
-        const _reg = this._hass?.entities?.[seriesOf(id).entity], _dev = _reg?.device_id ? this._hass?.devices?.[_reg.device_id] : null;
-        const dn = String(_dev?.name_by_user || _dev?.name || '');
-        const m = dn && fn.toLowerCase().startsWith(dn.toLowerCase()) ? fn.slice(dn.length).match(/^[\s:\-_]+(\S.*)$/) : null;
-        return m ? m[1] : fn;
+        const H = this._hass, { entity, attribute } = seriesOf(id), st = H?.states?.[entity], reg = H?.entities?.[entity];
+        const n = H?.formatEntityName ? ( st ? H.formatEntityName(st, { type: 'entity' }) : '' ) : ( reg?.has_entity_name ? reg.name : '' );
+        if( !n ) return String(this.stateOf(id)?.attributes?.friendly_name || id);
+        return attribute ? attributeSeriesName(n, attribute) : n;
     }
 
     // How many of series ids have each entity's name alone (by nameKey: letters and digits, case

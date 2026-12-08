@@ -717,8 +717,13 @@ that session (or to the user), not made from here.
 |---|---|
 | `_circularPeriod` (1.2: parsing in `history-options.js` `OPTION_VALUES.circular`, auto-detection in `card-datasets.js` `circularPeriodOf`) | `config.py` (parsing), `sensor.py` `_resolve_auto_circular` (auto-detection) |
 
-- absent / `null` / `none` (trimmed, any case): automatic — state class `measurement_angle`,
-  or a unit of exactly `°` (not `°C`/`°F`), gives a period of 360;
+- absent / `null` / `none` (trimmed, any case): automatic — state class `measurement_angle`
+  gives a period of 360; a unit of exactly `°` (not `°C`/`°F`) too, unless the entity's name
+  says it isn't a direction: its object_id (after the entity_id's dot) or its own name (the
+  registry's, else the friendly name) holding, case ignored, anywhere,
+  `elevation|altitude|zenith|inclin|latitude` (card: `history-series.js` `isNotDirectionName`;
+  lowpass_dt: `attributes.py` `is_not_around_a_circle`) — a name saying neither stays an angle
+  (the user names an entity: a direction may go by any name); an attribute keeps rule 3;
 - `false`: never circular;
 - a number or numeric string: that period; `2pi` (any case, all spaces removed): 2π;
 - anything else (including `true`), or a period ≤ 0 or non-finite: off, with a warning.

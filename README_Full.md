@@ -361,7 +361,7 @@ graphs:
 
 It's written in the card's own syntax: each option under its own name, never a synonym (`lineWidth`, not `width` or `line_width`), a bar interval by its name (`daily`, `raw`). What is kept on each device is left out: a curve hidden, its points, the tooltip's behaviors, the Y axes locked (see [What is kept, and where](#what-is-kept-and-where)). Each level — the card, a graph, a curve — writes what it holds that the level above it gives otherwise; the first level copied, what differs from the option's default:
 - **Simplified** — what is necessary: those only. The card's `look:` and `entityOptions` are written as its YAML says them: the options they give are left to them. A curve's color is written when it was set (in the YAML, `entityOptions` or the menu), not when it's automatic.
-- **Complete** — what is useful to change it, the options at their default value included: those, plus, at each level, the options the look sets, and the ones any of its neighbours writes — the others of its level in the export: the card exported, every graph and every curve of the card; a graph, its curves; a curve alone, none —, each with its own value. No `entityOptions`: each curve writes what they give it.
+- **Complete** — what is useful to change it, the options at their default value included: those, plus, at each level, the options the look sets, and the ones any of its neighbours writes — the others of its level in the export: the card exported, every graph and every curve of the card; a graph, its curves; a curve alone, none —, each with its own value. No `entityOptions`: each curve writes what they give it. Each curve writes its `name`, as it's shown.
 
 An item of `graphs:` drawn as several graphs — an entity of a type its graph can't show (see [Linked graphs](#linked-graphs)) — is written as a `group:` of items: each with its graph's type and entities, the title on the first, the item's options beside `group:`.
 
@@ -465,7 +465,7 @@ The card's entities are written in the YAML, or added and removed from the card 
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
-The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, or the app back in front —, in the background: an entity created since is listed. The names of the curves shown, and the statistics they're drawn from, are read again too.
+The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, the app back in front, or back from an entity's dialog the card opened (a value's click, a curve's *Info*) —, in the background: an entity created since is listed. The names of the curves shown, and the statistics they're drawn from, are read again too.
 
 ```yaml
 type: custom:history-explorer-card
@@ -579,7 +579,7 @@ The curve menu opens:
 - **Right after a new entity is chosen** in the list (a click, or Enter) — always, even when *Timeline* is the only choice, to check before it's added. Nothing is added to the graph or to persisted configuration until a type is picked — the choice both defines the type and performs the creation in the same action. The most fitting type is pre-selected in bold in *Display* — Enter right away adds it, the arrow keys first highlight it and then move through the other choices:
   - a state that isn't a number (on/off, text…) — timeline, the only possible display (the menu offers nothing else);
   - the entity's own `entityOptions` `type` / `lineMode`, when set;
-  - an angle (`circular`: unit exactly `°`, or state class `measurement_angle`) — direction arrows;
+  - an angle (`circular`: unit exactly `°` and a name not saying otherwise, or state class `measurement_angle`) — direction arrows;
   - a quantity that only adds up (energy, gas, water, volume: state class `total_increasing`, or `total` with such a device class or unit) — bar;
   - no state class, no unit and a state that isn't a number — timeline (a state telling nothing now, `unavailable` or `unknown`: the last state of the entity the card has already loaded that tells something takes its place — a number, not a timeline; none loaded, no state class and no unit are enough) — the same rule for a YAML entity without a `type`. A `unit_of_measurement` of `unknown`, in any case, is no unit: none is named so;
   - any other measurement — line, in smart mode (or in the card's own `lineMode` when it's set: `lineMode: curves` at the card level pre-selects *Curve*).
@@ -834,7 +834,7 @@ legendPosition: left
 labelAreaWidth: 160
 ```
 
-**Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
+**Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is Home Assistant's: the one given to it, else its integration's without the device's (on a Home Assistant before 2026.4, the registry's); an entity without one — a device's main entity — keeps the full name. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
 - **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case ignored; an entity shown in two graphs alike with no other), the full name for those;
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
@@ -1366,7 +1366,7 @@ graphs:
 
 `circular` is set per entity (in `graphs:` or `entityOptions`):
 - absent, `null` or `none`: automatic —
-  - an entity whose unit is exactly `°` (not `°C`/`°F`) or whose state class is `measurement_angle`: circular, with a period of 360;
+  - an entity whose state class is `measurement_angle`, or whose unit is exactly `°` (not `°C`/`°F`) unless its name says it isn't a direction (its entity id or its own name holding `elevation`, `altitude`, `zenith`, `inclin` or `latitude`, any case): circular, with a period of 360 — `sensor.girouette` is, `sensor.sun_solar_elevation` (from -90 to 90) isn't;
   - an attribute in `°` only when its name says it's a direction (`bearing`, `direction`, `azimuth`, `heading`, `yaw`, `wind_dir`): a weather entity's `wind_bearing` or the sun's `azimuth` is, the sun's `elevation` (from -90 to 90) isn't;
 - `false`: never circular;
 - a number or numeric string (`360`, `"360"`, `6.28`): circular with this period; `2pi` (any case, spaces ignored): 2π. Any other value, or a period ≤ 0, turns it off with a warning in the browser console.
@@ -2489,7 +2489,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`stateMap`**<br>*`state_map`* | **Default** not set<br>A text state drawn as a curve: a list of states (`off`, or `{ value: off, label: Off }`), each at its place in the list — 0, 1, 2… —, its label shown in the legend, the tooltip and on the Y axis — see [Text states as a curve](#text-states-as-a-curve) |
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps in the curves where the entity was unavailable — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
 | **`showMissingState`** | **Default** `false`<br>`true`: gaps where a text state isn't in its `stateMap` — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
-| **`circular`** | **Default** automatic: circular for an angle (unit `°`, state class `measurement_angle`), else not<br>Angles drawn without a jump at 0/360. Not set: automatic, for a unit of `°` or a state class `measurement_angle` (an attribute only when its name is a direction); `false`, never; a number, the period (`360`); `2pi`, 2π. On an arrowline: what a full turn of the arrows is — see [Circular values (angles)](#circular-values-angles) |
+| **`circular`** | **Default** automatic: circular for an angle (unit `°`, state class `measurement_angle`), else not<br>Angles drawn without a jump at 0/360. Not set: automatic, for a unit of `°` (not when the entity's name says elevation, altitude, zenith, inclination or latitude; an attribute only when its name is a direction) or a state class `measurement_angle`; `false`, never; a number, the period (`360`); `2pi`, 2π. On an arrowline: what a full turn of the arrows is — see [Circular values (angles)](#circular-values-angles) |
 | **`interval`** | **Default** `hourly`<br>The interval a bar graph sums its values over: `10m`, `hourly`, `daily`, `weekly` or `monthly`; `raw` draws the bar entities as curves. Also chosen with the interval selector on the graph — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
 | **`netBars`** | **Default** `false`<br>`true`: a bar entity whose total can go down as well as up (net metering) — a decrease isn't taken as a reset of the counter — see [Net metering](#net-metering) |
 | **`stacked`** | **Default** `false`<br>`true`: a bar graph's bars stacked one on another, instead of side by side — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |

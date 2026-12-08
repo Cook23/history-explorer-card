@@ -3,7 +3,7 @@
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColorValue, parseFillValue, fillValue, NO_FILL, colorForValue, isColorSeries, isBlendable, blendedColorForValue } from "./history-default-colors.js";
-import { seriesId, seriesOf, isDirectionAttribute, msOf } from "./history-series.js";
+import { seriesId, seriesOf, isDirectionAttribute, isNotDirectionName, msOf } from "./history-series.js";
 import { barInterval, RAW_INTERVAL, STATE_NOT_LISTED, minMaxBand, INDIRECT_OPTIONS } from "./history-options.js";
 import { timeWeightedMean, circularMean, wrapDiff } from "./history-stats.js";
 import { perf } from "./card-perf.js";
@@ -1074,8 +1074,9 @@ export class CardDatasets
     // Period of a circular entity (an angle: 0 and 360 are the same direction), or null —
     // `circular` in its one form (see normalizeOptions): false never; a period; absent
     // auto-detects (state_class measurement_angle, or a unit of exactly '°' — not °C/°F —
-    // gives 360; for an attribute, the unit ° only when its name says it's a direction: see
-    // isDirectionAttribute)
+    // gives 360; an entity's state in °, unless its name — its object_id or its own name —
+    // says it isn't a direction: see isNotDirectionName; an attribute in °, only when its
+    // name says it's one: see isDirectionAttribute)
     circularPeriodOf(e)
     {
         const c = e?.circular;
@@ -1083,8 +1084,9 @@ export class CardDatasets
         if( typeof c === 'number' ) return c;
         if( this.getStateClass(e.entity) === 'measurement_angle' ) return 360;
         if( this.getUnitOfMeasure(e.entity, e.unit) !== '°' ) return null;
-        const { attribute } = seriesOf(e.entity);
-        return ( !attribute || isDirectionAttribute(attribute) ) ? 360 : null;
+        const { entity, attribute } = seriesOf(e.entity);
+        if( attribute ) return isDirectionAttribute(attribute) ? 360 : null;
+        return isNotDirectionName(entity.split('.').pop()) || isNotDirectionName(this.nameOf(entity, { entity }, 'entity')) ? null : 360;
     }
 
     // Circular values (period P) placed for the time window shown (w), on a copy of the

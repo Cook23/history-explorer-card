@@ -4,6 +4,25 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.99] - 2026-12-08
+
+### Added
+- Back from Home Assistant's entity dialog the card opened — its info panel, from a value's click or a curve's *Info* —: the card read again from Home Assistant, in the background, as when it's shown again — on its closing only, the dialog's `dialog-closed` (`entityInfoClosed`)
+- The complete YAML export: each curve its `name`, as it's shown (`_curvesYaml`)
+
+### Changed
+- `nameMode`: an entity's own name Home Assistant's — `formatEntityName` (Home Assistant 2026.4 on), before it the registry's name of an entity named within its device (`has_entity_name`); none, the friendly name; an attribute's curve, that name then its attribute's (`attributeSeriesName`) — no longer the friendly name less its device's name when it started with it (`_entityNameOf`)
+
+### Fixed
+- `circular` automatic, an entity's state in `°`: not circular when its name — its object_id or its own name — says it isn't a direction (`elevation`, `altitude`, `zenith`, `inclin`, `latitude`, any case): the sun's elevation, −90 to 90, no longer an angle of 360 (−67.68° drawn as 292.32°), nor shown as arrows by default; `measurement_angle` always circular — lowpass_dt's rule (`isNotDirectionName`, `circularPeriodOf`)
+
+### Tests
+- `nameMode`: the mock's registry names and `formatEntityName`, and without it (`noFormatEntityName`)
+- The complete export: each curve its name, as shown — from the card's, a graph's and a curve's menus
+- The entity dialog's closing: read again once, only for the dialog the card opened
+- `circular`: an entity in `°` named as an elevation, an altitude, a vane with a neutral name, a `measurement_angle`
+
+
 ## [v1.2.98] - 2026-12-07
 
 ### Added
