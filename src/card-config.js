@@ -3,7 +3,7 @@
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColor } from "./history-default-colors.js";
-import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName } from "./history-series.js";
+import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, slugOf } from "./history-series.js";
 import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
@@ -182,6 +182,35 @@ export class CardConfig
         const n = H?.formatEntityName ? ( st ? H.formatEntityName(st, { type: 'entity' }) : '' ) : ( reg?.has_entity_name ? reg.name : '' );
         if( !n ) return String(this.stateOf(id)?.attributes?.friendly_name || id);
         return attribute ? attributeSeriesName(n, attribute) : n;
+    }
+
+    // What a curve's Info opens, series id's: Home Assistant's entity dialog — the card's info
+    // panel in it, when on — on each entity it stands for → null: Info, a line (an entity's
+    // state, not lowpass_dt's); else Info ▸'s lines, [{ key, entity, current }] (key: the
+    // line's label, ui.menu.entity_info_<key>; current: the curve's own entity, the line marked):
+    // - an attribute: its entity;
+    // - a lowpass_dt entity filtering its source's state (its `source` attribute: an entity id):
+    //   the entity, its source;
+    // - one filtering an attribute of its source (`source`: entity.attribute — a series id): the
+    //   entity filtering the source's state, when there is one (its entity_id without
+    //   '_' + slugOf(attribute) — lowpass_dt's naming), the entity, the source's entity.
+    // An attribute is never offered — the attribute curve's, a source's: the info panel can draw
+    // one (it's a card), but it's only ever created inside Home Assistant's dialog, which, given
+    // an attribute (no state of its own), shows the entity unavailable and never creates the
+    // history the panel takes the place of (Home Assistant's ha-more-info-info.ts) — the panel
+    // never gets to show it; Home Assistant's own dialog shows none either. So no line for an
+    // attribute: a line exists only for what the dialog can show
+    infoTargets(id)
+    {
+        const H = this._hass, { entity, attribute } = seriesOf(id ?? '');
+        if( attribute ) return [{ key: 'entity', entity, current: false }];
+        const _source = H?.entities?.[entity]?.platform === 'lowpass_dt' ? H?.states?.[entity]?.attributes?.source : null;
+        const s = typeof _source === 'string' ? seriesOf(_source) : null;
+        if( !s || !H.states[s.entity] ) return null;
+        if( !s.attribute ) return [{ key: 'entity', entity, current: true }, { key: 'source', entity: s.entity, current: false }];
+        const _tail = '_' + slugOf(s.attribute), _filtered = entity.endsWith(_tail) ? entity.slice(0, -_tail.length) : null;
+        return [...( _filtered && H.states[_filtered] ? [{ key: 'filtered_entity', entity: _filtered, current: false }] : [] ),
+                { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
     }
 
     // How many of series ids have each entity's name alone (by nameKey, legend-names.js: letters

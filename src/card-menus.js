@@ -899,8 +899,10 @@ export class CardMenus
         // (a graph's, in the card: Add ▸ first — an entity added to that graph)
         const _add = _full && _menu._menuForGraph && g ? [{ ...this._submenuLine(m, `et_${i}_add`, i18n('ui.label.add'), ['add']), lazy: true }] : [];
         const _lines = [this._typeTitle(i), ..._add, ...this._sectionLines(m)];
+        // (Info: its entity's dialog — Info ▸, the entities the curve stands for: infoTargets)
         if( _full && _label )
-            _lines.push({ id: `et_${i}_info`, label: i18n('ui.menu.entity_info'), choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(_e, g); } });
+            _lines.push(this.infoTargets(_e.entity) ? this._submenuLine(m, `et_${i}_info`, i18n('ui.menu.entity_info'), ['info'])
+                : { id: `et_${i}_info`, label: i18n('ui.menu.entity_info'), choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(_e, g); } });
         // (its exports: its curve's, its graph's — as the options menu's, every curve's)
         if( entities.length ) _lines.push(this._submenuLine(m, `et_${i}_export`, i18n(_CURVE_SUBMENUS.export), ['export']));
         return _lines;
@@ -920,10 +922,17 @@ export class CardMenus
                  label: _menu._menuForGraph ? ( g ? this._graphMenuTitle(g) : '' ) : Array.isArray(_id) ? '*' : _id };
     }
 
-    // A type submenu's lines (path: see _menuOf): a section's, or the graph's exports
+    // A type submenu's lines (path: see _menuOf): a section's, Info's (infoTargets), or the graph's exports
     _typeSubmenuLines(i, path)
     {
         if( path[0] === 'add' ) return this._graphAddItems(this._curveMenu(i), path);
+        if( path[0] === 'info' ) {
+            // (each entity's dialog — the curve's own marked, shown as it looks here; another, its
+            // own look: it isn't this curve)
+            const { g, entities } = this._menuTargets(i), _e = entities[0];
+            return ( this.infoTargets(_e?.entity) ?? [] ).map(x => ({ id: `et_${i}_info_${x.key}`, label: i18n(`ui.menu.entity_info_${x.key}`), marked: x.current,
+                choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(x.current ? _e : { entity: x.entity }, x.current ? g : null); } }));
+        }
         if( path[0] === 'export' ) {
             const { g, entities } = this._menuTargets(i);
             const _scope = this._this.querySelector(`#et_${i}`)._menuForGraph ? { kind: 'graph', g } : { kind: 'curve', g, e: entities[0] };
