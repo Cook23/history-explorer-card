@@ -168,5 +168,18 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The graph within the dialog: never wider than it, a right axis' unit whole (#341) ──
+    t = await openCard({}, { page: 'panel.html', panel: { entityOptions: { 'sensor.power': { yAxis: 'right' } } }, mock: { series: true }, height: 800 });
+    await t.E(`document.body.style.width='600px'`); await t.E(`openPanel('sensor.power')`); await t.wait(2500);
+    await t.step('the graph within the dialog: its canvas as wide as the panel, the right axis and its unit drawn whole inside it (#341)', async () => {
+        const r = await t.E(`(()=>{ const c = inst().graphs[0].chart, cv = c.canvas, b = cv.getBoundingClientRect(), box = document.getElementById('host').getBoundingClientRect(), ctx = cv.getContext('2d'), k = cv.width / b.width;
+            const s = Object.values(c.scales).find(s => s.position === 'right'), x0 = Math.round(s.left * k), h = Math.round((s.bottom - s.top) * k), W = cv.width - x0;
+            const d = ctx.getImageData(x0, Math.round(s.top * k), W, h).data; let ink = -1;
+            for( let y = 0; y < h; y++ ) for( let x = 0; x < W; x++ ) { const i = (y * W + x) * 4; if( d[i+3] > 60 && d[i] + d[i+1] + d[i+2] < 600 ) ink = Math.max(ink, x); }
+            return { left: Math.round(b.left - box.left), right: Math.round(box.right - b.right), axisRight: Math.round(s.right - c.width), gap: Math.round((W - 1 - ink) / k) }; })()`);
+        return r.left === 0 && r.right === 0 && r.axisRight <= 0 && r.gap >= 2 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     return { passed, failed };
 };

@@ -19,6 +19,7 @@ Changelog for the HA History Explorer Card.
 - `circular` automatic, an entity's state in `°`: not circular when its name — its object_id or its own name — says it isn't a direction (`elevation`, `altitude`, `zenith`, `inclin`, `latitude`, any case): the sun's elevation, −90 to 90, no longer an angle of 360 (−67.68° drawn as 292.32°), nor shown as arrows by default; `measurement_angle` always circular — lowpass_dt's rule (`isNotDirectionName`, `circularPeriodOf`)
 - Every entity pattern read alike — an entity's, `filterEntities`, `excludeFilterEntities`, `entityOptions`' `match`, the entity selector's `*` —: Home Assistant's wildcards, `*`, `?`, `[abc]`, `[!abc]`, the case ignored; `?` was a character in an entity's and the filters', the case counted in `match` (two implementations: `_matchGlob` removed, `matchWildcardPattern`)
 - A click on an attribute's value, its *Info*: its entity's dialog — the attribute's id was sent to Home Assistant, whose dialog showed it unavailable (`openEntityInfo`)
+- The info panel's graph 10 px wider than Home Assistant's dialog, its right edge cut — a right Y axis' unit cut in half (#341): its negative margins removed (`history-info-panel.js`)
 
 ### Tests
 - `nameMode`: the mock's registry names and `formatEntityName`, and without it (`noFormatEntityName`); two names alike but for an accent and the case
@@ -30,6 +31,7 @@ Changelog for the HA History Explorer Card.
 - *Info ▸*: an attribute's, a lowpass_dt entity's, one filtering an attribute with and without its filtered entity — each line's dialog, the curve's own marked; another integration's entity with a `source` attribute: *Info*
 - The background's requests after the window's: told apart by the window's start, not by an hour after it (the window asked in two just past a whole hour)
 - A click on an attribute's value: its entity's dialog
+- The info panel's graph within the dialog, a right axis' unit whole
 
 
 ## [v1.2.98] - 2026-12-07
