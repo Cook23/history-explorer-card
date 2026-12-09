@@ -82,7 +82,7 @@ Changelog for the HA History Explorer Card.
 
 ### Fixed
 - The graphs not lined up on the right when one had time labels short of the edge ([#332](https://github.com/Cook23/history-explorer-card/issues/332)): the time axis keeps no room at its ends
-- Home Assistant's user data read after the card was shown: an error on a device that had seen a graph since removed elsewhere (`_decideSaved`)
+- Home Assistant's user data read after the card was shown: an error when a graph had been removed on another device
 - The repair of an old 1.1 group bug no longer taking two graphs linked from the card for it
 
 ## [v1.2.95] - 2026-11-30
@@ -141,7 +141,7 @@ Changelog for the HA History Explorer Card.
 - An arrowline's values some 30 % faster over a year of history
 
 ### Internal
-- Tests (`speed`, new): the time each action keeps the page busy on a card of 17 graphs; every choice of the card's menu worked out and saved once; the graphs on the screen asked first; the highlighted point and the hover dot on the graph's layer. Chart.js: `hecPointsOf()`
+- Tests (`speed`, new): the time each action keeps the page busy on a card of 17 graphs; the menu's choices worked out once; the pointer's layer
 
 ## [v1.2.92] - 2026-11-26
 
@@ -168,7 +168,7 @@ Changelog for the HA History Explorer Card.
 - `cursor.mode: all`: the line at the same pixel, not the same time, on graphs of different widths
 
 ### Internal
-- Tests: the cursor line across graphs of different sizes; Behavior ▸ Cursor ▸; a locked axis' edges; a page open past midnight; daylight saving time; `cache` (new), the cache's logic against odd cases, its rules checked after each change
+- Tests: the cursor line across graphs; a locked axis' edges; midnight and daylight saving time; `cache` (new), the cache's logic in odd cases
 
 ## [v1.2.91] - 2026-11-23
 
@@ -197,7 +197,7 @@ Changelog for the HA History Explorer Card.
 
 ### Fixed
 - An arrowline's arrows drawn over the card's edge: cut at the graph's area
-- On an iPhone, a dashboard far larger than the screen after an update ([#312](https://github.com/Cook23/history-explorer-card/issues/312)): text now measured in a box of no size — the likely cause, not confirmed
+- On an iPhone, a dashboard far larger than the screen after an update ([#312](https://github.com/Cook23/history-explorer-card/issues/312)): text measured in a box of no size, the likely cause, unconfirmed
 - The toolbar's `>` at the end, in real time, moved the window back to the end instead of past it
 
 ### Internal
@@ -214,7 +214,7 @@ Changelog for the HA History Explorer Card.
 
 ### Internal
 - `arrowSpacing` given by the card; a row's `turn` (`deps/timeline.js.md`)
-- The window's end in real time named so: `realTimeEnd()`, `endAnchor()`, `setEndWindow()`, `END_MS`, `_keepsEnd()` (were `presentTime()`…)
+- The window's end in real time named so in the code (`realTimeEnd()`…, were `presentTime()`…)
 - Tests: `<` and `>`; the arrowline's sectors, disc and length scale
 
 

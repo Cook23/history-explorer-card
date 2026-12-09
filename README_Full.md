@@ -216,7 +216,7 @@ graphs:
 
 The same entity (or attribute) written several times in the YAML is a curve each time — in several items, or in one (mini-graph-card's way of showing a sensor's highest, lowest and mean values, each with its `aggregateFunc`) —, each with its own options, saved on its own. From the card, a second curve of an entity already shown is created after a choice (see [Adding entities](#adding-entities)); a curve dropped or pasted onto a graph already showing it is refused, saying so.
 
-**Wildcards** — an `entity:` with a wildcard adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). Home Assistant's wildcards, the case ignored, in every pattern: `*` any characters, `?` a single one, `[abc]` one of them, `[!abc]` none of them. Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
+**Wildcards** — an `entity:` with a wildcard adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). Home Assistant's wildcards, case ignored: `*` any characters, `?` one, `[abc]` one of them, `[!abc]` none of them. Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
 
 ```yaml
 type: custom:history-explorer-card
@@ -361,7 +361,7 @@ graphs:
 
 It's written in the card's own syntax: each option under its own name, never a synonym (`lineWidth`, not `width` or `line_width`), a bar interval by its name (`daily`, `raw`). What is kept on each device is left out: a curve hidden, its points, the tooltip's behaviors, the Y axes locked (see [What is kept, and where](#what-is-kept-and-where)). Each level — the card, a graph, a curve — writes what it holds that the level above it gives otherwise; the first level copied, what differs from the option's default:
 - **Simplified** — what is necessary: those only. The card's `look:` and `entityOptions` are written as its YAML says them: the options they give are left to them. A curve's color is written when it was set (in the YAML, `entityOptions` or the menu), not when it's automatic.
-- **Complete** — what is useful to change it, the options at their default value included: those, plus, at each level, the options the look sets, and the ones any of its neighbours writes — the others of its level in the export: the card exported, every graph and every curve of the card; a graph, its curves; a curve alone, none —, each with its own value. No `entityOptions`: each curve writes what they give it. Each curve writes its `name`, as it's shown.
+- **Complete** — what is useful to change it, the options at their default value included: those, plus, at each level, the options the look sets, and the ones any of its neighbours writes — the others of its level in the export: the card exported, every graph and every curve of the card; a graph, its curves; a curve alone, none —, each with its own value. No `entityOptions`: each curve writes what they give it. Each curve writes its `name`.
 
 An item of `graphs:` drawn as several graphs — an entity of a type its graph can't show (see [Linked graphs](#linked-graphs)) — is written as a `group:` of items: each with its graph's type and entities, the title on the first, the item's options beside `group:`.
 
@@ -465,7 +465,7 @@ The card's entities are written in the YAML, or added and removed from the card 
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
-The entities offered are read from Home Assistant each time the card is shown — back on the dashboard, the app back in front, or back from an entity's dialog the card opened (a value's click, a curve's *Info*) —, in the background: an entity created since is listed. The names of the curves shown, and the statistics they're drawn from, are read again too.
+The entities offered, the curves' names and the statistics they're drawn from are read again from Home Assistant, in the background, each time the card is shown again: back on the dashboard, the app back in front, an entity's dialog closed.
 
 ```yaml
 type: custom:history-explorer-card
@@ -602,7 +602,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 
 The card opens on the last 24 hours (see [Default view and time ranges](#default-view-and-time-ranges)).
 
-- **Pan** — drag a graph left or right to slide it through time; with a finger or a pen, either a swipe left or right, or a tap then a press again right away and a drag (the page doesn't scroll during it: the gesture to use where the browser takes a swipe for its scrolling). The card loads what comes into view as the graph moves (see [Long term statistics](#long-term-statistics)): on a slow database (on an SD card, for example), parts of the window may stay empty for a moment, filled as the data comes in. Released, the Y axes readjust to the new data, and every graph of the card shows the same time.
+- **Pan** — drag a graph left or right; with a finger or a pen, a swipe left or right, or a tap then a press and a drag, which never scrolls the page (the gesture to use where the browser takes the swipe). The card loads what comes into view (see [Long term statistics](#long-term-statistics)): on a slow database, parts of the window may stay empty for a moment. Released, the Y axes readjust, and every graph shows the same time.
 - **Zoom** — the time range selector (top right: up to 10 years), the magnifiers − and + on each side of it (each a step: an hour, a day — 1 to 6 —, a week, a month, a year — 1 to 10), or the mouse wheel with Ctrl. Under the pointer — a mouse, a pen above the screen, a finger while it presses —, each magnifier is shown twice as large, to see which one is clicked.
 - **Elastic box** — with a mouse, a drag mostly up or down on a graph draws a box (a drag mostly sideways pans; a finger's or a pen's vertical move scrolls the page); the magnifying glass turns green while it's drawn, Escape cancels it:
   - released, the time zooms to it — the round duration that covers it, centred on it — and every Y axis of the graph to its values, the padlock closed;
@@ -621,7 +621,7 @@ Where a zoom keeps the window:
 
 The last one to speak wins, whatever is loading: a range chosen, a zoom, a drag, a day before or after, a curve added while the card is still loading is taken at once — drawn with what's already there, the rest asked; what was asked before keeps coming and is kept. A page left open past midnight goes on with the new day.
 
-**With a pen** — the tip works as a finger (a swipe scrolls the page, tap then press again to drag, double tap, long-press). Its button isn't passed on to web pages by every browser: in Chrome and the Home Assistant app (Android), a tap with it held on a label opens its curve menu, as a right click does; elsewhere, a long-press does the same. To see what a browser or app reports of a pen or a finger, its events and its swipes: the options menu, *Tests (beta) ▸ Pen events*.
+**With a pen** — the tip works as a finger (a swipe scrolls the page, tap then press again to drag, double tap, long-press). Its button isn't passed on to web pages by every browser: in Chrome and the Home Assistant app (Android), a tap with it held on a label opens its curve menu, as a right click does; elsewhere, a long-press does the same. *Tests (beta) ▸ Pen events* shows what a browser reports of a pen or a finger.
 
 ### Tooltip
 
@@ -807,7 +807,7 @@ A drag shows a ghost of what is moved and a line where it goes; every change is 
 ### Legend / entity labels
 
 - **A click on the name** — hides the entity, its name struck through (once no second click follows: a double-click takes the curve out); another click shows it again. Kept on this device only, as the card's persistence options say — never synced across devices, as its points shown (`showPoints`);
-- **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu. For an attribute or a [lowpass_dt](https://github.com/Cook23/lowpass_dt) entity, *Info ▸* offers the entities involved (*Entity*, *Source*…), the curve's own in bold; an attribute's value opens its entity's dialog, Home Assistant's showing no attribute;
+- **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) when it's on; so does *Info* in its menu — *Info ▸* for an attribute or a [lowpass_dt](https://github.com/Cook23/lowpass_dt) entity, offering the entities involved;
 - **Hidden when the card opens** — `hidden: true`, on the entity, its item, in `entityOptions` or on the card (see the complete example of [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)).
 
 A text shortened or hidden — a legend's label shortened, a timeline's row name cut, a timeline's state too long for its bar — is shown in full where it is while hovered; a click or a tap on a row name or on a legend label shows it too, for a while.
@@ -834,8 +834,8 @@ legendPosition: left
 labelAreaWidth: 160
 ```
 
-**Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is Home Assistant's: the one given to it, else its integration's without the device's (on a Home Assistant before 2026.4, the registry's); an entity without one — a device's main entity — keeps the full name. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case and accents ignored; an entity shown in two graphs alike with no other), the full name for those;
+**Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is the one Home Assistant gives it without the device's; a device's main entity keeps the full name. `nameMode` (the card, `entityOptions`, a graph, an entity) chooses the name a curve is shown with:
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); the full name where two different entities of the card would have the same (letters and digits compared, case and accents ignored);
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
@@ -1366,7 +1366,7 @@ graphs:
 
 `circular` is set per entity (in `graphs:` or `entityOptions`):
 - absent, `null` or `none`: automatic —
-  - an entity whose state class is `measurement_angle`, or whose unit is exactly `°` (not `°C`/`°F`) unless its name says it isn't a direction (its entity id or its own name holding `elevation`, `altitude`, `zenith`, `inclin` or `latitude`, any case): circular, with a period of 360 — `sensor.girouette` is, `sensor.sun_solar_elevation` (from -90 to 90) isn't;
+  - an entity whose state class is `measurement_angle`, or whose unit is exactly `°` (not `°C`/`°F`) unless its id or name holds `elevation`, `altitude`, `zenith`, `inclin` or `latitude`: circular, with a period of 360 — `sensor.girouette` is, `sensor.sun_solar_elevation` isn't;
   - an attribute in `°` only when its name says it's a direction (`bearing`, `direction`, `azimuth`, `heading`, `yaw`, `wind_dir`): a weather entity's `wind_bearing` or the sun's `azimuth` is, the sun's `elevation` (from -90 to 90) isn't;
 - `false`: never circular;
 - a number or numeric string (`360`, `"360"`, `6.28`): circular with this period; `2pi` (any case, spaces ignored): 2π. Any other value, or a period ≤ 0, turns it off with a warning in the browser console.
@@ -2365,7 +2365,7 @@ entityOptions:
     color: red
 ```
 
-`match` takes a glob pattern or a list of them — the [wildcards](#yaml-configuration-for-preconfigured-graphs) of every pattern —, tested against the full entity id (`sensor.outside_temperature`); `entity` instead of `match`: an exact entity id.
+`match` takes a pattern or a list of them, with the [wildcards](#yaml-configuration-for-preconfigured-graphs) of every pattern, tested against the full entity id (`sensor.outside_temperature`); `entity` instead of `match`: an exact entity id.
 
 ##### Priority rules
 
@@ -2489,7 +2489,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`stateMap`**<br>*`state_map`* | **Default** not set<br>A text state drawn as a curve: a list of states (`off`, or `{ value: off, label: Off }`), each at its place in the list — 0, 1, 2… —, its label shown in the legend, the tooltip and on the Y axis — see [Text states as a curve](#text-states-as-a-curve) |
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps in the curves where the entity was unavailable — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
 | **`showMissingState`** | **Default** `false`<br>`true`: gaps where a text state isn't in its `stateMap` — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
-| **`circular`** | **Default** automatic: circular for an angle (unit `°`, state class `measurement_angle`), else not<br>Angles drawn without a jump at 0/360. Not set: automatic, for a unit of `°` (not when the entity's name says elevation, altitude, zenith, inclination or latitude; an attribute only when its name is a direction) or a state class `measurement_angle`; `false`, never; a number, the period (`360`); `2pi`, 2π. On an arrowline: what a full turn of the arrows is — see [Circular values (angles)](#circular-values-angles) |
+| **`circular`** | **Default** automatic: circular for an angle (unit `°`, state class `measurement_angle`), else not<br>Angles drawn without a jump at 0/360. `false`, never; a number, the period (`360`); `2pi`, 2π. On an arrowline: a full turn of the arrows — see [Circular values (angles)](#circular-values-angles) |
 | **`interval`** | **Default** `hourly`<br>The interval a bar graph sums its values over: `10m`, `hourly`, `daily`, `weekly` or `monthly`; `raw` draws the bar entities as curves. Also chosen with the interval selector on the graph — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
 | **`netBars`** | **Default** `false`<br>`true`: a bar entity whose total can go down as well as up (net metering) — a decrease isn't taken as a reset of the counter — see [Net metering](#net-metering) |
 | **`stacked`** | **Default** `false`<br>`true`: a bar graph's bars stacked one on another, instead of side by side — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
