@@ -156,6 +156,7 @@ The card's dashboard resource is added by itself (resources managed in YAML: the
 
 ```yaml
 type: custom:history-explorer-card
+defaultTimeRange: 24h                    # the card's options
 entityOptions:                           # options by entity: added from the card or listed below
   - match: sensor.*_power
     lineMode: stepped

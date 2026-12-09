@@ -109,6 +109,7 @@ Then reload the page (in the Home Assistant app: *Settings › Companion app ›
 
 ```yaml
 type: custom:history-explorer-card
+defaultTimeRange: 24h                    # the card's options
 entityOptions:                           # options by entity: added from the card or listed below
   - match: sensor.*_power
     lineMode: stepped
