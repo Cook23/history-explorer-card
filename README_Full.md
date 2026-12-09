@@ -836,7 +836,7 @@ labelAreaWidth: 160
 ```
 
 **Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is the one Home Assistant gives it without the device's; a device's main entity keeps the full name. `nameMode` (the card, `entityOptions`, a graph, an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); the full name where two different entities of the card would have the same (letters and digits compared, case and accents ignored);
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); the full name where two different entities of the card would have the same (letters and digits compared, case and accents ignored), unless their full names are alike too;
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 

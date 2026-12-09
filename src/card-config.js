@@ -180,7 +180,7 @@ export class CardConfig
     {
         const H = this._hass, { entity, attribute } = seriesOf(id), st = H?.states?.[entity], reg = H?.entities?.[entity];
         const n = H?.formatEntityName ? ( st ? H.formatEntityName(st, { type: 'entity' }) : '' ) : ( reg?.has_entity_name ? reg.name : '' );
-        if( !n ) return String(this.stateOf(id)?.attributes?.friendly_name || id);
+        if( !n ) return this._fullNameOf(id);
         return attribute ? attributeSeriesName(n, attribute) : n;
     }
 
@@ -213,28 +213,37 @@ export class CardConfig
                 { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
     }
 
-    // How many of series ids have each entity's name alone (by nameKey, legend-names.js: letters
-    // and digits, case and accents ignored) — the names nameMode auto may find alike; by default the card's series, each once
-    // (a series shown in two graphs is alike with no other)
+    // How many of series ids have each name — { own: each entity's name alone, full: each
+    // friendly name } (by nameKey, legend-names.js: letters and digits, case and accents
+    // ignored) — the names nameMode auto may find alike; by default the card's series, each
+    // once (a series shown in two graphs is alike with no other)
     nameCounts(ids = seriesOfGraphs(this.graphs))
     {
-        const m = new Map();
-        for( const id of ids ) { const k = nameKey(this._entityNameOf(id)); m.set(k, ( m.get(k) ?? 0 ) + 1); }
-        return m;
+        const own = new Map(), full = new Map(), _add = (m, s) => { const k = nameKey(s); m.set(k, ( m.get(k) ?? 0 ) + 1); };
+        for( const id of ids ) { _add(own, this._entityNameOf(id)); _add(full, this._fullNameOf(id)); }
+        return { own, full };
+    }
+
+    // Series id's full name: Home Assistant's friendly name, else its id
+    _fullNameOf(id)
+    {
+        return String(this.stateOf(id)?.attributes?.friendly_name || id);
     }
 
     // The name series id is shown with, by its nameMode (mode: e's — its curve, else the levels
     // above an entity): full, Home Assistant's friendly name; entity, its entity's alone; auto,
     // its entity's alone unless another series has the same (counts: the names it may be alike
-    // with — by default the card's curves'), then the full one
+    // with — by default the card's curves', nameCounts), then the full one — unless that one
+    // is alike too: the full names don't tell them apart, its entity's alone kept
     nameOf(id, e = { entity: id }, mode = this.resolveOption(e, 'nameMode'), counts = null)
     {
-        const full = String(this.stateOf(id)?.attributes?.friendly_name || id);
+        const full = this._fullNameOf(id);
         if( mode === 'full' ) return full;
         const n = this._entityNameOf(id);
         if( mode === 'entity' || n === full ) return n;
         counts ??= this.nameCounts();
-        return ( counts.get(nameKey(n)) ?? 0 ) > 1 ? full : n;
+        if( ( counts.own.get(nameKey(n)) ?? 0 ) <= 1 ) return n;
+        return ( counts.full.get(nameKey(full)) ?? 0 ) > 1 ? n : full;
     }
 
     // The entity selectors' nameMode: the card's, else theirs (OPTION_DEFAULTS.selectorNameMode,
