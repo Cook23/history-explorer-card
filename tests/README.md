@@ -59,6 +59,16 @@ yarn test              # every suite
 yarn test touch        # one suite: lint, architecture, store, legend, mouse, touch, cards, features, panel, curvemenu, arrowline, scale, options, persistence, devices, documented, pen, colors, yaxes, yscale, graphmenu, attributes, copies, values, realtime, points, smart, settings, modes, minigraph, appearance, menus, indirect or cache
 ```
 
+`docs-review.cjs` is not a suite: an alert, run before each merge, that lists every line of
+CHANGELOG.md, README.md and README_Full.md added or changed since the last release (its tag),
+the most loaded first, with the question to answer for each one — can it say the same thing,
+with the same meaning, without useless details? It never fails.
+
+```sh
+node tests/docs-review.cjs          # since the last v* tag (git fetch --tags first)
+node tests/docs-review.cjs v1.2.97  # since that one
+```
+
 Chromium comes with Playwright (`npx playwright install chromium` once); set
 `CHROMIUM_PATH` to use another one.
 
