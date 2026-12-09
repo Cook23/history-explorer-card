@@ -7,7 +7,7 @@ Changelog for the HA History Explorer Card.
 ## [v1.2.100] - 2026-12-09
 
 ### Changed
-- `nameMode: auto`: two names whose full names are alike too keep their own (`nameOf`)
+- `nameMode: auto`: two names whose full names are alike too keep their own
 - After a tap then drag panning the time, the next drags pan too without a tap, for twice the long-press duration after each
 
 ### Fixed
