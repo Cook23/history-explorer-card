@@ -1125,7 +1125,11 @@ Chart.controllers.arrowline = Chart.controllers.bar.extend({
 
     removeHoverStyle: function(e) {},
 
-    setHoverStyle: function(e) {}
+    setHoverStyle: function(e) {},
+
+    // (its elements never drawn — its arrows are, from its rows —: nothing highlighted for its
+    // tooltip either, see deps/chart-hec.js hecDrawHighlighted)
+    hecDrawHighlighted: function(e) {}
 
 });
 
