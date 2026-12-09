@@ -129,8 +129,18 @@ module.exports = async function()
         await t.tap(a); await t.wait(80); const armed = await ta(); await t.wait(700); const after = await ta();
         const t0 = await E('timeRange()');
         await t.tapDrag(a, { x: a.x + 150, y: a.y - 200 });
-        const t1 = await E('timeRange()'), y = await t.scrollY(), end = await ta();
+        const t1 = await E('timeRange()'), y = await t.scrollY(); await t.wait(400); const end = await ta();
         return armed === 'none' && after === 'pan-y' && t0[0] !== t1[0] && y === 0 && end === 'pan-y' ? true : JSON.stringify({ armed, after, t0, t1, y, end });
+    });
+    await step('a tap then drag on the plot, then drags without a tap: each pans the time, the page never scrolled — armed again for twice the long-press duration after each; back to pan-y after it', async () => {
+        const a = await E('graphPtAt(0,0.7)'), ta = () => E('graphAt(0).chart.canvas.style.touchAction');
+        const drag = async () => { await t.touch('touchStart', [a]); await t.wait(60); await t.touchMove(a, { x: a.x + 120, y: a.y - 150 }, 8); await t.touch('touchEnd', []); };
+        await t.tap(a); await t.wait(120); const r = [await E('timeRange()')];
+        await drag(); r.push(await E('timeRange()'));
+        for( let i = 0; i < 2; i++ ) { await t.wait(600); const on = await ta(); await drag(); r.push(await E('timeRange()')); if( on !== 'none' ) return `drag ${i + 2}: touch-action ${on}`; }
+        const y = await t.scrollY(); await t.wait(700); const still = await ta(); await t.wait(500); const end = await ta();
+        const panned = r.every((x, i) => i === 0 || x[0] !== r[i - 1][0]);
+        return panned && y === 0 && still === 'none' && end === 'pan-y' ? true : JSON.stringify({ r, y, still, end });
     });
     await step('two-finger vertical pinch zooms the Y axis, page not scrolled', async () => {
         const li = await lineGraph(); const r0 = await E(`yRange(${li})`);
