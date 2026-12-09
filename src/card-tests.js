@@ -315,7 +315,7 @@ function buildPenEventsTest(body)
     // The tap then drag zone, as the card's graph: a tap (no move) sets touch-action none for
     // the long-press duration; a press within it keeps it to its release — the drag that
     // follows never scrolls —, then for twice the long-press duration: the next drag too
-    // (deps/chart-hec.js _hecTouchClickArmed, _hecTouchDragAllowed, armTouches)
+    // (deps/chart-hec.js _hecTouchClickArmed, _hecTouchDragAllowed, _hecPanArmed)
     let tapArmed = null, tapHeld = false;
     const tapPad = () => $('padTap');
     const tapPadAction = () => { tapPad().style.touchAction = tapArmed || tapHeld ? 'none' : PEN_PAD_TOUCH_ACTION.padTap; };

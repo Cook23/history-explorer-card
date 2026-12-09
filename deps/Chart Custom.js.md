@@ -411,7 +411,8 @@ value needs to come back from the card:
   zones where a vertical drag is the chart's too). From a tap on it to the end of a drag
   following it (a tap then a press and a drag, the alias of a horizontal swipe: `panX`),
   `none`, as the zones of §5 — the drag is the chart's whatever way the finger goes —; then
-  for twice the long-press duration (`armTouches`): the next drag pans too, without a tap.
+  for twice the long-press duration, the canvas alone (`_hecPanArmed`): the next drag on the
+  curves pans too, without a tap; the zones of §5 as they are.
 - **A tap on the curves under WebKit** — with a finger or a pen in Apple's engine (every
   browser on an iPhone or an iPad: `GestureEvent` defined), the tap (`_hecTap`: the
   tooltip, the point, the tooltip mode) acts at its `singleclick`, not at its `click`: its
