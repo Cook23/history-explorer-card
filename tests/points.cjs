@@ -697,5 +697,44 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── A highlighted element (the tooltip's) cut as its graph cuts it: never past the plot ──
+    {
+        // (a day's bar begun before the window, an hour's, a bar, a timeline's block, an
+        // arrowline's row, curves; the Y axes unlocked, then locked on a third of their range:
+        // bars past the top too — each element highlighted on the overlay as the tooltip does,
+        // its pixels outside the plot, more than 6 px from it, where the graph drew nothing)
+        const KINDS = ['line', 'line points', 'stepped', 'bar daily', 'bar hourly', 'bar', 'timeline', 'arrowline'];
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power', showPoints: true }] },
+                     { type: 'line', entities: [{ entity: 'sensor.power', lineMode: 'stepped' }] },
+                     { type: 'bar', interval: 'daily', entities: [{ entity: 'sensor.energy' }] },
+                     { type: 'bar', interval: 'hourly', entities: [{ entity: 'sensor.energy' }, { entity: 'sensor.gas' }] },
+                     { type: 'bar', entities: [{ entity: 'sensor.rain' }] },
+                     { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }, { entity: 'binary_sensor.b' }] },
+                     { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }] },
+            { height: 2400, mock: { series: true }, clock: '2026-12-09T06:30:00Z' });
+        const outside = (gi, lock) => t.E(`(()=>{ const c=graphAt(${gi}).chart, A=c.chartArea, M=6;
+            if( ${lock} ) { const ax=c._hecValueYAxes(); if( ax.length ) c._hecSetYRanges(ax.map(a => [a.scale.min+(a.scale.max-a.scale.min)*0.3, a.scale.min+(a.scale.max-a.scale.min)*0.6])); }
+            const W=c.canvas.width, H=c.canvas.height, k=W/c.canvas.clientWidth, main=c.ctx.getImageData(0,0,W,H).data; let worst=0;
+            c.data.datasets.forEach((ds, di) => (c.getDatasetMeta(di).data || []).forEach((el, ei) => {
+                if( !el || !el._view || el._view.skip || !(ei % 15 === 0 || el._view.x < A.left + 40 || el._view.x > A.right - 40) ) return;
+                c.active = [el]; c._hecHoverChanged(); const o = c._hecOverlay; if( !o ) return;
+                const d = o.getContext('2d').getImageData(0, 0, W, H).data; let n = 0;
+                for( let y = 0; y < H; y++ ) for( let x = 0; x < W; x++ ) {
+                    if( x/k >= A.left-M && x/k <= A.right+M && y/k >= A.top-M && y/k <= A.bottom+M ) continue;
+                    const i = (y*W+x)*4; if( d[i+3] > 40 && main[i+3] < 20 ) n++;
+                }
+                worst = Math.max(worst, n);
+            }));
+            c.active = []; c._hecHoverChanged(); return worst; })()`);
+        for( const lock of [false, true] )
+            await t.step(`a highlighted element never past the plot — every kind of graph${lock ? ', its Y axes locked on a third of their range' : ''}`, async () => {
+                const r = {};
+                for( let gi = 0; gi < KINDS.length; gi++ ) r[KINDS[gi]] = await outside(gi, lock);
+                return Object.values(r).every(n => n === 0) ? true : JSON.stringify(r);
+            });
+        done(await t.close());
+    }
+
     return { passed, failed };
 };

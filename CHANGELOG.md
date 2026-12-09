@@ -4,6 +4,15 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.100] - 2026-12-09
+
+### Fixed
+- A bar highlighted by the tooltip drawn past the plot when it began before the window or went past a locked axis
+- An arrowline's tooltip drew a bar across its row
+
+### Tests
+- A highlighted element never past the plot, for every kind of graph, the Y axes locked or not
+
 ## [v1.2.99] - 2026-12-08
 
 ### Added

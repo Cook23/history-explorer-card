@@ -727,6 +727,19 @@
   // (c._hecHoverDot, see _hecPaintHoverDot) —: on a transparent canvas laid over its own —
   // its size and place, never taking the pointer —, wiped and drawn there alone: the chart's
   // drawing never touched, nor read)
+  // An element highlighted (el: a copy of it, its hover style on, drawn on the overlay's
+  // context, el._chart.ctx) drawn as its controller draws it on the chart, cut as it cuts it
+  // there: by default not cut — a line's point, as the line controller draws its points —; a
+  // bar's at the chart area, as the bar controller's draw (a bar across the window's edge, a
+  // day's begun before it, never past the plot) — a timeline's too, its blocks within it
+  // already; an arrowline's: nothing (deps/timeline.js)
+  Chart.DatasetController.prototype.hecDrawHighlighted = function (el, area) { el.draw(area); };
+  Chart.controllers.bar.prototype.hecDrawHighlighted = function (el, area) {
+    var ctx = el._chart.ctx;
+    helpers.canvas.clipArea(ctx, this.chart.chartArea);
+    el.draw(area);
+    helpers.canvas.unclipArea(ctx);
+  };
   var _hecPaintOverlay = function (c) {
     var _cv = c.canvas;
     if (!_cv) return;
@@ -759,7 +772,8 @@
       ctx.restore();
     }
     // (the elements highlighted — the tooltip's —: each drawn as Chart.js draws it hovered, its
-    // controller's hover style on a copy of it, on the overlay)
+    // controller's hover style on a copy of it, on the overlay — by its controller, cut as the
+    // controller cuts it on the chart: hecDrawHighlighted)
     _act.forEach(function (el) {
       var _meta = c.getDatasetMeta(el._datasetIndex);
       if (!_meta || !_meta.controller) return;
@@ -769,7 +783,7 @@
       f._view = f._model;
       f._chart = Object.create(c);
       f._chart.ctx = ctx;
-      ctx.save(); f.draw(_a); ctx.restore();
+      ctx.save(); _meta.controller.hecDrawHighlighted(f, _a); ctx.restore();
     });
     if (_dot) { ctx.save(); _hecPaintHoverDot(c, ctx); ctx.restore(); }
   };

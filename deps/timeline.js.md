@@ -27,3 +27,4 @@ That would make using the original source very hard.
 - Its extremes, where a row of its zone asks for a side (`sides`): a whole disc about its middle, its radius at most half the band's height (`ARROW_NO_LENGTH` of that where no length is given: no `arrowLength`, or none known), where its rows' turns, joined in time order, make a whole turn or more; else from its base, a sector of a disc to the lowest (anticlockwise, `min`) and the highest direction (clockwise, `max`) of the rows there around its own, its radius their longest length, in its color at `Chart.hecMinMaxBandAlpha` (a curve's min/max band's).
 - Its arrows and their extremes cut at their band: the chart area's width, the band's height (`ARROW_BOX` + 6).
 - The arrows are drawn as a path (`Path2D`), rotated about the middle of their box and scaled there.
+- Nothing highlighted for its tooltip: its elements are never drawn, its arrows are.
