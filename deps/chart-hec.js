@@ -2140,13 +2140,7 @@
       // possible next press — touch-action:none stays applied through that gap (the canvas'
       // and the zones', _hecUpdateDragTouchOverlays) even before the dblclickdown itself
       // (above) confirms the drag.
-      me._hecTouchClickArmed = true;
-      me._hecUpdateDragTouchOverlays();
-      clearTimeout(me._hecTouchClickArmedTimer);
-      me._hecTouchClickArmedTimer = setTimeout(function () {
-        me._hecTouchClickArmed = false;
-        me._hecUpdateDragTouchOverlays();
-      }, c.cfg.longPressMs);
+      armTouches(me, '_hecTouchClickArmed', c.cfg.longPressMs);
     }
     if (!customEventTarget(c)) return;
     var el = me.getElementAtEvent ? me.getElementAtEvent(e) : null;
@@ -2363,8 +2357,27 @@
       fire(c, 'dragend', undefined, undefined, _wide ? { zoomBox: true, zoomSelectFactor0: me._hecPlotFactor(p.x0), zoomSelectFactor1: me._hecPlotFactor(p.boxX1) } : { zoomBox: true });
     } else {
       if (_hName === 'panX' || p.dragShiftKey) panX(c, 'end');
+      // (the time panned by a drag the canvas took — the alias of a swipe, a tap then a drag,
+      // or a drag right after one —: the canvas alone armed again for twice the long-press
+      // duration, so the next drag on the curves pans too without a tap first — a tap then a
+      // drag, then drags; the zones — a label, the handle, the Y axis — as they are)
+      if (_hName === 'panX' && p.touchArmed) armTouches(me, '_hecPanArmed', 2 * cfg.longPressMs);
       fire(c, 'dragend', undefined, undefined, { drop: _hecDropAt(c, p) });
     }
+  }
+
+  // A finger's or a pen's touches taken (touch-action: none) for ms — a press then never
+  // scrolls the page —, by flag: _hecTouchClickArmed, the canvas and the drag zones, after a
+  // tap, for the long-press duration (a tap then a drag); _hecPanArmed, the canvas alone,
+  // after the time panned so, twice that (_hecUpdateDragTouchOverlays)
+  function armTouches(me, flag, ms) {
+    me[flag] = true;
+    me._hecUpdateDragTouchOverlays();
+    clearTimeout(me[flag + 'Timer']);
+    me[flag + 'Timer'] = setTimeout(function () {
+      me[flag] = false;
+      me._hecUpdateDragTouchOverlays();
+    }, ms);
   }
 
   // mousedown
@@ -2501,7 +2514,11 @@
         // Marks that THIS press is the second one of a double-click — checked
         // at mouseup below: released without a drag, it's a dblclick, never
         // a plain click.
-        dblClickFired: _isDblClick, barrel: _barrel, barrelDown: _barrel };
+        dblClickFired: _isDblClick, barrel: _barrel, barrelDown: _barrel,
+        // (a finger's or a pen's press while the canvas takes the touches — a tap just before,
+        // or the end of a drag of the time panned so (see _hecEndDrag) —: its drag never
+        // scrolls the page)
+        touchArmed: pointerType !== 'mouse' && !!(me._hecTouchClickArmed || me._hecPanArmed) };
       gs.pending = _pending;
 
       gs.longPressTimer = setTimeout(function () {
@@ -4748,7 +4765,7 @@
       // where every finger's drag is the elastic box's, and from a tap to the end of the drag
       // that may follow it (a tap then a press and a drag: the time panned, whatever the way
       // the finger goes): the canvas takes the gesture, as a zone does — hecKeepTouches)
-      me.canvas.style.touchAction = me.options.zoomSelectMode === true || me._hecTouchClickArmed || me._hecTouchDragAllowed ? 'none' : 'pan-y';
+      me.canvas.style.touchAction = me.options.zoomSelectMode === true || me._hecTouchClickArmed || me._hecTouchDragAllowed || me._hecPanArmed ? 'none' : 'pan-y';
       if (!me._hecCanvasTouchesKept) { hecKeepTouches(me.canvas); me._hecCanvasTouchesKept = true; }
 
       function ensureOverlay(key) {
