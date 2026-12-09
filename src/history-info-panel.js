@@ -9,6 +9,10 @@ import { infoPanelData, fetchInfoPanelData, takeInfoLook } from "./card-storage.
 
 // The panel's label area (px), beside a curve's or bars' graph — a timeline's has none
 const PANEL_LABEL_AREA_WIDTH = 55;
+// The room between the graph's right edge and the dialog's (#341): never past it — a negative
+// margin cut the graph on an iPad —, never right on it — clear of the edge on Safari, set back
+// a little from the toolbar's blue box; small, added to Home Assistant's own
+const PANEL_GRAPH_RIGHT_MARGIN_PX = 2;
 
 // --------------------------------------------------------------------------------------
 // Clone of lit html(), don't want to pull in the entire framework
@@ -318,7 +322,7 @@ function hxHookInfoPanel()
                     </div>
                     <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;flex:0 0 auto;"></div>
                 </div>
-                <div id='graphlist'>
+                <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
                 </div>
                 </div>
                 `;
@@ -327,7 +331,7 @@ function hxHookInfoPanel()
 
             return html`
                 <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
-                <div id='graphlist'>
+                <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
                 </div>
                 </div>
                 `;

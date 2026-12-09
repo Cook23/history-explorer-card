@@ -2373,5 +2373,20 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The card in a grid or a flex (a layout card's — custom:grid-layout): it follows a wider
+    // screen and a narrower one, its graphs with it ──
+    for( const layout of ['grid', 'flex'] ) {
+        const css = layout === 'grid' ? '#host{display:grid;grid-template-columns:1fr}' : '#host{display:flex}#host>*{flex:1 1 auto}';
+        t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] }] }),
+            { height: 700, mock: { series: true }, init: `document.addEventListener("DOMContentLoaded",()=>{ const s=document.createElement("style"); s.textContent=${JSON.stringify(css)}; document.head.appendChild(s); });` });
+        await t.step(`in a ${layout}: the card widened, then narrowed — its graphs follow both ways`, async () => {
+            const w = () => t.E(`[Math.round(el.instance._this.querySelector('#maincard').getBoundingClientRect().width), ...el.instance.graphs.map(g => Math.round(g.canvas.getBoundingClientRect().width))].join('/')`);
+            const r = [await w()];
+            for( const px of [1400, 700, 1000] ) { await t.E(`document.body.style.width='${px}px'`); await t.wait(800); r.push(await w()); }
+            return r.join() === ['1000/1000/1000', '1400/1400/1400', '700/700/700', '1000/1000/1000'].join() ? true : r.join(' → ');
+        });
+        done(await t.close());
+    }
+
     return { passed, failed };
 };
