@@ -402,6 +402,15 @@ is read again with its question — *can I say the same thing, with the same mea
 useless details?* —, and rewritten whenever the answer is yes. Its signals' limits are fixed
 in it, never taken from the lines before.
 
+**How the drift happens** (seen by the user, measured on the CHANGELOG): a version of a few
+plain fixes has little to say, so its lines get filled with details to make up volume — the
+mechanism, the cause, what it was, the code's names (1.2.61: 9 lines of 430 characters on
+average; 1.2.79: 33 lines of 197). The next version takes that as its model, and the usual
+level of detail rises a notch each time (some 200 to 250 characters a line around 1.2.58,
+250 to 370 by 1.2.90–1.2.95). So: **a line is as long as its change, never as long as a
+version should look** — a version of two fixes is two short lines; never written to match
+the version before, nor modelled on it.
+
 ## Every option may be at every level — set by the user, not negotiable
 
 Any option may be extended to every level — the card, `entityOptions`, a graph, an entity —
