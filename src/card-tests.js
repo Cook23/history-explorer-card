@@ -314,16 +314,18 @@ function buildPenEventsTest(body)
     };
     // The tap then drag zone, as the card's graph: a tap (no move) sets touch-action none for
     // the long-press duration; a press within it keeps it to its release — the drag that
-    // follows never scrolls (deps/chart-hec.js _hecTouchClickArmed, _hecTouchDragAllowed)
+    // follows never scrolls —, then for twice the long-press duration: the next drag too
+    // (deps/chart-hec.js _hecTouchClickArmed, _hecTouchDragAllowed, armTouches)
     let tapArmed = null, tapHeld = false;
     const tapPad = () => $('padTap');
     const tapPadAction = () => { tapPad().style.touchAction = tapArmed || tapHeld ? 'none' : PEN_PAD_TOUCH_ACTION.padTap; };
     const onTapPad = (e) => {
         if( e.type === 'pointerdown' ) { if( tapArmed ) { clearTimeout(tapArmed); tapArmed = null; tapHeld = true; } tapPadAction(); }
         if( e.type === 'pointerup' || e.type === 'pointercancel' ) {
-            const _c = contacts[e.pointerId], _tap = e.type === 'pointerup' && _c && !tapHeld && _c.max <= PEN_TAP_SLOP;
+            const _c = contacts[e.pointerId], _up = e.type === 'pointerup' && _c, _tap = _up && !tapHeld && _c.max <= PEN_TAP_SLOP, _drag = _up && tapHeld && _c.max > PEN_TAP_SLOP;
             tapHeld = false;
-            if( _tap ) tapArmed = setTimeout(() => { tapArmed = null; tapPadAction(); }, Chart.hecGestures(e.pointerType).longPressMs);
+            const _ms = Chart.hecGestures(e.pointerType).longPressMs * ( _tap ? 1 : 2 );
+            if( _tap || _drag ) tapArmed = setTimeout(() => { tapArmed = null; tapPadAction(); }, _ms);
             tapPadAction();
         }
     };

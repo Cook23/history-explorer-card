@@ -6,12 +6,16 @@ Changelog for the HA History Explorer Card.
 
 ## [v1.2.100] - 2026-12-09
 
+### Changed
+- After a tap then drag panning the time, the next drags pan too without a tap, for twice the long-press duration after each
+
 ### Fixed
 - A bar highlighted by the tooltip drawn past the plot when it began before the window or went past a locked axis
 - An arrowline's tooltip drew a bar across its row
 
 ### Tests
 - A highlighted element never past the plot, for every kind of graph, the Y axes locked or not
+- Drags after a tap then drag: each pans the time, the page never scrolled; *Pen events*' tap then drag zone the same
 
 ## [v1.2.99] - 2026-12-08
 
