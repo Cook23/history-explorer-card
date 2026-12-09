@@ -4,6 +4,18 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.101] - 2026-12-09
+
+### Changed
+- The info panel's graph 2 px from the dialog's right edge ([#341](https://github.com/Cook23/history-explorer-card/issues/341))
+
+### Fixed
+- In a grid or a flex (a layout card's `custom:grid-layout`), the card followed a wider screen but never a narrower one
+
+### Tests
+- The card in a grid and in a flex, widened then narrowed, its graphs with it
+- The info panel's graph 2 px from the dialog's right edge
+
 ## [v1.2.100] - 2026-12-09
 
 ### Changed
