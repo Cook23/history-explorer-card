@@ -39,188 +39,183 @@ Changelog for the HA History Explorer Card.
 ## [v1.2.98] - 2026-12-07
 
 ### Added
-- `nameMode`: the names shown — `full`, Home Assistant's friendly name (the device's and the entity's); `entity`, the entity's own (its friendly name less its device's); `auto`, the default, the entity's own, the full one where two entities shown on the card would have the same (letters and digits compared, case ignored) (`nameOf`). The entity selectors' lists take the card's only, `full` by default (`selectorNameMode`)
-- The card shown again — back on the page, the page back in front —: the entities the selectors list, the names of the curves shown and its statistics' probes read again from Home Assistant, in the background (`shownAgain`, `refreshEntityList`, `refreshCurveNames`)
+- `nameMode`: `full` (the friendly name), `entity` (without its device's name), `auto` (the default: the entity's own, the full one where two would be alike); the entity selectors' lists `full` by default (`nameOf`)
+- The card shown again: the selectors' entities, the curves' names and the statistics' probes read again from Home Assistant, in the background (`shownAgain`)
 
 ### Changed
-- `legendPosition: left`: the labels centred in the column's height, their rows spread toward two thirds of it (their spacing at most doubled); the left axis' unit right of them, half a line from its labels (`Chart.hecDrawLegendColumn`, `Chart.hecTicksWidth`, `Chart.hecTitleGap`)
-- The YAML export of an item drawn as several graphs: a `group:` of items, each its graph's type and entities, the title on the first, the item's options beside `group:` — no longer each item with the item's type, title and options (`_itemType`, `_firstOfItem`, `_groupValues`)
+- `legendPosition: left`: the labels centred in the column and spread, the left axis' unit beside them
+- The YAML export of an item drawn as several graphs: a `group:` of items, each with its own type and entities
 
 ### Tests
-- An arrow's circular mean (0°, 0° and 170° alternating): 9° or 10° — a zone's rows not always a whole number of the pattern
-- A year's last 5 months gone from the cache, then loaded: the gaps counted within the window — the time past its end, asked after it (`loading` tells nothing of it), a gap while it comes, off the screen
-- `mouse`: its mock's history a year long (`historyDays: 365`), the time range back to the present after the zoom box — the cache checked at each insertion made it run for hours
+- An arrow's circular mean on an alternating pattern
+- A year's last 5 months loaded into the cache: the gaps within the window
+- `mouse`: a mock history of a year, the time range back to the present after the zoom box
 
 ## [v1.2.97] - 2026-12-05
 
 ### Fixed
-- The seams between the cache's layers: a layer covers the time it has a value for, the one below it elsewhere — a curve drawn from the statistics ends at the state in force, not at the last period's mean; a period across an edge kept for its part outside (no hole where the 5-minute statistics start within an hour) (`cachedHistory`)
-- An item of `graphs:`: `graph:` read as its `type:`, as everywhere else; beside a `group:`, `interval` and `exclude` for its items, as every other option
-- `group` on the card neither `true` nor `false`: left out with a console warning (a `group:` of items goes in `graphs:`)
-- The YAML export of a group of linked graphs: its options beside `group:`, each graph its own — a group's options no longer copied onto each of its graphs and curves, its alignment no longer each graph's in the block (`_groupValues`)
-- A double-click or a tap-then-drag: its second press within the long-press duration of the first one's release, its place never checked — the target the first press's, the movement from the second one (a click or a drag told apart by it); a second press a little away from the first no longer a click confirmed single; a click, a double-click acting at the press's place, never the release's
+- The seams between the cache's layers: a curve drawn from the statistics ends at the state in force; no hole where the 5-minute statistics start within an hour (`cachedHistory`)
+- An item of `graphs:`: `graph:` read as its `type:`; `interval` and `exclude` beside a `group:` for its items
+- `group` on the card neither `true` nor `false`: left out, with a console warning
+- The YAML export of a group of linked graphs: its options beside `group:`, no longer copied onto each graph and curve
+- A double-click or a tap then drag: the second press's place never checked, the target the first press's; a click acts at the press's place, not the release's
 
 
 ## [v1.2.96] - 2026-12-04
 
 ### Added
-- `group:` in `graphs:`: a group of linked graphs written in the YAML — one block, each graph its own options, the group's beside `group:` for its graphs (`_buildYamlGraph`; a graph's options found by the graph, `graphId`, no longer by its group)
-- Graphs linked and unlinked from the card: a graph dropped into a group — where along the graph it's dropped on: by quarters on a graph alone, by thirds on the first or last of a block, by halves inside it; the line showing where, green with a chain icon into a group (`graphDropPlace`, `insertionPlace`) —; *Link to the graph above*, *Unlink from the graph above*, *Take out of the group* in a graph's menu; a double-click on the chain icon unlinks the graphs, on the ⠿ zone takes the graph out of its block (`linkGraphUp`, `unlinkGraphUp`, `extractGraph`)
-- *Separate (linked)* in the curve menu: the curve taken out into its own graph, linked; *Separate*, into a group of its own
-- `singleclick` (Chart.js): a click confirmed single — the long-press duration passed since its release without a second press; `Chart.hecUi.clicks`, the same for an element of the card
-- `yLabels: auto`, the default: beside the plot, inside it on a narrow card — as without it; an unknown value left out, with a console warning
-- `alignment: auto`, the default: `left`, `none` on a narrow card — the curves' room before a look lined up; `alignment: none`: a graph as its own axes leave it — what `left` was; `left` now lines up the left sides; `none`, `look: mini`'s default
+- `group:` in `graphs:`: a group of linked graphs written in the YAML, its options beside `group:` (`graphId`)
+- Graphs linked and unlinked from the card: a graph dropped into a group, the drop place shown; *Link to the graph above*, *Unlink from the graph above*, *Take out of the group* in a graph's menu
+- *Separate (linked)* in the curve menu
+- `singleclick` (Chart.js): a click confirmed single, no second press within the long-press duration
+- `yLabels: auto`, the default: beside the plot, inside it on a narrow card
+- `alignment: auto`, the default (`left`, `none` on a narrow card); `none`, what `left` was; `left` lines up the left sides
 
 ### Changed
-- The chain icon between two linked graphs: centred on the Y axis' line, and between the graph above and the top of its Y axis — the year of the graph above no longer under it
-- A click on the chain icon merges the two graphs (a double-click before); a double-click on a label takes the curve out linked on every graph (a graph added from the card too: out of its group before)
-- Where a double-click means something else, a click acts once confirmed single (`singleclick`): a label's curve hidden or shown, the chain icon, the padlock — a double-click no longer hides the curve then shows it again, nor toggles the padlock twice
-- A graph's ↓ / ↑ of the cut: as a drop at that graph's bottom or top edge — never refused
-- `alignment` lines up the elements of one level only — the graphs of a block with each other (`justified`, unless a graph of a YAML `group:` sets its own), the blocks and the graphs alone with those that line up there too —, on both sides (`hecAxisRoom`, in place of `hecRightAxisRoom`): `justified` no longer takes the room of every graph of the card, only of those lined up
-- The floating icons at the top of a timeline or an arrowline (the handle, the padlock, the close button): above its first row's name when it would be under them, never above what is shown over the graph — the time labels of the graph above, its header, the toolbar over the first graph (`_hecControlsTop`, `chartAbove`, `elementsAbove`)
-- A legend on several lines, the floating icons over one of its labels or its mark: the same number of lines filled from the last one, kept when the icons are then over none (`Chart.hecLegendLines`)
-- A label's text shown in full, the date's calendar, the magnifier's zoom mode, a legend label's value: on a click confirmed single (`singleclick`, `Chart.hecUi.clicks`) — the date's own timer gone; a double-click on the magnifier no longer toggles the zoom mode twice
+- The chain icon between two linked graphs centred on the Y axis' line, clear of the year of the graph above
+- A click on the chain icon merges the two graphs; a double-click on a label takes the curve out linked
+- A click acts once confirmed single where a double-click means something else (a label, the chain icon, the padlock, the date, the magnifier)
+- A graph's ↓ / ↑ of the cut: as a drop at its edge, never refused
+- `alignment` lines up the graphs of one level only (a block's, or the blocks and graphs alone), on both sides
+- The floating icons of a timeline or an arrowline above its first row's name, never over what's shown above the graph
+- A legend on several lines under the floating icons: its lines filled from the last one
 
 ### Fixed
-- The graphs not lined up on the right, one with time labels short of one without ([#332](https://github.com/Cook23/history-explorer-card/issues/332)): the time axis kept room at each end of the plot for its first and last labels, wherever they were. It keeps none: the curves take the whole width, a label at the very edge that doesn't fit isn't shown
-- Home Assistant's user data read after the card was shown: the two merges only compared applied the time range to the graphs shown, from a list that wasn't theirs — an error on a device that had seen the card before a graph was removed elsewhere. The saved state is decided, then applied once, the graphs shown gone first (`_decideSaved`, `_applySaved`, `showSaved`)
-- The repair of an old group bug at a load (1.1) no longer takes two graphs linked from the card for it: only graphs without a sub-graph of their own (`repairedGroupIds`)
+- The graphs not lined up on the right when one had time labels short of the edge ([#332](https://github.com/Cook23/history-explorer-card/issues/332)): the time axis keeps no room at its ends
+- Home Assistant's user data read after the card was shown: an error on a device that had seen a graph since removed elsewhere (`_decideSaved`)
+- The repair of an old 1.1 group bug no longer taking two graphs linked from the card for it
 
 ## [v1.2.95] - 2026-11-30
 
 ### Added
-- `legendPosition: left` (the card or a graph): the legend in a column left of the left Y axis' labels, in the room they leave — the plot keeping its width; a label on two lines when too wide, cut with '…' when still too wide; too many rows, one line each, shortened, then the last row '…', the labels it hides shown on a hover or a click; a drag up or down reorders the curves (`Chart.hecDrawLegendColumn`)
+- `legendPosition: left` (the card or a graph): the legend in a column left of the Y axis' labels, the plot keeping its width; labels on two lines or shortened, the hidden ones shown on a hover or a click, reordered by a drag
 
 ### Changed
-- *Behavior ▸ Cursor ▸ All graphs, with tooltips* shortened to *All with tooltips* (*Tous avec infobulle*…, in every language): as short as the menu's other lines
-- The floating icons at the top of a graph (the handle, the padlock, the close button, the chain) 1.2 times as large, and their boxes and touch targets with them (`ICON_SCALE`)
+- *Behavior ▸ Cursor ▸ All graphs, with tooltips* shortened to *All with tooltips*, in every language
+- The floating icons 1.2 times as large, their touch targets with them
 
 ### Fixed
-- Safari: the entity selector's list sometimes closed before a click on one of its lines — nothing added (a click held a little long). The list closes once the focus leaves it, and Safari never gives a click's focus to the line (a link), only to the nearest focusable box around it: the list was the only box of a menu not focusable. Now focusable as every menu's box (the selector in a menu's *Entity ▸* too)
-- The magnifiers' symbols thinner or thicker from one opening to the next (1, 2 or 3 pixels of the screen, on the same tablet): their stroke worked out once, from the screen's density as the page read it when the card was made — the companion app's web view tells a passing one as it starts. Now given again each time the density changes — as the browser tells it, or seen at a resize of the window (`repaintMagnifierStrokes`, `watchDensity`)
+- Safari: the entity selector's list sometimes closed before a click on a line — the list now focusable, as every menu's box
+- The magnifiers' symbols thinner or thicker from one opening to the next: their stroke given again when the screen's density changes
 
 
 ## [v1.2.94] - 2026-11-27
 
 ### Changed
-- The test pages (*Tests ▸ Pen events*, *Performance*) show the card's version in their title, as their report's first line
-- A tooltip shown only while the point it shows is on the screen: hidden as soon as its point leaves it, shown again once its point is 10 px inside it (no flicker at the edge) — as it opens, and as the page scrolls; its place and its fade-out the same (`Chart.hecUi.showIfPointShown`, `POINT_IN_PX`)
-- The magnifiers' symbols (↔ ↕ ⤢ − +) smaller, within the glass, clear of its ring, and thinner: a stroke of about a pixel, as the toolbar's '<' and '>'; the arrows' tips pointed
+- The test pages show the card's version in their title
+- A tooltip shown only while its point is on the screen, without flicker at the edge
+- The magnifiers' symbols smaller and thinner, the arrows' tips pointed
 
 ### Fixed
-- In the companion app, the sticky toolbar half hidden under Home Assistant's header: the page goes under the phone's status bar and navigation bar, Home Assistant keeps its header and its views clear of them, the card didn't. Now everything the card places against the screen's edges keeps clear of them as Home Assistant does (`--safe-area-inset-*`, 0 in a browser): the top sticky toolbar under the header (`--header-height` + `--safe-area-inset-top`), the bottom one above the navigation bar; the menus, the entity selector's list, the tooltips and messages kept within the part of the screen shown; a drag scrolling the page near its edges; a graph flagged when it's shown (`Chart.hecUi.shownRect`); the test pages (*Tests ▸ Pen events*, *Performance*…): their header below the status bar, their content above the navigation bar
-- With *All graphs, with tooltips*, the tooltips of the graphs off the screen shown, piled up at the top or the bottom of the screen
-- A graph of several curves built once for each of them — built, destroyed and built again with one curve more —, at the card's opening and at every rebuild (a look chosen for every curve: 46 graphs drawn on a card of 17): now each graph built once, at the end of the operation, with all its curves
-- A graph taken off the page or built again kept its chart alive (never destroyed): its events, its observers, the cursor line and the scroll going through it — more of them at each rebuild. Now destroyed, its tooltip closed with it
-- A card's content made again (its YAML changed) started another auto-refresh timer and another resize observer, the former ones never stopped; a card off the page for good kept them running, and its graphs. Now stopped with the content, and a card off the page for good (10 minutes) let go: made again from its YAML should it come back
-- A bar graph's interval, a curve moved, split off, merged, deleted, its type changed, curves added: every graph of the card worked out and drawn again — now only the graphs it changes; a graph removed: the others' time axes only
-- A graph built again with its values in the cache (a look chosen for a curve, or for every curve) drawn twice: first empty, then with its curves, in the same task — the empty one never seen. Now its first drawing waits for the next frame: drawn with its curves before then, only once; its values still to come, drawn empty then, as before
-- The time axes applied again (a day chosen, the alignment, a Y axis' side): every graph drawn again — now only those whose axis changes
+- In the companion app, the sticky toolbar half hidden under Home Assistant's header: everything placed against the screen's edges keeps clear of the status and navigation bars, as Home Assistant does (`--safe-area-inset-*`)
+- With *All graphs, with tooltips*, the tooltips of the graphs off the screen piled up at its top or bottom
+- A graph of several curves built once per curve, at the opening and at every rebuild: now once, with all its curves
+- A graph removed or built again kept its chart alive (events, observers): now destroyed
+- A card's content made again kept its former refresh timer and resize observer running; a card off the page for good let go after 10 minutes
+- A change to one graph (an interval, a curve moved, a type…) drew every graph again: now only the graphs it changes
+- A graph built again with its values in the cache drawn twice: now once
+- The time axes applied again drew every graph: now only those whose axis changes
 
 ### Internal
-- Tests (`mouse`): a tooltip whose point is off the screen not shown, on the screen shown; the page scrolled: hidden as soon as its point leaves the screen, still hidden 5 px inside, shown 15 px inside; (`features`): a curve's points set on its graph as rebuilt; 10 years: the first point within a column of pixels of the window's start (the columns on a grid of time fixed from 1970 — it failed on some days); (`features`): the sticky toolbars and the part of the screen shown, with and without a phone's insets; (`cards`): the test pages' title with the version; (`minigraph`): a chart made by the test drawn before its pixels are read
+- Tests: a tooltip shown only while its point is on the screen; a curve's points set as rebuilt; 10 years, the first point at the window's start; the sticky toolbars with a phone's insets; the test pages' title
 
 ## [v1.2.93] - 2026-11-27
 
 ### Added
-- *Tests ▸ Performance*: choices and gestures — a curve's look changed, every curve's (as the card's menu does), the cursor line and the tooltips on every graph, the pointer along a curve with and without them, a zoom —, each until the page is free again, its longest frame, its frames late, the graphs drawn (nothing saved meanwhile, the curves set back as they were)
+- *Tests ▸ Performance*: the time each choice and gesture keeps the page busy, its longest frame, the graphs drawn
 
 ### Changed
-- The window of the graphs on the screen asked first (their coarse values, then their fine ones), then that of the graphs off the screen, then the sides: what's shown complete sooner, Home Assistant's work the same
-- What follows the pointer — the cursor line, the hover dot, the points the tooltip highlights — drawn on a layer of its own over each graph, the tooltip in its floating element: a graph drawn again only when its data or its layout changes, never for the pointer; a highlighted point no longer fades out (it goes with its tooltip)
+- The window of the graphs on the screen asked first, then the others', then the sides
+- The cursor line, the hover dot and the highlighted points drawn on a layer of their own: a graph never drawn again for the pointer
 - The tooltip's `selected`, `nearest`, `mixed` and `all` called its behaviors in the READMEs too
 
 ### Fixed
-- A choice of the card's options menu (a cursor, an alignment, a look, a display, an interpolation, a tooltip, a Y axis side) froze the page for seconds — over 10 s on a tablet with many graphs —: every graph built again and the whole card worked out again and saved once for each graph. Now applied to every graph at once: each graph built again once at most (none for a cursor or an alignment), worked out once, saved once
-- A graph added or built again had every graph of the card drawn again — for each of its curves (its move handle shown): the card's opening and every rebuild slowed down as the card grows
-- A graph built again (a curve's look changed) had the whole card worked out again: now only the graphs showing its series
-- A choice the graphs already have (the value in bold chosen again) built them again: nothing done now
-- The cursor line drew every graph again at each move of the pointer — with *All graphs*, all of them: the page lagging. Now on a layer of its own, no graph drawn again; the other graphs' tooltips (*All graphs, with tooltips*) updated only when the point changes
-- The hover dot, and the tooltip's highlighted point, drew the graph again at each change: on a graph with many points, the tooltip lagging
-- A menu opened drew every graph again (their tooltips closed, even with none open)
-- A zoom (the wheel, the toolbar, the range menu) drew every graph twice — first with the data it had —; a resize three times: now once with its new time and data (a resize: once at its new size, once with its points worked out again)
-- An arrowline's values worked out with copies of each of them: some 30 % faster over a year of history
+- A choice of the card's options menu froze the page for seconds (over 10 s on a tablet): each graph now built and saved once at most
+- A graph added or built again drew every graph of the card again
+- A curve's look changed worked out the whole card again: now only its graphs
+- A choice already made built the graphs again: now nothing done
+- The cursor line drew every graph at each move of the pointer: the page lagging
+- The hover dot and the highlighted point drew the graph at each change: the tooltip lagging
+- A menu opened drew every graph again
+- A zoom drew every graph twice, a resize three times: now once
+- An arrowline's values some 30 % faster over a year of history
 
 ### Internal
-- Tests (`speed`, new): the time each action keeps the page busy on a card of 17 graphs — every final choice of the card's, a graph's and a curve's menu, each menu opened, the pointer moved (a tooltip, the cursor line, with the tooltips on every graph), within budgets; the window changed (the wheel, zoom +, the range, '<') and resized: how many times each graph is drawn; (`menus`): every choice of the card's options menu over 9 graphs — worked out once, saved once, each graph built again once at most; (`graphmenu`): the cursor and the alignment chosen from the card's menu, no graph built again, the pointer moved, no graph drawn again; (`cache`): a load's requests, the graphs on the screen first; (`points`, `mouse`): the highlighted point and the hover dot read on the graph's layer; (`cards`): the performance test's choices and gestures. Chart.js: `hecPointsOf()`, the points a dataset drew (deps/Chart Custom.js.md)
+- Tests (`speed`, new): the time each action keeps the page busy on a card of 17 graphs; every choice of the card's menu worked out and saved once; the graphs on the screen asked first; the highlighted point and the hover dot on the graph's layer. Chart.js: `hecPointsOf()`
 
 ## [v1.2.92] - 2026-11-26
 
 ### Added
-- The cursor line and the tooltips across graphs set by graph, as its alignment: `cursor.mode` and `cursor.types` on the card (as before), a graph, an entity or in `entityOptions`; `tooltip.mode: all`, with `cursor.mode: all`: the graph's tooltip opened at the line's time while the pointer is over another graph — *Behavior ▸ Cursor ▸* in a graph's menu and in the card's options menu: None, Graph pointed at, All graphs, All graphs with tooltips
+- The cursor line and the tooltips across graphs set by graph: `cursor.mode` and `cursor.types` at every level, `tooltip.mode: all`; *Behavior ▸ Cursor ▸* in a graph's menu and the card's
 
 ### Changed
-- The tooltip's `selected`, `nearest`, `mixed` and `all` called its behaviors in the docs (before, its modes): `tooltip.mode` is the tooltip across graphs
-- The cache no longer kept by day: by source (the history, each period of statistics) and series, its values in time order — a value's time its only place — and the time asked; every time UTC, the local time only for the display; read with a binary search, whatever the window's length (before, a pass over every day shown). Purged the farthest from the window first, value by value (before, by whole days). What the window reads asked, and read alike for every series: a curve's whole groups at the window's edges (its columns of pixels, aggregation groups, bar intervals, arrow zones); an entity an option reads (a color, a fill, an arrow's length) over the time of the curves it's for, an arrow length's scale over the time around the window too, as an automatic Y axis (before, the days the window touched)
+- The tooltip's `selected`, `nearest`, `mixed` and `all` called its behaviors in the docs
+- The cache kept by source and series in time order, no longer by day: read with a binary search, purged value by value from the farthest, the window's edges read by whole groups; every time UTC
 
 ### Fixed
-- A page left open past midnight: the states Home Assistant pushed after it put in the cache's previous day, past its end — a window across midnight drew them out of time order, a line going back and forth across the graph (issue #323)
-- A curve's values at the window's edges worked out from the whole column of pixels — or aggregation group, bar interval, arrow zone — there (before, from the days the window touched: a group across midnight cut there)
-- A gap in a curve wherever nothing was asked yet (before, only over a whole day)
-- A value recorded exactly at a request's start (midnight, for a day's) taken for the state Home Assistant repeats there: no value of the sensor — a silence drawn in smart mode. Where all the time before it is known, the state given at a request's start is the same as the row before it (nothing) or a change at that very time (a value recorded)
-- The device's clock not set as Home Assistant's, ahead of it: the values of the last minutes could be missed until the page was loaded again — the time a request covers now counted by Home Assistant's clock, told by the times it gives
-- The device's clock behind Home Assistant's: its newest values after the end of the window in real time, shown only once the device's time reached them — now the later of both clocks
-- The device's clock set while the page is open (back an hour): the loading around the window in the background put off as long — every duration now on a clock that's never set
-- An angle read by an option (a curve's color, fill, or an arrow's length by a direction), drawn from statistics: Home Assistant's mean of it, wrong across 0 — its history asked besides, as a curve's
-- Answers coming out of order (Home Assistant answering several requests at once): an older one could replace newer values until the next refresh — the newest kept at each time
-- 5-minute statistics asked again from within a period: that period missing until a later refresh — asked by whole periods
-- The daily, weekly and monthly statistics asked on this device's calendar: a period cut in two where its time zone isn't Home Assistant's — asked on Home Assistant's
-- The day, week or month going on (its statistics so far): refreshed only once it had ended — now as Home Assistant compiles its hours
-- An hour of statistics counted twice with the day holding it, at the start of a local day (a long window's last column)
-- A value recorded exactly at the second a request ended could be lost (the time asked kept to the millisecond, Home Assistant asked to the second)
-- A locked Y axis panned: a label near its edge disappeared, came back as the edge's own label when the edge reached its value, then disappeared again — two rules near an edge, a graduation left out within a step of it (a quarter of one off the grid, 1.2.91), the edge labelled only on the step's grid. One rule now: every multiple of the step between the edges, as near them as it may be, each labelled — the edge itself on the grid too, off it none —, a label gone only when its value leaves the axis
-- The cursor line on every graph at once (`cursor.mode: all`) drawn at the same pixel on each: at another time on a graph whose plot area starts or ends elsewhere (a right Y axis on one, not on the others) — now at the same time on each
+- A page left open past midnight: a line going back and forth across the graph ([#323](https://github.com/Cook23/history-explorer-card/issues/323))
+- A curve's values at the window's edges worked out from whole groups, no longer cut at midnight
+- A gap in a curve wherever nothing was asked yet
+- A value recorded exactly at a request's start taken for a silence in smart mode
+- The device's clock ahead of or behind Home Assistant's, or set while the page is open: values missed, shown late, or loading put off
+- An angle read by an option, drawn from statistics: wrong across 0
+- Answers out of order: an older one could replace newer values
+- Statistics asked from within a period, or on the device's calendar instead of Home Assistant's: a period missing or cut in two
+- The day, week or month going on refreshed only once ended
+- An hour of statistics counted twice with its day
+- A value recorded at the second a request ended could be lost
+- A locked Y axis panned: a label near its edge disappearing and coming back — one rule for the graduations now
+- `cursor.mode: all`: the line at the same pixel, not the same time, on graphs of different widths
 
 ### Internal
-- Tests (`features`): the cursor line at the same time on plot areas of different sizes, set on a graph, the tooltips opened across graphs; (`graphmenu`): Behavior ▸ Cursor ▸ — its choices, saved, drawn and exported so; (`yscale`): a locked axis' edges moved a hundredth at a time — a graduation there exactly while it's within them; (`smart`): a page left open past midnight, states pushed after it — in time order, drawn once; the changes of daylight saving time (Paris, March and October) — a value every 10 minutes through the night, the graduations and the tooltip's times; (`features`): a statistics hour that won't come asked again once at most; (`cache`, new): the cache's logic against the odd cases — answers out of order, a request's start and end, values outside what was asked, states pushed late or twice, the device's clock set otherwise or while the page is open, two cards of a page, an angle read by an option, Home Assistant in another time zone, statistics by whole periods, a refresh while the same time is asked, the purge at fractions of a ms; every test: the cache's rules checked after each change (values in time order, within a span, no repeated request start)
-
+- Tests: the cursor line across graphs of different sizes; Behavior ▸ Cursor ▸; a locked axis' edges; a page open past midnight; daylight saving time; `cache` (new), the cache's logic against odd cases, its rules checked after each change
 
 ## [v1.2.91] - 2026-11-23
 
 ### Added
-- A graph's menu: *Add ▸* first — an entity added to that graph: the card's *Add an entity* field (its attributes ▸, a `*` pattern), then the display types the graph can show it as. Taken as a curve dragged onto the graph: one it shows already, or a state that isn't a number on a graph other than a timeline, refused (said, the graph outlined); one shown in another graph, *Cancel* or *Second curve*, as the card's field
-- `alignment` (the card, `entityOptions`, a graph, an entity — for its graph) and *Appearance ▸ Alignment ▸* *Left* / *Justified* in a graph's menu and the card's: `justified`, a graph without a right Y axis — a timeline's, an arrowline's too — keeps the room of one when another graph of the card has one, every graph's time lined up; none has one, none keeps any. `left`, the default: as before
+- A graph's menu: *Add ▸* first, an entity added to that graph as a curve dragged onto it
+- `alignment` (`left`, the default, or `justified`) and *Appearance ▸ Alignment ▸*: with `justified`, a graph keeps a right axis' room when another has one, the times lined up
 
 ### Changed
-- The tooltip's side beside its point without a pointer's move to follow (a finger, a click without a hover): the way from the point the tooltip showed before to this one — further right, on its left, and the other way round —; the first one, the half of the graph it's in (before: always the half of the graph)
+- The tooltip's side without a pointer to follow: by the way from the point shown before
 
 ### Fixed
-- A locked Y axis (its range set by hand, its ends anywhere): the labels near its ends left out while they had room — kept away from the end's label, which isn't shown off the step's grid. Kept now when half a label from such an end
-- An arrowline's extremes past the arrows' band (a sector pointing down or up, a large sector, a whole disc): drawn over the graph above or below. Cut at the band, as asked — not at the graph's area (1.2.90)
+- A locked Y axis: the labels near its ends left out while they had room
+- An arrowline's extremes drawn over the graph above or below: cut at their band
 
 ### Internal
-- Tests (`arrowline`): the arrows and their extremes drawn within a clip of their band; (`graphmenu`): *Add ▸* — an entity added, refused, a second curve, the types the graph takes; (`points`): the tooltip's side from the point shown before; (`graphmenu`): `alignment` and *Appearance ▸ Alignment*; (`yscale`): a locked axis' labels near its ends (`bareEnds`)
-- `shownIn`: how a series is shown in a graph — the rule of a curve dragged onto it (`typeInto`), for a curve added to it too (`addCurvesTo`); `addGraph`'s `into`
+- Tests: the arrows clipped to their band; *Add ▸*; the tooltip's side; `alignment`; a locked axis' labels near its ends
+- `shownIn`: how a series is shown in a graph, for a curve dragged or added
 
 
 ## [v1.2.90] - 2026-11-19
 
 ### Changed
-- An arrowline's arrows without a length — no `arrowLength`, or its entity without a value there — drawn at 80 % of their whole length (before: their whole length), their extremes' sectors and whole disc at 80 % of theirs as well
-- An angle of state class `measurement_angle` drawn from its statistics as any other curve — Home Assistant's mean of it circular, right across 0 (before: its history asked besides wherever drawn from statistics, as for an angle Home Assistant averages as a plain number)
-- The mean of an angle — a column of pixels, the average over a graph (`showStats`), an arrowline's arrow — Home Assistant's circular mean, as its statistics of a `measurement_angle`: the direction of the sum of unit vectors, each weighted by how long it lasted (before: lowpass_dt's, the mean by the shortest-way differences — with several solutions when the values are spread, and not the same as Home Assistant's statistics); its min and max still the largest differences to it each way
+- An arrowline's arrows without a length drawn at 80 % of their whole length
+- A `measurement_angle` drawn from its statistics as any other curve, Home Assistant's mean being circular
+- The mean of an angle Home Assistant's circular mean, weighted by time (before: lowpass_dt's shortest-way mean)
 
 ### Fixed
-- An arrowline's arrows and extremes past the graph's area (at its edges): drawn over the card's edge. Cut at the graph's area
-- On an iPhone (Safari, the Companion app), a dashboard with the card several times the screen's width and some 129 000 px tall, on the first load after an update, until the dashboard was edited (#312). The likely cause, not confirmed on the device yet: the entity selector measuring every entity's name in a box laid out on the page — as wide as the widest name, as tall as all of them — for the time of the measure, the page then left that large by Safari. Measured in a box of no size that hides what goes past it: the page never larger, even meanwhile
-- The toolbar's `>` at the end, in real time: it moved the window back to the end instead of a graduation past it, unless pressed less than a second after real time last moved the window (or the window a little past the end) — the end told by comparing the window's end with now, behind it until real time's next move. The end told by being on screen, as the window was last set
+- An arrowline's arrows drawn over the card's edge: cut at the graph's area
+- On an iPhone, a dashboard far larger than the screen after an update ([#312](https://github.com/Cook23/history-explorer-card/issues/312)): text now measured in a box of no size — the likely cause, not confirmed
+- The toolbar's `>` at the end, in real time, moved the window back to the end instead of past it
 
 ### Internal
-- Tests (`arrowline`): the arrows without a length at 80 %, the whole disc at 12 px, the arrows and their extremes within a clip of the chart area, an arrow's direction Home Assistant's circular mean; (`features`): `>` at the end some seconds after real time last moved the window, text measured without the page growing; (`yscale`): an angle of state class `measurement_angle` drawn from its statistics, its history not asked besides; the mocked Home Assistant compiles a `measurement_angle`'s statistics as it does — a circular mean alone
+- Tests: the arrows without a length, clipped; `>` at the end; text measured without the page growing; a `measurement_angle`'s statistics
 
 
 ## [v1.2.89] - 2026-11-19
 
 ### Changed
-- An arrowline's extremes (`showMinMax`): a light sector of a disc on each side of the arrow (before: a triangle), its radius its zone's longest length — at most from the foot of an upright arrow as long to the row's top: never past the row —; a whole disc about the arrow's middle where the direction turned a whole turn or more in its zone (before: a triangle on each side, at random)
-- An arrowline's arrows 1.7 times as long at their whole length — about 80 % of the row's height (before: under half) —, their head unchanged
-- An arrowline's length from an entity: its automatic scale worked out on the entity's means over an arrow's zone, as the arrows show it — the longest arrow at its whole length, or nearly (before: on its raw values, rounder ones on top — the arrows, means, all short)
-- The toolbar's `<` `>`: the window moved back or forward by max(min(90 % of it, it less half a graduation of the time axis), 80 % of it) — 10 % to 20 % of it still shown —, its start then on the roundest time nearest that keeps the move within 80 % to 90 % (a month's first, a Monday, midnight, an hour, ten minutes, a minute — the coarsest the window's length allows, a finer one when none fits), the range kept (before: a day, from midnight; a range under a day made a day); `>` passing the end, or leaving it less than 20 % of the window ahead, stops with it on the right edge, the next one goes a graduation past it; from there `<` comes back to the end on the right edge
+- An arrowline's extremes (`showMinMax`): a light sector each side of the arrow, a whole disc after a whole turn (before: triangles)
+- An arrowline's arrows 1.7 times as long, about 80 % of the row's height
+- An arrowline's length from an entity: its automatic scale on the means the arrows show
+- The toolbar's `<` `>`: the window moved by 80 % to 90 % of it, its start on a round time, the end a stop (before: a day, from midnight)
 
 ### Internal
-- `arrowSpacing`, the room between two arrows, given by the card; a row's `turn`, how far its direction went each way (`deps/timeline.js.md`)
-- The time window's end in real time named so in the code: `realTimeEnd()`, `endAnchor()`, `setEndWindow()`, `END_MS`, `_keepsEnd()` (were `presentTime()`, `presentAnchor()`, `setPresentWindow()`, `PRESENT_MS`, `_keepsPresent()` — the end, not the present, with `realTimeStep`)
-- Tests (`features`, `panel`, `mouse`): `<` and `>` — the step, its start on a round time, the end a stop; (`values`, `features`): `<` no longer a day; (`arrowline`): the sectors and their radius within the row, a whole turn's disc, the length's scale on the zone means
+- `arrowSpacing` given by the card; a row's `turn` (`deps/timeline.js.md`)
+- The window's end in real time named so: `realTimeEnd()`, `endAnchor()`, `setEndWindow()`, `END_MS`, `_keepsEnd()` (were `presentTime()`…)
+- Tests: `<` and `>`; the arrowline's sectors, disc and length scale
 
 
 ## [v1.2.88] - 2026-11-19
