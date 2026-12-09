@@ -393,6 +393,15 @@ Before adding a version to the highlights, ask: does it bring an important featu
 wasn't usable before? If it only improves, extends or fixes one already there — no line.
 Before any README edit, check the whole file against this rule.
 
+**Before each merge, the documentation's review** (set by the user: each version's lines more
+verbose than the last, modelled on the ones before, which had drifted already):
+`node tests/docs-review.cjs` lists every line of CHANGELOG.md, README.md and README_Full.md
+added or changed since the last release, the most loaded first (length, asides, code names,
+what it was, a copy of another document). An alert, never a pass or a fail: each line listed
+is read again with its question — *can I say the same thing, with the same meaning, without
+useless details?* —, and rewritten whenever the answer is yes. Its signals' limits are fixed
+in it, never taken from the lines before.
+
 ## Every option may be at every level — set by the user, not negotiable
 
 Any option may be extended to every level — the card, `entityOptions`, a graph, an entity —
