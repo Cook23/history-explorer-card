@@ -216,7 +216,7 @@ graphs:
 
 The same entity (or attribute) written several times in the YAML is a curve each time — in several items, or in one (mini-graph-card's way of showing a sensor's highest, lowest and mean values, each with its `aggregateFunc`) —, each with its own options, saved on its own. From the card, a second curve of an entity already shown is created after a choice (see [Adding entities](#adding-entities)); a curve dropped or pasted onto a graph already showing it is refused, saying so.
 
-**Wildcards** — an `entity:` with a wildcard adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). The wildcards are Home Assistant's: `*` any characters, `?` a single one, `[abc]` one of them, `[!abc]` none of them — the case ignored; every pattern of the card reads them so. Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
+**Wildcards** — an `entity:` with a wildcard adds every matching entity, in natural alphabetical order (`sensor.power_2` before `sensor.power_10`). Home Assistant's wildcards, the case ignored, in every pattern: `*` any characters, `?` a single one, `[abc]` one of them, `[!abc]` none of them. Here, every sensor with `temperature` in its name, except those with `fridge` in theirs and `sensor.cpu_temperature`:
 
 ```yaml
 type: custom:history-explorer-card
@@ -602,7 +602,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 
 The card opens on the last 24 hours (see [Default view and time ranges](#default-view-and-time-ranges)).
 
-- **Pan** — drag a graph left or right to slide it through time; with a finger or a pen, either a swipe left or right, or a tap then a press again right away and a drag (the page doesn't scroll during it, whatever way the finger goes — the gesture to use where the browser takes a swipe for its own scrolling). The card loads what comes into view as the graph moves (see [Long term statistics](#long-term-statistics)): on a slow database (on an SD card, for example), parts of the window may stay empty for a moment, filled as the data comes in. Released, the Y axes readjust to the new data, and every graph of the card shows the same time.
+- **Pan** — drag a graph left or right to slide it through time; with a finger or a pen, either a swipe left or right, or a tap then a press again right away and a drag (the page doesn't scroll during it: the gesture to use where the browser takes a swipe for its scrolling). The card loads what comes into view as the graph moves (see [Long term statistics](#long-term-statistics)): on a slow database (on an SD card, for example), parts of the window may stay empty for a moment, filled as the data comes in. Released, the Y axes readjust to the new data, and every graph of the card shows the same time.
 - **Zoom** — the time range selector (top right: up to 10 years), the magnifiers − and + on each side of it (each a step: an hour, a day — 1 to 6 —, a week, a month, a year — 1 to 10), or the mouse wheel with Ctrl. Under the pointer — a mouse, a pen above the screen, a finger while it presses —, each magnifier is shown twice as large, to see which one is clicked.
 - **Elastic box** — with a mouse, a drag mostly up or down on a graph draws a box (a drag mostly sideways pans; a finger's or a pen's vertical move scrolls the page); the magnifying glass turns green while it's drawn, Escape cancels it:
   - released, the time zooms to it — the round duration that covers it, centred on it — and every Y axis of the graph to its values, the padlock closed;
@@ -621,11 +621,11 @@ Where a zoom keeps the window:
 
 The last one to speak wins, whatever is loading: a range chosen, a zoom, a drag, a day before or after, a curve added while the card is still loading is taken at once — drawn with what's already there, the rest asked; what was asked before keeps coming and is kept. A page left open past midnight goes on with the new day.
 
-**With a pen** — the tip works as a finger (a swipe scrolls the page, tap then press again to drag, double tap, long-press). Its button isn't passed on to web pages by every browser: in Chrome and the Home Assistant app (Android), a tap with it held on a label opens its curve menu, as a right click does; elsewhere, a long-press does the same. To see what a browser or app reports of a pen or a finger — its events, and for each swipe the way its first pixels went and whether the browser took it for its scrolling: the options menu, *Tests (beta) ▸ Pen events*.
+**With a pen** — the tip works as a finger (a swipe scrolls the page, tap then press again to drag, double tap, long-press). Its button isn't passed on to web pages by every browser: in Chrome and the Home Assistant app (Android), a tap with it held on a label opens its curve menu, as a right click does; elsewhere, a long-press does the same. To see what a browser or app reports of a pen or a finger, its events and its swipes: the options menu, *Tests (beta) ▸ Pen events*.
 
 ### Tooltip
 
-A click or a tap near a curve puts it in the tooltip, at the value pointed at — near a value, in time and in height; on an iPhone or an iPad, a tap does so half a second later, once it's sure not to start a tap then drag (see [Interactive navigation](#interactive-navigation)):
+A click or a tap near a curve puts it in the tooltip, at the value pointed at — near a value, in time and in height; on an iPhone or an iPad, a tap does so half a second later (see [Interactive navigation](#interactive-navigation)):
 - **Real values only** — never a point of the line between two: a click on the line far from its values shows none;
 - **Several curves** — a click near another curve adds it; a click beside the curves changes nothing;
 - **Near the plot's edge** — under the legend, beside the Y labels, a click goes to what's nearest, a curve or a label: a value on the plot's edge opens its tooltip, a click on a label is the label's; leaving the plot area closes the tooltip;
@@ -807,7 +807,7 @@ A drag shows a ghost of what is moved and a line where it goes; every change is 
 ### Legend / entity labels
 
 - **A click on the name** — hides the entity, its name struck through (once no second click follows: a double-click takes the curve out); another click shows it again. Kept on this device only, as the card's persistence options say — never synced across devices, as its points shown (`showPoints`);
-- **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu — *Info ▸* but for an entity's own state, the curve's own entity in bold: an attribute's, *Entity*; a [lowpass_dt](https://github.com/Cook23/lowpass_dt) entity's, *Entity* and *Source*, the entity it filters; filtering an attribute, *Filtered entity* (the one filtering its source's state, when there is one), *Filtered attribute* and *Source entity*. An attribute is never offered: Home Assistant's dialog shows none, nor the info panel in it — a click on an attribute's value opens its entity's dialog too;
+- **A click on the value** — `(400 W)` at the end of its label, or its value over the graph (`showState`): opens Home Assistant's dialog of the entity, with the [info panel](#info-panel--replacing-the-ha-more-info-popup) in it when it's on; so does *Info* in its menu. For an attribute or a [lowpass_dt](https://github.com/Cook23/lowpass_dt) entity, *Info ▸* offers the entities involved (*Entity*, *Source*…), the curve's own in bold; an attribute's value opens its entity's dialog, Home Assistant's showing no attribute;
 - **Hidden when the card opens** — `hidden: true`, on the entity, its item, in `entityOptions` or on the card (see the complete example of [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)).
 
 A text shortened or hidden — a legend's label shortened, a timeline's row name cut, a timeline's state too long for its bar — is shown in full where it is while hovered; a click or a tap on a row name or on a legend label shows it too, for a while.
@@ -835,7 +835,7 @@ labelAreaWidth: 160
 ```
 
 **Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is Home Assistant's: the one given to it, else its integration's without the device's (on a Home Assistant before 2026.4, the registry's); an entity without one — a device's main entity — keeps the full name. `nameMode` (on the card, in `entityOptions`, on an item, a `group:` or an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case and accents ignored, a ligature or an exponent as its letters or its digit; an entity shown in two graphs alike with no other), the full name for those;
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); where two entities shown on the card would then have the same one (their letters and digits alike, case and accents ignored; an entity shown in two graphs alike with no other), the full name for those;
 - **`entity`** — the entity's own name, always;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
@@ -1015,7 +1015,7 @@ The ▾ button beside the entity selector opens the options menu, in submenus:
   - each confirmed in a submenu over *Card ▸*, right-aligned on it (*Confirm* / *Cancel*, Cancel marked: Enter changes nothing; Cancel, ← or Escape close it); saved as any change: it reaches the user's other devices for what they share (a hidden curve and its points stay each device's own);
 - **Global ▸** — what applies to every card of every dashboard, on every device: *Enhanced native history*, a switch turning the info panel on (green) or off (red) — see `defaultInfoPanel` —, and the [gesture settings](#gesture-settings), entered right in the submenu.
 - **Tests (beta) ▸** — diagnostics run where the card is shown (browser, Home Assistant app), to report what that system gives the card; a report can be copied or sent as a GitHub issue, with the device, the system and the browser or app used:
-  - *Pen events* — what the browser reports of a pen (hover, its button, a long press), on two test zones;
+  - *Pen events* — what the browser reports of a pen (hover, its button, a long press), on three test zones;
   - *Performance* — what the card costs on this device, with its entities and its Home Assistant:
     - what they run on — Home Assistant's version, installation, hardware, memory, disk and database (an administrator's account tells it); this device's model, system, processor, memory, graphics and screen; the browser or the Home Assistant app;
     - each statistics probe's verdict, with what it found — when, the values of the entity's last hour, its intervals under 4 minutes, the shortest;
