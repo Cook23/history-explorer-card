@@ -505,7 +505,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entity`** | **Default** none: required<br>The entity's id — `*` as a wildcard (`sensor.*`) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes instead of its state (`forecast.0.temperature`: a sub-attribute) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name — *an entity's only* |
-| **`nameMode`** | **Default** `auto` — `full` in the entity selectors, which take the card's only (the same list wherever opened)<br>The names shown: `full`, the device's and the entity's; `entity`, the entity's own; `auto`, the entity's own, the full one where two entities shown are alike |
+| **`nameMode`** | **Default** `auto` — `full` in the entity selectors, which take the card's only (the same list wherever opened)<br>The names shown: `full`, the device's and the entity's; `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown are alike |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:`; an item's and an entity's combine — see *1 — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given by entity id, device class, domain or pattern — see *2 — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the selector lists (`*` as a wildcard) — see *1 — *the card's only* |
