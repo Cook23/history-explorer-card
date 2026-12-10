@@ -841,7 +841,7 @@ labelAreaWidth: 160
 - **`device`** — the device's name (`Channel 2`), always; an entity without a device keeps its own;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
-The lists of the entity selectors (*Add an entity*, a graph's *Add ▸*) take the card's `nameMode` only — the same list wherever it's opened —, `full` by default: the list covers every entity, and a device's name tells them apart; whatever the mode, a name alike with another of the list takes the full name there.
+The lists of the entity selectors (*Add an entity*, a graph's *Add ▸*) take the card's `nameMode` only — the same list wherever it's opened —, `full` by default: the list covers every entity, and a device's name tells them apart; whatever the mode, a name alike with another of the list takes the full name there — unless the full names are alike too: then its own, the full one for `device`.
 
 The names are read again from Home Assistant each time the card is shown (see [Adding entities](#adding-entities)): an entity renamed since shows its new name — in the legend, a timeline's rows and the graph's header —; a `name:` set in the YAML stays.
 

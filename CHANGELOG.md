@@ -10,7 +10,7 @@ Changelog for the HA History Explorer Card.
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
 
 ### Changed
-- The entity selectors tell their names apart whatever the card's `nameMode`, `auto` only before
+- The entity selectors tell their names apart whatever the card's `nameMode`, `auto` only before; with `device`, the full name when that fails
 
 ### Tests
 - `nameMode: device` on the card and in the selectors; the selectors' names told apart with `entity`

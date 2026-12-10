@@ -466,7 +466,7 @@ export class CardSelector
     selectorNames(ids)
     {
         const mode = this.selectorNameMode(), counts = this.nameCounts(ids, mode);
-        return new Map(ids.map(id => [id, this.apartName(id, this.nameByMode(id, mode), counts)]));
+        return new Map(ids.map(id => [id, this.apartName(id, mode, counts)]));
     }
 
     // What a search text (filter) matches, as the entity selector filters its list: a line's

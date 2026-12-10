@@ -189,6 +189,10 @@ const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
 // name and its entity's); entity, its entity's alone; device, its device's; auto, its entity's
 // alone unless another series has the same — then the full one (see card-config.js nameOf)
 const NAME_MODES = ['full', 'entity', 'device', 'auto'];
+// A name alike with another, whose full name is alike too (the full names don't tell them
+// apart): the name it falls back to, by nameMode — its own mode's but these (set by the user: a
+// device's name alone tells less than the full one); see card-config.js apartName
+export const APART_FALLBACK = { device: 'full' };
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // (a density's level: the steps it allows between two time labels, the most first — see
 // card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see

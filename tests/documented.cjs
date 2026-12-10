@@ -270,16 +270,20 @@ module.exports = async function()
         // (device: each curve its device's name, as it is — Garage twice on the card —, none without
         // one; the selectors tell theirs apart: the two of Garage by their full names (#353))
         const voltage = { extraStates: { ...mock.extraStates, 'sensor.c_volt': st('sensor.c_volt', 'Garage Voltage') }, entities: { ...mock.entities, 'sensor.c_volt': { device_id: 'd2', has_entity_name: true, name: 'Voltage' } } };
+        // (device, two of Garage whose full names are alike too: the selectors fall back on the full name)
+        const t7 = await names({ nameMode: 'device', graphs: [{ type: 'line', entities: ['sensor.a_power', 'sensor.c_power'] }] },
+            { extraStates: { ...mock.extraStates, 'sensor.c_power': st('sensor.c_power', 'Garage Power') }, entities: { ...mock.entities, 'sensor.c_power': { device_id: 'd2', has_entity_name: true, name: 'Power' } } }, ['sensor.a_power', 'sensor.c_power']);
         const t6 = await names({ nameMode: 'device', graphs: [{ type: 'line', entities: [...ids, 'sensor.c_volt'] }] }, voltage, [...ids, 'sensor.c_volt']);
         const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
-        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case and accents ignored); entity on the card — the selectors by it, told apart —; device: the device\'s name, none without one (#353); full for one entity; the selectors full by default; an entity in two graphs alike with no other; two whose full names are alike too: their own names kept; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
+        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case and accents ignored); entity on the card — the selectors by it, told apart —; device: the device\'s name, none without one — the selectors falling back on the full name (#353); full for one entity; the selectors full by default; an entity in two graphs alike with no other; two whose full names are alike too: their own names kept; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
             const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
                 && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'PÖWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor'])
                 && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full)
                 && JSON.stringify(t3.legend) === JSON.stringify(t0.legend) && JSON.stringify(t4) === JSON.stringify(t0)
                 && JSON.stringify(t5.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'Cellar PÖWER.', 'Lonely sensor', 'Power'])
-                && JSON.stringify(t6.legend) === JSON.stringify(['Channel 2', 'Garage', 'Cellar', 'Lonely sensor', 'Garage']) && JSON.stringify(t6.selector) === JSON.stringify(['Channel 2', 'Garage Power', 'Cellar', 'Lonely sensor', 'Garage Voltage']);
-            return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4, t5, t6 });
+                && JSON.stringify(t6.legend) === JSON.stringify(['Channel 2', 'Garage', 'Cellar', 'Lonely sensor', 'Garage']) && JSON.stringify(t6.selector) === JSON.stringify(['Channel 2', 'Garage Power', 'Cellar', 'Lonely sensor', 'Garage Voltage'])
+                && JSON.stringify(t7) === JSON.stringify({ legend: ['Garage', 'Garage'], selector: ['Garage Power', 'Garage Power'] });
+            return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4, t5, t6, t7 });
         });
         await t.step('the entity selector\'s filter: case and accents ignored — `electrolyseur` finds Électrolyseur, `*ÉLECTRO*` too, `pôwer` both powers', async () => {
             const shown = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400);
