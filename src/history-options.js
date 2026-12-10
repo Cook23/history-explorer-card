@@ -186,9 +186,9 @@ const GROUP_BY = ['interval', 'hour', 'date'];
 // bar interval selector hidden
 const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
 // The names a series is shown with (nameMode): full, Home Assistant's friendly name (its device's
-// name and its entity's); entity, its entity's alone; auto, its entity's alone unless another
-// series has the same — then the full one (see card-config.js nameOf)
-const NAME_MODES = ['full', 'entity', 'auto'];
+// name and its entity's); entity, its entity's alone; device, its device's; auto, its entity's
+// alone unless another series has the same — then the full one (see card-config.js nameOf)
+const NAME_MODES = ['full', 'entity', 'device', 'auto'];
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // (a density's level: the steps it allows between two time labels, the most first — see
 // card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see

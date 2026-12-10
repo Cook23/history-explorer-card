@@ -461,11 +461,12 @@ export class CardSelector
     }
 
     // The names series ids are listed with in the entity selectors: by the card's nameMode only
-    // (selectorNameMode) — auto: alike among ids → Map(id → name)
+    // (selectorNameMode), each told apart from the others of ids whatever the mode (set by the
+    // user: a list to choose from — a device's entities, by device, alike otherwise) → Map(id → name)
     selectorNames(ids)
     {
-        const mode = this.selectorNameMode(), counts = mode === 'auto' ? this.nameCounts(ids) : null;
-        return new Map(ids.map(id => [id, this.nameOf(id, { entity: id }, mode, counts)]));
+        const mode = this.selectorNameMode(), counts = this.nameCounts(ids, mode);
+        return new Map(ids.map(id => [id, this.apartName(id, this.nameByMode(id, mode), counts)]));
     }
 
     // What a search text (filter) matches, as the entity selector filters its list: a line's

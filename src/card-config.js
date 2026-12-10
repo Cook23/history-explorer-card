@@ -213,14 +213,14 @@ export class CardConfig
                 { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
     }
 
-    // How many of series ids have each name — { own: each entity's name alone, full: each
-    // friendly name } (by nameKey, legend-names.js: letters and digits, case and accents
-    // ignored) — the names nameMode auto may find alike; by default the card's series, each
-    // once (a series shown in two graphs is alike with no other)
-    nameCounts(ids = seriesOfGraphs(this.graphs))
+    // How many of series ids have each name — { own: each one's name by mode (nameByMode: auto
+    // the entity's alone), full: each friendly name } (by nameKey, legend-names.js: letters and
+    // digits, case and accents ignored) — the names that may be alike; by default the card's
+    // series, each once (a series shown in two graphs is alike with no other)
+    nameCounts(ids = seriesOfGraphs(this.graphs), mode = 'auto')
     {
         const own = new Map(), full = new Map(), _add = (m, s) => { const k = nameKey(s); m.set(k, ( m.get(k) ?? 0 ) + 1); };
-        for( const id of ids ) { _add(own, this._entityNameOf(id)); _add(full, this._fullNameOf(id)); }
+        for( const id of ids ) { _add(own, this.nameByMode(id, mode)); _add(full, this._fullNameOf(id)); }
         return { own, full };
     }
 
@@ -230,20 +230,45 @@ export class CardConfig
         return String(this.stateOf(id)?.attributes?.friendly_name || id);
     }
 
-    // The name series id is shown with, by its nameMode (mode: e's — its curve, else the levels
-    // above an entity): full, Home Assistant's friendly name; entity, its entity's alone; auto,
-    // its entity's alone unless another series has the same (counts: the names it may be alike
-    // with — by default the card's curves', nameCounts), then the full one — unless that one
-    // is alike too: the full names don't tell them apart, its entity's alone kept
-    nameOf(id, e = { entity: id }, mode = this.resolveOption(e, 'nameMode'), counts = null)
+    // The name of series id's entity's device (the registry's: the one the user gave it, else
+    // its own), null without one
+    deviceNameOf(id)
+    {
+        const _did = this._hass?.entities?.[seriesOf(id ?? '').entity]?.device_id;
+        const _d = _did ? this._hass?.devices?.[_did] : null;
+        return _d ? ( _d.name_by_user || _d.name || null ) : null;
+    }
+
+    // Series id's name by nameMode mode, as it is (never told apart from another): full, Home
+    // Assistant's friendly name; device, its device's — an attribute's series, then its
+    // attribute's (attributeSeriesName) —, its entity's alone without one; entity and auto,
+    // its entity's alone
+    nameByMode(id, mode)
+    {
+        if( mode === 'full' ) return this._fullNameOf(id);
+        const _dev = mode === 'device' ? this.deviceNameOf(id) : null;
+        if( !_dev ) return this._entityNameOf(id);
+        const { attribute } = seriesOf(id);
+        return attribute ? attributeSeriesName(_dev, attribute) : _dev;
+    }
+
+    // Series id's name n told apart from the others' (counts, nameCounts): alike with another,
+    // its full name — unless that one is alike too: the full names don't tell them apart, n kept
+    apartName(id, n, counts)
     {
         const full = this._fullNameOf(id);
-        if( mode === 'full' ) return full;
-        const n = this._entityNameOf(id);
-        if( mode === 'entity' || n === full ) return n;
-        counts ??= this.nameCounts();
-        if( ( counts.own.get(nameKey(n)) ?? 0 ) <= 1 ) return n;
+        if( n === full || ( counts.own.get(nameKey(n)) ?? 0 ) <= 1 ) return n;
         return ( counts.full.get(nameKey(full)) ?? 0 ) > 1 ? n : full;
+    }
+
+    // The name series id is shown with, by its nameMode (mode: e's — its curve, else the levels
+    // above an entity): full, entity, device, as they are (nameByMode); auto, its entity's alone
+    // told apart from the others' (counts: the names it may be alike with — by default the
+    // card's curves', nameCounts)
+    nameOf(id, e = { entity: id }, mode = this.resolveOption(e, 'nameMode'), counts = null)
+    {
+        const n = this.nameByMode(id, mode);
+        return mode === 'auto' ? this.apartName(id, n, counts ?? this.nameCounts()) : n;
     }
 
     // The entity selectors' nameMode: the card's, else theirs (OPTION_DEFAULTS.selectorNameMode,
@@ -651,11 +676,7 @@ export class CardConfig
     shortNameForms(items)
     {
         const _hass = this._hass;
-        const _device = id => {
-            const _did = _hass?.entities?.[seriesOf(id ?? '').entity]?.device_id;
-            const _d = _did ? _hass?.devices?.[_did] : null;
-            return _d ? ( _d.name_by_user || _d.name || null ) : null;
-        };
+        const _device = id => this.deviceNameOf(id);
         // (a qualifier carried by 3 entities or more — found as the entity selector's filter finds a
         // text, foldText —, counted once per states object; each friendly name folded once, kept
         // for the next states objects: a name changes seldom, a state often)
