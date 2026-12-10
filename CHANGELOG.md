@@ -7,7 +7,7 @@ Changelog for the HA History Explorer Card.
 ## [v1.2.102] - 2026-12-10
 
 ### Fixed
-- Inside Home Assistant's card wrapper (`hui-card`), in a grid or a flex, the card still never followed a narrower screen: its width now never given by its content
+- Inside Home Assistant's card wrapper (`hui-card`), in a grid or a flex, the card followed a wider screen but never a narrower one
 
 ### Tests
 - The card inside `hui-card`, in a grid and in a flex, widened then narrowed

@@ -29,6 +29,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
+- **v1.2.102** — Tablets in portrait and landscape: the card follows the screen both ways.
 - **v1.2.96** — Groups of linked graphs: in the YAML, linked from the card, aligned.
 - **v1.2.92** — The tooltips of several graphs opened at once, at the cursor line's time.
 - **v1.2.88** — An arrowline's extremes: the spread of the direction around each arrow.
