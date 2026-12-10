@@ -489,6 +489,11 @@ class HistoryExplorerCard extends HTMLElement
         this.style.display = 'block';
         this.style.contain = 'inline-size';
         this._keepEditorRoom();
+        // (its width never held by its content — its graphs' canvases, its field, sized in px:
+        // in a grid or a flex (a layout card's — custom:grid-layout), an element is no narrower
+        // than its content unless min-width 0, so the card would follow a wider screen and
+        // never a narrower one; Home Assistant's own views give their columns min-width 0)
+        this.style.minWidth = '0';
         clearTimeout(this._letGoTid);
         // (made off the page: built now — or the card it replaces, off the page by now, taken back)
         if( this._pendingHass ) { const h = this._pendingHass; this._pendingHass = null; this.hass = h; }
