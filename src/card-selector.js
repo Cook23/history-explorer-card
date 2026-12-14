@@ -321,7 +321,9 @@ export class CardSelector
             this.listenCascadeBox(_dropdown, _next);
             this._openEntities(idx, _sub, line, _next, d.entities);
         } }));
-        this.fillMenuItems(_sub, _items);
+        // (each device's line its entities, as a type's line holds its own)
+        const _devices = this.selectorGroups(typeLine._matched ?? typeLine._entities);
+        this.fillMenuItems(_sub, _items).forEach((a, i) => { a._entities = _devices[i].entities; });
         this.openInCascade(_dropdown, typeLine, _sub);
     }
 

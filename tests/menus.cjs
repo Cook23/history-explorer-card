@@ -302,12 +302,14 @@ module.exports = async function()
         // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
         await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
         await t3.page.click('#b7_0'); await t3.wait(400);
-        // (an entity without attributes, not on the card: its device's line pressed, then its own)
+        // (an entity without attributes, not on the card: its type's line pressed, its device's, then its own)
         const id = await t3.E(`selAll(0).find(id => !el.instance.graphs.some(g => g.entities.some(e => e.entity === id)) && !/^(climate|weather|sun)\\./.test(id))`);
         if( !id ) return 'no entity to add in the list';
-        const g = await t3.E(`linePt(selGroup(0, '${id}'))`);
-        await t3.page.mouse.move(g.x, g.y); await t3.page.mouse.down(); await t3.wait(100); await t3.page.mouse.up(); await t3.wait(400);
-        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
+        for( const line of [`selGroup(0, '${id}')`, `selDevice(0, '${id}')`] ) {
+            const g = await t3.E(`linePt(${line})`);
+            await t3.page.mouse.move(g.x, g.y); await t3.page.mouse.down(); await t3.wait(100); await t3.page.mouse.up(); await t3.wait(400);
+        }
+        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
         const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
         return chosen ? true : `${id} not chosen`;

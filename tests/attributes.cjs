@@ -106,12 +106,12 @@ module.exports = async function()
     const sub = () => t.E(`(()=>{ const s=(el.querySelector('#es_0')._cascade||[]).slice(1).pop(); return !s || s.style.display==='none' ? 'closed' : [...s.querySelectorAll('a')].map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '); })()`);
     const curveMenuFor = () => t.E(`(()=>{ const m=el.querySelector('#et_0'); return m.style.display==='none' ? null : m._menuEntityId; })()`);
     // (an entity's line, in its device's submenu)
-    const entryBold = id => t.E(`el.querySelector('#es_0_series a[data-entity="${id}"]').style.fontWeight`);
+    const entryBold = id => t.E(`el.querySelector('#es_0_series_more a[data-entity="${id}"]').style.fontWeight`);
     const search = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400); };
     const closeAll = async () => { for( let i = 0; i < 3; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1090); await t.wait(400); };
     await t.step('in a device\'s submenu, an entity with attributes is marked ▸, as every menu line opening a submenu; one without, not', async () => {
-        const list = async id => { const g = await t.E(`linePt(selGroup(0, '${id}'))`); await t.page.mouse.click(g.x, g.y); await t.wait(300);
-            return t.E(`[...el.querySelectorAll('#es_0_series a')].map(a=>a.dataset.entity+'='+a.textContent.endsWith(' ▸'))`); };
+        const list = async id => { await t.openDevice(0, id);
+            return t.E(`[...el.querySelectorAll('#es_0_series_more a')].map(a=>a.dataset.entity+'='+a.textContent.endsWith(' ▸'))`); };
         await search('salon'); const r = await list('climate.salon'); await closeAll();
         await search('power'); r.push(...await list('sensor.power')); await closeAll();
         return r.includes('climate.salon=true') && r.some(x => /^sensor\..*=false$/.test(x)) ? true : JSON.stringify(r);
@@ -137,13 +137,13 @@ module.exports = async function()
     });
     await t.step('sub-attributes: a list of dictionaries marked ▸, opening its items in a submenu over the attributes, each ▸ too, then their values in one over it (a date not offered, a temperature in its unit); ← closes the last one; the entity\'s line again: its attributes', async () => {
         await closeAll(); await search('villeveyrac'); await t.pickEntity(0, 'weather.villeveyrac'); await t.wait(400);
-        await t.page.click('#es_0_series_more a:last-child'); await t.wait(300); const l1 = await sub();
-        await t.page.click('#es_0_series_more_more a:first-child'); await t.wait(300); const l2 = await sub();
+        await t.page.click('#es_0_series_more_more a:last-child'); await t.wait(300); const l1 = await sub();
+        await t.page.click('#es_0_series_more_more_more a:first-child'); await t.wait(300); const l2 = await sub();
         await t.page.keyboard.press('ArrowLeft'); await t.wait(300); const back = await sub();
         // (the entity's line: on its left, the submenu over the rest of it)
-        await t.page.click('#es_0_series a[data-entity="weather.villeveyrac"]', { position: { x: 4, y: 6 } }); await t.wait(400); const again = await sub();
-        await t.page.click('#es_0_series_more a:last-child'); await t.wait(300); await t.page.click('#es_0_series_more_more a:first-child'); await t.wait(300);
-        await t.page.click('#es_0_series_more_more_more a[data-series="weather.villeveyrac.forecast.0.temperature"]'); await t.wait(500);
+        await t.page.click('#es_0_series_more a[data-entity="weather.villeveyrac"]', { position: { x: 4, y: 6 } }); await t.wait(400); const again = await sub();
+        await t.page.click('#es_0_series_more_more a:last-child'); await t.wait(300); await t.page.click('#es_0_series_more_more_more a:first-child'); await t.wait(300);
+        await t.page.click('#es_0_series_more_more_more_more a[data-series="weather.villeveyrac.forecast.0.temperature"]'); await t.wait(500);
         const m = await curveMenuFor(); await closeAll();
         const ok = l1 === '0 ▸* | 1 ▸' && l2 === 'Condition (sunny)* | Temperature (23.5 °C) | Templow (14 °C)' && back === l1 && /^Value \(rainy\)\*/.test(again) && /Forecast ▸$/.test(again)
             && m === 'weather.villeveyrac.forecast.0.temperature';
@@ -156,13 +156,13 @@ module.exports = async function()
         return r === 'wind_bearing:360:arrowline azimuth:360:arrowline elevation:null:line' ? true : r;
     });
     await t.step('like every submenu: over the dropdown, level with the entry, right edges aligned', async () => {
-        const r = await t.E(`(()=>{ const q=s=>el.querySelector(s).getBoundingClientRect(); const d=q('#es_0'), e=q('#es_0_series a[data-entity="climate.salon"]'), s=q('#es_0_series_more');
+        const r = await t.E(`(()=>{ const q=s=>el.querySelector(s).getBoundingClientRect(); const d=q('#es_0'), e=q('#es_0_series_more a[data-entity="climate.salon"]'), s=q('#es_0_series_more_more');
             return Math.abs(s.right-d.right)<1 && Math.abs(s.top-e.top)<1 ? 'ok' : JSON.stringify({ d, e, s }); })()`);
         return r === 'ok' ? true : r;
     });
     await t.step('Escape: back to the device\'s submenu, still open, the entry no longer in bold', async () => {
         await t.page.keyboard.press('Escape'); await t.wait(300);
-        const r = { attributes: await t.E(`el.querySelector('#es_0_series_more').style.display`), entities: await t.E(`el.querySelector('#es_0_series').style.display`), b: await entryBold('climate.salon') };
+        const r = { attributes: await t.E(`el.querySelector('#es_0_series_more_more').style.display`), entities: await t.E(`el.querySelector('#es_0_series_more').style.display`), b: await entryBold('climate.salon') };
         return r.attributes === 'none' && r.entities !== 'none' && r.b !== 'bold' ? true : JSON.stringify(r);
     });
     await t.step('Enter right away takes the value: the curve menu for the entity itself', async () => {
@@ -182,14 +182,14 @@ module.exports = async function()
     });
     await t.step('a text attribute by the mouse: a timeline beside it', async () => {
         await search('salon'); await t.pickEntity(0, 'climate.salon'); await t.wait(400);
-        await t.page.click('#es_0_series_more a[data-series="climate.salon.hvac_action"]'); await t.wait(500);
+        await t.page.click('#es_0_series_more_more a[data-series="climate.salon.hvac_action"]'); await t.wait(500);
         const m = await curveMenuFor(); await t.page.keyboard.press('Enter'); await t.wait(1500);
         const v = await shown(t);
         return m === 'climate.salon.hvac_action' && /timeline:climate\.salon\.hvac_action#\d+/.test(v) ? true : JSON.stringify({ m, v });
     });
     await t.step('the same attribute again: already shown, said so', async () => {
         await search('salon'); await t.pickEntity(0, 'climate.salon'); await t.wait(400);
-        await t.page.click('#es_0_series_more a[data-series="climate.salon.current_temperature"]'); await t.wait(500);
+        await t.page.click('#es_0_series_more_more a[data-series="climate.salon.current_temperature"]'); await t.wait(500);
         const tip = await t.E('tip()'); await closeAll();
         return /already|existe/i.test(tip || '') && /current_temperature/.test(tip || '') ? true : tip;
     });

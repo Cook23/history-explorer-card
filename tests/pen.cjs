@@ -187,12 +187,12 @@ module.exports = async function()
         await t.pen('pointerout', p, 0, -1, 'mouse', 1); await t.pen('pointerleave', p, 0, -1, 'mouse', 1); await t.wait(300);
         return !entered.dot && !entered.over && moved.dot && moved.over ? true : JSON.stringify({ entered, moved, record });
     });
-    // (the entity selector's entries: a device's submenu opened — the one holding sensor.power, the filter's — its lines)
+    // (the entity selector's entries: a device's submenu opened — the one holding id, under its type, the filter's — its lines)
     const openDevice = async (text, id) => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(500);
-        const g = await E(`linePt(selGroup(0, '${id}'))`); await t.page.mouse.click(g.x, g.y); await t.wait(400); };
+        await t.openDevice(0, id); await t.wait(100); };
     await t.step('the entity selector: an entry the list brings under a pointer with no move previews nothing; a move over it: its preview, once', async () => {
         await openDevice('power', 'sensor.power');
-        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series a[data-entity]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.entity }; })()`);
+        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series_more a[data-entity]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.entity }; })()`);
         await E(`window.__msgs=[]; window.__show=window.__show||el.instance.showMessage.bind(el.instance); el.instance.showMessage=(...m)=>{ __msgs.push(m[0]); return __show(...m); }`);
         await t.pen('pointerover', a, 0, -1, 'mouse', 1); await t.pen('pointerenter', a, 0, -1, 'mouse', 1); await t.wait(200);
         const entered = await E('__msgs.length');
@@ -204,10 +204,10 @@ module.exports = async function()
     });
     await t.step('the entity selector: a finger\'s contact previews its entry; moves within it: no other preview; another entry: its preview; the list left, then the first again: previewed again', async () => {
         await openDevice('sensor', 'sensor.power_kw');
-        const ids = await E(`[...el.querySelectorAll('#es_0_series a[data-entity]')].slice(0,2).map(e=>e.dataset.entity)`);
+        const ids = await E(`[...el.querySelectorAll('#es_0_series_more a[data-entity]')].slice(0,2).map(e=>e.dataset.entity)`);
         if( ids.length < 2 ) return 'fewer than 2 entries: ' + JSON.stringify(ids);
         // (an entry's place, read just before each event: the list may move)
-        const at = (id, dx = 0) => E(`(()=>{ const r=el.querySelector('#es_0_series a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left+20+${dx}, y: r.top+r.height/2 }; })()`);
+        const at = (id, dx = 0) => E(`(()=>{ const r=el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left+20+${dx}, y: r.top+r.height/2 }; })()`);
         await E(`window.__msgs=[]; window.__show=window.__show||el.instance.showMessage.bind(el.instance); el.instance.showMessage=(...m)=>{ __msgs.push(m[0]); return __show(...m); }`);
         await t.pen('pointerdown', await at(ids[0]), 1, 0, 'touch', 9);
         await t.pen('pointermove', await at(ids[0], 3), 1, -1, 'touch', 9); await t.pen('pointermove', await at(ids[0], 6), 1, -1, 'touch', 9);
@@ -220,7 +220,7 @@ module.exports = async function()
     });
     await t.step('the entity selector: a pen still over an entry for longer than its silence (PEN_HOVER_TIMEOUT) — gone, its hover over —; moving again over it: previewed again', async () => {
         await openDevice('power', 'sensor.power');
-        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series a[data-entity]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.entity }; })()`);
+        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series_more a[data-entity]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.entity }; })()`);
         await E(`window.__msgs=[]; window.__show=window.__show||el.instance.showMessage.bind(el.instance); el.instance.showMessage=(...m)=>{ __msgs.push(m[0]); return __show(...m); }`);
         await t.pen('pointermove', a, 0, -1, 'pen', 7); await t.wait(900);
         await t.pen('pointermove', { x: a.x + 2, y: a.y }, 0, -1, 'pen', 7); await t.wait(100);

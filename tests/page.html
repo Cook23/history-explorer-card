@@ -40,6 +40,7 @@ window.timeRange=()=>[el.instance.startTime,el.instance.endTime];
 // The entity selector k's lists, by device: the group line holding entity id; the entities its
 // visible group lines hold (the filter's), all of them; the point of a line (scrolled into view)
 window.selGroup=(k,id)=>[...el.querySelectorAll('#es_'+k+' a')].find(a=>a._entities.includes(id));
+window.selDevice=(k,id)=>[...el.querySelectorAll('#es_'+k+'_series a')].find(a=>a._entities?.includes(id));
 window.selShown=(k)=>[...el.querySelectorAll('#es_'+k+' a')].filter(a=>a.style.display!=='none').flatMap(a=>a._matched??a._entities);
 window.selAll=(k)=>[...el.querySelectorAll('#es_'+k+' a')].flatMap(a=>a._entities);
 // The range hours chosen as a user does: the menu of the ranges opened, its line clicked — one

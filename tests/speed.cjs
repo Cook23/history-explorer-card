@@ -139,13 +139,14 @@ module.exports = async function()
     // ── An entity's submenu in the entity selector, its list holding 2 000 entities: opened at
     // once (its list's lines never measured one by one) ──
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', graphs: [] }, { mock: { series: true, clones: 2000 }, height: 900 });
-    await t.step('the entity selector of 2 000 entities: a group\'s submenu (its entities), then an entity\'s (its attributes) over it, each opened within 200 ms', async () => {
+    await t.step('the entity selector of 2 000 entities: a type\'s submenu (its devices), a device\'s (its entities), then an entity\'s (its attributes), each over the one before, each opened within 200 ms', async () => {
         await t.page.click('#b7_0'); await t.wait(600);
         const ms = await t.E(`(()=>{ const I = el.instance, g = selGroup(0, 'climate.salon'); let t0 = performance.now();
-            I.showGroupMenu(0, g); const group = Math.round(performance.now() - t0);
-            const a = el.querySelector('#es_0_series a[data-entity="climate.salon"]'); t0 = performance.now(); a.click();
-            return { group, entity: Math.round(performance.now() - t0), lines: el.querySelectorAll('#es_0_series a').length, attributes: el.querySelector('#es_0_series_more')?.style.display !== 'none' }; })()`);
-        return ms.group <= 200 && ms.entity <= 200 && ms.attributes ? true : JSON.stringify(ms);
+            I.showGroupMenu(0, g); const type = Math.round(performance.now() - t0);
+            t0 = performance.now(); selDevice(0, 'climate.salon').click(); const device = Math.round(performance.now() - t0);
+            const a = el.querySelector('#es_0_series_more a[data-entity="climate.salon"]'); t0 = performance.now(); a.click();
+            return { type, device, entity: Math.round(performance.now() - t0), lines: el.querySelectorAll('#es_0_series a').length, attributes: el.querySelector('#es_0_series_more_more')?.style.display !== 'none' }; })()`);
+        return ms.type <= 200 && ms.device <= 200 && ms.entity <= 200 && ms.attributes ? true : JSON.stringify(ms);
     });
     done(await t.close());
     return { passed, failed };

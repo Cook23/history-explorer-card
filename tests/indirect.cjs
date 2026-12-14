@@ -121,14 +121,14 @@ module.exports = async function()
         await curveMenu(t, 0, 'fill'); await search(t, 'sun');
         const found = await listed(t, 2); if( !found.split(',').includes('sun.sun') ) return 'listed: ' + found;
         await t.pickEntity(2, 'sun.sun'); await t.wait(300);
-        const series = await t.E(`[...el.querySelectorAll('#es_2_series_more a')].map(a=>a.textContent).join(' | ')`);
-        await t.E(`[...el.querySelectorAll('#es_2_series_more a')].find(a=>a.textContent.startsWith('Azimuth')).click()`); await t.wait(300);
+        const series = await t.E(`[...el.querySelectorAll('#es_2_series_more_more a')].map(a=>a.textContent).join(' | ')`);
+        await t.E(`[...el.querySelectorAll('#es_2_series_more_more a')].find(a=>a.textContent.startsWith('Azimuth')).click()`); await t.wait(300);
         const l = await lines(t);
         await click(t, `#et_0_appearance_fill_entity_series_value`); await t.wait(900);
         const a = await t.E('graphAt(0).entities[0].fill');
         await curveMenu(t, 0, 'fill'); await search(t, 'sun');
         await t.pickEntity(2, 'sun.sun'); await t.wait(300);
-        await t.E(`[...el.querySelectorAll('#es_2_series_more a')].find(a=>a.textContent.startsWith('Value')).click()`); await t.wait(300);
+        await t.E(`[...el.querySelectorAll('#es_2_series_more_more a')].find(a=>a.textContent.startsWith('Value')).click()`); await t.wait(300);
         const id = `et_0_appearance_fill_entity_series_th`;
         await click(t, '#' + id); await t.wait(250); await click(t, `#${id}_add`); await t.wait(250);
         const add = await lines(t);

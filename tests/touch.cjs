@@ -269,11 +269,14 @@ module.exports = async function()
         const inp = await E(`(()=>{ const r=el.querySelector('#b7_0').getBoundingClientRect(); return {x:r.left+20,y:r.top+r.height/2}; })()`);
         await t.tap(inp); await t.wait(400);
         await t.page.keyboard.type('energy'); await t.wait(500);
-        // (its device's line tapped, then its own)
+        // (its type's line tapped, its device's, then its own)
         const g = await E(`(()=>{ const a=selGroup(0, 'sensor.energy'); return a && a.style.display!=='none' ? linePt(a) : null; })()`);
         if( !g ) return 'entry not listed';
         await t.tap(g); await t.wait(500);
-        const pt = await E(`(()=>{ const a=el.querySelector('#es_0_series a[data-entity="sensor.energy"]'); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.left+10,y:r.top+r.height/2}; })()`);
+        const d = await E(`(()=>{ const a=selDevice(0, 'sensor.energy'); return a ? linePt(a) : null; })()`);
+        if( !d ) return 'no device line';
+        await t.tap(d); await t.wait(500);
+        const pt = await E(`(()=>{ const a=el.querySelector('#es_0_series_more a[data-entity="sensor.energy"]'); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.left+10,y:r.top+r.height/2}; })()`);
         if( !pt ) return 'entry not in its device\'s submenu';
         await t.tap(pt); await t.wait(600);
         const open = await E('menuOpen()');
