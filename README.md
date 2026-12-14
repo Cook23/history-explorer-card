@@ -245,7 +245,7 @@ combineSameUnits: true   # entities with compatible units (W and kW) added to th
 
 - **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red).
 - **Pan and zoom** — drag its labels to pan it; hold **Shift** to drag and zoom it on the graph.
-- **Two axes** — a second group of units goes on the right; *Behavior ▸ Y axis* moves a curve to the other axis.
+- **Two axes** — a second group of units, or a curve of small amplitude, goes on the right; *Behavior ▸ Y axis* moves a curve to the other axis.
 
 ```yaml
 graphs:
@@ -579,7 +579,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`stateAdaptiveColor`**<br>*`state_adaptive_color`* | **Default** `true`<br>`false`: the values over the graph in the text's color, not their curve's |
 | **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center`, `right` — *the card and an item only* |
 | **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % — *the card and an item only* |
-| **`rounding`**<br>*`decimals`* | **Default** not set: 2 decimals at most<br>The number of decimals shown |
+| **`rounding`**<br>*`decimals`* | **Default** not set: 4 significant digits, an SI prefix<br>The number of decimals shown |
 | **`stateTextMode`** | **Default** `auto`<br>The states' names in the timelines: `auto` (by device class), `raw`, `hide` — *the card's only* |
 | **`showName`**<br>*`show_name`* | **Default** the item's `title`, when it has one<br>`true`: the header shows the graph's name — *the card and an item only* |
 | **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — *the card and an item only* |
@@ -596,7 +596,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>Its Y axis: `auto`, `left`, `right` (`auto`: a second group of units on the right) |
+| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>Its Y axis: `auto`, `left`, `right` (`auto`: by units and amplitude) |
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `ymin` / `ymax`<br>The right Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** not set<br>The smallest range the Y axis shows — see *1 |

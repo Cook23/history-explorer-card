@@ -14,15 +14,19 @@ Changelog for the HA History Explorer Card.
 - `nameMode` no longer sets the entity selectors' names
 - Not offered as an attribute: an icon's name, a free text of 40 characters or more
 - The range a menu of the card, as its others: a click opens it, a double-click brings the default range back
+- Values written for a person without `rounding`: 4 significant digits (7 for a meter), the SI prefix keeping at most 9999.99, kept by each place while it fits — legend, tooltip, values over the graph, selector, Y axes
+- `yAxis: auto` by amplitude: a curve taking less than a tenth of its axis goes on the other one, back from a third; decided again at the end of each change of the window
 
 ### Fixed
 - An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
+- `min` and `in` taken for one unit with two prefixes, sharing a Y axis
 
 ### Tests
 - `nameMode: device`; the selector's groups by device, an entity without one under Other
 - The selector's tests through a device's submenu
 - The range chosen in its menu; its menu's years
 - A group's submenu, then an entity's over it, each opened within 200 ms, the entity selector holding 2 000 entities
+- The values and the Y axes written for a person (1.2 kW: 1200 W)
 
 ## [v1.2.102] - 2026-12-10
 

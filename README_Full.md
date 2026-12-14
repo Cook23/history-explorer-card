@@ -692,9 +692,9 @@ type: custom:history-explorer-card
 combineSameUnits: true
 ```
 
-With `combineSameUnits`, entities of compatible SI units (W and kW, m and km) go into the same graph, converted so that the Y axis labels and the tooltip show each entity's values in its own unit.
+With `combineSameUnits`, entities of compatible SI units (W and kW, m and km) go into the same graph, on one Y axis in one unit.
 
-An item of `graphs:` whose entities have compatible but different units (W and kW) is converted the same way, into the common unit with the fewest digits; the legend and the tooltip show each entity's value in its own unit.
+An item of `graphs:` whose entities have compatible but different units (W and kW) is shown the same way. The axis' unit is written for a person, as the values are (see [Rounding](#rounding)).
 
 Timelines are always grouped when they can be; the items of `graphs:` never are — their YAML sets their grouping.
 
@@ -867,7 +867,12 @@ showCurrentValues: false
 
 #### Rounding
 
-`rounding` sets how many decimals the values are written with — in the legend, the tooltip, over the graph and in the entity selector: exactly that many (`rounding: 1` gives `20.0`, `rounding: 0` none). Not set, the values have at most 2 decimals (`20`, `20.5`, `20.25`). It can be set on the card, in `entityOptions`, on an item or on an entity — the most specific one wins.
+`rounding` sets how many decimals the values are written with — in the legend, the tooltip, over the graph and in the entity selector: exactly that many (`rounding: 1` gives `20.0`, `rounding: 0` none), in the entity's unit. It can be set on the card, in `entityOptions`, on an item or on an entity — the most specific one wins.
+
+Not set, the values are written for a person:
+- **4 significant digits** (`21.35`, `1234`), 7 for a meter (state class `total`, `total_increasing`);
+- **an SI prefix** (m, k, M) for an SI unit (W, Wh, V, A, g, m, L…): the smallest keeping the number at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW` —, kept by each place while the number stays between 1 and 9999.99. A Y axis too, from its largest value in the window. Other units (°C, %, hPa…) are left as they are;
+- a curve whose `unit` is set, or whose values `scale` (with `unit`) or `valueFactor` change, is written in that unit, without a prefix.
 
 ```yaml
 type: custom:history-explorer-card
@@ -974,9 +979,11 @@ graphs:
 
 #### Two Y axes
 
-Line and bar graphs have up to two Y axes, one per group of compatible units:
+Line and bar graphs have up to two Y axes, by group of compatible units and by amplitude:
+- **One group** — a curve whose amplitude (its highest value less its lowest, in the window) would take less than a tenth of the axis it shares with the curve of the largest amplitude goes on the right axis, with its own scale; it comes back once it would take a third of it at least;
 - **Two groups** (a power in W and kW, and a temperature) — the first on the left, the second on the right, each with its own scale; in the legend, each curve's color mark is a triangle pointing to its axis, ◀ or ▶ (a dot with one axis);
-- **More groups** — shared between the two axes by the size of their values: the small ones on one axis, the large ones on the other (split where two neighbouring groups' sizes differ the most), the axis with more curves on the left — as many: the first curve's. Decided when the graph is shown, from the values it draws then (on the left meanwhile), then kept: a zoom, a move of the time or the cache filling never change it. Each axis' title lists its units, separated by " / " (`% / °C`);
+- **More groups** — shared between the two axes by their amplitude: the small ones on one axis, the large ones on the other (split where two neighbouring groups' amplitudes differ the most), the axis with more curves on the left — as many: the first curve's. Decided once their values are shown (on the left meanwhile), then kept. Each axis' title lists its units, separated by " / " (`% / °C`);
+- **When** — decided again at the end of each change of the time window, its values loaded: never during a gesture, nor while the window follows the present;
 - **Chosen by hand** — *Behavior ▸ Y axis ▸* in a curve's menu (or a graph's: all its curves) puts it on the left or the right axis, saved with it;
 - **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on an item or the card, every curve that doesn't set its own — `yAxis: left` on a graph keeps it on one axis, `yAxis: auto` on an entity brings back the choice by unit;
 - **Shared settings** — `ymin`, `ymax` and `ystepSize` apply to both axes.
@@ -2527,7 +2534,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`stateAdaptiveColor`**<br>*`state_adaptive_color`* | **Default** `true`<br>`false`: the values over the graph drawn in the text's color instead of their curve's color — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
 | **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center` or `right` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % of their usual size (`150`: half as large again) — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
-| **`rounding`**<br>*`decimals`* | **Default** not set: 2 decimals at most<br>How many decimals the values are written with, in the legend, the tooltip and over the graph: set, exactly that many (`1`: 20.0); not set, at most 2 — see [Rounding](#rounding) |
+| **`rounding`**<br>*`decimals`* | **Default** not set: written for a person<br>How many decimals the values are written with, in the legend, the tooltip and over the graph: set, exactly that many (`1`: 20.0); not set, 4 significant digits and an SI prefix — see [Rounding](#rounding) |
 | **`stateTextMode`** | **Default** `auto`<br>The states' names in the timelines: `auto`, Home Assistant's for the device class (*Open*, *Detected*); `raw`, the state itself (`on`); `hide`, none — see [Timeline graphs](#timeline-graphs) — *the card's only* |
 | **`showName`**<br>*`show_name`* | **Default** the item's `title`, when it has one<br>The header shows a name: `true`, the item's `title`, else its first curve's name; `false`, none — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — `iconImage`, else `icon`, else the entity's own icon — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
@@ -2544,7 +2551,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>The Y axis of a line or bar curve: `left`, `right`, or `auto` — with two groups of units in a graph, the second one goes on the right; with more, they are shared by the size of their values. `primary` is `left`, `secondary` is `right`. Also *Behavior ▸ Y axis* in the curve menu — see [Two Y axes](#two-y-axes) |
+| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>The Y axis of a line or bar curve: `left`, `right`, or `auto` — with one group of units, a curve of a small amplitude goes on the right; with two, the second group; with more, they are shared by their amplitude. `primary` is `left`, `secondary` is `right`. Also *Behavior ▸ Y axis* in the curve menu — see [Two Y axes](#two-y-axes) |
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' minimum and maximum when the card opens; it can still be moved by hand, and the padlock brings them back. `~` and a value (`~0`): a soft bound — that value, unless the values go past it — see [Bounds](#bounds) |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `yminRight`: the same as `ymin`; `ymaxRight`: the same as `ymax`<br>The right Y axis' minimum and maximum when the card opens; `~` and a value: a soft bound. Not set, `ymin` and `ymax` apply to it too — see [Two Y axes](#two-y-axes) |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** `yrange`: not set; `yrangeRight`: the same as `yrange`<br>The smallest range the Y axis shows (`yrangeRight`: the right axis), widened on the sides not fixed — so a nearly constant value isn't drawn as if it varied a lot — see [The automatic scale](#the-automatic-scale) |
@@ -2590,7 +2597,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`statistics.force`** | **Default** `false`<br>`true`: the long term statistics only (the 5-minute ones included) — the history only for the last minutes, and for entities without statistics — see [Long term statistics](#long-term-statistics) — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: the graphs not refreshed as new values come in (at most every 2 s) — only at a reload, or every `refresh.interval` — see [Auto refresh](#auto-refresh) — *the card's only* |
 | **`refresh.interval`** | **Default** not set<br>The graphs refreshed every so many seconds, whatever comes in — see [Auto refresh](#auto-refresh) — *the card's only* |
-| **`siConversionFactor`** | **Default** automatic, from the units<br>The factor converting the entity's unit into its graph's, when entities of compatible units share a graph (`combineSameUnits`: W and kW). The card works it out from the units; it's rarely set — *an entity's only* |
+| **`siConversionFactor`** | **Default** automatic, from the units<br>The factor converting the entity's unit into its Y axis' (W and kW on one axis, or an axis shown in another prefix: see [Rounding](#rounding)). The card works it out from the units; it's rarely set — *an entity's only* |
 | **`decimation`** | **Default** — (accepted, no effect)<br>Accepted, without effect: the card draws what the screen can show, one point per column of pixels — see [Data decimation](#data-decimation) |
 | **`statistics.mode` / `statistics.retention`** | **Default** —<br>Accepted, without effect: the card loads what the screen can show — see [Long term statistics](#long-term-statistics) — *the card's only* |
 
