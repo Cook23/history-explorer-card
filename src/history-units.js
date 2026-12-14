@@ -29,6 +29,56 @@ export function unitOfState(state)
 
 const SI_PREFIXES = { 'm': 1e-3, '': 1, 'k': 1e3, 'M': 1e6 };
 
+// --------------------------------------------------------------------------------------
+// A value written for a person (humanValue): its unit given the prefix that keeps its number
+// at most HUMAN_MAX — set by the user: 9999.99 read at a glance, no digits to count —, its
+// number with that many significant digits (MEASURE_DIGITS; a total's, TOTAL_DIGITS: a
+// meter's hundredths kept)
+// --------------------------------------------------------------------------------------
+
+// The units a prefix applies to (SI_PREFIXES, steps of 1000): the SI ones the card meets — an
+// imperial or unknown unit as it is; a prefix not a step of 1000 (hPa) as it is
+const SI_BASE_UNITS = ['W', 'Wh', 'VA', 'VAh', 'var', 'varh', 'V', 'A', 'Hz', 'J', 'g', 'm', 'L', 'Pa', 'B'];
+export const HUMAN_MAX = 9999.99, MEASURE_DIGITS = 4, TOTAL_DIGITS = 7;
+// (the prefixes, the smallest first)
+const _PREFIX_ORDER = Object.keys(SI_PREFIXES).sort((a, b) => SI_PREFIXES[a] - SI_PREFIXES[b]);
+
+// Unit as an SI unit and its prefix → { base, prefix, factor }, null when it isn't one
+// (SI_BASE_UNITS — 'min' isn't m + 'in', nor 'mph' m + 'ph')
+export function siUnitOf(unit)
+{
+    if( typeof unit !== 'string' || !unit ) return null;
+    for( const p of _PREFIX_ORDER ) {
+        const _base = unit.slice(p.length);
+        if( unit.startsWith(p) && SI_BASE_UNITS.includes(_base) ) return { base: _base, prefix: p, factor: SI_PREFIXES[p] };
+    }
+    return null;
+}
+
+// Number x with digits significant digits, as a person reads it: no exponent, no trailing
+// zeros (20, not 20.00); past digits figures, the whole number
+export function significant(x, digits)
+{
+    if( !isFinite(x) ) return String(x);
+    if( Math.abs(x) >= 10 ** digits ) return String(Math.round(x));
+    return String(Number(Number(x).toPrecision(digits)));
+}
+
+// Values vs, in unit, written for a person, in one unit → { texts, unit, prefix }: an SI unit
+// given the smallest prefix keeping the first one's number at most HUMAN_MAX (1.234 kW: 1234 W;
+// 12345 W: 12.35 kW), or the prefix kept there before (kept) as long as its number stays
+// between 1 and HUMAN_MAX in it — no unit jumping from one value to the next —; another unit
+// as it is (prefix null); each number with digits significant digits
+export function humanValues(vs, unit, digits, kept)
+{
+    const si = siUnitOf(unit), v = vs[0];
+    if( !si || !isFinite(v) ) return { texts: vs.map(x => significant(x, digits)), unit, prefix: null };
+    const _in = p => Math.abs(v * si.factor / SI_PREFIXES[p]);
+    const _keep = kept !== undefined && kept in SI_PREFIXES && ( v === 0 || ( _in(kept) >= 1 && _in(kept) <= HUMAN_MAX ) );
+    const p = _keep ? kept : v === 0 ? si.prefix : _PREFIX_ORDER.find(q => _in(q) <= HUMAN_MAX) ?? _PREFIX_ORDER[_PREFIX_ORDER.length - 1];
+    return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits)), unit: p + si.base, prefix: p };
+}
+
 export function getSIFactor(unit) {
     if( !unit ) return { base: unit, factor: 1 };
     for( const [prefix, factor] of Object.entries(SI_PREFIXES) ) {

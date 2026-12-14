@@ -3,7 +3,7 @@
 // menu — or removes. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { formatNumber, unitOfState, isMissingState } from "./history-units.js";
+import { unitOfState, isMissingState } from "./history-units.js";
 import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel } from "./history-series.js";
 import { configWarning } from "./history-options.js";
 import { foldText } from "./legend-names.js";
@@ -685,15 +685,20 @@ export class CardSelector
         return this._sbw;
     }
 
-    // The value of a state as the selector shows it: like the legend's labels, rounded to
-    // the card's decimals (rounding), with its unit; a date as HH:MM; '' when there's none
+    // The value of a state as the selector shows it: like the legend's labels, the card's
+    // decimals (rounding) when set, else written for a person (card-values.js humanText), with
+    // its unit; a date as HH:MM; '' when there's none
     _valueText(state)
     {
         const _stateVal = state?.state;
         const _unit = unitOfState(state);
         if( _stateVal === undefined || isMissingState(_stateVal) ) return '';
         const _numVal = Number(_stateVal);
-        if( !isNaN(_numVal) ) return formatNumber(_numVal, this.resolveOption(null, 'rounding')) + (_unit ? ' ' + _unit : '');
+        if( !isNaN(_numVal) ) {
+            const h = this.humanText('selector', { rounding: this.resolveOption(null, 'rounding'), entity_id: state.entity_id,
+                                                   total: /^total/.test(state.attributes?.state_class ?? '') }, _numVal, _unit);
+            return h.text + ( h.unit ? ' ' + h.unit : '' );
+        }
         // Try to parse as date and show HH:MM
         const _d = new Date(_stateVal);
         return isNaN(_d.getTime()) ? _stateVal : (_d.getHours().toString().padStart(2,'0') + ':' + _d.getMinutes().toString().padStart(2,'0'));

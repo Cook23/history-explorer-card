@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
-import { getSIFactor, areSICompatible, chooseSIUnit, formatNumber, yAxisSides, unitGroups, unitsLabel } from "./history-units.js";
+import { getSIFactor, areSICompatible, chooseSIUnit, yAxisSides, unitGroups, unitsLabel } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
@@ -54,17 +54,19 @@ export class CardCharts
     // by Chart.js' legend (hecMark)
     _legendParts(d)
     {
-        return { label: d.name, hecLegendValue: d.showCurrentValue !== false ? this._legendValue(d.entity_id, d.unit, d.shownScale, d.rounding, d.stateMap) : '',
+        return { label: d.name, hecLegendValue: d.showCurrentValue !== false ? this._legendValue(d) : '',
                  hecLegendHidden: !!d.legendHidden };
     }
 
-    // An entity's value now, in its unit, as the legend shows it after its name: '(400 W)' —
-    // with a stateMap, its state's label; '' when it isn't a number
-    _legendValue(entity, unit, shownScale = 1, rounding, stateMap)
+    // Curve d's entity's value now, as the legend shows it after its name: '(400 W)', written
+    // for a person (humanText) — with a stateMap, its state's label; '' when it isn't a number
+    _legendValue(d)
     {
-        if( stateMap?.length ) { const _l = stateLabel(stateMap, this.stateOf(entity)?.state); return _l === undefined ? '' : '(' + _l + ')'; }
-        const v = Number(this.stateOf(entity)?.state) * shownScale;
-        return isNaN(v) ? '' : '(' + formatNumber(v, rounding) + (unit ? ' ' + unit : '') + ')';
+        if( d.stateMap?.length ) { const _l = stateLabel(d.stateMap, this.stateOf(d.entity_id)?.state); return _l === undefined ? '' : '(' + _l + ')'; }
+        const v = Number(this.stateOf(d.entity_id)?.state) * ( d.shownScale ?? 1 );
+        if( isNaN(v) ) return '';
+        const h = this.humanText('legend', d, v);
+        return '(' + h.text + ( h.unit ? ' ' + h.unit : '' ) + ')';
     }
 
     newGraph(canvas, graphtype, datasets, config, first)
@@ -215,6 +217,8 @@ export class CardCharts
                 device_class: d.device_class,
                 entity_id: d.entity_id,
                 unit: d.unit,
+                unitGiven: d.unitGiven,
+                total: d.total,
                 rounding: d.rounding,
                 name: d.name,
                 arrowColor: d.bColor,
@@ -400,6 +404,8 @@ export class CardCharts
             domain: d.domain,
             entity_id: d.entity_id,
             unit: d.unit,
+            unitGiven: d.unitGiven,
+            total: d.total,
             rounding: d.rounding,
             shownScale: d.shownScale,
             textFactor: d.shownScale / d.drawScale,
@@ -914,28 +920,34 @@ export class CardCharts
             const _m = shown(mean), _lo = shown(min), _hi = shown(max);
             return _lo === _m && _hi === _m ? _m : `${_lo} / ${_m} / ${_hi}`;
         };
+        // (a curve's or a bar's values, written for a person in one unit — the mean's, see
+        // humanText: the prefix kept in this curve's tooltip)
+        const _human = (vs, at, place = 'tooltip', unit = ds.unit) => {
+            const h = this.humanText(place, ds, vs.map(at), unit);
+            const [_m, _lo = _m, _hi = _m] = h.texts;
+            return ( _lo === _m && _hi === _m ? _m : `${_lo} / ${_m} / ${_hi}` ) + ( h.unit ? ' ' + h.unit : '' );
+        };
         if( graphtype == 'arrowline' ) {
             // (a circular entity: its values in [0, period))
             const r = ds.data[item.index], x = r[4], P = ds.circularPeriod;
-            const _dir = _span(r[2] + x.lo, r[2], r[2] + x.hi, v => formatNumber(P ? Chart.hecCircular.wrap(v, P) : v, ds.rounding)) + _unit;
+            const _dir = _human([r[2], r[2] + x.lo, r[2] + x.hi], v => P ? Chart.hecCircular.wrap(v, P) : v);
             // (its arrows' length: in its unit, signed)
             if( ds.arrowLength?.unit === undefined || r[3] === undefined ) return _dir;
-            return _dir + ' · ' + _span(x.lenMin, r[3], x.lenMax, v => formatNumber(v, ds.rounding)) + ( ds.arrowLength.unit ? ' ' + ds.arrowLength.unit : '' );
+            return _dir + ' · ' + _human([r[3], x.lenMin, x.lenMax], v => v, 'tooltip_length', ds.arrowLength.unit);
         }
         if( graphtype == 'timeline' ) return this._stateText(ds.data[item.index][2], ds, this.pconfig.tooltipStateTextMode);
         const _siFactor = ds.siConversionFactor ?? 1;
         // (from the value drawn back to the value shown: see shownScale)
         const _tf = ds.textFactor ?? 1;
         const _circQ = ds.circularPeriod;
-        const _shown = y => {
-            if( ds.stateMap?.length ) return stateLabel(ds.stateMap, Math.round(y)) ?? '';
-            const v = y / _siFactor * _tf;
-            // (a circular curve shows its real value, in [0, period))
-            return formatNumber(_circQ ? Chart.hecCircular.wrap(v, _circQ * Math.abs(_tf)) : v, ds.rounding);
-        };
+        // (from the value drawn to the value shown — a circular curve's real value, in [0, period))
+        const _real = y => { const v = y / _siFactor * _tf; return _circQ ? Chart.hecCircular.wrap(v, _circQ * Math.abs(_tf)) : v; };
         const _p = ds.data[item.index];
-        if( _p?.columnMin == null ) return _shown(item.yLabel) + _unit;
-        return _span(_p.columnMin, item.yLabel, _p.columnMax, _shown) + _unit;
+        if( ds.stateMap?.length ) {
+            const _label = y => stateLabel(ds.stateMap, Math.round(y)) ?? '';
+            return _p?.columnMin == null ? _label(item.yLabel) + _unit : _span(_p.columnMin, item.yLabel, _p.columnMax, _label) + _unit;
+        }
+        return _human(_p?.columnMin == null ? [item.yLabel] : [item.yLabel, _p.columnMin, _p.columnMax], _real);
     }
 
     // A timeline's state as it is shown (its segment, its tooltip): named as Home Assistant
@@ -1125,6 +1137,10 @@ export class CardCharts
                 // period, else the default one)
                 "arrowPeriod": ( _kind === 'arrowline' ) ? ( this.circularPeriodOf(d) ?? OPTION_DEFAULTS.arrowlinePeriod ) : undefined,
                 "unit": this.getUnitOfMeasure(d.entity, d.unit),
+                // (a unit the curve's options give: shown as it is, never another prefix — see humanText)
+                "unitGiven": d.unit !== undefined,
+                // (a total — a meter —: more significant digits, see humanText)
+                "total": /^total/.test(this.getStateClass(d.entity) ?? ''),
                 "rounding": this.roundingOf(d),
                 // (the factor between the entity's value and the value shown in the legend and
                 // tooltip: with its own `unit`, `scale` is a conversion and the converted value

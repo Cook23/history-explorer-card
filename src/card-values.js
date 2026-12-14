@@ -5,7 +5,7 @@
 // may be decimated). Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { formatNumber } from "./history-units.js";
+import { formatNumber, humanValues, significant, MEASURE_DIGITS, TOTAL_DIGITS } from "./history-units.js";
 import { msOf } from "./history-series.js";
 import { timeWeightedMean, circularMean } from "./history-stats.js";
 import { stateLabel } from "./history-options.js";
@@ -89,20 +89,22 @@ export class CardValues
             // (show_indicator: a dot in its curve's color before it)
             const _ind = this.resolveOption(x.e, 'showIndicator') ? _curveColor(x) : false;
             if( x.d.stateMap?.length ) return { curve: x.j, key: x.e.entity, color: _color(x), unit: '', indicator: _ind, text: stateLabel(x.d.stateMap, String(s ?? '')) ?? String(s ?? '') };
-            return { curve: x.j, key: x.e.entity, color: _color(x), unit: x.d.unit ?? '', indicator: _ind,
-                     text: isNaN(Number(s)) ? String(s ?? '') : this._roundedValue(Number(s) * ( x.d.shownScale ?? 1 ), x.d) };
+            if( isNaN(Number(s)) ) return { curve: x.j, key: x.e.entity, color: _color(x), unit: x.d.unit ?? '', indicator: _ind, text: String(s ?? '') };
+            const h = this._roundedValue(Number(s) * ( x.d.shownScale ?? 1 ), x.d, 'state');
+            return { curve: x.j, key: x.e.entity, color: _color(x), unit: h.unit, indicator: _ind, text: h.text };
         });
         const stats = _stats.map(x => {
             const st = curveStats(g.valueSamples?.[x.j] ?? [], t0, t1, ( this.circularPeriodOf(x.e) ?? 0 ) * Math.abs(x.d.shownScale ?? 1));
             return st && { curve: x.j, key: x.e.entity, color: _color(x), name: _stats.length > 1 ? ( x.d.name ?? x.e.entity ) : null,
-                           cells: x.which.map(k => ({ stat: k, label: i18n('ui.values.' + k), value: this._roundedValue(st[k].v, x.d) + ( x.d.unit ? ' ' + x.d.unit : '' ),
-                                                      time: k !== 'average' ? _time(st[k].t) : null })) };
+                           cells: x.which.map(k => { const h = this._roundedValue(st[k].v, x.d, 'stat_' + k);
+                               return { stat: k, label: i18n('ui.values.' + k), value: h.text + ( h.unit ? ' ' + h.unit : '' ), time: k !== 'average' ? _time(st[k].t) : null }; }) };
         }).filter(x => x);
         // (a value at a point of curve j — the point hovered: as its value now, with its time;
         // a circular curve's given by Chart.js in [0, period), as its labels show it)
         const format = (j, y, x) => {
             const d = g.chart.data.datasets[j];
-            return { text: this._roundedValue(Number(y), d), unit: d?.unit ?? '', time: _time(msOf(x)) };
+            const h = this._roundedValue(Number(y), d, 'hover');
+            return { text: h.text, unit: h.unit, time: _time(msOf(x)) };
         };
         // (the icon with them, alignIcon: state; their place, alignState; their size, fontSize
         // — mini-graph-card's)
@@ -110,11 +112,33 @@ export class CardValues
             align: o('alignState'), fontSize: o('fontSize'), icon: this.graphStateIcon(g) });
     }
 
-    // A value of dataset d as the values over a graph show it: its curve's decimals (see
-    // roundingOf) — with a state_map, the label of the state drawn there
-    _roundedValue(v, d)
+    // A value of dataset d as the values over a graph show it: written for a person (humanText)
+    // — with a state_map, the label of the state drawn there → { text, unit }
+    _roundedValue(v, d, place)
     {
-        if( d?.stateMap?.length ) return stateLabel(d.stateMap, Math.round(v)) ?? '';
-        return formatNumber(v, d?.rounding);
+        if( d?.stateMap?.length ) return { text: stateLabel(d.stateMap, Math.round(v)) ?? '', unit: '' };
+        const h = this.humanText(place, d, v);
+        return { text: h.text, unit: h.unit ?? '' };
+    }
+
+    // Values vs of curve d (dataset: its unit, rounding, unitGiven, total, entity_id) written for
+    // a person at place (a legend's value, a tooltip, the values over a graph…), in one unit →
+    // { text, texts, unit }: the curve's rounding when set (the YAML's: its decimals, its unit
+    // as it is), its unit as it is when its options give one (unitGiven); else written as people
+    // read them (history-units.js humanValues: the prefix keeping at most 9999.99, kept at
+    // place for the curve — no unit jumping from one value to the next —, 4 significant digits,
+    // 7 for a total)
+    humanText(place, d, vs, unit = d?.unit)
+    {
+        const _list = Array.isArray(vs) ? vs : [vs];
+        const _fixed = d?.rounding !== undefined;
+        if( _fixed || d?.unitGiven ) {
+            const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding) : significant(v, d?.total ? TOTAL_DIGITS : MEASURE_DIGITS));
+            return { text: texts[0], texts, unit };
+        }
+        const _kept = this._humanPrefixes ??= new Map(), _key = place + '|' + ( d?.entity_id ?? '' );
+        const h = humanValues(_list, unit, d?.total ? TOTAL_DIGITS : MEASURE_DIGITS, _kept.get(_key));
+        if( h.prefix !== null ) _kept.set(_key, h.prefix);
+        return { text: h.texts[0], texts: h.texts, unit: h.unit };
     }
 }
