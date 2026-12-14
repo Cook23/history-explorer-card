@@ -273,7 +273,6 @@ export class CardGraphs
         const _origGroupId = g.groupId;
         const _nextG = nextG !== undefined ? nextG : this.nextGroup(g);
         this.detachGraph(g);
-        _remaining.forEach(en => { en.siConversionFactor = undefined; });
         this.rebuildGraph(_remaining, _origGroupId, _nextG);
         return _entity;
     }

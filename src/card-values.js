@@ -90,20 +90,20 @@ export class CardValues
             const _ind = this.resolveOption(x.e, 'showIndicator') ? _curveColor(x) : false;
             if( x.d.stateMap?.length ) return { curve: x.j, key: x.e.entity, color: _color(x), unit: '', indicator: _ind, text: stateLabel(x.d.stateMap, String(s ?? '')) ?? String(s ?? '') };
             if( isNaN(Number(s)) ) return { curve: x.j, key: x.e.entity, color: _color(x), unit: x.d.unit ?? '', indicator: _ind, text: String(s ?? '') };
-            const h = this._roundedValue(Number(s) * ( x.d.shownScale ?? 1 ), x.d, 'state');
+            const h = this._roundedValue(Number(s) * ( x.d.shownScale ?? 1 ), x.d);
             return { curve: x.j, key: x.e.entity, color: _color(x), unit: h.unit, indicator: _ind, text: h.text };
         });
         const stats = _stats.map(x => {
             const st = curveStats(g.valueSamples?.[x.j] ?? [], t0, t1, ( this.circularPeriodOf(x.e) ?? 0 ) * Math.abs(x.d.shownScale ?? 1));
             return st && { curve: x.j, key: x.e.entity, color: _color(x), name: _stats.length > 1 ? ( x.d.name ?? x.e.entity ) : null,
-                           cells: x.which.map(k => { const h = this._roundedValue(st[k].v, x.d, 'stat_' + k);
+                           cells: x.which.map(k => { const h = this._roundedValue(st[k].v, x.d);
                                return { stat: k, label: i18n('ui.values.' + k), value: h.text + ( h.unit ? ' ' + h.unit : '' ), time: k !== 'average' ? _time(st[k].t) : null }; }) };
         }).filter(x => x);
         // (a value at a point of curve j — the point hovered: as its value now, with its time;
         // a circular curve's given by Chart.js in [0, period), as its labels show it)
         const format = (j, y, x) => {
             const d = g.chart.data.datasets[j];
-            const h = this._roundedValue(Number(y), d, 'hover');
+            const h = this._roundedValue(Number(y), d);
             return { text: h.text, unit: h.unit, time: _time(msOf(x)) };
         };
         // (the icon with them, alignIcon: state; their place, alignState; their size, fontSize
@@ -114,31 +114,31 @@ export class CardValues
 
     // A value of dataset d as the values over a graph show it: written for a person (humanText)
     // — with a state_map, the label of the state drawn there → { text, unit }
-    _roundedValue(v, d, place)
+    _roundedValue(v, d)
     {
         if( d?.stateMap?.length ) return { text: stateLabel(d.stateMap, Math.round(v)) ?? '', unit: '' };
-        const h = this.humanText(place, d, v);
+        const h = this.humanText(d, v);
         return { text: h.text, unit: h.unit ?? '' };
     }
 
     // Values vs of curve d (dataset: its unit, rounding, asGiven, total, entity_id) written for
-    // a person at place (a legend's value, a tooltip, the values over a graph…), in one unit →
-    // { text, texts, unit }: the curve's rounding when set (the YAML's: its decimals, its unit
-    // as it is), as it is when its options give its unit or a factor shown (asGiven); else written as people
-    // read them (history-units.js humanValues: the prefix keeping at most 9999.99, kept at
-    // place for the curve — no unit jumping from one value to the next —, 4 significant digits,
-    // 7 for a total)
-    humanText(place, d, vs, unit = d?.unit)
+    // a person (a legend's value, a tooltip, the values over a graph…), in one unit → { text,
+    // texts, unit }: the curve's rounding when set (the YAML's: its decimals, its unit as it is),
+    // as it is when its options give its unit or a factor shown (asGiven); else written as people
+    // read them (history-units.js humanValues: one prefix for the curve, from what it usually
+    // takes — knownRange, all the card knows of it: none known yet, its unit as it is —, 4
+    // significant digits, 7 for a total). unit: another one than the curve's (an arrow's
+    // length): as it is, the curve's values saying nothing of it
+    humanText(d, vs, unit = d?.unit)
     {
-        const _list = Array.isArray(vs) ? vs : [vs];
+        const _list = Array.isArray(vs) ? vs : [vs], _digits = d?.total ? TOTAL_DIGITS : MEASURE_DIGITS;
         const _fixed = d?.rounding !== undefined;
         if( _fixed || d?.asGiven ) {
-            const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding) : significant(v, d?.total ? TOTAL_DIGITS : MEASURE_DIGITS));
+            const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding) : significant(v, _digits));
             return { text: texts[0], texts, unit };
         }
-        const _kept = this._humanPrefixes ??= new Map(), _key = place + '|' + ( d?.entity_id ?? '' );
-        const h = humanValues(_list, unit, d?.total ? TOTAL_DIGITS : MEASURE_DIGITS, _kept.get(_key));
-        if( h.prefix !== null ) _kept.set(_key, h.prefix);
+        const r = unit === d?.unit && d?.entity_id ? this.knownRange(d.entity_id) : null;
+        const h = humanValues(_list, unit, _digits, r ? Math.max(Math.abs(r.lo), Math.abs(r.hi)) : undefined);
         return { text: h.texts[0], texts: h.texts, unit: h.unit };
     }
 }

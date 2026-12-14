@@ -110,8 +110,6 @@ export class CardOperations
             }
             this.detachAndRebuildRemaining(src, idx, _srcNext);
             if( _into ) { _entity.type = _into.type; _entity.lineMode = _into.lineMode; }
-            _entity.siConversionFactor = undefined;
-            tgt.entities.forEach(en => { en.siConversionFactor = undefined; });
             const _tgtNext = this.nextGraph(tgt);
             this.detachGraph(tgt);
             const _list = [...tgt.entities];
@@ -141,7 +139,6 @@ export class CardOperations
     splitCurve(g, idx, linked = true)
     {
         const _entity = g.entities[idx];
-        _entity.siConversionFactor = undefined;
         if( linked ) {
             // The curve moves into its own graph right below, in the same group (linked, chain
             // icon) — only its sub-graph key changes. Put back later by a drag onto a graph of
@@ -194,7 +191,7 @@ export class CardOperations
         if( !_upper || !this.sameGroup(_upper, g) ) return null;
         if( !typesCompatible(_upper.type, g.type) ) return `${g.type} ≠ ${_upper.type}`;
         const _all = [..._upper.entities, ...g.entities];
-        _all.forEach(en => { this.store.setGraphOf(en, _upper.entities[0]); en.siConversionFactor = undefined; });
+        _all.forEach(en => this.store.setGraphOf(en, _upper.entities[0]));
         const _groupId = _upper.groupId;
         const _nextG = this.nextGraph(g);
         this.detachGraph(_upper);
@@ -450,8 +447,6 @@ export class CardOperations
             this.updateHistoryOf([g]);
         } else {
             const _others = g.entities.filter((_, i) => i !== idx);
-            _entity.siConversionFactor = undefined;
-            _others.forEach(en => { en.siConversionFactor = undefined; });
             // (its group kept: it may join a graph of its new type there again)
             const _groupId = g.groupId;
             const _nextG = this.nextGroup(g);
@@ -480,7 +475,7 @@ export class CardOperations
             if( _sameType && g.entities.every(e => this.resolveOption(e, 'lineMode') === lineMode || lineMode === undefined) ) continue;
             this._keepType(g.entities.map(e => this.store.entry(keyOf(e))), type, lineMode);
             if( _sameType ) this.setLineMode(g, g.entities.map((e, i) => i), lineMode);
-            else { g.entities.forEach(e => { e.type = type; e.lineMode = lineMode; e.siConversionFactor = undefined; }); _rebuilt.push(g); }
+            else { g.entities.forEach(e => { e.type = type; e.lineMode = lineMode; }); _rebuilt.push(g); }
         }
         if( _rebuilt.length ) { this.rebuildGraphs(_rebuilt); this._keepFill(_rebuilt.flatMap(g => g.entities)); }
         else this.updateHistoryOf(gs);

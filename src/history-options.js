@@ -537,7 +537,8 @@ export const ENTITY_OPTION_KEYS = ['color', 'hidden', 'name', 'scale', 'siConver
 // STANDARD), each for its reason: `type` on the card is Home Assistant's (the card's type), on a
 // graph the graph's own (written apart: `type:` beside its `entities:`); `name` on the card is
 // mini-graph-card's (its graph's title), on a graph it would name every curve alike (its `title`
-// names the graph); siConversionFactor isn't an option: the card works it out from the units
+// names the graph); siConversionFactor is an entity's own factor (rarely set: the card works one
+// out for its Y axis, never kept on the curve — card-charts.js siFactorOf)
 export const ENTITY_ONLY_KEYS = ['type', 'name', 'siConversionFactor'];
 // The options of every curve the card can set (CardConfig.resolveOption: the entity's, else
 // its graph's, else entityOptions', else the card's, else OPTION_DEFAULTS)

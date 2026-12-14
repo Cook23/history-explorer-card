@@ -1114,6 +1114,25 @@ export class CardHistory
         this._checkCache('live');
     }
 
+    // The least and the most of series id's values the cache knows — all of it, whatever the
+    // window: its states, its statistics' min and max, every layer — → { lo, hi }, none known:
+    // null. What the curve usually takes, written for a person (card-values.js humanText) and
+    // shared between the Y axes (card-charts.js _decideYAxes) by — worked out once per state
+    // of the cache
+    knownRange(id)
+    {
+        const _memo = this._knownRanges?.version === this.cacheVersion() ? this._knownRanges : ( this._knownRanges = { version: this.cacheVersion(), of: new Map() } );
+        if( _memo.of.has(id) ) return _memo.of.get(id);
+        let lo = Infinity, hi = -Infinity;
+        const _add = v => { const n = Number(v); if( v !== null && v !== '' && isFinite(n) ) { if( n < lo ) lo = n; if( n > hi ) hi = n; } };
+        if( this._cacheReady() ) for( const l of LAYERS ) for( const x of this._track(l, id)?.rows ?? [] ) {
+            if( x.statistics ) { _add(x.statistics.min); _add(x.statistics.max); } else _add(x.state);
+        }
+        const r = lo <= hi ? { lo, hi } : null;
+        _memo.of.set(id, r);
+        return r;
+    }
+
     // The values of series id's history the cache knows, in order — every one recorded, or
     // given by Home Assistant (live); not the state in force repeated at a request's start
     // (b) —: { t, state, afterGap: the time since the one before not all known — not loaded

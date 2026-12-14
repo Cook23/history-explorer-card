@@ -55,27 +55,36 @@ export function siUnitOf(unit)
     return null;
 }
 
+// The most decimals a value written for a person has (significant): near 0, 0.0004 W is 0 W
+export const MAX_DECIMALS = 3;
+// The prefixes a value is written with, the smallest first — set by the user: the SI unit and
+// its multiples (W, kW, MW), a submultiple only when Home Assistant gives the value in it
+// (natives: the prefixes of the units it gives — mm, a rain's; never mWh, 0.3 W rather than
+// 300 mW)
+const _shownPrefixes = natives => _PREFIX_ORDER.filter(p => SI_PREFIXES[p] >= 1 || natives.includes(p));
+
 // Number x with digits significant digits, as a person reads it: no exponent, no trailing
-// zeros (20, not 20.00); past digits figures, the whole number
+// zeros (20, not 20.00), MAX_DECIMALS decimals at most; past digits figures, the whole number
 export function significant(x, digits)
 {
     if( !isFinite(x) ) return String(x);
     if( Math.abs(x) >= 10 ** digits ) return String(Math.round(x));
-    return String(Number(Number(x).toPrecision(digits)));
+    return String(Number(Number(Number(x).toPrecision(digits)).toFixed(MAX_DECIMALS)));
 }
 
-// Values vs, in unit, written for a person, in one unit → { texts, unit, prefix }: an SI unit
-// given the smallest prefix keeping the first one's number at most HUMAN_MAX (1.234 kW: 1234 W;
-// 12345 W: 12.35 kW), or the prefix kept there before (kept) as long as its number stays
-// between 1 and HUMAN_MAX in it — no unit jumping from one value to the next —; another unit
-// as it is (prefix null); each number with digits significant digits
-export function humanValues(vs, unit, digits, kept)
+// Values vs, in unit, written for a person, in one unit — usual: the largest value (absolute,
+// in unit) the curve usually takes (card-history.js knownRange: all the card knows of it; none
+// known: undefined) → { texts, unit, prefix }: an SI unit given the smallest prefix
+// (_shownPrefixes) keeping usual at most HUMAN_MAX (usually 1.234 kW: 1234 W; 12345 W: 12.35
+// kW) — one prefix for all of the curve's values, wherever shown: none jumping from one value
+// to the next —; usual unknown, or another unit: as it is (prefix null); each number with
+// digits significant digits
+export function humanValues(vs, unit, digits, usual)
 {
-    const si = siUnitOf(unit), v = vs[0];
-    if( !si || !isFinite(v) ) return { texts: vs.map(x => significant(x, digits)), unit, prefix: null };
-    const _in = p => Math.abs(v * si.factor / SI_PREFIXES[p]);
-    const _keep = kept !== undefined && kept in SI_PREFIXES && ( v === 0 || ( _in(kept) >= 1 && _in(kept) <= HUMAN_MAX ) );
-    const p = _keep ? kept : v === 0 ? si.prefix : _PREFIX_ORDER.find(q => _in(q) <= HUMAN_MAX) ?? _PREFIX_ORDER[_PREFIX_ORDER.length - 1];
+    const si = siUnitOf(unit);
+    if( !si || !isFinite(usual) ) return { texts: vs.map(x => significant(x, digits)), unit, prefix: null };
+    const _ps = _shownPrefixes([si.prefix]), _in = p => Math.abs(usual * si.factor / SI_PREFIXES[p]);
+    const p = _ps.find(q => _in(q) <= HUMAN_MAX) ?? _ps[_ps.length - 1];
     return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits)), unit: p + si.base, prefix: p };
 }
 
@@ -89,14 +98,14 @@ export function areSICompatible(unitA, unitB)
 }
 
 // The automatic Y axes' rule (yAxis: auto) — set by the user: a curve whose amplitude (its
-// most less its least in the window) would take less than a tenth of the axis it shares goes
+// most less its least, as it usually takes them) would take less than a tenth of the axis it shares goes
 // on the second axis (AXIS_SPLIT); back on the first only once it would take a third of it
 // at least (AXIS_JOIN: the hysteresis — no curve going from one axis to the other at each
 // window)
 export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 
 // The Y axis of each of a graph's curves — curves, in order: { unit, lo, hi: its least and its
-// most in the window, in its unit's SI base (none known: undefined), side: the one it was on,
+// most usually (all the card knows of it), in its unit's SI base (none known: undefined), side: the one it was on,
 // if any, own: its own (the YAML's, the menu's: kept as it is) } → each one's side, 'left' or
 // 'right' — a curve with its own side on it, the others as if it had none:
 // - one group of compatible units (areSICompatible): the curve of the largest amplitude on
@@ -166,12 +175,13 @@ export function unitsLabel(units)
     return [...new Set(units.filter(u => u !== undefined && u !== null && u !== ''))].join(' / ');
 }
 
-// The unit a Y axis shows its curves in — base: their SI base unit (siUnitOf), max: the
-// largest value it shows, in it, kept: the prefix it was shown in, if any —: as a value written
-// for a person (humanValues: the smallest prefix keeping max at most HUMAN_MAX, the one kept
-// while max stays between 1 and HUMAN_MAX in it) → { unit, prefix, factor: from the base to it }
-export function axisUnit(base, max, kept)
+// The unit a Y axis shows its curves in — units: theirs, as Home Assistant gives them (one SI
+// base: siUnitOf), usual: the largest value (absolute, in their base) they usually take —: as
+// their values are written (humanValues: the smallest prefix keeping it at most HUMAN_MAX, a
+// submultiple only when one of them is in it) → { unit, prefix, factor: from the base to it }
+export function axisUnit(units, usual)
 {
-    const h = humanValues([isFinite(max) ? Math.abs(max) : 0], base, MEASURE_DIGITS, kept);
-    return { unit: h.unit, prefix: h.prefix, factor: SI_PREFIXES[h.prefix] };
+    const _si = units.map(siUnitOf), _ps = _shownPrefixes(_si.map(s => s.prefix)), u = isFinite(usual) ? Math.abs(usual) : 0;
+    const p = _ps.find(q => u / SI_PREFIXES[q] <= HUMAN_MAX) ?? _ps[_ps.length - 1];
+    return { unit: p + _si[0].base, prefix: p, factor: SI_PREFIXES[p] };
 }

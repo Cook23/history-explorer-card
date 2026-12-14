@@ -139,7 +139,6 @@ const ENTITY_FIELD_SCOPE = {
     interval      : 'devices',
     name          : 'devices',
     scale         : 'devices',
-    siConversionFactor : 'devices',
     dashMode      : 'devices',
     lineMode      : 'devices',
     interpolation : 'devices',

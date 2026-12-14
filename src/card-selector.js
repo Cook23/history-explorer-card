@@ -3,9 +3,10 @@
 // menu — or removes. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { unitOfState, isMissingState } from "./history-units.js";
+import { formatNumber, unitOfState, isMissingState } from "./history-units.js";
 import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel } from "./history-series.js";
 import { configWarning } from "./history-options.js";
+import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
@@ -299,13 +300,13 @@ export class CardSelector
         this.addEntitySelected(idx);
     }
 
-    // The submenu of selector idx for the group of dropdown line groupLine — a device, or an
-    // integration's entities without one: its entities the filter keeps, each by its own name
-    // with its value; one with attributes that can be shown marked ▸, opening them in a
-    // submenu over this one (its value first, then them — see _openSeries), the other ones
-    // chosen at once. As every submenu: over the dropdown, level with its line (the cascade,
-    // see openInCascade); ← or Escape back to the dropdown's field
-    showGroupMenu(idx, groupLine)
+    // The submenu of selector idx for the type of dropdown line typeLine — the devices of its
+    // entities the filter keeps (selectorGroups), each ▸ opening its entities in a submenu over
+    // this one (_openEntities) — one only too: set by the user, an entity is never added
+    // without its name seen in the menu. As every submenu: over the
+    // dropdown, level with its line (the cascade, see openInCascade); ← or Escape back to the
+    // dropdown's field
+    showGroupMenu(idx, typeLine)
     {
         const _dropdown = this._this.querySelector(`#es_${idx}`);
         const _sub = this._this.querySelector(`#es_${idx}_series`);
@@ -315,17 +316,37 @@ export class CardSelector
         _dropdown._focusTarget = this._this.querySelector(`#b7_${idx}`);
         _dropdown._whenLeft = () => this._closeSelectorIfLeft(idx);
         this.listenCascadeBox(_dropdown, _sub);
-        const _ids = groupLine._matched ?? groupLine._entities;
-        const _value = id => { const v = this._valueText(this.stateOf(id)); return v ? ` (${v})` : ''; };
-        const _items = _ids.map(id => seriesAttributes(this.stateOf(id)).length
-            ? { label: this.nameByMode(id, 'entity') + _value(id) + ' ▸', series: id, choose: line => {
-                const _next = this._this.querySelector(`#${_sub.id}_more`) ?? this.cascadeBox(_sub, `${_sub.id}_more`);
+        const _items = this.selectorGroups(typeLine._matched ?? typeLine._entities).map(d => ({ label: d.name + ' ▸', choose: line => {
+            const _next = this._this.querySelector(`#${_sub.id}_more`) ?? this.cascadeBox(_sub, `${_sub.id}_more`);
+            this.listenCascadeBox(_dropdown, _next);
+            this._openEntities(idx, _sub, line, _next, d.entities);
+        } }));
+        this.fillMenuItems(_sub, _items);
+        this.openInCascade(_dropdown, typeLine, _sub);
+    }
+
+    // The entities ids of a device, in box opened over parent from line: each by its own name
+    // with its value; one with attributes that can be shown marked ▸, opening them in a submenu
+    // over this one (its value first, then them — see _openSeries), the other ones chosen at once
+    _openEntities(idx, parent, line, box, ids)
+    {
+        const _dropdown = this._this.querySelector(`#es_${idx}`);
+        const _items = ids.map(id => seriesAttributes(this.stateOf(id)).length
+            ? { label: this.nameByMode(id, 'entity') + this._valueSuffix(id) + ' ▸', series: id, choose: l => {
+                const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
                 this.listenCascadeBox(_dropdown, _next);
-                this._openSeries(idx, _sub, line, _next, id, null);
+                this._openSeries(idx, box, l, _next, id, null);
             } }
-            : { label: this.nameByMode(id, 'entity') + _value(id), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
-        this.fillMenuItems(_sub, _items).forEach((a, i) => { a.dataset.entity = _items[i].series; });
-        this.openInCascade(_dropdown, groupLine, _sub);
+            : { label: this.nameByMode(id, 'entity') + this._valueSuffix(id), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
+        this.fillMenuItems(box, _items).forEach((a, i) => { a.dataset.entity = _items[i].series; });
+        this.openInCascade(parent, line, box);
+    }
+
+    // An entity's value after its name in the selector (_valueText): ' (value)', none: ''
+    _valueSuffix(id)
+    {
+        const v = this._valueText(this.stateOf(id));
+        return v ? ` (${v})` : '';
     }
 
     // The series of entity_id at path (null: its value and its attributes; else the
@@ -457,6 +478,48 @@ export class CardSelector
         this._fillEntitySelectors(Object.keys(this._hass.states).filter(e => !UNLISTED_DOMAINS.includes(this.getDomainForEntity(e))));
     }
 
+    // The types of data the entity selector lists entities by, its first level — set by the
+    // user: what an entity measures, Home Assistant's device class (its name in the user's
+    // language, Home Assistant's: a binary sensor's too — door, motion…), else its unit's
+    // (UNIT_CLASSES); on / off without one: Binary; a text: State; else Other → [{ key, name, entities }]: in natural order by name, State then
+    // Other last; under each, its devices (selectorGroups)
+    selectorTypes(ids)
+    {
+        const _natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        const _types = new Map();
+        for( const id of ids ) {
+            const t = this._selectorType(id);
+            if( !_types.has(t.key) ) _types.set(t.key, { ...t, entities: [] });
+            _types.get(t.key).entities.push(id);
+        }
+        return [..._types.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name));
+    }
+
+    // The type of data entity id is listed under (selectorTypes) → { key, name, rank }
+    _selectorType(id)
+    {
+        const st = this.stateOf(id), s = st?.state, _domain = this.getDomainForEntity(id), _known = s !== undefined && !isMissingState(s);
+        const _dc = st?.attributes?.device_class;
+        // (on / off: its device class's — a door, a motion: the user's, Binary too long a list —,
+        // none: Binary)
+        if( _domain === 'binary_sensor' || s === 'on' || s === 'off' )
+            return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 0 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 0 };
+        if( _known && ( s === '' || !isFinite(Number(s)) ) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 1 };
+        const cls = _dc ?? UNIT_CLASSES[unitOfState(st)];
+        if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
+        return { key: 't:', name: i18n('ui.menu.selector_other'), rank: 2 };
+    }
+
+    // A device class's name (cls, of an entity of domain): Home Assistant's, in the user's
+    // language, else the class, words apart, the first one capitalized
+    _className(cls, domain)
+    {
+        const _t = this._hass?.localize?.(`component.${domain}.entity_component.${cls}.name`) || this._hass?.localize?.(`component.sensor.entity_component.${cls}.name`);
+        if( _t ) return _t;
+        const _w = cls.replace(/_/g, ' ');
+        return _w.charAt(0).toUpperCase() + _w.slice(1);
+    }
+
     // The groups the entity selector lists entities in: a device's (its name), or, an entity
     // without one, its integration's (Home Assistant's name for it — else its own —, none
     // known: Other) → [{ key, name, entities }]: the devices first, then the integrations,
@@ -514,7 +577,7 @@ export class CardSelector
         const excludeRegex = this.buildFilterRegexList(this.pconfig.excludeFilterEntities);
         const entities = candidates.filter(e => this.matchRegexList(regex, e) && !this.matchExcludeRegexList(excludeRegex, e));
 
-        this._listedGroups = this.selectorGroups(entities);
+        this._listedGroups = this.selectorTypes(entities);
         for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, this._listedGroups);
 
         for( let i of this.ui.inputField )
@@ -685,20 +748,16 @@ export class CardSelector
         return this._sbw;
     }
 
-    // The value of a state as the selector shows it: like the legend's labels, the card's
-    // decimals (rounding) when set, else written for a person (card-values.js humanText), with
-    // its unit; a date as HH:MM; '' when there's none
+    // The value of a state as the selector shows it — as Home Assistant gives it, its unit's:
+    // nothing known of the values it usually takes, no prefix chosen —, rounded to the card's
+    // decimals (rounding); a date as HH:MM; '' when there's none
     _valueText(state)
     {
         const _stateVal = state?.state;
         const _unit = unitOfState(state);
         if( _stateVal === undefined || isMissingState(_stateVal) ) return '';
         const _numVal = Number(_stateVal);
-        if( !isNaN(_numVal) ) {
-            const h = this.humanText('selector', { rounding: this.resolveOption(null, 'rounding'), entity_id: state.entity_id,
-                                                   total: /^total/.test(state.attributes?.state_class ?? '') }, _numVal, _unit);
-            return h.text + ( h.unit ? ' ' + h.unit : '' );
-        }
+        if( !isNaN(_numVal) ) return formatNumber(_numVal, this.resolveOption(null, 'rounding')) + (_unit ? ' ' + _unit : '');
         // Try to parse as date and show HH:MM
         const _d = new Date(_stateVal);
         return isNaN(_d.getTime()) ? _stateVal : (_d.getHours().toString().padStart(2,'0') + ':' + _d.getMinutes().toString().padStart(2,'0'));

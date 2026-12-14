@@ -7,6 +7,7 @@ import { BAR_INTERVALS } from "./history-options.js";
 import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
+import { maxOf } from "./history-arrays.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -233,7 +234,43 @@ export class CardToolbar
         const _in = this._this.querySelector(`#b7_${i}`);
         if( _in ) _in.placeholder = i18n(this.entityListReady() ? 'ui.label.type_to_search' : 'ui.label.loading');
         const by = this._this.querySelector(`#by_${i}`);
-        if( by ) by.textContent = this.rangeText();
+        if( by ) this.showRangeText(by);
+    }
+
+    // The range's button (by) showing the range (rangeText), as wide whatever the range it shows
+    // (keepWidest: the list's, rangeTexts)
+    showRangeText(by)
+    {
+        by.textContent = this.rangeText();
+        this._keepWidest(by, this.rangeTexts());
+    }
+
+    // Element el as wide whatever text of texts it shows: the widest's in its font (measured
+    // once per font and texts), the others padded, centered — its max-width at most, past it
+    // '…'. Not laid out (the card hidden): its text's width meanwhile
+    _keepWidest(el, texts)
+    {
+        const _key = getComputedStyle(el).font + '\n' + texts.join('\n'), _known = ( this._widestByKey ??= new Map() );
+        let _w = _known.get(_key);
+        if( _w === undefined ) {
+            const _s = document.createElement('span');
+            _s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
+            el.appendChild(_s);
+            _w = maxOf(texts.map(x => { _s.textContent = x; return _s.getBoundingClientRect().width; }));
+            _s.remove();
+            if( _w > 0 ) _known.set(_key, _w);
+        }
+        if( !( _w > 0 ) ) return;
+        const _cs = getComputedStyle(el);
+        el.style.width = `${Math.ceil(_w + parseFloat(_cs.paddingLeft) + parseFloat(_cs.paddingRight))}px`;
+    }
+
+    // Every date format fmt can write, for the widest of them (keepWidest): a day of two
+    // digits, every month, every day of the week
+    _dateTexts(fmt)
+    {
+        const y = moment(this.startTime).year();
+        return Array.from({ length: 12 * 7 }, (_, k) => moment([y, Math.floor(k / 7), 22 + k % 7]).format(fmt));
     }
 
     resize()
@@ -276,6 +313,7 @@ export class CardToolbar
     _showStartDate(bxEl, i, fmt)
     {
         bxEl.innerHTML = `<a id="eh_${i}" href="#" style="display:block;text-decoration:none;color:inherit">${moment(this.startTime).format(fmt)}</a>`;
+        this._keepWidest(bxEl, this._dateTexts(fmt));
     }
 
     // The form of toolbar i's date (dl) and range (dr) for its width tbw: the first that fits
@@ -534,8 +572,9 @@ export class CardToolbar
     // The toolbar's date: the time window's start, as long as its room allows (resizeSelector)
     showDate()
     {
+        const fmt = this.ui.dateFormat ?? this.i18n._styleDateLong;
         for( const i of this.ui.dateSelector )
-            if( i ) i.innerHTML = moment(this.startTime).format(this.ui.dateFormat ?? this.i18n._styleDateLong);
+            if( i ) { i.innerHTML = moment(this.startTime).format(fmt); this._keepWidest(i, this._dateTexts(fmt)); }
     }
 
     // The width of a bar graph's interval selector (px)
