@@ -121,10 +121,10 @@ export class CardValues
         return { text: h.text, unit: h.unit ?? '' };
     }
 
-    // Values vs of curve d (dataset: its unit, rounding, unitGiven, total, entity_id) written for
+    // Values vs of curve d (dataset: its unit, rounding, asGiven, total, entity_id) written for
     // a person at place (a legend's value, a tooltip, the values over a graph…), in one unit →
     // { text, texts, unit }: the curve's rounding when set (the YAML's: its decimals, its unit
-    // as it is), its unit as it is when its options give one (unitGiven); else written as people
+    // as it is), as it is when its options give its unit or a factor shown (asGiven); else written as people
     // read them (history-units.js humanValues: the prefix keeping at most 9999.99, kept at
     // place for the curve — no unit jumping from one value to the next —, 4 significant digits,
     // 7 for a total)
@@ -132,7 +132,7 @@ export class CardValues
     {
         const _list = Array.isArray(vs) ? vs : [vs];
         const _fixed = d?.rounding !== undefined;
-        if( _fixed || d?.unitGiven ) {
+        if( _fixed || d?.asGiven ) {
             const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding) : significant(v, d?.total ? TOTAL_DIGITS : MEASURE_DIGITS));
             return { text: texts[0], texts, unit };
         }

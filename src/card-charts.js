@@ -217,7 +217,7 @@ export class CardCharts
                 device_class: d.device_class,
                 entity_id: d.entity_id,
                 unit: d.unit,
-                unitGiven: d.unitGiven,
+                asGiven: d.asGiven,
                 total: d.total,
                 rounding: d.rounding,
                 name: d.name,
@@ -404,7 +404,7 @@ export class CardCharts
             domain: d.domain,
             entity_id: d.entity_id,
             unit: d.unit,
-            unitGiven: d.unitGiven,
+            asGiven: d.asGiven,
             total: d.total,
             rounding: d.rounding,
             shownScale: d.shownScale,
@@ -1137,8 +1137,9 @@ export class CardCharts
                 // period, else the default one)
                 "arrowPeriod": ( _kind === 'arrowline' ) ? ( this.circularPeriodOf(d) ?? OPTION_DEFAULTS.arrowlinePeriod ) : undefined,
                 "unit": this.getUnitOfMeasure(d.entity, d.unit),
-                // (a unit the curve's options give: shown as it is, never another prefix — see humanText)
-                "unitGiven": d.unit !== undefined,
+                // (a value shown as the curve's options give it — their unit, or a factor shown
+                // (scale with a unit, valueFactor) —: as it is, never another prefix — see humanText)
+                "asGiven": d.unit !== undefined || this.shownScaleOf(d) !== 1,
                 // (a total — a meter —: more significant digits, see humanText)
                 "total": /^total/.test(this.getStateClass(d.entity) ?? ''),
                 "rounding": this.roundingOf(d),

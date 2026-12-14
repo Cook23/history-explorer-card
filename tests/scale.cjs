@@ -13,7 +13,8 @@ module.exports = async function()
     const curves = G => t.E(`(()=>{ const c=el.instance.graphs[${G}].chart; const cb=c.options.tooltips.callbacks.label;
         return c.data.datasets.map((d,i)=>{ const pt=d.data.find(p=>p.y!=null);
             return { label: legendText(d), y: pt.y, tip: cb({ datasetIndex: i, yLabel: pt.y }, c.data).replace(/^.*: /, '') }; }); })()`);
-    const near = (a, b) => Math.abs(a - b) < 0.011;
+    // (written for a person: 4 significant digits)
+    const near = (a, b) => Math.abs(a - b) < Math.max(0.011, Math.abs(b) * 6e-4);
 
     await t.step('without unit: drawn scaled, the real value in the legend and tooltip', async () => {
         const [rain] = await curves(0);
@@ -23,10 +24,10 @@ module.exports = async function()
         const [, power] = await curves(0);
         return near(parseFloat(power.tip), power.y) && / kW$/.test(power.tip) && /\(0\.4 kW\)/.test(power.label) ? true : JSON.stringify(power);
     });
-    await t.step('with an SI conversion too: the real value, in the entity\'s own unit', async () => {
+    await t.step('with an SI conversion too: the real value, written for a person (1.74 kW: 1740 W)', async () => {
         const [p2, kw] = await curves(1);
         // (both drawn in kW: power2's W divided by 1000, times 2)
-        return near(parseFloat(p2.tip), p2.y * 1000 / 2) && / W$/.test(p2.tip) && near(parseFloat(kw.tip), kw.y) && / kW$/.test(kw.tip) ? true : JSON.stringify([p2, kw]);
+        return near(parseFloat(p2.tip), p2.y * 1000 / 2) && / W$/.test(p2.tip) && near(parseFloat(kw.tip), kw.y * 1000) && / W$/.test(kw.tip) ? true : JSON.stringify([p2, kw]);
     });
     await t.step('an angle with a negative scale: its real value, in [0, 360)', async () => {
         const [wind] = await curves(2);
