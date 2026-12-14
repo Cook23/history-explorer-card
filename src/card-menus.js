@@ -1998,15 +1998,21 @@ export class CardMenus
         return _range.getBoundingClientRect().left - line.getBoundingClientRect().left;
     }
 
-    // The width of n wide characters ('M') in line's font — its input's for a field
+    // The width of n wide characters ('M') in line's font — its input's for a field —, measured
+    // once per font (a menu's lines share theirs: measured for each, an element added and taken
+    // away line after line laid the page out again each time — seconds for a list of thousands)
     _wideChars(line, n)
     {
+        const _font = getComputedStyle(line.querySelector('input') ?? line).font, _key = `${n}|${_font}`;
+        const _known = ( this._wideCharsByFont ??= new Map() ).get(_key);
+        if( _known !== undefined ) return _known;
         const _s = document.createElement('span');
-        _s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${getComputedStyle(line.querySelector('input') ?? line).font}`;
+        _s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${_font}`;
         _s.textContent = 'M'.repeat(n);
         line.appendChild(_s);
         const _w = _s.getBoundingClientRect().width;
         _s.remove();
+        this._wideCharsByFont.set(_key, _w);
         return _w;
     }
 

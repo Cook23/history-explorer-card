@@ -135,5 +135,16 @@ module.exports = async function()
             return n <= per * _n ? true : `${n} draws for ${_n} graphs`;
         });
     done(await t.close());
+
+    // ── An entity's submenu in the entity selector, its list holding 2 000 entities: opened at
+    // once (its list's lines never measured one by one) ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', graphs: [] }, { mock: { series: true, clones: 2000 }, height: 900 });
+    await t.step('the entity selector of 2 000 entities: an entity\'s submenu (its attributes) opened within 200 ms', async () => {
+        await t.page.click('#b7_0'); await t.wait(600);
+        const ms = await t.E(`(()=>{ const a = [...el.querySelectorAll('#es_0 a')].find(a => a.dataset.entity === 'climate.salon'), t0 = performance.now();
+            el.instance.showSeriesMenu(0, a); return Math.round(performance.now() - t0); })()`);
+        return ms <= 200 ? true : `${ms} ms`;
+    });
+    done(await t.close());
     return { passed, failed };
 };
