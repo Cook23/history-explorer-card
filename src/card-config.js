@@ -7,7 +7,7 @@ import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, s
 import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
-import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS, APART_FALLBACK } from "./history-options.js";
+import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -213,14 +213,14 @@ export class CardConfig
                 { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
     }
 
-    // How many of series ids have each name — { own: each one's name by mode (nameByMode: auto
-    // the entity's alone), full: each friendly name } (by nameKey, legend-names.js: letters and
-    // digits, case and accents ignored) — the names that may be alike; by default the card's
-    // series, each once (a series shown in two graphs is alike with no other)
-    nameCounts(ids = seriesOfGraphs(this.graphs), mode = 'auto')
+    // How many of series ids have each name — { own: each entity's name alone, full: each
+    // friendly name } (by nameKey, legend-names.js: letters and digits, case and accents
+    // ignored) — the names nameMode auto may find alike; by default the card's series, each
+    // once (a series shown in two graphs is alike with no other)
+    nameCounts(ids = seriesOfGraphs(this.graphs))
     {
         const own = new Map(), full = new Map(), _add = (m, s) => { const k = nameKey(s); m.set(k, ( m.get(k) ?? 0 ) + 1); };
-        for( const id of ids ) { _add(own, this.nameByMode(id, mode)); _add(full, this._fullNameOf(id)); }
+        for( const id of ids ) { _add(own, this._entityNameOf(id)); _add(full, this._fullNameOf(id)); }
         return { own, full };
     }
 
@@ -252,32 +252,18 @@ export class CardConfig
         return attribute ? attributeSeriesName(_dev, attribute) : _dev;
     }
 
-    // Series id's name by nameMode mode told apart from the others' (counts, nameCounts — by the
-    // same mode): alike with another, its full name — unless that one is alike too: the full
-    // names don't tell them apart, its mode's fallback (APART_FALLBACK, set by the user: its
-    // name by mode, the full one for device — more than a device's name alone). Full: as it
-    // is, nothing more to tell it apart with
-    apartName(id, mode, counts)
-    {
-        const n = this.nameByMode(id, mode), full = this._fullNameOf(id);
-        if( n === full || ( counts.own.get(nameKey(n)) ?? 0 ) <= 1 ) return n;
-        return ( counts.full.get(nameKey(full)) ?? 0 ) <= 1 ? full : this.nameByMode(id, APART_FALLBACK[mode] ?? mode);
-    }
-
     // The name series id is shown with, by its nameMode (mode: e's — its curve, else the levels
     // above an entity): full, entity, device, as they are (nameByMode); auto, its entity's alone
-    // told apart from the others' (counts: the names it may be alike with — by default the
-    // card's curves', nameCounts)
+    // unless another series has the same (counts: the names it may be alike with — by default
+    // the card's curves', nameCounts), then the full one — unless that one is alike too: the
+    // full names don't tell them apart, its entity's alone kept
     nameOf(id, e = { entity: id }, mode = this.resolveOption(e, 'nameMode'), counts = null)
     {
-        return mode === 'auto' ? this.apartName(id, mode, counts ?? this.nameCounts()) : this.nameByMode(id, mode);
-    }
-
-    // The entity selectors' nameMode: the card's, else theirs (OPTION_DEFAULTS.selectorNameMode,
-    // an exception agreed by the user: the same list wherever it's opened from)
-    selectorNameMode()
-    {
-        return this.pconfig.cardOptions?.nameMode ?? OPTION_DEFAULTS.selectorNameMode;
+        const n = this.nameByMode(id, mode), full = this._fullNameOf(id);
+        if( mode !== 'auto' || n === full ) return n;
+        counts ??= this.nameCounts();
+        if( ( counts.own.get(nameKey(n)) ?? 0 ) <= 1 ) return n;
+        return ( counts.full.get(nameKey(full)) ?? 0 ) > 1 ? n : full;
     }
 
     getDeviceClass(entity)

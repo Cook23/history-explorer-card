@@ -219,6 +219,14 @@ function _seriesValue(entity, attribute, v)
 // (domain.object_id — a domain starts with a letter, so 1.5 isn't one) or a web address
 const _isReference = v => typeof v === 'string' && /^([a-z][a-z0-9_]*\.[a-z0-9_]+|[a-z][a-z0-9+.-]*:\/\/\S+)$/.test(v.trim());
 
+// Is attribute value v an icon's name (mdi:water, hass:…): how to draw it, nothing to follow
+const _isIcon = v => typeof v === 'string' && /^[a-z]+:[a-z0-9-]+$/.test(v.trim());
+
+// Is attribute value v a free text — a description, a message —, not a state: longer than a
+// state is written (FREE_TEXT_MIN characters)
+const FREE_TEXT_MIN = 40;
+const _isFreeText = v => typeof v === 'string' && v.trim().length >= FREE_TEXT_MIN;
+
 // Is attribute value v a date, with or without its time (last_triggered, next_rising,
 // last_seen, a birthday…): a moment, different each time, nothing to follow
 const _isDateTime = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}|$)/.test(v.trim());
@@ -226,7 +234,8 @@ const _isDateTime = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}([T ]\d{2}:
 // Can value v, of key k, be shown as a series: a number, a text or a yes/no — not a unit
 // (X_unit), not a reference to something else (an entity, a web address), not about a
 // version or an update (its name says so: installed_version, auto_update…), not a setting,
-// a limit or a description (NOT_SERIES_ATTRIBUTES), not a date (with or without its time)?
+// a limit or a description (NOT_SERIES_ATTRIBUTES), not a date (with or without its time),
+// not an icon's name, not a free text?
 // Or, a dictionary or a list of dictionaries (a forecast), does it hold one, down to depth
 // levels? (a list of plain values is a set of choices — hvac_modes —, nothing to follow)
 function _offered(k, v, depth = 4)
@@ -236,7 +245,7 @@ function _offered(k, v, depth = 4)
     if( v !== null && typeof v === 'object' )
         return depth > 0 && Object.entries(v).some(([k2, v2]) => _offered(k2, v2, depth - 1));
     return ['number', 'string', 'boolean'].includes(typeof v) && !_isUnit(k, v) && !_isReference(v)
-        && !/version|update/i.test(k) && !NOT_SERIES_ATTRIBUTES.includes(k) && !_isDateTime(v);
+        && !/version|update/i.test(k) && !NOT_SERIES_ATTRIBUTES.includes(k) && !_isDateTime(v) && !_isIcon(v) && !_isFreeText(v);
 }
 
 // The attributes of state s that can be shown as a series (see _offered) — not Home

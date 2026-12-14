@@ -189,10 +189,6 @@ const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
 // name and its entity's); entity, its entity's alone; device, its device's; auto, its entity's
 // alone unless another series has the same — then the full one (see card-config.js nameOf)
 const NAME_MODES = ['full', 'entity', 'device', 'auto'];
-// A name alike with another, whose full name is alike too (the full names don't tell them
-// apart): the name it falls back to, by nameMode — its own mode's but these (set by the user: a
-// device's name alone tells less than the full one); see card-config.js apartName
-export const APART_FALLBACK = { device: 'full' };
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // (a density's level: the steps it allows between two time labels, the most first — see
 // card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
@@ -507,10 +503,7 @@ export const OPTION_DEFAULTS = {
     // (the card's — CardConfig.applyConfig; the info panel gives some its own, see
     // history-info-panel.js)
     labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'auto',
-    // (nameMode's default in the entity selectors' lists — every level's but theirs: auto. An
-    // exception agreed by the user (CLAUDE.md, STANDARD): a list the same wherever it's opened
-    // from, the card's nameMode only; Home Assistant's names unless the card says otherwise)
-    selectorNameMode: 'full', interpolation: 'monotone', lineWidth: 2.0,
+    interpolation: 'monotone', lineWidth: 2.0,
     lineGraphHeight: 250, barGraphHeight: 150, timelineBarHeight: 24, timelineBarSpacing: 40,
     showUnavailable: false, showMissingState: false, showCurrentValues: true, axisAddMarginMin: false, axisAddMarginMax: false, recordedEntitiesOnly: false,
     defaultTimeRange: '24h', defaultMagnifierMode: 'xy',
