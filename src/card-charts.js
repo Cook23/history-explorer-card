@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
-import { getSIFactor, areSICompatible, chooseSIUnit, yAxisSides, unitGroups, unitsLabel } from "./history-units.js";
+import { siUnitOf, axisUnit, yAxisSides, unitsLabel } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
@@ -196,8 +196,9 @@ export class CardCharts
     // what it shows: every drawing the card asks goes through here
     redrawChart(g, duration)
     {
-        // (its curves' Y axes decided once its values are drawn: built again with them)
-        if( g.yAxesPending && this._decideYAxes(g) ) return;
+        // (its curves' Y axes decided from the values in a window the user set: built again
+        // with them when they changed)
+        if( ( g.type === 'line' || g.type === 'bar' ) && this._decideYAxes(g) ) return;
         const _auto = this._yAxesAuto?.get(g.chart);
         if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) { const a = _auto.get(ax.id); if( a ) this._autoYAxis(g.chart, ax, a); }
         g.chart.update(duration);
@@ -1022,19 +1023,20 @@ export class CardCharts
 
     // Each curve's Y axis (line and bar graphs): its own side (yAxis: left, right — its entry's,
     // the menu's —, else its graph's, entityOptions', the card's: see resolveYAxis), else the
-    // one decided by yAxisSides — two groups of compatible units: one per axis; more: split by
-    // the size of their values, decided once the graph's values are drawn (_decideYAxes), on
-    // the left meanwhile — the sides decided kept for the session (_yAxisSides, by curve: a
-    // zoom, a move, the cache filling never change them) → whether some are still to decide
+    // one decided by yAxisSides from the values in the window (_decideYAxes) — the sides decided
+    // kept for the session (_yAxisSides, by curve), the side it was on until then
     _assignYAxes(datasets, entities)
     {
         const _decided = this._yAxisSides ??= new Map();
-        const _own = entities.map(e => { const s = this.resolveYAxis(e); return s === 'left' || s === 'right' ? s : undefined; });
-        const _pending = unitGroups(datasets.map(d => d.unit)).length > 2 && entities.some((e, i) => !_own[i] && !_decided.has(keyOf(e)));
-        const _sides = _pending ? datasets.map(() => 'left')
-            : yAxisSides(datasets.map((d, i) => ({ unit: d.unit, side: _decided.get(keyOf(entities[i])) })));
-        datasets.forEach((d, i) => { d.yAxisID = ( _own[i] ?? _sides[i] ) === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
-        return _pending;
+        const _sides = yAxisSides(datasets.map((d, i) => ({ unit: d.unit, own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
+    }
+
+    // Curve e's own Y axis side (resolveYAxis: left, right) — auto, none: undefined
+    _ownYAxis(e)
+    {
+        const s = this.resolveYAxis(e);
+        return s === 'left' || s === 'right' ? s : undefined;
     }
 
     // The side of the Y axis curve e of graph g is drawn on: 'left' or 'right'
@@ -1043,42 +1045,59 @@ export class CardCharts
         return g.chart.data.datasets[g.entities.indexOf(e)]?.yAxisID === RIGHT_Y_AXIS ? 'right' : 'left';
     }
 
-    // The sides of graph g's curves still to decide (_assignYAxes) decided from the values it
-    // draws in the window — once they're there: every curve drawn from the cache (its data a
-    // list: see card-datasets.js), each with a value, or the window loaded since the graph was
-    // built (windowLoads) —, kept for the session, the graph built again in its place with
-    // them → whether it is
+    // Graph g's Y axes decided again from the values it draws in the window (yAxisSides, its
+    // sides; axisUnit, each axis' unit) — set by the user: only once a window the user sets
+    // (windowSets) is shown, its values loaded, no drag under way: never while the window
+    // follows the present, nor during a gesture —, kept for the session (_yAxisSides,
+    // _axisPrefixes), the graph built again in its place when they changed → whether it is
     _decideYAxes(g)
     {
+        if( g.axesWindow === this.windowSets() || this.state.loading || this.state.drag ) return false;
         const _sets = g.chart.data.datasets;
         if( !_sets.every(ds => Array.isArray(ds.data)) ) return false;
+        g.axesWindow = this.windowSets();
         const t0 = msOf(this.startTime), t1 = msOf(this.endTime);
-        const _sizes = _sets.map(ds => maxOf(ds.data.filter(p => p && p.y !== null && p.y !== undefined && msOf(p.x) >= t0 && msOf(p.x) <= t1).map(p => Math.abs(p.y))));
-        if( !_sizes.every(x => isFinite(x)) && this.windowLoads() <= g.windowLoadsAtBuild ) return false;
+        // (each curve's values in the window, in its unit's SI base — as drawn: its scale kept)
+        const _values = _sets.map(ds => { const f = ( siUnitOf(ds.unit)?.factor ?? 1 ) / ( ds.siConversionFactor ?? 1 );
+            return ds.data.filter(p => p && p.y !== null && p.y !== undefined && msOf(p.x) >= t0 && msOf(p.x) <= t1).map(p => p.y * f); });
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: this.getUnitOfMeasure(e.entity, e.unit), magnitude: isFinite(_sizes[i]) ? _sizes[i] : undefined,
-                                                               side: _decided.get(keyOf(e)) })));
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: this.yAxisSideOf(g, e),
+                                                              lo: minOf(_values[i]), hi: maxOf(_values[i]) })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
-        g.yAxesPending = false;
-        setTimeout(() => { if( this.graphs.includes(g) ) this.rebuildInPlace(g); });
-        return true;
+        let _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e));
+        // (each axis' unit, from the largest value it shows: by its first curve)
+        const _prefixes = this._axisPrefixes ??= new Map();
+        for( const side of ['left', 'right'] ) {
+            const _idx = _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0), _si = _idx.map(i => siUnitOf(_sets[i].unit));
+            if( !_idx.length || !_si.every(s => s && s.base === _si[0].base) || _idx.some(i => _sets[i].asGiven) ) continue;
+            const _key = keyOf(g.entities[_idx[0]]), _was = _prefixes.get(_key);
+            const { prefix } = axisUnit(_si[0].base, maxOf(_idx.flatMap(i => _values[i].map(Math.abs))), _was);
+            _idx.forEach(i => _prefixes.set(keyOf(g.entities[i]), prefix));
+            if( ( _sets[_idx[0]].axisUnit ?? _sets[_idx[0]].unit ) !== prefix + _si[0].base ) _changed = true;
+        }
+        if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.rebuildInPlace(g); });
+        return _changed;
     }
 
-    // The curves of one Y axis converted to one SI unit (W and kW: kW, from their values
-    // now), when they all share one base unit and not all the same unit: each one's
-    // siConversionFactor, and the axis' unit (axisUnit)
+    // The curves of one Y axis (list, their entities) shown in one SI unit, when they share one
+    // base (siUnitOf): the unit of a curve whose options give it (asGiven: the YAML's — when
+    // the curves have several), else the unit written for a person (axisUnit) — the one decided
+    // for the axis from its values in the window (_decideYAxes, axisPrefixes: by its first
+    // curve), else from their values now —: each one's siConversionFactor, and the axis' unit
+    // (axisUnit)
     _applySIConversion(list, entities)
     {
-        const _units = list.map(d => d.unit);
-        if( !_units.length || !_units.every(u => areSICompatible(u, _units[0])) || _units.every(u => u === _units[0]) ) return;
-        const { unit: _refUnit, targetFactor: _targetFactor } = chooseSIUnit(list.map(d => ({
-            unit: d.unit,
-            maxVal: Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0)
-        })));
+        const _si = list.map(d => siUnitOf(d.unit));
+        if( !list.length || !_si.every(s => s && s.base === _si[0].base) ) return;
+        const _given = list.find(d => d.asGiven);
+        if( _given && list.every(d => d.unit === _given.unit) ) return;
+        const _kept = this._axisPrefixes?.get(keyOf(entities[0]));
+        const { unit, factor } = _given ? { unit: _given.unit, factor: siUnitOf(_given.unit).factor }
+            : axisUnit(_si[0].base, _kept !== undefined ? undefined : maxOf(list.map((d, i) => Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0) * _si[i].factor)), _kept);
         list.forEach((d, i) => {
-            d.siConversionFactor = getSIFactor(d.unit).factor / _targetFactor;
+            d.siConversionFactor = _si[i].factor / factor;
             entities[i].siConversionFactor = d.siConversionFactor;
-            d.axisUnit = _refUnit;
+            d.axisUnit = unit;
         });
     }
 
@@ -1089,8 +1108,8 @@ export class CardCharts
     {
         const canvas = this._this.querySelector(`#graph${gid}`);
         const h = config?._mixed ? this.calcGraphHeight('line', entities.length, config?.height) + 24 : this.calcGraphHeight(type, entities.length, config?.height);
-        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId, "yAxesPending": false,
-                    "windowLoadsAtBuild": this.windowLoads(), "_config": config };
+        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId,
+                    "_config": config };
         this.graphs.push(g);
         return g;
     }
@@ -1168,9 +1187,8 @@ export class CardCharts
         }
 
         // The Y axes, and on each one, its curves converted to one SI unit
-        let _yAxesPending = false;
         if( type === 'line' || type === 'bar' ) {
-            _yAxesPending = this._assignYAxes(datasets, entities);
+            this._assignYAxes(datasets, entities);
             for( const id of [LEFT_Y_AXIS, RIGHT_Y_AXIS] ) {
                 const _idx = datasets.map((d, i) => d.yAxisID === id ? i : -1).filter(i => i >= 0);
                 this._applySIConversion(_idx.map(i => datasets[i]), _idx.map(i => entities[i]));
@@ -1187,7 +1205,6 @@ export class CardCharts
         chart.options.closeButtonTitle = i18n('ui.menu.graph_delete');
 
         g.chart = chart;
-        g.yAxesPending = _yAxesPending;
         this._watchShown(g);
     }
 

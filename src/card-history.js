@@ -1579,13 +1579,6 @@ export class CardHistory
         return this._requests.some(q => this._serves(q));
     }
 
-    // How many times the window shown has been loaded — its requests all answered — since the
-    // card was made
-    windowLoads()
-    {
-        return this._windowLoads ?? 0;
-    }
-
     // Does a to b (ms) meet the window shown — the window shown now, whenever it's asked?
     _inWindow(a, b)
     {
@@ -1736,10 +1729,7 @@ export class CardHistory
             // works on it meanwhile)
             if( !error ) { const _ta = performance.now(); this._askMissing(); perf.add('ask', performance.now() - _ta); }
         } finally {
-            // (the window loaded: one load more — see windowLoads)
-            const _was = this.state.loading;
             this.state.loading = this._loading();
-            if( _was && !this.state.loading ) this._windowLoads = ( this._windowLoads ?? 0 ) + 1;
             // (an answer for the time outside the window shown changes nothing shown: not drawn
             // again, a hover, a tooltip left as they are; the next drawing takes it — but the
             // history of a curve in smart mode: its silences are worked out on all the cache
@@ -1884,7 +1874,7 @@ export class CardHistory
         // (the time shown after the end — realTimeGap — kept: the window moved once the end
         // (realTimeEnd) reached, not the window's end)
         if( this.state.autoScroll && moment(last).subtract(this.state.realTimeGap ?? 0, 'ms') < now ) {
-            this.today(false, this.state.realTimeGap ?? 0);
+            this.today(false, this.state.realTimeGap ?? 0, true);
         } else {
             this._askMissing();
         }

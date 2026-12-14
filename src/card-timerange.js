@@ -35,13 +35,14 @@ export class CardTimeRange
     // --------------------------------------------------------------------------------------
 
     // The window back to the end (setEndWindow) — gap: the time kept after it, the real
-    // time's (state.realTimeGap: following the end, see updateHistoryAutoRefresh)
-    today(resetRange = false, gap = 0)
+    // time's (state.realTimeGap: following the end, see updateHistoryAutoRefresh); follow: the
+    // window following the present, not one the user sets (see windowSets)
+    today(resetRange = false, gap = 0, follow = false)
     {
         if( resetRange )
             this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
 
-        this.setEndWindow(gap);
+        this.setEndWindow(gap, follow);
         this.updateHistory(!resetRange);
     }
 
@@ -75,18 +76,27 @@ export class CardTimeRange
 
     // The time window ending at the end (realTimeEnd), over the active range — real
     // time; set before the graphs are first built, so their time axis has it from the start
-    setEndWindow(gap = 0)
+    setEndWindow(gap = 0, follow = false)
     {
         const t1 = this.realTimeEnd().add(gap, 'ms').startOf('second');
-        this._setWindow(moment(t1).subtract(this.activeRange.timeRangeHours, "hour").subtract(this.activeRange.timeRangeMinutes, "minute"), t1);
+        this._setWindow(moment(t1).subtract(this.activeRange.timeRangeHours, "hour").subtract(this.activeRange.timeRangeMinutes, "minute"), t1, follow);
     }
 
-    // The window set from t0 to t1 (to the second), then settled (_settleWindow)
-    _setWindow(t0, t1)
+    // The window set from t0 to t1 (to the second), then settled (_settleWindow) — follow: the
+    // window following the present (real time), not one the user sets (see windowSets)
+    _setWindow(t0, t1, follow = false)
     {
         this.startTime = moment(t0).format('YYYY-MM-DDTHH:mm:ss');
         this.endTime = moment(t1).format('YYYY-MM-DDTHH:mm:ss');
+        if( !follow ) this._windowSets = this.windowSets() + 1;
         this._settleWindow();
+    }
+
+    // How many windows have been set since the card was made — a range, a zoom, a drag, a day,
+    // the present…: every window but the one following the present in real time
+    windowSets()
+    {
+        return this._windowSets ?? 0;
     }
 
     // Every window set (a range, a zoom, a drag, a day before or after, the calendar, the

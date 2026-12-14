@@ -1,7 +1,7 @@
 // Units and numbers: SI prefixes (m, k, M) — which units can share one Y axis, and the
 // prefix a graph's axis is shown in — and a value as the card writes it.
 
-import { maxOf } from "./history-arrays.js";
+import { minOf, maxOf } from "./history-arrays.js";
 
 // A number as the card writes it (legend, tooltip, values over a graph, selector): with
 // exactly `rounding` decimals (20.0); rounding not set, with at most 2 (20)
@@ -79,50 +79,70 @@ export function humanValues(vs, unit, digits, kept)
     return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits)), unit: p + si.base, prefix: p };
 }
 
-export function getSIFactor(unit) {
-    if( !unit ) return { base: unit, factor: 1 };
-    for( const [prefix, factor] of Object.entries(SI_PREFIXES) ) {
-        if( prefix && unit.startsWith(prefix) && unit.length > prefix.length ) {
-            return { base: unit.slice(prefix.length), factor };
-        }
-    }
-    return { base: unit, factor: 1 };
-}
-
-export function areSICompatible(unitA, unitB) {
+// Whether two units can share one Y axis: the same, or the same SI unit with another prefix
+// (siUnitOf: W and kW — not min and in)
+export function areSICompatible(unitA, unitB)
+{
     if( unitA === unitB ) return true;
-    if( !unitA || !unitB ) return false;
-    return getSIFactor(unitA).base === getSIFactor(unitB).base;
+    const a = siUnitOf(unitA), b = siUnitOf(unitB);
+    return !!a && !!b && a.base === b.base;
 }
 
-// The Y axis of each of a graph's curves by their units — curves, in order: { unit,
-// magnitude: the largest value it shows (none known: undefined), side: the one decided before,
-// if any } → each one's side, 'left' or 'right'. One group of compatible units
-// (areSICompatible) per axis — two groups: the first on the left, the second on the right.
-// More: the groups split in two by the size of their values — at the largest ratio between
-// two groups next in size —, the small ones on one axis, the large ones on the other, the
-// axis with more curves on the left (as many: the first curve's); a group with a side decided
-// keeps it, a new group goes on the side whose values are nearest its own
+// The automatic Y axes' rule (yAxis: auto) — set by the user: a curve whose amplitude (its
+// most less its least in the window) would take less than a tenth of the axis it shares goes
+// on the second axis (AXIS_SPLIT); back on the first only once it would take a third of it
+// at least (AXIS_JOIN: the hysteresis — no curve going from one axis to the other at each
+// window)
+export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
+
+// The Y axis of each of a graph's curves — curves, in order: { unit, lo, hi: its least and its
+// most in the window, in its unit's SI base (none known: undefined), side: the one it was on,
+// if any, own: its own (the YAML's, the menu's: kept as it is) } → each one's side, 'left' or
+// 'right'. The curves without a side of their own:
+// - one group of compatible units (areSICompatible): the curve of the largest amplitude on
+//   the left; each other one on the right when its amplitude would take less than 1/AXIS_SPLIT
+//   of the axis it would share with it — on the right before: less than 1/AXIS_JOIN;
+// - two groups: one per axis, the first on the left;
+// - more: the groups split in two by their amplitude — at the largest ratio between two
+//   groups next in amplitude —, the small ones on one axis, the large ones on the other, the
+//   axis with more curves on the left (as many: the first curve's); a group with a side
+//   decided keeps it, a new group goes on the side whose amplitudes are nearest its own
 export function yAxisSides(curves)
 {
-    const _groups = unitGroups(curves.map(c => c.unit)).map(idx => ({ idx, magnitude: maxOf(idx.map(i => Math.abs(curves[i].magnitude) || 0)),
-                                                                     side: idx.map(i => curves[i].side).find(s => s) }));
-    if( _groups.length <= 2 ) return curves.map((c, i) => _groups.length === 2 && _groups[1].idx.includes(i) ? 'right' : 'left');
-    const _size = g => Math.log10(Math.max(g.magnitude, 1e-9));
-    if( !_groups.some(g => g.side) ) {
-        const _sorted = [..._groups].sort((a, b) => a.magnitude - b.magnitude);
-        let _cut = 1;
-        for( let k = 2; k < _sorted.length; k++ ) if( _size(_sorted[k]) - _size(_sorted[k - 1]) > _size(_sorted[_cut]) - _size(_sorted[_cut - 1]) ) _cut = k;
-        const _small = _sorted.slice(0, _cut), _large = _sorted.slice(_cut), _n = s => s.reduce((a, g) => a + g.idx.length, 0);
-        const _left = _n(_small) !== _n(_large) ? ( _n(_small) > _n(_large) ? _small : _large ) : ( _small.some(g => g.idx.includes(0)) ? _small : _large );
-        for( const g of _groups ) g.side = _left.includes(g) ? 'left' : 'right';
-    } else {
-        // (a new group: the side whose groups' sizes, on average, are nearest its own)
-        const _mean = side => { const l = _groups.filter(g => g.side === side).map(_size); return l.length ? l.reduce((a, x) => a + x, 0) / l.length : NaN; };
-        const _l = _mean('left'), _r = _mean('right');
-        for( const g of _groups ) if( !g.side ) g.side = isNaN(_r) || Math.abs(_size(g) - _l) <= Math.abs(_size(g) - _r) ? 'left' : 'right';
+    const _auto = curves.map((c, i) => i).filter(i => !curves[i].own);
+    const _side = new Map(curves.map((c, i) => [i, c.own]));
+    const _amp = idx => { const l = idx.filter(i => isFinite(curves[i].lo) && isFinite(curves[i].hi));
+                          return l.length ? maxOf(l.map(i => curves[i].hi)) - minOf(l.map(i => curves[i].lo)) : undefined; };
+    const _groups = unitGroups(_auto.map(i => curves[i].unit)).map(g => g.map(k => _auto[k]));
+    if( _groups.length === 1 ) {
+        const _known = _groups[0].filter(i => _amp([i]) !== undefined);
+        const _main = _known.reduce((m, i) => m === undefined || _amp([i]) > _amp([m]) ? i : m, undefined);
+        for( const i of _groups[0] ) {
+            // (the largest on the left; an amplitude not known yet: the side it was on)
+            if( i === _main ) _side.set(i, 'left');
+            else if( _main === undefined || _amp([i]) === undefined ) _side.set(i, curves[i].side ?? 'left');
+            else _side.set(i, _amp([i]) * ( curves[i].side === 'right' ? AXIS_JOIN : AXIS_SPLIT ) < _amp([_main, i]) ? 'right' : 'left');
+        }
+    } else if( _groups.length === 2 ) {
+        _groups.forEach((g, k) => g.forEach(i => _side.set(i, k ? 'right' : 'left')));
+    } else if( _groups.length > 2 ) {
+        const _g = _groups.map(idx => ({ idx, amplitude: _amp(idx) ?? 0, side: idx.map(i => curves[i].side).find(s => s) }));
+        const _size = g => Math.log10(Math.max(g.amplitude, 1e-9));
+        if( !_g.some(g => g.side) ) {
+            const _sorted = [..._g].sort((a, b) => a.amplitude - b.amplitude);
+            let _cut = 1;
+            for( let k = 2; k < _sorted.length; k++ ) if( _size(_sorted[k]) - _size(_sorted[k - 1]) > _size(_sorted[_cut]) - _size(_sorted[_cut - 1]) ) _cut = k;
+            const _small = _sorted.slice(0, _cut), _large = _sorted.slice(_cut), _n = s => s.reduce((a, g) => a + g.idx.length, 0);
+            const _left = _n(_small) !== _n(_large) ? ( _n(_small) > _n(_large) ? _small : _large ) : ( _small.some(g => g.idx.includes(_auto[0])) ? _small : _large );
+            for( const g of _g ) g.side = _left.includes(g) ? 'left' : 'right';
+        } else {
+            // (a new group: the side whose groups' amplitudes, on average, are nearest its own)
+            const _mean = side => { const l = _g.filter(g => g.side === side).map(_size); return l.length ? l.reduce((a, x) => a + x, 0) / l.length : NaN; };
+            const _l = _mean('left'), _r = _mean('right');
+            for( const g of _g ) if( !g.side ) g.side = isNaN(_r) || Math.abs(_size(g) - _l) <= Math.abs(_size(g) - _r) ? 'left' : 'right';
+        }
+        for( const g of _g ) g.idx.forEach(i => _side.set(i, g.side));
     }
-    const _side = new Map(_groups.flatMap(g => g.idx.map(i => [i, g.side])));
     return curves.map((c, i) => _side.get(i));
 }
 
@@ -145,24 +165,12 @@ export function unitsLabel(units)
     return [...new Set(units.filter(u => u !== undefined && u !== null && u !== ''))].join(' / ');
 }
 
-export function chooseSIUnit(unitsWithMax) {
-    // unitsWithMax: array of { unit, maxVal }
-    // Choose the SI unit that minimises the number of digits for the max value
-    // Returns { unit, factor } where factor converts from each entity's unit to the chosen unit
-    if( !unitsWithMax.length ) return { unit: '', factor: 1 };
-    const base = getSIFactor(unitsWithMax[0].unit).base;
-    // Compute global max in base unit
-    const globalMaxBase = maxOf(unitsWithMax.map(u => Math.abs(u.maxVal) * getSIFactor(u.unit).factor));
-    if( !isFinite(globalMaxBase) || globalMaxBase === 0 ) return { unit: unitsWithMax[0].unit, factor: 1 / getSIFactor(unitsWithMax[0].unit).factor };
-    // Pick prefix that gives value between 1 and 999
-    let bestPrefix = '', bestFactor = 1;
-    for( const [prefix, factor] of Object.entries(SI_PREFIXES) ) {
-        const val = globalMaxBase / factor;
-        const bestVal = globalMaxBase / bestFactor;
-        if( val >= 1 && ( bestVal < 1 || val < bestVal ) ) {
-            bestPrefix = prefix;
-            bestFactor = factor;
-        }
-    }
-    return { unit: bestPrefix + base, targetFactor: bestFactor };
+// The unit a Y axis shows its curves in — base: their SI base unit (siUnitOf), max: the
+// largest value it shows, in it, kept: the prefix it was shown in, if any —: as a value written
+// for a person (humanValues: the smallest prefix keeping max at most HUMAN_MAX, the one kept
+// while max stays between 1 and HUMAN_MAX in it) → { unit, prefix, factor: from the base to it }
+export function axisUnit(base, max, kept)
+{
+    const h = humanValues([isFinite(max) ? Math.abs(max) : 0], base, MEASURE_DIGITS, kept);
+    return { unit: h.unit, prefix: h.prefix, factor: SI_PREFIXES[h.prefix] };
 }

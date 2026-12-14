@@ -25,9 +25,9 @@ module.exports = async function()
     await t.wait(800);
     const g = await graphs(t);
 
-    await t.step('two groups of units: the first on the left (W and kW: in kW), the second on the right', async () => {
+    await t.step('two groups of units: the first on the left (W and kW: written for a person, 1.2 kW is 1200 W), the second on the right', async () => {
         const x = g[0];
-        return x.axes === 'y-axis-0:kW,y-axis-1:mm' && x.curves.join() === 'y-axis-0|power (400 W) ◀,y-axis-0|power kw (1.2 kW) ◀,y-axis-1|rain (4 mm) ▶' ? true : JSON.stringify(x);
+        return x.axes === 'y-axis-0:W,y-axis-1:mm' && x.curves.join() === 'y-axis-0|power (400 W) ◀,y-axis-0|power kw (1200 W) ◀,y-axis-1|rain (4 mm) ▶' ? true : JSON.stringify(x);
     });
     await t.step('three groups of units: two axes once the values are drawn, each group whole on one of them, each axis\' units listed', async () => {
         await t.wait(1500);
