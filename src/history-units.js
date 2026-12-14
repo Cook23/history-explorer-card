@@ -3,12 +3,46 @@
 
 import { minOf, maxOf } from "./history-arrays.js";
 
-// A number as the card writes it (legend, tooltip, values over a graph, selector): with
-// exactly `rounding` decimals (20.0); rounding not set, with at most 2 (20)
-export function formatNumber(v, rounding)
+// The locales a person's numbers are written in — locale: Home Assistant's (hass.locale: its
+// number format, its language) → { locales, grouping }: as Home Assistant's frontend writes
+// them (numberFormatToLocale: 12 345,6 in French; none: 12345.6, no grouping)
+export function numberLocale(locale)
 {
-    if( rounding !== undefined ) return Number(v).toFixed(rounding);
-    return String(Math.round(v * 100) / 100);
+    switch( locale?.number_format ) {
+        case 'comma_decimal': return { locales: ['en-US', 'en'], grouping: true };
+        case 'decimal_comma': return { locales: ['de', 'es', 'it'], grouping: true };
+        case 'space_comma':   return { locales: ['fr', 'sv', 'cs'], grouping: true };
+        case 'quote_decimal': return { locales: ['de-CH'], grouping: true };
+        case 'system':        return { locales: undefined, grouping: true };
+        case 'none':          return { locales: ['en-US'], grouping: false };
+        default:              return { locales: locale?.language, grouping: true };
+    }
+}
+
+// (the number formats made, by locales and decimals: made once each)
+const _numberFormats = new Map();
+
+// Number x written as the user reads numbers (nl: numberLocale — none: the browser's), with
+// `decimals` decimals at most (fixed: exactly that many)
+export function localNumber(x, nl, decimals, fixed = false)
+{
+    if( !isFinite(x) ) return String(x);
+    const _key = JSON.stringify([nl?.locales, nl?.grouping, decimals, fixed]);
+    let f = _numberFormats.get(_key);
+    if( !f ) {
+        const o = { maximumFractionDigits: decimals, minimumFractionDigits: fixed ? decimals : 0, useGrouping: nl?.grouping !== false };
+        try { f = new Intl.NumberFormat(nl?.locales, o); } catch { f = new Intl.NumberFormat(undefined, o); }
+        _numberFormats.set(_key, f);
+    }
+    return f.format(x);
+}
+
+// A number as the card writes it when nothing is known of the values it usually takes (the
+// entity selector), or a curve's rounding is set: with exactly `rounding` decimals (20.0);
+// rounding not set, with at most 2 (20) — as the user reads numbers (nl: localNumber)
+export function formatNumber(v, rounding, nl)
+{
+    return rounding !== undefined ? localNumber(Number(v), nl, rounding, true) : localNumber(Number(v), nl, 2);
 }
 
 // Whether a state tells nothing of its entity: unavailable, unknown (Home Assistant's)
@@ -63,13 +97,13 @@ export const MAX_DECIMALS = 3;
 // 300 mW)
 const _shownPrefixes = natives => _PREFIX_ORDER.filter(p => SI_PREFIXES[p] >= 1 || natives.includes(p));
 
-// Number x with digits significant digits, as a person reads it: no exponent, no trailing
-// zeros (20, not 20.00), MAX_DECIMALS decimals at most; past digits figures, the whole number
-export function significant(x, digits)
+// Number x with digits significant digits, as a person reads it (nl: localNumber — 12 345,6
+// in French): no exponent, no trailing zeros (20, not 20.00), MAX_DECIMALS decimals at most;
+// past digits figures, the whole number
+export function significant(x, digits, nl)
 {
     if( !isFinite(x) ) return String(x);
-    if( Math.abs(x) >= 10 ** digits ) return String(Math.round(x));
-    return String(Number(Number(Number(x).toPrecision(digits)).toFixed(MAX_DECIMALS)));
+    return localNumber(Math.abs(x) >= 10 ** digits ? Math.round(x) : Number(Number(x).toPrecision(digits)), nl, MAX_DECIMALS);
 }
 
 // Values vs, in unit, written for a person, in one unit — usual: the largest value (absolute,
@@ -78,14 +112,14 @@ export function significant(x, digits)
 // (_shownPrefixes) keeping usual at most HUMAN_MAX (usually 1.234 kW: 1234 W; 12345 W: 12.35
 // kW) — one prefix for all of the curve's values, wherever shown: none jumping from one value
 // to the next —; usual unknown, or another unit: as it is (prefix null); each number with
-// digits significant digits
-export function humanValues(vs, unit, digits, usual)
+// digits significant digits, as the user reads numbers (nl: localNumber)
+export function humanValues(vs, unit, digits, usual, nl)
 {
     const si = siUnitOf(unit);
-    if( !si || !isFinite(usual) ) return { texts: vs.map(x => significant(x, digits)), unit, prefix: null };
+    if( !si || !isFinite(usual) ) return { texts: vs.map(x => significant(x, digits, nl)), unit, prefix: null };
     const _ps = _shownPrefixes([si.prefix]), _in = p => Math.abs(usual * si.factor / SI_PREFIXES[p]);
     const p = _ps.find(q => _in(q) <= HUMAN_MAX) ?? _ps[_ps.length - 1];
-    return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits)), unit: p + si.base, prefix: p };
+    return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits, nl)), unit: p + si.base, prefix: p };
 }
 
 // Whether two units can share one Y axis: the same, or the same SI unit with another prefix

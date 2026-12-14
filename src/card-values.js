@@ -124,21 +124,24 @@ export class CardValues
     // Values vs of curve d (dataset: its unit, rounding, asGiven, total, entity_id) written for
     // a person (a legend's value, a tooltip, the values over a graph…), in one unit → { text,
     // texts, unit }: the curve's rounding when set (the YAML's: its decimals, its unit as it is),
-    // as it is when its options give its unit or a factor shown (asGiven); else written as people
+    // as it is when its options give its unit or a factor shown (asGiven), a meter's in its unit
+    // (total); else written as people
     // read them (history-units.js humanValues: one prefix for the curve, from what it usually
     // takes — knownRange, all the card knows of it: none known yet, its unit as it is —, 4
     // significant digits, 7 for a total). unit: another one than the curve's (an arrow's
     // length): as it is, the curve's values saying nothing of it
     humanText(d, vs, unit = d?.unit)
     {
-        const _list = Array.isArray(vs) ? vs : [vs], _digits = d?.total ? TOTAL_DIGITS : MEASURE_DIGITS;
+        const _list = Array.isArray(vs) ? vs : [vs], _digits = d?.total ? TOTAL_DIGITS : MEASURE_DIGITS, nl = this.numberLocale();
         const _fixed = d?.rounding !== undefined;
-        if( _fixed || d?.asGiven ) {
-            const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding) : significant(v, _digits));
+        // (the YAML's: as it is; a meter — total, total_increasing —: its unit as Home Assistant
+        // gives it, set by the user: an index read in kWh, as its meter and Home Assistant show it)
+        if( _fixed || d?.asGiven || d?.total ) {
+            const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding, nl) : significant(v, _digits, nl));
             return { text: texts[0], texts, unit };
         }
         const r = unit === d?.unit && d?.entity_id ? this.knownRange(d.entity_id) : null;
-        const h = humanValues(_list, unit, _digits, r ? Math.max(Math.abs(r.lo), Math.abs(r.hi)) : undefined);
+        const h = humanValues(_list, unit, _digits, r ? Math.max(Math.abs(r.lo), Math.abs(r.hi)) : undefined, nl);
         return { text: h.texts[0], texts: h.texts, unit: h.unit };
     }
 }

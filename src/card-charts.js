@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
-import { siUnitOf, axisUnit, yAxisSides, unitsLabel } from "./history-units.js";
+import { siUnitOf, axisUnit, yAxisSides, unitsLabel, localNumber } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
@@ -676,6 +676,8 @@ export class CardCharts
                 // state_map's 1 is its own)
                 ...( _map ? {} : { hecTicksApplied: ({ step }) => this._stepApplied(config, step) } ),
                 period: _period,
+                // (its numbers as the user writes them: 12 345,6 — history-units.js localNumber)
+                hecFormat: (v, decimals) => localNumber(v, this.numberLocale(), decimals, true),
                 // (a state_map's labels, at their places; nothing between them)
                 ...( _map ? { callback: v => Number.isInteger(v) ? ( _map[v]?.label ?? '' ) : '' } : {} ),
                 ...this._yLabelTicks(_inside),
@@ -1078,7 +1080,7 @@ export class CardCharts
         // (each axis' unit, from its curves' usual values)
         for( const side of ['left', 'right'] ) {
             const _idx = _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0), _si = _idx.map(i => siUnitOf(_sets[i].unit));
-            if( !_idx.length || !_si.every(s => s && s.base === _si[0].base) || _idx.some(i => _sets[i].asGiven) ) continue;
+            if( !_idx.length || !_si.every(s => s && s.base === _si[0].base) || _idx.some(i => _sets[i].asGiven || _sets[i].total) ) continue;
             const _usual = this._axisUsual(_idx.map(i => _ranges[i]));
             if( _usual === undefined ) continue;
             if( ( _sets[_idx[0]].axisUnit ?? _sets[_idx[0]].unit ) !== axisUnit(_idx.map(i => _sets[i].unit), _usual).unit ) _changed = true;
@@ -1126,7 +1128,8 @@ export class CardCharts
         entities.forEach(e => _factors.delete(e));
         const _si = list.map(d => siUnitOf(d.unit));
         if( !list.length || !_si.every(s => s && s.base === _si[0].base) ) return;
-        const _given = list.find(d => d.asGiven);
+        // (a meter's — total —: its unit as Home Assistant gives it, as its values are written)
+        const _given = list.find(d => d.asGiven || d.total);
         if( _given && list.every(d => d.unit === _given.unit) ) return;
         const _usual = this._axisUsual(list.map((d, i) => this._usualRange(d, entities[i])));
         // (nothing known yet of what they take, one unit: as it is)

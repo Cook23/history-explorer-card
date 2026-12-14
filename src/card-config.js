@@ -5,7 +5,7 @@
 import { parseColor } from "./history-default-colors.js";
 import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, slugOf } from "./history-series.js";
 import { shortNames, nameKey, foldText } from "./legend-names.js";
-import { unitOfState, isMissingState } from "./history-units.js";
+import { unitOfState, isMissingState, numberLocale } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
 
@@ -228,6 +228,13 @@ export class CardConfig
     _fullNameOf(id)
     {
         return String(this.stateOf(id)?.attributes?.friendly_name || id);
+    }
+
+    // The locales the user's numbers are shown in (history-units.js numberLocale: Home
+    // Assistant's number format and language) — what the card shows only, never an export
+    numberLocale()
+    {
+        return numberLocale(this._hass?.locale);
     }
 
     // The name of series id's entity's device (the registry's: the one the user gave it, else

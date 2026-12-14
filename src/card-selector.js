@@ -759,7 +759,7 @@ export class CardSelector
         const _unit = unitOfState(state);
         if( _stateVal === undefined || isMissingState(_stateVal) ) return '';
         const _numVal = Number(_stateVal);
-        if( !isNaN(_numVal) ) return formatNumber(_numVal, this.resolveOption(null, 'rounding')) + (_unit ? ' ' + _unit : '');
+        if( !isNaN(_numVal) ) return formatNumber(_numVal, this.resolveOption(null, 'rounding'), this.numberLocale()) + (_unit ? ' ' + _unit : '');
         // Try to parse as date and show HH:MM
         const _d = new Date(_stateVal);
         return isNaN(_d.getTime()) ? _stateVal : (_d.getHours().toString().padStart(2,'0') + ':' + _d.getMinutes().toString().padStart(2,'0'));
