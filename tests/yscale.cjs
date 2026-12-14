@@ -491,14 +491,14 @@ module.exports = async function()
     // often it speaks when it speaks, whatever its silences ──
     if( !dataset.available() ) console.log('  - skipped: a real month of history — tests/data/history-month.csv is not on this machine (private, see dataset.cjs)');
     else {
-        const D = { 'sensor.lp_puissance_1': [1, 1], 'sensor.lp_ecowitt_wind_direction': [1, 1], 'sensor.lp_puissance_prioritaires': [0, 1], 'sensor.sun_azimuth': [0, 1],
-                    'sensor.lp_ecowitt_solar_irradiance': [0, 1], 'sensor.lp_puissance_var_piscine': [0, 1], 'sensor.lp_mesure_thermostat_bureau_ma_lin': [0, 1],
+        const D = { 'sensor.lp_puissance_1': [1, 1], 'sensor.lp_ecowitt_wind_direction': [1, 1], 'sensor.lp_puissance_prioritaires': [0, 1], 'sensor.sun_azimuth': [1, 1],
+                    'sensor.lp_ecowitt_solar_irradiance': [1, 1], 'sensor.lp_puissance_var_piscine': [0, 1], 'sensor.lp_mesure_thermostats': [0, 1],
                     'sensor.lp_villeveyrac_temperature': [0, 0], 'sensor.consigne_thermostat_mezzanine': [0, 0], 'sensor.lp_ecowitt_rain_rate': [0, 0] };
         const { rows, states } = dataset(Object.keys(D));
         t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '7d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: Object.keys(D).map(entity => ( { entity } )) }] },
             { height: 900, mock: { series: true, fastStats: true, rows, states } });
         await t.wait(5000);
-        await t.step('a real month of history: 5 intervals under 4 min in its last hour, the 5-minute and hourly statistics valid (a power every minute, the wind); a mean under 15 min, the hourly ones (the sun, a power every 5 min); else its last 24 hours, 5 intervals under 50 minutes, the hourly ones — silent the last hour (the sun\'s irradiance at night, a pump stopped, a thermostat); never for a reading every hour, a setting, a rain', async () => {
+        await t.step('a real month of history: 5 intervals under 4 min in its last hour, the 5-minute and hourly statistics valid (a power every minute, the wind, the sun and its irradiance by day); a mean under 15 min, the hourly ones (a power every 5 min); else its last 24 hours, 5 intervals under 50 minutes, the hourly ones — silent the last hour (a pump stopped, a thermostat); never for a reading every hour, a setting, a rain', async () => {
             const r = await t.E(`(()=>{ const I = el.instance; return Object.fromEntries(${JSON.stringify(Object.keys(D))}.map(id => [id, [I._relevant(id, 300e3) ? 1 : 0, I._relevant(id, 3600e3) ? 1 : 0]])); })()`);
             const bad = Object.keys(D).filter(id => r[id][0] !== D[id][0] || r[id][1] !== D[id][1]);
             return !bad.length ? true : JSON.stringify(bad.map(id => [id, r[id], D[id]]));

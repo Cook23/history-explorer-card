@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path');
 // (the entities with long-term statistics in that Home Assistant: a state class)
 const WITH_STATISTICS = new Set(['consigne_thermostat_mezzanine', 'lp_ecowitt_absolute_pressure', 'lp_ecowitt_outdoor_temperature', 'lp_ecowitt_piezo_rain_coef',
     'lp_ecowitt_piezo_rain_rate', 'lp_ecowitt_piezo_rain_rate_cor', 'lp_ecowitt_rain_event', 'lp_ecowitt_rain_rate', 'lp_ecowitt_solar_irradiance', 'lp_ecowitt_wind_direction',
-    'lp_mesure_thermostat_bureau_ma_lin', 'lp_mesure_thermostat_mezzanine', 'lp_puissance_1', 'lp_puissance_2', 'lp_puissance_3', 'lp_puissance_chauffe_eau', 'lp_puissance_ev',
+    'lp_mesure_thermostats', 'lp_mesure_thermostat_mezzanine', 'lp_puissance_1', 'lp_puissance_2', 'lp_puissance_3', 'lp_puissance_chauffe_eau', 'lp_puissance_ev',
     'lp_puissance_ev_1', 'lp_puissance_ev_2', 'lp_puissance_ev_3', 'lp_puissance_maison', 'lp_puissance_pompe', 'lp_puissance_prioritaires', 'lp_puissance_var_piscine',
     'lp_villeveyrac_temperature', 'sun_azimuth', 'villeveyrac_temperature'].map(x => 'sensor.' + x));
 
