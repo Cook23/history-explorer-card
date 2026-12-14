@@ -2004,6 +2004,33 @@ export class CardMenus
         for( let _a of menuEl.getElementsByTagName('a') ) _a.style.background = '';
         this._fitMenuToSubmenus(menuEl);
         Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
+        this._containScroll(menuEl);
+    }
+
+    // A menu's box (menuEl) never scrolls the page: a wheel or a finger moving over it scrolls its
+    // list as far as it goes, never past it — the page scrolled would carry the menu's opener
+    // away, and the menu, following it, close (followAnchor). Every menu and submenu, once.
+    // (A finger's move is its touch event's: a pointer event can't keep the page still)
+    _containScroll(menuEl)
+    {
+        if( menuEl._scrollContained ) return;
+        menuEl._scrollContained = true;
+        menuEl.dataset.cardMenu = '';
+        menuEl.style.overscrollBehavior = 'contain';
+        // (its list at its end that way — dy > 0: down —, an event of a box of its own (a
+        // submenu inside it) left to that box)
+        const _mine = e => e.target?.closest?.('[data-card-menu]') === menuEl;
+        const _atEnd = dy => dy < 0 ? menuEl.scrollTop <= 0 : menuEl.scrollTop + menuEl.clientHeight >= menuEl.scrollHeight - 1;
+        menuEl.addEventListener('wheel', e => { if( _mine(e) && _atEnd(e.deltaY) ) e.preventDefault(); }, { passive: false });
+        let _y = null;
+        menuEl.addEventListener('touchstart', e => { _y = e.touches[0]?.clientY ?? null; }, { passive: true });
+        menuEl.addEventListener('touchmove', e => {
+            const y = e.touches[0]?.clientY;
+            if( !_mine(e) || _y === null || y === undefined ) return;
+            const dy = _y - y;
+            _y = y;
+            if( _atEnd(dy) && e.cancelable ) e.preventDefault();
+        }, { passive: false });
     }
 
     // A menu stays readable under its submenus (each opened over it, right-aligned on it,
