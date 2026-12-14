@@ -208,6 +208,12 @@ export class CardCharts
         // (its curves' Y axes decided from the values in a window the user set: built again
         // with them when they changed)
         if( ( g.type === 'line' || g.type === 'bar' ) && this._decideYAxes(g) ) return;
+        // (its legend's values written again once the cache changed: their prefix from what the
+        // curves usually take — card-values.js humanText, card-history.js knownRange)
+        if( g.legendCache !== this.cacheVersion() ) {
+            g.legendCache = this.cacheVersion();
+            for( const d of g.chart.data.datasets ) if( 'label' in d ) Object.assign(d, this._legendParts(d));
+        }
         const _auto = this._yAxesAuto?.get(g.chart);
         if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) { const a = _auto.get(ax.id); if( a ) this._autoYAxis(g.chart, ax, a); }
         g.chart.update(duration);
