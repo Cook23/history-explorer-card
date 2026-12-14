@@ -417,6 +417,8 @@ export class CardCharts
             legendHidden: d.legendHidden,
             showMinMax: !!minMaxBand(d.showMinMax),
             siConversionFactor: d.siConversionFactor,
+            // (the unit its Y axis shows: see _applySIConversion)
+            axisUnit: d.axisUnit,
             borderJoinStyle: 'round',
             borderCapStyle: 'round',
             data: { }
@@ -1061,7 +1063,7 @@ export class CardCharts
         const _values = _sets.map(ds => { const f = ( siUnitOf(ds.unit)?.factor ?? 1 ) / ( ds.siConversionFactor ?? 1 );
             return ds.data.filter(p => p && p.y !== null && p.y !== undefined && msOf(p.x) >= t0 && msOf(p.x) <= t1).map(p => p.y * f); });
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: this.yAxisSideOf(g, e),
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: minOf(_values[i]), hi: maxOf(_values[i]) })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
         let _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e));
@@ -1083,8 +1085,8 @@ export class CardCharts
     // base (siUnitOf): the unit of a curve whose options give it (asGiven: the YAML's — when
     // the curves have several), else the unit written for a person (axisUnit) — the one decided
     // for the axis from its values in the window (_decideYAxes, axisPrefixes: by its first
-    // curve), else from their values now —: each one's siConversionFactor, and the axis' unit
-    // (axisUnit)
+    // curve), else, units mixed, from their values now —: each one's siConversionFactor, and
+    // the axis' unit (axisUnit)
     _applySIConversion(list, entities)
     {
         const _si = list.map(d => siUnitOf(d.unit));
@@ -1092,6 +1094,8 @@ export class CardCharts
         const _given = list.find(d => d.asGiven);
         if( _given && list.every(d => d.unit === _given.unit) ) return;
         const _kept = this._axisPrefixes?.get(keyOf(entities[0]));
+        // (not decided yet, one unit: as it is — what it draws is known once its values are)
+        if( _kept === undefined && list.every(d => d.unit === list[0].unit) ) return;
         const { unit, factor } = _given ? { unit: _given.unit, factor: siUnitOf(_given.unit).factor }
             : axisUnit(_si[0].base, _kept !== undefined ? undefined : maxOf(list.map((d, i) => Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0) * _si[i].factor)), _kept);
         list.forEach((d, i) => {

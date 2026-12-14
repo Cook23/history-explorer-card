@@ -98,7 +98,7 @@ export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 // The Y axis of each of a graph's curves — curves, in order: { unit, lo, hi: its least and its
 // most in the window, in its unit's SI base (none known: undefined), side: the one it was on,
 // if any, own: its own (the YAML's, the menu's: kept as it is) } → each one's side, 'left' or
-// 'right'. The curves without a side of their own:
+// 'right' — a curve with its own side on it, the others as if it had none:
 // - one group of compatible units (areSICompatible): the curve of the largest amplitude on
 //   the left; each other one on the right when its amplitude would take less than 1/AXIS_SPLIT
 //   of the axis it would share with it — on the right before: less than 1/AXIS_JOIN;
@@ -109,8 +109,7 @@ export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 //   decided keeps it, a new group goes on the side whose amplitudes are nearest its own
 export function yAxisSides(curves)
 {
-    const _auto = curves.map((c, i) => i).filter(i => !curves[i].own);
-    const _side = new Map(curves.map((c, i) => [i, c.own]));
+    const _auto = curves.map((c, i) => i), _side = new Map();
     const _amp = idx => { const l = idx.filter(i => isFinite(curves[i].lo) && isFinite(curves[i].hi));
                           return l.length ? maxOf(l.map(i => curves[i].hi)) - minOf(l.map(i => curves[i].lo)) : undefined; };
     const _groups = unitGroups(_auto.map(i => curves[i].unit)).map(g => g.map(k => _auto[k]));
@@ -128,7 +127,9 @@ export function yAxisSides(curves)
     } else if( _groups.length > 2 ) {
         const _g = _groups.map(idx => ({ idx, amplitude: _amp(idx) ?? 0, side: idx.map(i => curves[i].side).find(s => s) }));
         const _size = g => Math.log10(Math.max(g.amplitude, 1e-9));
-        if( !_g.some(g => g.side) ) {
+        // (no amplitude known yet, no side decided: all on the left meanwhile)
+        if( !_g.some(g => g.side) && _g.every(g => _amp(g.idx) === undefined) ) _g.forEach(g => { g.side = 'left'; });
+        else if( !_g.some(g => g.side) ) {
             const _sorted = [..._g].sort((a, b) => a.amplitude - b.amplitude);
             let _cut = 1;
             for( let k = 2; k < _sorted.length; k++ ) if( _size(_sorted[k]) - _size(_sorted[k - 1]) > _size(_sorted[_cut]) - _size(_sorted[_cut - 1]) ) _cut = k;
@@ -143,7 +144,7 @@ export function yAxisSides(curves)
         }
         for( const g of _g ) g.idx.forEach(i => _side.set(i, g.side));
     }
-    return curves.map((c, i) => _side.get(i));
+    return curves.map((c, i) => c.own ?? _side.get(i));
 }
 
 // Units, in order, by group of compatible units (areSICompatible): each group, the indices of

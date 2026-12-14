@@ -26,8 +26,8 @@ module.exports = async function()
     });
     await t.step('with an SI conversion too: the real value, written for a person (1.74 kW: 1740 W)', async () => {
         const [p2, kw] = await curves(1);
-        // (both drawn in kW: power2's W divided by 1000, times 2)
-        return near(parseFloat(p2.tip), p2.y * 1000 / 2) && / W$/.test(p2.tip) && near(parseFloat(kw.tip), kw.y * 1000) && / W$/.test(kw.tip) ? true : JSON.stringify([p2, kw]);
+        // (both drawn in W — their axis' unit written for a person —: power2's times 2, power_kw's kW times 1000)
+        return near(parseFloat(p2.tip), p2.y / 2) && / W$/.test(p2.tip) && near(parseFloat(kw.tip), kw.y) && / W$/.test(kw.tip) ? true : JSON.stringify([p2, kw]);
     });
     await t.step('an angle with a negative scale: its real value, in [0, 360)', async () => {
         const [wind] = await curves(2);
