@@ -1067,9 +1067,10 @@ export class CardCharts
                                                               lo: minOf(_values[i]), hi: maxOf(_values[i]) })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
         let _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e));
-        // (each axis' unit, from the largest value it shows: by its first curve)
+        // (each axis' unit, from the largest value it shows: by its first curve — the axes
+        // locked (the padlock), as they are: their locked ranges are in their units, set by the user)
         const _prefixes = this._axisPrefixes ??= new Map();
-        for( const side of ['left', 'right'] ) {
+        for( const side of g.chart.hecYAxisLocked() ? [] : ['left', 'right'] ) {
             const _idx = _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0), _si = _idx.map(i => siUnitOf(_sets[i].unit));
             if( !_idx.length || !_si.every(s => s && s.base === _si[0].base) || _idx.some(i => _sets[i].asGiven) ) continue;
             const _key = keyOf(g.entities[_idx[0]]), _was = _prefixes.get(_key);
