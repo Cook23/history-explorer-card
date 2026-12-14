@@ -42,6 +42,9 @@ window.timeRange=()=>[el.instance.startTime,el.instance.endTime];
 window.selGroup=(k,id)=>[...el.querySelectorAll('#es_'+k+' a')].find(a=>a._entities.includes(id));
 window.selShown=(k)=>[...el.querySelectorAll('#es_'+k+' a')].filter(a=>a.style.display!=='none').flatMap(a=>a._matched??a._entities);
 window.selAll=(k)=>[...el.querySelectorAll('#es_'+k+' a')].flatMap(a=>a._entities);
+// The range hours chosen as a user does: the menu of the ranges opened, its line clicked — one
+// it doesn't list (reached by the magnifiers): chosen through the card, as its line would be
+window.chooseRange=(h)=>{ el.instance.showRangeMenu(0); const a=el.querySelector('#ey_0_'+h); if(a) a.click(); else { el.instance.rangeChosen(h); el.instance._closeMenu?.(el.instance._rangeMenu(0)); } };
 window.linePt=(a)=>{ a.scrollIntoView({block:'nearest'}); const r=a.getBoundingClientRect(); return {x:r.left+Math.min(20,r.width/3),y:r.top+r.height/2}; };
 window.chainShown=()=>el.instance.graphsInDisplayOrder().map(g=>g.chart.options.linkMarkerVisible?1:0).join('');
 // The persisted list agrees with the screen: each group's entries contiguous, groups in

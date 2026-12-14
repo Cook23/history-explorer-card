@@ -101,9 +101,9 @@ module.exports = async function()
     await t.wait(2000);
     const hours = () => t.E('el.instance.activeRange.timeRangeHours');
     const dayAsked = () => t.E(`window.__ws.filter(${OWN}).some(w => w.type === 'recorder/statistics_during_period' && w.period === 'day')`);
-    await t.step('the range selector: 1, 2, 5 and 10 years listed; 3, 4 and 6 to 9 years there, not listed', async () => {
-        const r = await t.E(`[...el.querySelector('#by_0').options].filter(o => +o.value >= 8760).map(o => (+o.value / 8760) + (o.hidden ? 'h' : '')).join(' ')`);
-        return r === '1 2 3h 4h 5 6h 7h 8h 9h 10' ? true : r;
+    await t.step('the menu of the ranges: 1, 2, 5 and 10 years listed; 3, 4 and 6 to 9 years not listed (reached by the magnifiers)', async () => {
+        const r = await t.E(`(()=>{ el.instance.showRangeMenu(0); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
+        return r === '1 2 5 10' ? true : r;
     });
     await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in one request over the window and a month before it — nothing coarser asked', async () => {
         const r = { source: await t.E('el.instance._sourceNeeded()'), day: await dayAsked(), month: await t.E(`window.__ws.some(w => w.period === 'month')`),
@@ -1346,11 +1346,11 @@ module.exports = async function()
         await t.wait(500);
         await t.E('el.instance.reloadHistory()'); await t.wait(100);
         const loading = await t.E('el.instance.state.loading');
-        await t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='168'; s.dispatchEvent(new Event('change')); })()`); await t.wait(200);
-        const now = await t.E(`({ h: el.instance.activeRange.timeRangeHours, sel: el.querySelector('#by_0').value, span: Math.round((+new Date(el.instance.endTime) - +new Date(el.instance.startTime)) / 36e5) })`);
+        await t.E(`chooseRange(168)`); await t.wait(200);
+        const now = await t.E(`({ h: el.instance.activeRange.timeRangeHours, sel: el.querySelector('#by_0').textContent, span: Math.round((+new Date(el.instance.endTime) - +new Date(el.instance.startTime)) / 36e5) })`);
         await t.wait(8000);
         const r = await firstShown(t);
-        return loading && now.h === 168 && now.sel === '168' && now.span === 168 && r.first !== null && r.first <= r.start + 86400e3 && !r.loading ? true : JSON.stringify({ loading, now, r });
+        return loading && now.h === 168 && /^1 (Week|Semaine) ▾$/.test(now.sel) && now.span === 168 && r.first !== null && r.first <= r.start + 86400e3 && !r.loading ? true : JSON.stringify({ loading, now, r });
     });
     await t.step('the window dragged back while the history loads: the days it now shows asked, and drawn', async () => {
         await t.E('el.instance.reloadHistory()'); await t.wait(100);
@@ -1733,10 +1733,11 @@ module.exports = async function()
                 await t.page.mouse.click(p.x, p.y); await t.wait(800);
                 const r = await t.E(`(()=>{ const I=el.instance, q=s=>el.querySelector(s), card=q('#maincard').getBoundingClientRect(), f=q('#b7_0').getBoundingClientRect(),
                     dl=q('#dl_0').getBoundingClientRect(), dr=q('#dr_0').getBoundingClientRect(), bo=q('#bo_0').getBoundingClientRect(), es=q('#es_0'), m=es.getBoundingClientRect(), W=I.entityLineWidths();
-                    const lines=[...es.children], lh=parseFloat(getComputedStyle(lines[0]).lineHeight)||16;
+                    // (a line's lines: its text's, counted by their tops — never by its height, a symbol from another font, ▸, making a line taller)
+                    const lines=[...es.children];
                     return { most: W.most, all: W.all, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
                         gap: Math.round(dr.left - dl.right - bo.width), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
-                        twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => a.scrollHeight > 2.5 * lh).length,
+                        twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => { const r=document.createRange(); r.selectNodeContents(a); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 2; }).length,
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
                 await t.page.keyboard.press('Escape'); await t.page.mouse.click(2, 2); await t.wait(200);
                 const _layout = r.oneLine ? r.gap >= r.most - 30 : r.gap < r.most + 30;

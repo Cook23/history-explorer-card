@@ -7,7 +7,7 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS } from "./history-options.js";
+import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, TIME_RANGES } from "./history-options.js";
 import { CARD_TESTS, openCardTest } from "./card-tests.js";
 import { GESTURE_SETTINGS } from "./gesture-settings.js";
 import { localGestures, infoPanelEnabled } from "./card-storage.js";
@@ -228,6 +228,12 @@ export function realTimeSvg(size = 24)
 export function zoomMenuHtml(i)
 {
     return menuBoxesHtml(`ez_${i}`, [], 0, 2);
+}
+
+// The menu of the ranges, under the range's button (by_N)
+export function rangeMenuHtml(i)
+{
+    return menuBoxesHtml(`ey_${i}`, [], 0, 2);
 }
 
 // A menu line with a switch — a choice on or off: its name, then the switch on its right, in
@@ -1796,6 +1802,37 @@ export class CardMenus
     initZoomMenu(i)
     {
         this._listenMenu(this._zoomMenu(i));
+    }
+
+    // The menu of the ranges (ey_N): the ranges a menu offers (TIME_RANGES, menu), the one
+    // shown marked; one chosen: the window at that range (rangeChosen)
+    _rangeMenu(i)
+    {
+        return this._menuOf(`ey_${i}`, {
+            index: i,
+            keys: [],
+            kind: () => 'range',
+            lines: () => TIME_RANGES.filter(r => r.menu !== false).map(r => ({ id: `ey_${i}_${r.hours}`, label: i18n('ui.ranges.' + r.label, r.n),
+                marked: !this.activeRange.timeRangeMinutes && this.activeRange.timeRangeHours === r.hours, final: true,
+                choose: () => { this.rangeChosen(r.hours); this._menuChosen(this._rangeMenu(i)); } })),
+            sub: () => [],
+            close: () => this._closeMenu(this._rangeMenu(i)),
+        });
+    }
+
+    // The menu of the ranges opened, under its button
+    showRangeMenu(i)
+    {
+        const m = this._rangeMenu(i), _by = this._this.querySelector(`#by_${i}`);
+        if( !m.el() || !_by ) return;
+        const _r = _by.getBoundingClientRect();
+        this._openMenuAt(m, { x: _r.left + _r.width / 2, y: _r.bottom }, 'center', _by);
+    }
+
+    // Listeners of the menu of the ranges
+    initRangeMenu(i)
+    {
+        this._listenMenu(this._rangeMenu(i));
     }
 
     menuSetVisibility(idx, show)

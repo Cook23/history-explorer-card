@@ -124,7 +124,7 @@ module.exports = async function()
     const gestures = [
         ['the wheel (a zoom)', 2, async () => { const p = await t.E('graphPtAt(0, 0.5)'); await t.page.mouse.move(p.x, p.y); await t.page.keyboard.down('Control'); await t.page.mouse.wheel(0, -100); await t.page.keyboard.up('Control'); await t.page.mouse.move(5, 5); }],
         ["the toolbar's zoom +", 2, () => t.E(`el.querySelector('#b5_0').click()`)],
-        ['the range menu (48 h)', 2, () => t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='48'; s.dispatchEvent(new Event('change')); })()`)],
+        ['the range menu (48 h)', 2, () => t.E(`chooseRange(48)`)],
         ["'<'", 2, () => t.E(`el.querySelector('#b1_0').click()`)],
         ['the card 200 px narrower', 4, () => t.E(`document.getElementById('host').style.width='800px'`)],
     ];

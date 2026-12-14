@@ -108,7 +108,10 @@ module.exports = async function()
     done(await t.close());
 
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
-    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true }, height: 500 });
+    // (40 devices, each one entity: the selector's list long enough to scroll)
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true, clones: 40,
+        entities: Object.fromEntries(Array.from({ length: 40 }, (_, k) => ['sensor.s' + (k + 1), { entity_id: 'sensor.s' + (k + 1), device_id: 'dev' + (k + 1) }])),
+        devices: Object.fromEntries(Array.from({ length: 40 }, (_, k) => ['dev' + (k + 1), { name: 'Device ' + (k + 1) }])) }, height: 500 });
     await t.wait(800);
     await t.step('the selector\'s list scrolled: a device\'s submenu open follows its line, then closes once its first line is wholly out of the list', async () => {
         await t.page.click('#b7_0'); await t.wait(400);

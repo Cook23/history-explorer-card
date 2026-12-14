@@ -152,7 +152,7 @@ function hxHookInfoPanel()
         // (the toolbar's buttons and range selector: the card's markup)
         const _dl = instance._this.querySelector('#dl_0'), _dr = instance._this.querySelector('#dr_0');
         if( _dl ) _dl.innerHTML = timeButtonsHtml(0);
-        if( _dr ) _dr.innerHTML = rangeControlsHtml(0, 'style="color:var(--primary-text-color);background-color:var(--card-background-color)"', hec_panel?.config?.uiLayout?.invertZoom === true);
+        if( _dr ) _dr.innerHTML = rangeControlsHtml(0, hec_panel?.config?.uiLayout?.invertZoom === true);
 
         instance.insertUIHtmlText(0);
 

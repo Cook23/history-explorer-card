@@ -6,6 +6,7 @@
 import { maxOf } from "./history-arrays.js";
 import { paintMagnifier } from "./card-menus.js";
 import { perf } from "./card-perf.js";
+import { i18n } from "./languages.js";
 import { ZOOM_BOX_MODES, OPTION_DEFAULTS, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
@@ -257,10 +258,20 @@ export class CardTimeRange
         this.writeLocalState();
     }
 
-    timeRangeSelected(event)
+    // A range chosen in the menu of the ranges (hours)
+    rangeChosen(hours)
     {
-        this.applyTimeRange(event.target.value, true);
+        this.applyTimeRange(hours, true);
         this.writeLocalState();
+    }
+
+    // The range shown, as its button writes it, ▾ after it: a range of the list (TIME_RANGES)
+    // by its name — a range of minutes as under an hour —, another by its hours
+    rangeText()
+    {
+        const _h = this.activeRange?.timeRangeMinutes ? 0 : this.activeRange?.timeRangeHours;
+        const r = TIME_RANGES.find(x => x.hours === _h) ?? { label: 'n_hours', n: _h };
+        return i18n('ui.ranges.' + r.label, r.n) + ' ▾';
     }
 
     // Is the window following the new values (real time) — rather than the history?
@@ -420,17 +431,17 @@ export class CardTimeRange
     applyTimeRange(range, update, t_center = null, t_position = 0.5)
     {
         range = Math.max(range, 1);
-        this._applyRange(range, 0, range, update, t_center, t_position);
+        this._applyRange(range, 0, update, t_center, t_position);
     }
 
     // (as applyTimeRange)
     applyTimeRangeMinutes(range, update, t_center = null, t_position = 0.5)
     {
-        this._applyRange(0, Math.max(range, 1), "0", update, t_center, t_position);
+        this._applyRange(0, Math.max(range, 1), update, t_center, t_position);
     }
 
-    // The range of `hours` and `minutes` set, the range selectors showing `selected`
-    _applyRange(hours, minutes, selected, update, t_center, t_position)
+    // The range of `hours` and `minutes` set, the range's buttons showing it (rangeText)
+    _applyRange(hours, minutes, update, t_center, t_position)
     {
         if( update && !t_center ) [t_center, t_position] = this._rangeAnchor();
 
@@ -441,7 +452,7 @@ export class CardTimeRange
 
         this.setStepSize(!update);
 
-        for( let i of this.ui.rangeSelector ) if( i ) i.value = selected;
+        for( let i of this.ui.rangeSelector ) if( i ) i.textContent = this.rangeText();
 
         if( update ) {
 

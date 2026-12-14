@@ -328,7 +328,7 @@ module.exports = async function()
         return r.hi - r.lo <= 360 && r.jumps >= 2 && r.jumps === r.steps ? true : JSON.stringify(r);
     });
     await t.step('zoomed to the last 4 h, where it crosses 0 (more than a turn before them): continuous there — 320, 340, 360, 380 …', async () => {
-        await t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='4'; s.dispatchEvent(new Event('change')); })()`); await t.wait(1500);
+        await t.E(`chooseRange(4)`); await t.wait(1500);
         const r = await shownCurve();
         return r.n >= 8 && r.hi - r.lo <= 360 && !r.jumps && !r.steps ? true : JSON.stringify(r);
     });
@@ -344,7 +344,7 @@ module.exports = async function()
         return r.lo < 360 && r.hi - r.lo <= 360 && !r.jumps && !r.steps ? true : JSON.stringify(r);
     });
     await t.step('back to 24 h, the Y axis moved by hand: every value in the turn around the range\'s middle, its jumps dashed there', async () => {
-        await t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='24'; s.dispatchEvent(new Event('change')); })()`); await t.wait(1500);
+        await t.E(`chooseRange(24)`); await t.wait(1500);
         await t.E(`graphAt(0).chart._hecSetYRanges([[500, 860]])`); await t.wait(300);
         const r = await shownCurve();
         return r.lo >= 500 && r.hi < 860 && r.jumps >= 2 && r.jumps === r.steps ? true : JSON.stringify(r);

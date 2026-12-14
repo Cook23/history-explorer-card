@@ -3,8 +3,8 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { BAR_INTERVALS, TIME_RANGES } from "./history-options.js";
-import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { BAR_INTERVALS } from "./history-options.js";
+import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 const moment = window.HXLocal_moment;
@@ -36,7 +36,7 @@ export function timeButtonsHtml(i)
 // The toolbar's zoom controls, its right part (#dr_N's content): the magnifier (and its
 // modes' menu, ez_N), the magnifier −, the range selector, the magnifier + (their actions
 // swapped by invertZoom; the three of the same size) — the card's and the info panel's
-export function rangeControlsHtml(i, optionStyle, invertZoom)
+export function rangeControlsHtml(i, invertZoom)
 {
     // (side by side, about 10 px apart as they're seen — as the time buttons are: margins
     // between the magnifiers; the selector's text centred — by the browser
@@ -47,9 +47,9 @@ export function rangeControlsHtml(i, optionStyle, invertZoom)
     return `<style>.hec-mag svg{position:relative;z-index:2;transition:transform .12s}.hec-mag.hec-big svg{transform:scale(2)}</style>` +
         `<button id="bz_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:4px;height:30px;padding:0;vertical-align:top">${magnifierSvg('xy', undefined, 20)}</button>${zoomMenuHtml(i)}` +
         `<button id="b${invertZoom ? 5 : 4}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:2px;height:30px;padding:0;vertical-align:top">${magnifierSvg('out', undefined, 20)}</button>` +
-        `<select id="by_${i}" style="${BUTTON_STYLE};height:30px;max-width:83px;text-align:center;text-align-last:center">` +
-            TIME_RANGES.map(r => `<option value="${r.hours}" ${optionStyle}${r.menu === false ? ' hidden' : ''}></option>`).join('') +
-        `</select>` +
+        // (the range: a button showing it, ▾ after it, opening the menu of the ranges — ey_N,
+        // a menu as the card's others: a click confirmed single; a double-click, the default range)
+        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;max-width:83px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top"></button>${rangeMenuHtml(i)}` +
         `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
 }
 
@@ -125,7 +125,7 @@ export class CardToolbar
             </div>`;
 
         if( tools ) html += `
-            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;">${rangeControlsHtml(i, optionStyle, invertZoom)}
+            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;">${rangeControlsHtml(i, invertZoom)}
             </div>`;
 
         if( tools || selector ) html += `</div>`;
@@ -169,7 +169,11 @@ export class CardToolbar
             _date.addEventListener('click', (e) => e.preventDefault(), false);
             Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.todayNoReset());
         }
-        this._this.querySelector(`#by_${i}`)?.addEventListener('change', this.timeRangeSelected.bind(this));
+        // (the range: a single click opens the menu of the ranges, a double-click goes back to the
+        // default range — Chart.hecUi.clicks, as the magnifier)
+        const _range = this._this.querySelector(`#by_${i}`);
+        if( _range ) Chart.hecUi.clicks(_range, () => this.showRangeMenu(i), () => this.defaultRange());
+        this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
         // would follow the device's primary pointer only, a tablet's pen left out; a pen still
@@ -228,10 +232,8 @@ export class CardToolbar
         // The entity field's prompt: "Loading…" until its list is built (see requestEntityCollection)
         const _in = this._this.querySelector(`#b7_${i}`);
         if( _in ) _in.placeholder = i18n(this.entityListReady() ? 'ui.label.type_to_search' : 'ui.label.loading');
-        let by = this._this.querySelector(`#by_${i}`);
-        if( by ) {
-            TIME_RANGES.forEach((r, k) => { by.children[k].innerHTML = i18n('ui.ranges.' + r.label, r.n); });
-        }
+        const by = this._this.querySelector(`#by_${i}`);
+        if( by ) by.textContent = this.rangeText();
     }
 
     resize()
