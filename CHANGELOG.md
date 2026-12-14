@@ -13,6 +13,7 @@ Changelog for the HA History Explorer Card.
 - The entity selector by device: a device's entities in its submenu, their attributes under them; the entities without a device grouped by integration, under Other when none is known; the filter's matches shown so
 - `nameMode` no longer sets the entity selectors' names
 - Not offered as an attribute: an icon's name, a free text of 40 characters or more
+- The range a menu of the card, as its others: a click opens it, a double-click brings the default range back
 
 ### Fixed
 - An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
@@ -20,6 +21,7 @@ Changelog for the HA History Explorer Card.
 ### Tests
 - `nameMode: device`; the selector's groups by device, an entity without one under Other
 - The selector's tests through a device's submenu
+- The range chosen in its menu; its menu's years
 - A group's submenu, then an entity's over it, each opened within 200 ms, the entity selector holding 2 000 entities
 
 ## [v1.2.102] - 2026-12-10
