@@ -492,7 +492,18 @@ export class CardMenus
     // A box's lines' text, its widest — what it shows of them beside a box over it
     _readableWidth(box)
     {
-        return Math.max(0, maxOf(this._stripLines(box).map(a => this._lineTextWidth(a))));
+        return this._measuredOnce(box, '_readable', () => Math.max(0, maxOf(this._stripLines(box).map(a => this._lineTextWidth(a)))));
+    }
+
+    // fn() — a measure of box's lines — worked out once for what box shows (its lines, their
+    // text, those hidden — a filter —: a key read without a layout), kept on it under key: a
+    // long list measured line by line at each opening of a box over it, or each closing
+    _measuredOnce(box, key, fn)
+    {
+        const _hidden = [...box.children].reduce((n, a) => n + ( a.style.display === 'none' ? 1 : 0 ), 0);
+        const _what = box.childElementCount + '|' + _hidden + '|' + box.textContent.length + '|' + box.textContent.slice(0, 200);
+        if( box[key]?.what !== _what ) box[key] = { what: _what, value: fn() };
+        return box[key].value;
     }
 
     // Menu menuEl, opened from anchorEl, kept on it while it's open — watched each frame
@@ -633,7 +644,9 @@ export class CardMenus
         _t.innerHTML = `<div id="${id}" tabindex="0"></div>`;
         const _box = _t.content.firstChild;
         _box.style.cssText = after.style.cssText;
-        Object.assign(_box.style, { display: 'none', minWidth: '110px', zIndex: ( +after.style.zIndex || 1 ) + 1 });
+        // (its look as after's, never its widths — after's fitted to its own lines: its own
+        // taken from what it shows, see openInCascade)
+        Object.assign(_box.style, { display: 'none', width: '', minWidth: '110px', maxWidth: '', zIndex: ( +after.style.zIndex || 1 ) + 1 });
         after.parentNode.appendChild(_box);
         return _box;
     }
@@ -2092,7 +2105,7 @@ export class CardMenus
     // lines: nothing)
     _menuStrip(menuEl)
     {
-        return Math.max(0, maxOf(this._stripLines(menuEl).map(a => this._lineStart(a) + this._wideChars(a, 2))));
+        return this._measuredOnce(menuEl, '_strip', () => Math.max(0, maxOf(this._stripLines(menuEl).map(a => this._lineStart(a) + this._wideChars(a, 2)))));
     }
 
     // Where a line's text starts, from the line's left edge: after its left padding and a

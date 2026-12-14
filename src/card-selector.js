@@ -14,7 +14,7 @@ import { foldText } from "./legend-names.js";
 const ADDED_CONFIRM_MS = 500;
 
 // The domains never offered by the entity selector (nothing to draw)
-const UNLISTED_DOMAINS = ['automation', 'script', 'zone', 'camera', 'persistent_notification', 'timer'];
+const UNLISTED_DOMAINS = ['automation', 'script', 'zone', 'camera', 'persistent_notification', 'timer', 'update'];
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -478,7 +478,7 @@ export class CardSelector
 
     entityCollectAll()
     {
-        this._fillEntitySelectors(Object.keys(this._hass.states).filter(e => !UNLISTED_DOMAINS.includes(this.getDomainForEntity(e))));
+        this._fillEntitySelectors(Object.keys(this._hass.states));
     }
 
     // The types of data the entity selector lists entities by, its first level — set by the
@@ -588,7 +588,9 @@ export class CardSelector
     {
         const regex = this.buildFilterRegexList(this.pconfig.filterEntities);
         const excludeRegex = this.buildFilterRegexList(this.pconfig.excludeFilterEntities);
-        const entities = candidates.filter(e => this.matchRegexList(regex, e) && !this.matchExcludeRegexList(excludeRegex, e));
+        // (never a domain with nothing to draw — UNLISTED_DOMAINS —, the recorder's list as Home
+        // Assistant's states)
+        const entities = candidates.filter(e => !UNLISTED_DOMAINS.includes(this.getDomainForEntity(e)) && this.matchRegexList(regex, e) && !this.matchExcludeRegexList(excludeRegex, e));
 
         this._listedGroups = this.selectorTypes(entities);
         for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, this._listedGroups);
