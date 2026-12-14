@@ -619,6 +619,9 @@ export class CardSelector
             o.dataset.name = g.name;
             o.dataset.tail = ' ▸';
             o.textContent = g.name + o.dataset.tail;
+            // (a line between two kinds of types — the measures', the binary sensors', State, Other)
+            if( datalist.lastChild && datalist.lastChild._rank !== g.rank ) o.style.borderTop = '1px solid #444';
+            o._rank = g.rank;
             o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
             datalist.appendChild(o);
         }

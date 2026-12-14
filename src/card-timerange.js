@@ -293,7 +293,7 @@ export class CardTimeRange
     // Range r of the list as its button writes it, ▾ after it
     _rangeLabel(r)
     {
-        return i18n('ui.ranges.' + r.label, r.n) + ' ▾';
+        return i18n('ui.ranges.' + r.label, r.n);
     }
 
     // Is the window following the new values (real time) — rather than the history?

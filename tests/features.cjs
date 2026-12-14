@@ -102,7 +102,7 @@ module.exports = async function()
     const hours = () => t.E('el.instance.activeRange.timeRangeHours');
     const dayAsked = () => t.E(`window.__ws.filter(${OWN}).some(w => w.type === 'recorder/statistics_during_period' && w.period === 'day')`);
     await t.step('the menu of the ranges: 1, 2, 5 and 10 years listed; 3, 4 and 6 to 9 years not listed (reached by the magnifiers)', async () => {
-        const r = await t.E(`(()=>{ el.instance.showRangeMenu(0); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
+        const r = await t.E(`(()=>{ el.instance.rangeMenuSetVisibility(0, true); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
         return r === '1 2 5 10' ? true : r;
     });
     await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in one request over the window and a month before it — nothing coarser asked', async () => {
@@ -1347,10 +1347,10 @@ module.exports = async function()
         await t.E('el.instance.reloadHistory()'); await t.wait(100);
         const loading = await t.E('el.instance.state.loading');
         await t.E(`chooseRange(168)`); await t.wait(200);
-        const now = await t.E(`({ h: el.instance.activeRange.timeRangeHours, sel: el.querySelector('#by_0').textContent, span: Math.round((+new Date(el.instance.endTime) - +new Date(el.instance.startTime)) / 36e5) })`);
+        const now = await t.E(`({ h: el.instance.activeRange.timeRangeHours, sel: el.querySelector('#by_0 span').textContent, span: Math.round((+new Date(el.instance.endTime) - +new Date(el.instance.startTime)) / 36e5) })`);
         await t.wait(8000);
         const r = await firstShown(t);
-        return loading && now.h === 168 && /^1 (Week|Semaine) ▾$/.test(now.sel) && now.span === 168 && r.first !== null && r.first <= r.start + 86400e3 && !r.loading ? true : JSON.stringify({ loading, now, r });
+        return loading && now.h === 168 && /^1 (Week|Semaine)$/.test(now.sel) && now.span === 168 && r.first !== null && r.first <= r.start + 86400e3 && !r.loading ? true : JSON.stringify({ loading, now, r });
     });
     await t.step('the window dragged back while the history loads: the days it now shows asked, and drawn', async () => {
         await t.E('el.instance.reloadHistory()'); await t.wait(100);
@@ -1690,7 +1690,7 @@ module.exports = async function()
         const r = [];
         for( const w of [700, 600, 500, 450, 420, 400, 380, 360, 340, 320, 300, 280, 270, 260] ) {
             await t.E(`(()=>{ el.style.display='block'; el.style.width='${w}px'; })()`); await t.wait(300);
-            r.push(await t.E(`[${w}, el.instance._toolbarForm[0], el.querySelector('#by_0').style.maxWidth]`));
+            r.push(await t.E(`[${w}, el.instance._toolbarForm[0], el.querySelector('#by_0 span').style.maxWidth]`));
         }
         await t.E(`el.style.width=''`); await t.wait(300);
         const forms = r.map(x => x[1]);

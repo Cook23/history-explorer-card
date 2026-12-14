@@ -13,6 +13,9 @@ const Chart = window.HXLocal_Chart;
 
 
 const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background-color:#00000000';
+// The chevron of a button opening a menu (the options', the range's): turned over while its
+// menu is open (menuSetVisibility, rangeMenuSetVisibility)
+const CHEVRON_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
 // The highest a list of the entity selector opens (its entities, an entity's series, the choice
 // for an entity already shown) — the room kept under the card in Home Assistant's card editor
 // (see history-explorer-card.js set preview)
@@ -48,9 +51,10 @@ export function rangeControlsHtml(i, invertZoom)
     return `<style>.hec-mag svg{position:relative;z-index:2;transition:transform .12s}.hec-mag.hec-big svg{transform:scale(2)}</style>` +
         `<button id="bz_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:4px;height:30px;padding:0;vertical-align:top">${magnifierSvg('xy', undefined, 20)}</button>${zoomMenuHtml(i)}` +
         `<button id="b${invertZoom ? 5 : 4}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:2px;height:30px;padding:0;vertical-align:top">${magnifierSvg('out', undefined, 20)}</button>` +
-        // (the range: a button showing it, ▾ after it, opening the menu of the ranges — ey_N,
-        // a menu as the card's others: a click confirmed single; a double-click, the default range)
-        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;max-width:83px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top"></button>${rangeMenuHtml(i)}` +
+        // (the range: a button showing it, its chevron after it, opening and closing the menu of
+        // the ranges — ey_N, a menu as the card's others, the chevron as the options': a click
+        // confirmed single; a double-click, the default range)
+        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:83px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
         `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
 }
 
@@ -121,7 +125,7 @@ export class CardToolbar
                 <div id="es_${i}_series" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 <div id="es_${i}_choice" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 ${curveMenuHtml(i, true)}
-                <button id="bo_${i}" style="border:0px solid black;color:inherit;background-color:#00000000;height:30px;margin-left:1px;margin-right:0px;"><svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg></button>
+                <button id="bo_${i}" style="border:0px solid black;color:inherit;background-color:#00000000;height:30px;margin-left:1px;margin-right:0px;">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}
             </div>`;
 
@@ -173,7 +177,12 @@ export class CardToolbar
         // (the range: a single click opens the menu of the ranges, a double-click goes back to the
         // default range — Chart.hecUi.clicks, as the magnifier)
         const _range = this._this.querySelector(`#by_${i}`);
-        if( _range ) Chart.hecUi.clicks(_range, () => this.showRangeMenu(i), () => this.defaultRange());
+        // (open or not as the button was pressed: its menu, losing the focus to it, closes before
+        // the click is confirmed single — whenFocusLeaves)
+        if( _range ) {
+            _range.addEventListener('pointerdown', () => { _range._menuWasOpen = this.rangeMenuOpen(i); });
+            Chart.hecUi.clicks(_range, () => { const _was = _range._menuWasOpen ?? this.rangeMenuOpen(i); _range._menuWasOpen = undefined; this.rangeMenuSetVisibility(i, !_was); }, () => this.defaultRange());
+        }
         this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
@@ -237,12 +246,14 @@ export class CardToolbar
         if( by ) this.showRangeText(by);
     }
 
-    // The range's button (by) showing the range (rangeText), as wide whatever the range it shows
-    // (keepWidest: the list's, rangeTexts)
+    // The range's button (by) showing the range (rangeText) before its chevron, its text as wide
+    // whatever the range it shows (keepWidest: the list's, rangeTexts)
     showRangeText(by)
     {
-        by.textContent = this.rangeText();
-        this._keepWidest(by, this.rangeTexts());
+        const _text = by.querySelector('span');
+        if( !_text ) return;
+        _text.textContent = this.rangeText();
+        this._keepWidest(_text, this.rangeTexts());
     }
 
     // Element el as wide whatever text of texts it shows: the widest's in its font (measured
@@ -365,7 +376,8 @@ export class CardToolbar
 
             const tbwNow = tb ? tb.clientWidth : w;
             const bxEl = this._this.querySelector(`#bx_${i}`);
-            const byEl = this._this.querySelector(`#by_${i}`);
+            // (the range's text, before its chevron: the part shortened)
+            const byEl = this._this.querySelector(`#by_${i} span`);
             const { dlwNow, drwNow, dlwShort, drwShort } = this._fitDateForm(i, tbwNow, dl, dr, bxEl, byEl);
 
             const totNow = dlwNow + drwNow || 1;

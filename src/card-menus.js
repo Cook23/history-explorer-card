@@ -1816,15 +1816,26 @@ export class CardMenus
                 marked: !this.activeRange.timeRangeMinutes && this.activeRange.timeRangeHours === r.hours, final: true,
                 choose: () => { this.rangeChosen(r.hours); this._menuChosen(this._rangeMenu(i)); } })),
             sub: () => [],
-            close: () => this._closeMenu(this._rangeMenu(i)),
+            close: () => this.rangeMenuSetVisibility(i, false),
         });
     }
 
-    // The menu of the ranges opened, under its button
-    showRangeMenu(i)
+    // Is the menu of the ranges of toolbar i open?
+    rangeMenuOpen(i)
+    {
+        const el = this._rangeMenu(i).el();
+        return !!el && el.style.display !== 'none';
+    }
+
+    // The menu of the ranges opened under its button, or closed — its chevron turned over while
+    // it's open, as the options menu's (menuSetVisibility)
+    rangeMenuSetVisibility(i, show)
     {
         const m = this._rangeMenu(i), _by = this._this.querySelector(`#by_${i}`);
         if( !m.el() || !_by ) return;
+        const _chevron = _by.querySelector('svg');
+        if( _chevron ) _chevron.style.transform = show ? 'scale(1,-1)' : 'scale(1,1)';
+        if( !show ) return this._closeMenu(m);
         const _r = _by.getBoundingClientRect();
         this._openMenuAt(m, { x: _r.left + _r.width / 2, y: _r.bottom }, 'center', _by);
     }
