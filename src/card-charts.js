@@ -1050,7 +1050,7 @@ export class CardCharts
     // Graph g's Y axes decided again from the values it draws in the window (yAxisSides, its
     // sides; axisUnit, each axis' unit) — set by the user: only once a window the user sets
     // (windowSets) is shown, its values loaded, no drag under way: never while the window
-    // follows the present, nor during a gesture —, kept for the session (_yAxisSides,
+    // follows the present, nor during a gesture, nor while its Y axes are locked —, kept for the session (_yAxisSides,
     // _axisPrefixes), the graph built again in its place when they changed → whether it is
     _decideYAxes(g)
     {
@@ -1058,6 +1058,9 @@ export class CardCharts
         const _sets = g.chart.data.datasets;
         if( !_sets.every(ds => Array.isArray(ds.data)) ) return false;
         g.axesWindow = this.windowSets();
+        // (its Y axes locked — the padlock —: nothing changed, neither a side nor a unit — set by
+        // the user: the ranges locked are the user's, in the axes' units)
+        if( g.chart.hecYAxisLocked() ) return false;
         const t0 = msOf(this.startTime), t1 = msOf(this.endTime);
         // (each curve's values in the window, in its unit's SI base — as drawn: its scale kept)
         const _values = _sets.map(ds => { const f = ( siUnitOf(ds.unit)?.factor ?? 1 ) / ( ds.siConversionFactor ?? 1 );
@@ -1067,10 +1070,9 @@ export class CardCharts
                                                               lo: minOf(_values[i]), hi: maxOf(_values[i]) })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
         let _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e));
-        // (each axis' unit, from the largest value it shows: by its first curve — the axes
-        // locked (the padlock), as they are: their locked ranges are in their units, set by the user)
+        // (each axis' unit, from the largest value it shows: by its first curve)
         const _prefixes = this._axisPrefixes ??= new Map();
-        for( const side of g.chart.hecYAxisLocked() ? [] : ['left', 'right'] ) {
+        for( const side of ['left', 'right'] ) {
             const _idx = _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0), _si = _idx.map(i => siUnitOf(_sets[i].unit));
             if( !_idx.length || !_si.every(s => s && s.base === _si[0].base) || _idx.some(i => _sets[i].asGiven) ) continue;
             const _key = keyOf(g.entities[_idx[0]]), _was = _prefixes.get(_key);
