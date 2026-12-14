@@ -601,11 +601,15 @@ export class CardMenus
     closeCascade(root, depth = 1)
     {
         const _closed = ( root._cascade ?? [] ).splice(Math.max(depth, 1));
+        // (the focus in a box closed — a submenu out of its menu's box, its menu scrolled —: to
+        // the last box left, never lost: the focus leaving the cascade closes it all, whenFocusLeaves)
+        const _focused = _closed.some(b => b.contains(b.getRootNode().activeElement));
         for( const _box of _closed ) {
             _box.style.display = 'none';
             // (a line marked — the value in use — stays in bold)
             if( _box._line ) _box._line.style.fontWeight = _box._line.dataset.marked ? 'bold' : '';
         }
+        if( _focused ) ( root._cascade?.[root._cascade.length - 1] ?? root ).focus({ preventScroll: true });
         // (the boxes left back to the width they take without them)
         if( _closed.length ) this.fitCascade(root);
     }
