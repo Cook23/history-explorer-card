@@ -25,9 +25,9 @@ module.exports = async function()
     await t.wait(800);
     const g = await graphs(t);
 
-    await t.step('two groups of units: the first on the left (W and kW: written for a person, 1.2 kW is 1200 W), the second on the right', async () => {
+    await t.step('two groups of units: the first on the left (W and kW: written for a person, 1.2 kW is 1,200 W in English), the second on the right', async () => {
         const x = g[0];
-        return x.axes === 'y-axis-0:W,y-axis-1:mm' && x.curves.join() === 'y-axis-0|power (400 W) ◀,y-axis-0|power kw (1200 W) ◀,y-axis-1|rain (4 mm) ▶' ? true : JSON.stringify(x);
+        return x.axes === 'y-axis-0:W,y-axis-1:mm' && x.curves.join() === 'y-axis-0|power (400 W) ◀,y-axis-0|power kw (1,200 W) ◀,y-axis-1|rain (4 mm) ▶' ? true : JSON.stringify(x);
     });
     await t.step('three groups of units: two axes once the values are drawn, each group whole on one of them, each axis\' units listed', async () => {
         await t.wait(1500);
@@ -405,9 +405,9 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── One group of units, yAxis auto by amplitude: a curve taking less than a tenth of the axis
-    // goes on the right, back from a third — decided again at the end of each change of the
-    // window; the padlock closed, nothing changes ──
+    // ── One group of units, yAxis auto by amplitude — the values each curve usually takes, all the
+    // card knows of it, never the window's: a curve taking less than a tenth of the axis goes on
+    // the right; a zoom changes nothing; the padlock closed, nothing changes ──
     t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
         { height: 800, mock: { states: { 'sensor.p1': { state: 120, unit: 'W', state_class: 'measurement' }, 'sensor.p2': { state: 95, unit: 'W', state_class: 'measurement' } },
                                rows: { 'sensor.p1': [[20 * 3600, '0'], [12 * 3600, '2000'], [5 * 3600, '100'], [2 * 3600, '120']],
@@ -424,11 +424,11 @@ module.exports = async function()
         const s = await sides();
         return s === 'y-axis-0,y-axis-1' ? true : s;
     });
-    await t.step('the padlock open, 3 h again: back on the left (it would take a third of the axis at least)', async () => {
+    await t.step('the padlock open, 3 h again (both near 100 W in the window): the sides kept — the values the curves usually take, not the window\'s', async () => {
         await t.E(`(()=>{ const c=graphAt(0).chart; c.hecSetYAxisLocked(false); c.update(); })()`); await t.wait(300);
         await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1500);
         const s = await sides();
-        return s === 'y-axis-0,y-axis-0' ? true : s;
+        return s === 'y-axis-0,y-axis-1' ? true : s;
     });
     done(await t.close());
 

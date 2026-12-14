@@ -108,25 +108,26 @@ module.exports = async function()
     done(await t.close());
 
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
-    // (40 devices, each one entity: the selector's list long enough to scroll)
+    // (40 devices of a type, each one entity: the type's list of devices long enough to scroll)
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true, clones: 40,
         entities: Object.fromEntries(Array.from({ length: 40 }, (_, k) => ['sensor.s' + (k + 1), { entity_id: 'sensor.s' + (k + 1), device_id: 'dev' + (k + 1) }])),
         devices: Object.fromEntries(Array.from({ length: 40 }, (_, k) => ['dev' + (k + 1), { name: 'Device ' + (k + 1) }])) }, height: 500 });
     await t.wait(800);
-    await t.step('the selector\'s list scrolled: a device\'s submenu open follows its line, then closes once its first line is wholly out of the list', async () => {
+    await t.step('the type\'s list of devices scrolled: a device\'s submenu open follows its line, then closes once its first line is wholly out of the list — the list still open', async () => {
         await t.page.click('#b7_0'); await t.wait(400);
-        const k = await t.E(`(()=>{ const d=el.querySelector('#es_0'), dr=d.getBoundingClientRect(); return [...d.children].findIndex(a=>a.getBoundingClientRect().top > dr.top + 60 && a.getBoundingClientRect().bottom < dr.bottom); })()`);
-        if( k < 0 ) return 'no device line in view: ' + await t.E(`el.querySelector('#es_0').scrollHeight+'/'+el.querySelector('#es_0').clientHeight`);
-        const p = await t.E(`linePt(el.querySelector('#es_0').children[${k}])`); await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        const g = await t.E(`linePt(selGroup(0, 'sensor.s1'))`); await t.page.mouse.click(g.x, g.y); await t.wait(400);
+        const k = await t.E(`(()=>{ const d=el.querySelector('#es_0_series'), dr=d.getBoundingClientRect(); return [...d.children].findIndex(a=>a.getBoundingClientRect().top > dr.top + 60 && a.getBoundingClientRect().bottom < dr.bottom); })()`);
+        if( k < 0 ) return 'no device line in view: ' + await t.E(`el.querySelector('#es_0_series').scrollHeight+'/'+el.querySelector('#es_0_series').clientHeight`);
+        const p = await t.E(`linePt(el.querySelector('#es_0_series').children[${k}])`); await t.page.mouse.click(p.x, p.y); await t.wait(400);
         const id = k;
-        const level = () => t.E(`(()=>{ const s=el.querySelector('#es_0_series'), l=el.querySelector('#es_0').children[${k}]; return { shown: s.style.display!=='none', dy: Math.round(s.getBoundingClientRect().top - l.getBoundingClientRect().top) }; })()`);
+        const level = () => t.E(`(()=>{ const s=el.querySelector('#es_0_series_more'), l=el.querySelector('#es_0_series').children[${k}]; return { shown: s.style.display!=='none', dy: Math.round(s.getBoundingClientRect().top - l.getBoundingClientRect().top), list: el.querySelector('#es_0_series').style.display!=='none' }; })()`);
         const before = await level();
-        await t.E(`el.querySelector('#es_0').scrollTop += 30`); await t.wait(200);
+        await t.E(`el.querySelector('#es_0_series').scrollTop += 30`); await t.wait(200);
         const scrolled = await level();
-        await t.E(`el.querySelector('#es_0').scrollTop += 400`); await t.wait(200);
+        await t.E(`el.querySelector('#es_0_series').scrollTop += 400`); await t.wait(200);
         const gone = await level();
         await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 490); await t.wait(300);
-        return before.shown && Math.abs(before.dy) <= 1 && scrolled.shown && Math.abs(scrolled.dy) <= 1 && !gone.shown ? true : JSON.stringify({ id, before, scrolled, gone });
+        return before.shown && Math.abs(before.dy) <= 1 && scrolled.shown && Math.abs(scrolled.dy) <= 1 && !gone.shown && gone.list ? true : JSON.stringify({ id, before, scrolled, gone });
     });
     done(await t.close());
 

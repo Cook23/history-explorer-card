@@ -203,7 +203,10 @@ module.exports = async function()
         return entered === 0 && JSON.parse(moved).length === 1 && JSON.parse(moved)[0].includes(a.id) ? true : JSON.stringify({ entered, moved, id: a.id });
     });
     await t.step('the entity selector: a finger\'s contact previews its entry; moves within it: no other preview; another entry: its preview; the list left, then the first again: previewed again', async () => {
-        await openDevice('sensor', 'sensor.power_kw');
+        // (a device holding two entities of one type, at least)
+        const two = await E(`(()=>{ for( const ty of el.instance._listedGroups ) for( const d of el.instance.selectorGroups(ty.entities) ) if( d.entities.length > 1 ) return d.entities[0]; return null; })()`);
+        if( !two ) return 'no device with two entities of a type';
+        await openDevice('', two);
         const ids = await E(`[...el.querySelectorAll('#es_0_series_more a[data-entity]')].slice(0,2).map(e=>e.dataset.entity)`);
         if( ids.length < 2 ) return 'fewer than 2 entries: ' + JSON.stringify(ids);
         // (an entry's place, read just before each event: the list may move)

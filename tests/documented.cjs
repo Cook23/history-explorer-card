@@ -256,8 +256,8 @@ module.exports = async function()
         const names = async (extra, more = {}, sel = ids) => {
             const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [{ type: 'line', entities: ids }], ...extra }, { height: 900, mock: { ...mock, ...more } });
             await t.wait(1500);
-            // (selector: the groups holding sel, by name — a device's, an integration's, Other —, sel's entities in each, in order)
-            const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: (el.instance._listedGroups ?? []).map(g => [g.name, g.entities.filter(e => ${JSON.stringify(sel)}.includes(e))]).filter(g => g[1].length) })`);
+            // (selector: the devices holding sel, by name — a device's, an integration's, Other —, sel's entities in each, in order — under their types)
+            const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: el.instance.selectorGroups(selAll(0)).map(g => [g.name, g.entities.filter(e => ${JSON.stringify(sel)}.includes(e))]).filter(g => g[1].length) })`);
             done(await t.close());
             return r;
         };

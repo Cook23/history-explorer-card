@@ -21,7 +21,7 @@ module.exports = async function()
         return /^line:climate\.salon\.current_temperature#(\d+)\+climate\.salon\.temperature#\d+ \| timeline:climate\.salon#\d+\+climate\.salon\.hvac_action#\d+$/.test(v) && Number(v.match(/current_temperature#(\d+)/)[1]) > 100 ? true : v;
     });
     await t.step('named after the entity, a colon and the attribute, with its unit — set, or the one Home Assistant shows a temperature in (its unit system) — the attribute after the entity id the same', async () => {
-        const v = await t.E(`el.instance.graphs[0].chart.data.datasets.map(d=>d.name+' / '+d.unit).join(', ')`);
+        const v = await t.E(`el.instance.graphsInDisplayOrder()[0].chart.data.datasets.map(d=>d.name+' / '+d.unit).join(', ')`);
         return v === 'salon : Current temperature / °C, salon : Temperature / °C' ? true : v;
     });
     await t.step('their history asked once per entity in each part of the window loaded, with its attributes and every change; the states as usual', async () => {
@@ -32,7 +32,7 @@ module.exports = async function()
     // (the values a curve shows exported: an attribute's own — never its entity's state —, with
     // or without the entities' attributes)
     await t.step('Export of a graph of attributes: its history counted (the attributes with values in the window, as their curves have them), the file their own values, a CSV by its type (text/csv: HA Companion names it .csv) — with the attributes asked too, the attributes shown still their own values', async () => {
-        const r = await t.E(`(async()=>{ const I = el.instance, g = I.graphs[0], file = async () => { captureSave(); I.exportFile(g.entities.map(e => e.entity)); for( let i = 0; i < 30 && !window.__saved; i++ ) await new Promise(r => setTimeout(r, 100)); return window.__saved?.text.split('\\r\\n') ?? []; };
+        const r = await t.E(`(async()=>{ const I = el.instance, g = I.graphsInDisplayOrder()[0], file = async () => { captureSave(); I.exportFile(g.entities.map(e => e.entity)); for( let i = 0; i < 30 && !window.__saved; i++ ) await new Promise(r => setTimeout(r, 100)); return window.__saved?.text.split('\\r\\n') ?? []; };
             const _num = l => l.filter(x => /^\\d{4}-/.test(x) && !isNaN(Number(x.split(/[,;\\t]/).pop()))).length;
             const a = I.exportAvailability(g.entities.map(e => e.entity)).history, f = await file();
             const type = window.__saved?.type;
@@ -62,7 +62,7 @@ module.exports = async function()
         { mock: { series: true }, height: 900 });
     await t.wait(1500);
     await t.step('a sub-attribute (attribute: forecast.0.temperature, or after the entity id): its curve, its history, named by each level, in the unit of its name (temperature_unit)', async () => {
-        const v = await t.E(`el.instance.graphs[0].chart.data.datasets.map(d=>d.name+' / '+d.unit+' / '+d.data.length+' / '+d.data[d.data.length-1]?.y).join(', ')`);
+        const v = await t.E(`el.instance.graphsInDisplayOrder()[0].chart.data.datasets.map(d=>d.name+' / '+d.unit+' / '+d.data.length+' / '+d.data[d.data.length-1]?.y).join(', ')`);
         return /^Villeveyrac : Forecast › 0 › Temperature \/ °C \/ [1-9]\d* \/ 23\.5, Villeveyrac : Forecast › 1 › Templow \/ °C \/ [1-9]\d* \/ 12$/.test(v) ? true : v;
     });
     done(await t.close());
@@ -74,15 +74,15 @@ module.exports = async function()
             { entity: 'sensor.power', color: 'climate.salon.led_color' }, { entity: 'light.salon', attribute: 'brightness' }] }] }), { mock: { series: true }, height: 900 });
     await t.wait(1500);
     await t.step('an attribute "45.2 %": the number, in its unit — a curve', async () => {
-        const r = await t.E(`(()=>{ const d=el.instance.graphs[0].chart.data.datasets[0]; return { unit: d.unit, n: d.data.length, y: d.data.slice(0,3).map(p=>typeof p.y) }; })()`);
+        const r = await t.E(`(()=>{ const d=el.instance.graphsInDisplayOrder()[0].chart.data.datasets[0]; return { unit: d.unit, n: d.data.length, y: d.data.slice(0,3).map(p=>typeof p.y) }; })()`);
         return r.unit === '%' && r.n > 100 && r.y.every(x => x === 'number') ? true : JSON.stringify(r);
     });
     await t.step('a light\'s brightness, 0 to 255, in % as Home Assistant shows it', async () => {
-        const r = await t.E(`(()=>{ const d=el.instance.graphs[0].chart.data.datasets[3]; return { unit: d.unit, y: d.data[d.data.length-1].y }; })()`);
+        const r = await t.E(`(()=>{ const d=el.instance.graphsInDisplayOrder()[0].chart.data.datasets[3]; return { unit: d.unit, y: d.data[d.data.length-1].y }; })()`);
         return r.unit === '%' && Math.abs(r.y - 128 / 2.55) < 0.01 ? true : JSON.stringify(r);
     });
     await t.step('color from an attribute: thresholds on it (red heating, blue idle along the curve), or the color it holds', async () => {
-        const r = await t.E(`(()=>{ const ds=el.instance.graphs[0].chart.data.datasets;
+        const r = await t.E(`(()=>{ const ds=el.instance.graphsInDisplayOrder()[0].chart.data.datasets;
             return { cols: [...new Set((ds[1].colorSteps ?? []).map(s=>s.borderColor))].sort().join(), led: ds[2].borderColor }; })()`);
         return r.cols === 'blue,red' && r.led === 'green' ? true : JSON.stringify(r);
     });
@@ -94,7 +94,7 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('where the history ends, the statistics take over — never asked for an attribute, its curve where the history is', async () => {
         const st = await t.E(`__ws.filter(w=>w.type==='recorder/statistics_during_period').map(w=>w.ids.join())`);
-        const n = await t.E(`el.instance.graphs[0].chart.data.datasets.map(d=>d.data.length)`);
+        const n = await t.E(`el.instance.graphsInDisplayOrder()[0].chart.data.datasets.map(d=>d.data.length)`);
         return st.length >= 1 && st.every(x => x === 'sensor.power') && n[0] > n[1] && n[1] > 20 && !(await t.E('logs')).length ? true : JSON.stringify({ st, n, logs: await t.E('logs') });
     });
     done(await t.close());
@@ -133,7 +133,7 @@ module.exports = async function()
     await t.step('a weather entity: its attributes in the units Home Assistant shows them in (wind_gust_speed in wind_speed_unit, humidity in %, wind_bearing in °), no X_unit offered', async () => {
         await closeAll(); await search('villeveyrac'); await t.pickEntity(0, 'weather.villeveyrac'); await t.wait(400);
         const v = await sub(); await closeAll();
-        return v === 'Value (rainy)* | Temperature (21.7 °C) | Apparent temperature (29 °C) | Humidity (85 %) | Pressure (1016.4 hPa) | Wind bearing (130 °) | Wind gust speed (0 km/h) | Wind speed (14.4 km/h) | Forecast ▸' ? true : v;
+        return v === 'Value (rainy)* | Temperature (21.7 °C) | Apparent temperature (29 °C) | Humidity (85 %) | Pressure (1,016.4 hPa) | Wind bearing (130 °) | Wind gust speed (0 km/h) | Wind speed (14.4 km/h) | Forecast ▸' ? true : v;
     });
     await t.step('sub-attributes: a list of dictionaries marked ▸, opening its items in a submenu over the attributes, each ▸ too, then their values in one over it (a date not offered, a temperature in its unit); ← closes the last one; the entity\'s line again: its attributes', async () => {
         await closeAll(); await search('villeveyrac'); await t.pickEntity(0, 'weather.villeveyrac'); await t.wait(400);

@@ -45,27 +45,25 @@ export class CardSelector
         input.addEventListener('focusout', this.entitySelectorFocusOut.bind(this), true);
         input.addEventListener('input', this.entitySelectorEntered.bind(this), true);
         input.addEventListener('keydown', this.entitySelectorKeyDown.bind(this), true);
-        if( _isMenuSelector(i) ) return;
-        // Pointer hover preview — mouse/pen only (touch has no hover event; it
-        // stays on pointerdown/pointerup, see the dropdown entry's own handling).
-        // Delegated on the dropdown container so it survives entries being
-        // recreated on every re-filter, instead of re-attaching per entry.
-        // (the entry a pointer is over previewed — once per entry —, on a sign that a pointer
-        // is there: a move — a mouse's or a pen's hover, a finger dragged along the list —, or
-        // a contact; never on an entry the list's scrolling brings under a pointer still or
-        // gone. Choosing still happens on the entry's own click)
-        // (its hover through Chart.hecUi.hover, as every hover of the card: a pen silent for a
-        // while, gone, ends it as a leaving does)
-        // (the entities' lines: in a device's submenu, #es_i_series — the list's own, the
-        // devices', preview nothing)
-        for( const _list of [this._this.querySelector(`#es_${i}`), this._this.querySelector(`#es_${i}_series`)] ) {
-            let _previewed = null;
-            const _preview = (e) => {
-                const _a = e.target.closest('a[data-entity]');
-                if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i); }
-            };
-            if( _list ) Chart.hecUi.hover(_list, () => {}, () => { _previewed = null; }, _preview);
-        }
+    }
+
+    // The entities' box of selector i (a device's submenu — the types', the devices' preview
+    // nothing) listened to once: the entry a pointer is over previewed — once per entry —, on a
+    // sign that a pointer is there: a move — a mouse's or a pen's hover, a finger dragged along
+    // the list —, or a contact; never on an entry the list's scrolling brings under a pointer
+    // still or gone. Choosing still happens on the entry's own click. Delegated on the box, so
+    // it survives its entries made again. (Its hover through Chart.hecUi.hover, as every hover
+    // of the card: a pen silent for a while, gone, ends it as a leaving does)
+    _listenPreview(i, box)
+    {
+        if( _isMenuSelector(i) || box._previewListened ) return;
+        box._previewListened = true;
+        let _previewed = null;
+        const _preview = (e) => {
+            const _a = e.target.closest('a[data-entity]');
+            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i); }
+        };
+        Chart.hecUi.hover(box, () => {}, () => { _previewed = null; }, _preview);
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
@@ -342,6 +340,7 @@ export class CardSelector
             } }
             : { label: this.nameByMode(id, 'entity') + this._valueSuffix(id), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
         this.fillMenuItems(box, _items).forEach((a, i) => { a.dataset.entity = _items[i].series; });
+        this._listenPreview(idx, box);
         this.openInCascade(parent, line, box);
     }
 
