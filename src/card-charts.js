@@ -38,6 +38,15 @@ const SMALL_CHART_PX = 600;
 // every layout's exact width). The info panel is always small by its room, its screen's
 // as any card's
 const SMALL_SCREEN_PX = 640;
+
+// The points of a curve shown in the window t0–t1 (ms) — points: in time order, xOf: a point's
+// time in ms —: those in it, with the last before it and the first after it, its line drawn to
+// its edges
+const shownInWindow = (points, t0, t1, xOf) => {
+    const _in = points.filter(p => xOf(p) >= t0 && xOf(p) <= t1);
+    const _before = points.findLast(p => xOf(p) < t0), _after = points.find(p => xOf(p) > t1);
+    return [...( _before ? [_before] : [] ), ..._in, ...( _after ? [_after] : [] )];
+};
 // Where a bar graph's interval selector is: this far from the graph's right edge (px)
 // The graphs' text, in px: Chart.js's own (12), a timeline's states (13); on a narrow card,
 // a little smaller; the Y labels drawn inside the plot at mini-graph-card's size, its
@@ -515,9 +524,7 @@ export class CardCharts
             // (an angle: its points in the window only, with the nearest on each side — outside,
             // unwrapped from the window, they're in other turns than they'd be shown in)
             if( ds.circularPeriod ) {
-                const t0 = msOf(this.startTime), t1 = msOf(this.endTime), _in = entries.filter(e => e.x >= t0 && e.x <= t1);
-                const _before = entries.filter(e => e.x < t0).pop(), _after = entries.find(e => e.x > t1);
-                const _kept = [...( _before ? [_before] : [] ), ..._in, ...( _after ? [_after] : [] )];
+                const _kept = shownInWindow(entries, msOf(this.startTime), msOf(this.endTime), e => e.x);
                 entries.length = 0; appendAll(entries, _kept);
             }
         });
@@ -1062,9 +1069,11 @@ export class CardCharts
         // the user: the ranges locked are the user's, in the axes' units)
         if( g.chart.hecYAxisLocked() ) return false;
         const t0 = msOf(this.startTime), t1 = msOf(this.endTime);
-        // (each curve's values in the window, in its unit's SI base — as drawn: its scale kept)
+        // (each curve's values shown in the window — a column's least and most too —, in its
+        // unit's SI base, as drawn: its scale kept)
         const _values = _sets.map(ds => { const f = ( siUnitOf(ds.unit)?.factor ?? 1 ) / ( ds.siConversionFactor ?? 1 );
-            return ds.data.filter(p => p && p.y !== null && p.y !== undefined && msOf(p.x) >= t0 && msOf(p.x) <= t1).map(p => p.y * f); });
+            return shownInWindow(ds.data.filter(p => p && p.y !== null && p.y !== undefined), t0, t1, p => msOf(p.x))
+                .flatMap(p => [p.yMin ?? p.y, p.y, p.yMax ?? p.y].map(y => y * f)); });
         const _decided = this._yAxisSides ??= new Map();
         const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: minOf(_values[i]), hi: maxOf(_values[i]) })));

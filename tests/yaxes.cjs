@@ -405,5 +405,32 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── One group of units, yAxis auto by amplitude: a curve taking less than a tenth of the axis
+    // goes on the right, back from a third — decided again at the end of each change of the
+    // window; the padlock closed, nothing changes ──
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
+        { height: 800, mock: { states: { 'sensor.p1': { state: 120, unit: 'W', state_class: 'measurement' }, 'sensor.p2': { state: 95, unit: 'W', state_class: 'measurement' } },
+                               rows: { 'sensor.p1': [[20 * 3600, '0'], [12 * 3600, '2000'], [5 * 3600, '100'], [2 * 3600, '120']],
+                                       'sensor.p2': [[20 * 3600, '5'], [12 * 3600, '20'], [5 * 3600, '105'], [2 * 3600, '95']] } } });
+    await t.wait(2500);
+    const sides = () => t.E(`graphAt(0).chart.data.datasets.map(d => d.yAxisID).join()`);
+    await t.step('24 h: the small one (5 to 105 W, the axis 0 to 2000 W) on the right', async () => {
+        const s = await sides();
+        return s === 'y-axis-0,y-axis-1' ? true : s;
+    });
+    await t.step('the padlock closed, 3 h (both near 100 W): nothing changes', async () => {
+        await t.E(`(()=>{ const c=graphAt(0).chart; c.hecSetYAxisLocked(true); c.update(); })()`); await t.wait(300);
+        await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1500);
+        const s = await sides();
+        return s === 'y-axis-0,y-axis-1' ? true : s;
+    });
+    await t.step('the padlock open, 3 h again: back on the left (it would take a third of the axis at least)', async () => {
+        await t.E(`(()=>{ const c=graphAt(0).chart; c.hecSetYAxisLocked(false); c.update(); })()`); await t.wait(300);
+        await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1500);
+        const s = await sides();
+        return s === 'y-axis-0,y-axis-0' ? true : s;
+    });
+    done(await t.close());
+
     return { passed, failed };
 };
