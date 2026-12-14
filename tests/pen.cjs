@@ -188,7 +188,7 @@ module.exports = async function()
         return !entered.dot && !entered.over && moved.dot && moved.over ? true : JSON.stringify({ entered, moved, record });
     });
     // (the entity selector's entries: a device's submenu opened — the one holding id, under its type, the filter's — its lines)
-    const openDevice = async (text, id) => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(500);
+    const openDevice = async (text, id) => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type(text); await t.wait(500);
         await t.openDevice(0, id); await t.wait(100); };
     await t.step('the entity selector: an entry the list brings under a pointer with no move previews nothing; a move over it: its preview, once', async () => {
         await openDevice('power', 'sensor.power');
