@@ -1789,11 +1789,19 @@ export class CardMenus
         });
     }
 
-    // The magnifier's menu opened, under it (menuParent: its positioned parent)
-    showZoomMenu(i)
+    // Is the magnifier's menu of toolbar i open?
+    zoomMenuOpen(i)
+    {
+        const el = this._zoomMenu(i).el();
+        return !!el && el.style.display !== 'none';
+    }
+
+    // The magnifier's menu opened under it, or closed (listenMenuButton, as the others)
+    zoomMenuSetVisibility(i, show)
     {
         const m = this._zoomMenu(i), _bz = this._this.querySelector(`#bz_${i}`);
         if( !m.el() || !_bz ) return;
+        if( !show ) return this._closeMenu(m);
         const _r = _bz.getBoundingClientRect();
         this._openMenuAt(m, { x: _r.left + _r.width / 2, y: _r.bottom }, 'center', _bz);
     }
@@ -1868,25 +1876,28 @@ export class CardMenus
         return !!el && el.style.display !== 'none';
     }
 
-    // A menu opened and closed by its button — a chevron after it (the options', the range's):
-    // one way for them all. A click opens it, or closes it if it was open as the button was
-    // pressed (isOpen — read then: the menu, losing the focus to the button, closes on its own
-    // before a click is confirmed, whenFocusLeaves); setOpen(show) opens or closes it, its
-    // chevron turned over while it's open (_turnChevron); double: what a double-click does
-    // (Chart.hecUi.clicks — none: a click acts at once)
-    listenMenuButton(button, isOpen, setOpen, double)
+    // A menu opened and closed by its button (the options' chevron, the range's, the magnifier):
+    // one way for them all, bistable. Its gesture opens it, or closes it if it was open as the
+    // button was pressed (isOpen — read then: the menu, losing the focus to the button, closes on
+    // its own before the gesture is known, whenFocusLeaves); setOpen(show) opens or closes it, a
+    // chevron turned over while it's open (_turnChevron). The gesture — how: a click (double:
+    // what a double-click does, Chart.hecUi.clicks — none: the click acts at once), or a long
+    // press ('long': listenLongPress — the button's click its own)
+    listenMenuButton(button, isOpen, setOpen, { double, long } = {})
     {
         if( !button ) return;
         button.addEventListener('pointerdown', () => { button._menuWasOpen = isOpen(); });
-        const _single = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; setOpen(!_was); };
-        if( double ) Chart.hecUi.clicks(button, _single, double);
-        else button.addEventListener('click', _single, false);
+        const _toggle = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; setOpen(!_was); };
+        if( long ) this.listenLongPress(button, _toggle);
+        else if( double ) Chart.hecUi.clicks(button, _toggle, double);
+        else button.addEventListener('click', _toggle, false);
     }
 
-    // A menu button's chevron (its svg) turned over while its menu is open (listenMenuButton)
+    // A menu button's chevron (svg.hec-chevron — none: nothing) turned over while its menu is
+    // open (listenMenuButton)
     _turnChevron(button, open)
     {
-        const _chevron = button?.querySelector('svg');
+        const _chevron = button?.querySelector('svg.hec-chevron');
         if( _chevron ) _chevron.style.transform = open ? 'scale(1,-1)' : 'scale(1,1)';
     }
 

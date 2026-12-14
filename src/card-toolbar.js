@@ -15,7 +15,7 @@ const Chart = window.HXLocal_Chart;
 const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background-color:#00000000';
 // The chevron of a button opening a menu (the options', the range's): turned over while its
 // menu is open (menuSetVisibility, rangeMenuSetVisibility)
-const CHEVRON_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
+const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
 // The highest a list of the entity selector opens (its entities, an entity's series, the choice
 // for an entity already shown) — the room kept under the card in Home Assistant's card editor
 // (see history-explorer-card.js set preview)
@@ -178,7 +178,7 @@ export class CardToolbar
         // back to the default range — Chart.hecUi.clicks, as the magnifier)
         const _range = this._this.querySelector(`#by_${i}`);
         // (its chevron: opening and closing the menu — listenMenuButton, as the options')
-        this.listenMenuButton(_range, () => this.rangeMenuOpen(i), show => this.rangeMenuSetVisibility(i, show), () => this.defaultRange());
+        this.listenMenuButton(_range, () => this.rangeMenuOpen(i), show => this.rangeMenuSetVisibility(i, show), { double: () => this.defaultRange() });
         this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
@@ -192,9 +192,9 @@ export class CardToolbar
         // default range — Chart.hecUi.clicks)
         const _zoom = this._this.querySelector(`#bz_${i}`);
         if( _zoom ) Chart.hecUi.clicks(_zoom, () => this.toggleZoom(), () => this.defaultRange());
-        // (the magnifier: a long press — or a right click, a pen's button — the menu of its
-        // modes, ez_N: what the elastic box zooms)
-        this.listenLongPress(this._this.querySelector(`#bz_${i}`), () => this.showZoomMenu(i));
+        // (the magnifier: a long press — or a right click, a pen's button — opens the menu of its
+        // modes, ez_N: what the elastic box zooms; another closes it — listenMenuButton, as the others)
+        this.listenMenuButton(this._this.querySelector(`#bz_${i}`), () => this.zoomMenuOpen(i), show => this.zoomMenuSetVisibility(i, show), { long: true });
         this.initZoomMenu(i);
         // (the options' chevron: opening and closing their menu — listenMenuButton, as the range's)
         this.listenMenuButton(this._this.querySelector(`#bo_${i}`), () => this.optionsMenuOpen(i), show => this.menuSetVisibility(i, show));
