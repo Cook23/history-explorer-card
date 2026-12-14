@@ -325,7 +325,9 @@ module.exports = async function()
     });
     done(await t.close());
 
-    t = await openCard(card('3h', { yScaleSteadinessLeft: 100 }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
+    // (its unit set: the axis in W whatever the spike — 10843 W would show it in kW, the graph
+    // built again: see card-charts.js _decideYAxes)
+    t = await openCard(card('3h', { yScaleSteadinessLeft: 100 }, { entities: [{ entity: 'sensor.power', unit: 'W' }] }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
     await t.step('yScaleSteadiness: 100 on the card (as yScaleSteadinessLeft, its synonym) — a steady scale first: the axis grown towards the spike six hours ago before it shows; once shown, kept after it — never narrowed', async () => {
         const a = await t.E(draw(SPIKE));
