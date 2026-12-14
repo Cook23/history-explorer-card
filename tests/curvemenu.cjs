@@ -18,7 +18,7 @@ module.exports = async function()
     // Selects entity id in the entity selector, which opens the curve menu for it
     const select = async (id) => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(id); await t.wait(400);
-        await t.page.click(`#es_0 a[data-entity="${id}"]`); await t.wait(500);
+        await t.pickEntity(0, id); await t.wait(500);
     };
     // (Escape closes the submenu, then the menu)
     const close = async () => { await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1090); await t.wait(300); };
@@ -78,14 +78,14 @@ module.exports = async function()
     t = await openCard(card({ entityOptions: { 'sensor.power': { lineMode: 'lines' }, 'sensor.wind': { circular: false } } }), { height: 1100 });
     await t.step('entityOptions win: lineMode lines pre-selects straight', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.type('sensor.power'); await t.wait(400);
-        await t.page.click(`#es_0 a[data-entity="sensor.power"]`); await t.wait(500);
+        await t.pickEntity(0, 'sensor.power'); await t.wait(500);
         const b = await t.E(`[...el.querySelectorAll('#et_0_rep_sub a')].filter(a=>a.style.display!=='none' && a.style.fontWeight==='bold').map(a=>a.id).join(',')`);
         return b === 'et_0_2' ? true : b;
     });
     await t.step('entityOptions win: circular false makes an angle a smart line', async () => {
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1090); await t.wait(300);
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type('sensor.wind'); await t.wait(400);
-        await t.page.click(`#es_0 a[data-entity="sensor.wind"]`); await t.wait(500);
+        await t.pickEntity(0, 'sensor.wind'); await t.wait(500);
         const b = await t.E(`[...el.querySelectorAll('#et_0_rep_sub a')].filter(a=>a.style.display!=='none' && a.style.fontWeight==='bold').map(a=>a.id).join(',')`);
         return b === 'et_0_0' ? true : b;
     });

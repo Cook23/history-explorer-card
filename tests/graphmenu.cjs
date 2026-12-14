@@ -318,7 +318,7 @@ module.exports = async function()
     await t.wait(800);
     await t.step('Add ▸ first: an entity added to this graph — the card\'s field, then the types the graph takes; one it shows already refused; one in another graph, Cancel or Second curve, into this graph; a state that isn\'t a number refused but on a timeline', async () => {
         const add = async (name, text, eid) => { await graphMenu(name); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
-            await t.E(`[...el.querySelectorAll('#es_2 a')].find(a=>a.dataset.entity==='${eid}').click()`); await t.wait(500); };
+            await t.pickEntity(2, eid); await t.wait(500); };
         const close = async () => { await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400); };
         // (the last submenu open: its lines and fields)
         const last = () => t.E(`(()=>{ const shown=a=>a.style.display!=='none'; const sub=[...el.querySelectorAll('[id^="et_0_"][id$="_sub"]')].filter(shown).pop();

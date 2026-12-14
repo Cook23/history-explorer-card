@@ -335,8 +335,7 @@ module.exports = async function()
         await t.wait(400);
         const _room = await t.E(`el.style.paddingBottom`);
         await t.page.click('#b7_0'); await t.page.keyboard.type('power'); await t.wait(400);
-        const _id = await t.E(`[...el.querySelectorAll('#es_0 a')].find(a=>a.style.display!=='none' && !a.textContent.endsWith(' ▸')).dataset.entity`);
-        await t.page.click(`#es_0 a[data-entity="${_id}"]`); await t.wait(600);
+        await t.pickEntity(0, 'sensor.power'); await t.wait(600);
         const _open = await t.E(`el.querySelector('#et_0').style.display !== 'none'`);
         if( where === 'editor' ) await t.step('in the card editor\'s window, its preview: room kept under the card — an entity chosen there, its menu opens, the entity can be added', async () => _open && _room !== '' ? true : JSON.stringify({ _open, _room }));
         else await t.step('on the dashboard being edited (preview: true, not in the card editor\'s window): no room under the card (in a box no higher than the card, the menu closes at once: what the room is for)', async () => !_open && _room === '' ? true : JSON.stringify({ _open, _room }));
@@ -606,13 +605,14 @@ module.exports = async function()
 
     // ── Entity selector ──
     t = await openCard(card({ statistics: { enabled: false }, graphs: [] }), { mock: { series: true }, height: 1100 });
-    const openEntries = () => t.E(`[...el.querySelectorAll('#es_0 a')].filter(a=>a.style.display!=='none').map(a=>a.dataset.entity)`);
+    const openEntries = () => t.E(`selShown(0)`);
     await t.step('entity selector: typing filters the list', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.type('power'); await t.wait(500);
         const e = await openEntries();
         return e.includes('sensor.power') && e.includes('sensor.power_kw') && !e.includes('sensor.rain') ? true : JSON.stringify(e);
     });
-    await t.step('entity selector: Enter on an entry, then a type, adds the entity', async () => {
+    await t.step('entity selector: Enter on a device, Enter on its entity, then a type, adds the entity', async () => {
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
         await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
         const menu = await t.E('menuOpen()');
         if( !menu ) return 'curve menu not open';
@@ -622,7 +622,7 @@ module.exports = async function()
     });
     await t.step('entity selector: clicking an entry, then a type, adds it', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type('rain'); await t.wait(400);
-        await t.page.click(`#es_0 a[data-entity="sensor.rain"]`); await t.wait(500);
+        await t.pickEntity(0, 'sensor.rain'); await t.wait(500);
         if( !(await t.E('menuOpen()')) ) return 'curve menu not open';
         await t.E(`el.querySelector('#et_0_1').click()`); await t.wait(1200);
         return (await t.E(`el.instance.store.has('sensor.rain')`)) ? true : (await t.graphs()).join(' | ');
@@ -655,7 +655,7 @@ module.exports = async function()
     await t.wait(800);
     await t.step('recorded entities only: the last hour asked with its time zone, the entities found listed', async () => {
         const r = await t.E(`(()=>{ const q=__ws.find(w=>w.type==='history/history_during_period' && !w.end);
-            return { start: q?.start ?? null, ago: q ? Date.now() - Date.parse(q.start) : null, listed: el.querySelectorAll('#es_0 a[data-entity]').length }; })()`);
+            return { start: q?.start ?? null, ago: q ? Date.now() - Date.parse(q.start) : null, listed: selAll(0).length }; })()`);
         // (an hour ago, give or take the time the card took to start)
         return /([+-]\d\d:\d\d|Z)$/.test(r.start ?? '') && r.ago > 3500e3 && r.ago < 3700e3 && r.listed > 0 ? true : JSON.stringify(r);
     });
@@ -1721,7 +1721,10 @@ module.exports = async function()
             return r; })(),
     };
     for( const [ln, states] of Object.entries(LISTS) ) {
-        t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, language: 'fr', extraStates: states } });
+        // (the selector lists devices: each name a device's, holding its entity)
+        const _ids = Object.keys(states), _dev = id => 'd' + id.slice('sensor.l'.length);
+        t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, language: 'fr', extraStates: states,
+            entities: Object.fromEntries(_ids.map(id => [id, { entity_id: id, device_id: _dev(id) }])), devices: Object.fromEntries(_ids.map(id => [_dev(id), { name: states[id].attributes.friendly_name }])) } });
         for( const w of [344, 480, 683, 1000, 1600] ) {
             await t.page.setViewportSize({ width: w + 20, height: 900 });
             await t.E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`); await t.wait(1200);
@@ -1745,7 +1748,7 @@ module.exports = async function()
             const r = await t.E(`(()=>{ const I=el.instance, k=Object.keys(localStorage).find(k=>k.startsWith('history-explorer_selector_') && !k.includes('_forms_'));
                 const saved=k && JSON.parse(localStorage.getItem(k)), now=I.entityLineWidths();
                 const fk=Object.keys(localStorage).find(k=>k.startsWith('history-explorer_selector_forms_')), f=fk && JSON.parse(localStorage.getItem(fk));
-                const forms = f && f['sensor.l54'];
+                const forms = f && f['d:d54'];
                 const L=I._entityList; I._entityList=null; I.insertUIHtmlText(0); const before=I.entityLineWidths(), ph=el.querySelector('#b7_0').placeholder;
                 I._entityList=L; I.insertUIHtmlText(0);
                 return { saved, now, before, ph, after: el.querySelector('#b7_0').placeholder, forms, ready: !!I._entityList.forms }; })()`);

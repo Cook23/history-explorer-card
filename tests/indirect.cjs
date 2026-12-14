@@ -19,7 +19,7 @@ module.exports = async function()
         await click(t, `#et_0_appearance_${key}_entity`); await t.wait(250);
     };
     const search = async (t, text) => { await t.page.click('label[id$="_entity_field"] input'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400); };
-    const listed = (t, k) => t.E(`[...el.querySelectorAll('#es_${k} a')].filter(a=>a.style.display!=='none').map(a=>a.dataset.entity).join()`);
+    const listed = (t, k) => t.E(`selShown(${k}).join()`);
     const enter = (t, id, v) => t.E(`(()=>{ const i=el.querySelector('#${id}'); i.value=${JSON.stringify(v)}; i.dispatchEvent(new Event('change')); })()`);
     const closeMenu = async t => { await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 880); await t.wait(700); };
 
@@ -39,7 +39,7 @@ module.exports = async function()
     });
     await t.step('an entity chosen: Value | Thresholds ▸; Value: the curve\'s color is that entity, Entity ▸ then in bold', async () => {
         await curveMenu(t, 0, 'color'); await search(t, 'wind');
-        await t.page.click('#es_2 a[data-entity="sensor.wind"]'); await t.wait(300);
+        await t.pickEntity(2, 'sensor.wind'); await t.wait(300);
         const l = await lines(t);
         await click(t, `#et_0_appearance_color_entity_series_value`); await t.wait(900);
         const saved = await t.E('graphAt(0).entities[0].color');
@@ -49,7 +49,7 @@ module.exports = async function()
     });
     await t.step('Thresholds ▸ on the curve\'s own entity: + Add ▸ 100 — a ≥ 100 threshold, saved without entity; Default; Blend: colorTransition smooth', async () => {
         await curveMenu(t, 1, 'color'); await search(t, 'power_kw');
-        await t.page.click('#es_2 a[data-entity="sensor.power_kw"]'); await t.wait(300);
+        await t.pickEntity(2, 'sensor.power_kw'); await t.wait(300);
         const id = `et_0_appearance_color_entity_series_th`;
         await click(t, '#' + id); await t.wait(250);
         const l0 = await lines(t);
@@ -79,7 +79,7 @@ module.exports = async function()
     });
     await t.step('a deep cascade (Color ▸ Entity ▸ power ▸ Thresholds ▸ + Add ▸): each box over the one before leaves the start of its lines — two wide characters —, no more; the last one\'s field within the menu', async () => {
         await curveMenu(t, 0, 'color'); await search(t, 'power');
-        await t.page.click('#es_2 a[data-entity="sensor.power"]'); await t.wait(300);
+        await t.pickEntity(2, 'sensor.power'); await t.wait(300);
         await click(t, '#et_0_appearance_color_entity_series_th'); await t.wait(250);
         await click(t, '#et_0_appearance_color_entity_series_th_add'); await t.wait(250);
         const r = await t.E(`(()=>{ const r=el.querySelector('#et_0'); const ch=r._cascade; const R=ch[0].getBoundingClientRect().right;
@@ -102,7 +102,7 @@ module.exports = async function()
     await t.step('Color ▸ Entity ▸, then Fill ▸ Entity ▸: one field in the menu — the list under Fill\'s box, filtered by what\'s typed there', async () => {
         await curveMenu(t, 0, 'color'); await closeMenu(t);
         await curveMenu(t, 0, 'fill'); await search(t, 'wind');
-        const r = await t.E(`(()=>{ const l=el.querySelector('#es_2'); return { fields: [...el.querySelectorAll('input')].filter(i=>i.id==='b7_2').length, listTop: Math.round(l.getBoundingClientRect().top), box: Math.round(el.querySelector('#et_0_appearance_fill_entity_sub').getBoundingClientRect().bottom), shown: [...l.querySelectorAll('a')].filter(a=>a.style.display!=='none').map(a=>a.dataset.entity) }; })()`);
+        const r = await t.E(`(()=>{ const l=el.querySelector('#es_2'); return { fields: [...el.querySelectorAll('input')].filter(i=>i.id==='b7_2').length, listTop: Math.round(l.getBoundingClientRect().top), box: Math.round(el.querySelector('#et_0_appearance_fill_entity_sub').getBoundingClientRect().bottom), shown: selShown(2), _: [...l.querySelectorAll('a')].filter(a=>a.style.display!=='none').map(a=>a.dataset.entity) }; })()`);
         await closeMenu(t);
         return r.fields === 1 && r.listTop === r.box && r.shown.length > 0 && r.shown.every(e => e.includes('wind')) ? true : JSON.stringify(r);
     });
@@ -120,15 +120,15 @@ module.exports = async function()
     await t.step('Fill ▸ Entity ▸ an attribute — the sun\'s Azimuth: Value; the sun\'s state: its known states in + Add ▸, one chosen: a = state threshold, saved with the entity', async () => {
         await curveMenu(t, 0, 'fill'); await search(t, 'sun');
         const found = await listed(t, 2); if( !found.split(',').includes('sun.sun') ) return 'listed: ' + found;
-        await t.page.click('#es_2 a[data-entity="sun.sun"]'); await t.wait(300);
-        const series = await t.E(`[...el.querySelectorAll('#es_2_series a')].map(a=>a.textContent).join(' | ')`);
-        await t.E(`[...el.querySelectorAll('#es_2_series a')].find(a=>a.textContent.startsWith('Azimuth')).click()`); await t.wait(300);
+        await t.pickEntity(2, 'sun.sun'); await t.wait(300);
+        const series = await t.E(`[...el.querySelectorAll('#es_2_series_more a')].map(a=>a.textContent).join(' | ')`);
+        await t.E(`[...el.querySelectorAll('#es_2_series_more a')].find(a=>a.textContent.startsWith('Azimuth')).click()`); await t.wait(300);
         const l = await lines(t);
         await click(t, `#et_0_appearance_fill_entity_series_value`); await t.wait(900);
         const a = await t.E('graphAt(0).entities[0].fill');
         await curveMenu(t, 0, 'fill'); await search(t, 'sun');
-        await t.page.click('#es_2 a[data-entity="sun.sun"]'); await t.wait(300);
-        await t.E(`[...el.querySelectorAll('#es_2_series a')].find(a=>a.textContent.startsWith('Value')).click()`); await t.wait(300);
+        await t.pickEntity(2, 'sun.sun'); await t.wait(300);
+        await t.E(`[...el.querySelectorAll('#es_2_series_more a')].find(a=>a.textContent.startsWith('Value')).click()`); await t.wait(300);
         const id = `et_0_appearance_fill_entity_series_th`;
         await click(t, '#' + id); await t.wait(250); await click(t, `#${id}_add`); await t.wait(250);
         const add = await lines(t);
@@ -145,7 +145,7 @@ module.exports = async function()
         await open(t, 0); await click(t, '#et_0_appearance'); await t.wait(200); await click(t, '#et_0_appearance_length'); await t.wait(200);
         const l = await lines(t);
         await click(t, '#et_0_appearance_length_entity'); await t.wait(250); await search(t, 'power');
-        await t.page.click('#es_2 a[data-entity="sensor.power"]'); await t.wait(300);
+        await t.pickEntity(2, 'sensor.power'); await t.wait(300);
         const id = `et_0_appearance_length_entity_series_th`;
         await click(t, '#' + id); await t.wait(250); await click(t, `#${id}_add`); await t.wait(250);
         await enter(t, `${id}_add_value`, '0'); await t.wait(600);
@@ -191,12 +191,13 @@ module.exports = async function()
         for( const c of typed ) await t.page.keyboard.type(c);
         await t.wait(400);
         const r = await t.E(`(()=>{ const box=el.querySelector('#et_0_appearance_${key}_entity_sub'), l=el.querySelector('#es_2'), q=l.getBoundingClientRect();
-            const shown=[...l.querySelectorAll('a')].filter(a=>a.style.display!=='none');
+            const shown=selShown(2);
             return { fields: [...el.querySelectorAll('input')].filter(i=>i.id==='b7_2').length, boxBottom: Math.round(box.getBoundingClientRect().bottom), listTop: Math.round(q.top), listLeft: Math.round(q.left), boxLeft: Math.round(box.getBoundingClientRect().left), listRight: Math.round(q.right), boxRight: Math.round(box.getBoundingClientRect().right), listHeight: Math.round(q.height),
-                     onScreen: q.top >= 0 && q.top < innerHeight, shown: shown.map(a=>a.dataset.entity), texts: shown.map(a=>(a.dataset.label + ' ' + a.textContent + ' ' + a.dataset.entity).toLowerCase()) }; })()`);
+                     onScreen: q.top >= 0 && q.top < innerHeight, shown, texts: shown.map(id=>(el.instance._selectorLabel(id) + ' ' + id).toLowerCase()) }; })()`);
         // (the entity clicked where it's shown — a pointer, as a user)
-        const pt = await t.E(`(()=>{ const a=el.querySelector('#es_2 a[data-entity="${chosen}"]'); if(!a || a.style.display==='none') return null; const q=a.getBoundingClientRect(); return { x: q.left + 10, y: q.top + q.height / 2 }; })()`);
-        if( pt ) { await t.page.mouse.click(pt.x, pt.y); await t.wait(400); }
+        // (its device's line, then its own, clicked where they're shown)
+        const pt = r.shown.includes(chosen);
+        if( pt ) { await t.pickEntity(2, chosen); await t.wait(400); }
         const sub = await lines(t);
         if( sub.startsWith('Value') ) { await click(t, `#et_0_appearance_${key}_entity_series_value`); await t.wait(900); }
         r.sub = sub; r.saved = await t.E(`el.instance.graphsInDisplayOrder()[${gi}].entities[0].${field}`);

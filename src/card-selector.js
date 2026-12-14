@@ -55,13 +55,16 @@ export class CardSelector
         // gone. Choosing still happens on the entry's own click)
         // (its hover through Chart.hecUi.hover, as every hover of the card: a pen silent for a
         // while, gone, ends it as a leaving does)
-        const _list = this._this.querySelector(`#es_${i}`);
-        let _previewed = null;
-        const _preview = (e) => {
-            const _a = e.target.closest('a[data-entity]');
-            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i); }
-        };
-        if( _list ) Chart.hecUi.hover(_list, () => {}, () => { _previewed = null; }, _preview);
+        // (the entities' lines: in a device's submenu, #es_i_series — the list's own, the
+        // devices', preview nothing)
+        for( const _list of [this._this.querySelector(`#es_${i}`), this._this.querySelector(`#es_${i}_series`)] ) {
+            let _previewed = null;
+            const _preview = (e) => {
+                const _a = e.target.closest('a[data-entity]');
+                if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i); }
+            };
+            if( _list ) Chart.hecUi.hover(_list, () => {}, () => { _previewed = null; }, _preview);
+        }
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's

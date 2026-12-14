@@ -89,7 +89,7 @@ module.exports = async function()
         });
         await t.step('filterEntities, excludeFilterEntities: the selector lists only what the filters keep, then what the exclusions leave', async () => {
             await t.E(`(()=>{ const i = el.querySelector('#b7_0'); i.focus(); i.dispatchEvent(new Event('focus')); })()`); await t.wait(800);
-            const r = await t.E(`[...el.querySelector('#es_0').querySelectorAll('a[data-entity]')].map(a => a.dataset.entity)`);
+            const r = await t.E(`selAll(0)`);
             const ok = r.length > 0 && r.includes('sensor.power') && r.includes('binary_sensor.a') && !r.includes('sensor.power_kw') && !r.includes('sensor.rain');
             await t.page.keyboard.press('Escape');
             return ok ? true : JSON.stringify(r);
@@ -256,7 +256,8 @@ module.exports = async function()
         const names = async (extra, more = {}, sel = ids) => {
             const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [{ type: 'line', entities: ids }], ...extra }, { height: 900, mock: { ...mock, ...more } });
             await t.wait(1500);
-            const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: ${JSON.stringify(sel)}.map(id => el.instance._selectorNames?.get(id)) })`);
+            // (selector: the groups holding sel, by name — a device's, an integration's, Other —, sel's entities in each, in order)
+            const r = await t.E(`({ legend: el.instance.graphs[0].chart.legend.legendItems.map(i => i.text), selector: (el.instance._listedGroups ?? []).map(g => [g.name, g.entities.filter(e => ${JSON.stringify(sel)}.includes(e))]).filter(g => g[1].length) })`);
             done(await t.close());
             return r;
         };
@@ -268,26 +269,22 @@ module.exports = async function()
         const t5 = await names({ graphs: [{ type: 'line', entities: [...ids, 'sensor.c_power'] }] },
             { extraStates: { ...mock.extraStates, 'sensor.c_power': st('sensor.c_power', 'Garage Power') }, entities: { ...mock.entities, 'sensor.c_power': { device_id: 'd2', has_entity_name: true, name: 'Power' } } });
         // (device: each curve its device's name, as it is — Garage twice on the card —, none without
-        // one; the selectors tell theirs apart: the two of Garage by their full names (#353))
+        // one (#353); the selector: the two of Garage in its group, by their own names)
         const voltage = { extraStates: { ...mock.extraStates, 'sensor.c_volt': st('sensor.c_volt', 'Garage Voltage') }, entities: { ...mock.entities, 'sensor.c_volt': { device_id: 'd2', has_entity_name: true, name: 'Voltage' } } };
-        // (device, two of Garage whose full names are alike too: the selectors fall back on the full name)
-        const t7 = await names({ nameMode: 'device', graphs: [{ type: 'line', entities: ['sensor.a_power', 'sensor.c_power'] }] },
-            { extraStates: { ...mock.extraStates, 'sensor.c_power': st('sensor.c_power', 'Garage Power') }, entities: { ...mock.entities, 'sensor.c_power': { device_id: 'd2', has_entity_name: true, name: 'Power' } } }, ['sensor.a_power', 'sensor.c_power']);
         const t6 = await names({ nameMode: 'device', graphs: [{ type: 'line', entities: [...ids, 'sensor.c_volt'] }] }, voltage, [...ids, 'sensor.c_volt']);
         const t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false } }, { height: 300, mock });
-        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case and accents ignored); entity on the card — the selectors by it, told apart —; device: the device\'s name, none without one — the selectors falling back on the full name (#353); full for one entity; the selectors full by default; an entity in two graphs alike with no other; two whose full names are alike too: their own names kept; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
-            const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify(full)
-                && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'PÖWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor'])
-                && t2.legend[0] === full[0] && JSON.stringify(t2.selector) === JSON.stringify(full)
+        await t.step('nameMode: auto by default — the entity\'s own name, the full one where two are alike (letters and digits, case and accents ignored); entity on the card; device: the device\'s name, none without one (#353); full for one entity; the selector by device, whatever nameMode — an entity without one under Other —, a device\'s entities by their own names; an entity in two graphs alike with no other; two whose full names are alike too: their own names kept; the entity\'s own name Home Assistant\'s (formatEntityName), before 2026.4 its registry\'s', async () => {
+            const ok = JSON.stringify(t0.legend) === JSON.stringify(['Électrolyseur Piscine', 'Garage Power', 'Cellar PÖWER.', 'Lonely sensor']) && JSON.stringify(t0.selector) === JSON.stringify([['Cellar', ['sensor.b_power']], ['Channel 2', ['sensor.pool']], ['Garage', ['sensor.a_power']], ['Other', ['sensor.lonely']]])
+                && JSON.stringify(t1.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'PÖWER.', 'Lonely sensor']) && JSON.stringify(t1.selector) === JSON.stringify(t0.selector)
+                && t2.legend[0] === full[0]
                 && JSON.stringify(t3.legend) === JSON.stringify(t0.legend) && JSON.stringify(t4) === JSON.stringify(t0)
                 && JSON.stringify(t5.legend) === JSON.stringify(['Électrolyseur Piscine', 'Power', 'Cellar PÖWER.', 'Lonely sensor', 'Power'])
-                && JSON.stringify(t6.legend) === JSON.stringify(['Channel 2', 'Garage', 'Cellar', 'Lonely sensor', 'Garage']) && JSON.stringify(t6.selector) === JSON.stringify(['Channel 2', 'Garage Power', 'Cellar', 'Lonely sensor', 'Garage Voltage'])
-                && JSON.stringify(t7) === JSON.stringify({ legend: ['Garage', 'Garage'], selector: ['Garage Power', 'Garage Power'] });
-            return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4, t5, t6, t7 });
+                && JSON.stringify(t6.legend) === JSON.stringify(['Channel 2', 'Garage', 'Cellar', 'Lonely sensor', 'Garage']) && JSON.stringify(t6.selector) === JSON.stringify([['Cellar', ['sensor.b_power']], ['Channel 2', ['sensor.pool']], ['Garage', ['sensor.a_power', 'sensor.c_volt']], ['Other', ['sensor.lonely']]]);
+            return ok ? true : JSON.stringify({ t0, t1, t2, t3, t4, t5, t6 });
         });
         await t.step('the entity selector\'s filter: case and accents ignored — `electrolyseur` finds Électrolyseur, `*ÉLECTRO*` too, `pôwer` both powers', async () => {
             const shown = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400);
-                return t.E(`[...el.querySelectorAll('#es_0 a')].filter(a => a.style.display !== 'none').map(a => a.dataset.entity).filter(e => ${JSON.stringify(ids)}.includes(e)).sort()`); };
+                return t.E(`selShown(0).filter(e => ${JSON.stringify(ids)}.includes(e)).sort()`); };
             const r = [await shown('electrolyseur'), await shown('*ÉLECTRO*'), await shown('pôwer')];
             return JSON.stringify(r) === JSON.stringify([['sensor.pool'], ['sensor.pool'], ['sensor.a_power', 'sensor.b_power']]) ? true : JSON.stringify(r);
         });
@@ -419,7 +416,7 @@ module.exports = async function()
             graphs: [{ type: 'line', entities: [{ entity: 'Sensor.Power?' }, { entity: 'sensor.[rt]a*' }] }] }, { height: 600 });
         await t.wait(1500);
         await t.step('entity patterns, Home Assistant\'s wildcards, the case ignored, alike everywhere: an entity\'s (? one character, [rt] one of them), filterEntities, entityOptions\' match ([!_] none of them)', async () => {
-            const r = await t.E(`(()=>{ const I = el.instance; return { curves: I.graphs[0].entities.map(e => e.entity).sort(), listed: [...el.querySelectorAll('#es_0 a')].map(a => a.dataset.entity).filter(e => !e.startsWith('sensor.pow')).length,
+            const r = await t.E(`(()=>{ const I = el.instance; return { curves: I.graphs[0].entities.map(e => e.entity).sort(), listed: selAll(0).filter(e => !e.startsWith('sensor.pow')).length,
                 modes: ['sensor.power2', 'sensor.power_kw'].map(e => I.getEntityOptions(e)?.lineMode ?? null) }; })()`);
             return JSON.stringify(r) === JSON.stringify({ curves: ['sensor.power2', 'sensor.rain', 'sensor.tank'], listed: 0, modes: ['stepped', null] }) ? true : JSON.stringify(r);
         });

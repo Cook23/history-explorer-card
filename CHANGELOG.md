@@ -10,14 +10,17 @@ Changelog for the HA History Explorer Card.
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
 
 ### Changed
-- The entity selectors tell their names apart whatever the card's `nameMode`, `auto` only before; with `device`, the full name when that fails
+- The entity selector by device: a device's entities in its submenu, their attributes under them; the entities without a device grouped by integration, under Other when none is known; the filter's matches shown so
+- `nameMode` no longer sets the entity selectors' names
+- Not offered as an attribute: an icon's name, a free text of 40 characters or more
 
 ### Fixed
 - An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
 
 ### Tests
-- `nameMode: device` on the card and in the selectors; the selectors' names told apart with `entity`
-- An entity's submenu opened within 200 ms, the entity selector holding 2 000 entities
+- `nameMode: device`; the selector's groups by device, an entity without one under Other
+- The selector's tests through a device's submenu
+- A group's submenu, then an entity's over it, each opened within 200 ms, the entity selector holding 2 000 entities
 
 ## [v1.2.102] - 2026-12-10
 

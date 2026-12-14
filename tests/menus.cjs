@@ -110,12 +110,13 @@ module.exports = async function()
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true }, height: 500 });
     await t.wait(800);
-    await t.step('the selector\'s list scrolled: an attribute submenu open follows its entity\'s line, then closes once its first line is wholly out of the list', async () => {
+    await t.step('the selector\'s list scrolled: a device\'s submenu open follows its line, then closes once its first line is wholly out of the list', async () => {
         await t.page.click('#b7_0'); await t.wait(400);
-        const id = await t.E(`(()=>{ const d=el.querySelector('#es_0'), dr=d.getBoundingClientRect(); const a=[...d.querySelectorAll('a[data-entity]')].find(a=>a.textContent.endsWith(' ▸') && a.getBoundingClientRect().top > dr.top + 60 && a.getBoundingClientRect().bottom < dr.bottom); return a ? a.dataset.entity : null; })()`);
-        if( !id ) return 'no entity with attributes in view: ' + await t.E(`el.querySelector('#es_0').scrollHeight+'/'+el.querySelector('#es_0').clientHeight`);
-        await t.page.click(`#es_0 a[data-entity="${id}"]`); await t.wait(400);
-        const level = () => t.E(`(()=>{ const s=el.querySelector('#es_0_series'), l=el.querySelector('#es_0 a[data-entity="${id}"]'); return { shown: s.style.display!=='none', dy: Math.round(s.getBoundingClientRect().top - l.getBoundingClientRect().top) }; })()`);
+        const k = await t.E(`(()=>{ const d=el.querySelector('#es_0'), dr=d.getBoundingClientRect(); return [...d.children].findIndex(a=>a.getBoundingClientRect().top > dr.top + 60 && a.getBoundingClientRect().bottom < dr.bottom); })()`);
+        if( k < 0 ) return 'no device line in view: ' + await t.E(`el.querySelector('#es_0').scrollHeight+'/'+el.querySelector('#es_0').clientHeight`);
+        const p = await t.E(`linePt(el.querySelector('#es_0').children[${k}])`); await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        const id = k;
+        const level = () => t.E(`(()=>{ const s=el.querySelector('#es_0_series'), l=el.querySelector('#es_0').children[${k}]; return { shown: s.style.display!=='none', dy: Math.round(s.getBoundingClientRect().top - l.getBoundingClientRect().top) }; })()`);
         const before = await level();
         await t.E(`el.querySelector('#es_0').scrollTop += 30`); await t.wait(200);
         const scrolled = await level();
@@ -298,9 +299,12 @@ module.exports = async function()
         // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
         await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
         await t3.page.click('#b7_0'); await t3.wait(400);
-        const id = await t3.E(`[...el.querySelectorAll('#es_0 a[data-entity]')].find(a => !a.textContent.endsWith(' ▸') && !el.instance.graphs.some(g => g.entities.some(e => e.entity === a.dataset.entity)) && a.getBoundingClientRect().height)?.dataset.entity`);
+        // (an entity without attributes, not on the card: its device's line pressed, then its own)
+        const id = await t3.E(`selAll(0).find(id => !el.instance.graphs.some(g => g.entities.some(e => e.entity === id)) && !/^(climate|weather|sun)\\./.test(id))`);
         if( !id ) return 'no entity to add in the list';
-        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0 a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
+        const g = await t3.E(`linePt(selGroup(0, '${id}'))`);
+        await t3.page.mouse.move(g.x, g.y); await t3.page.mouse.down(); await t3.wait(100); await t3.page.mouse.up(); await t3.wait(400);
+        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
         const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
         return chosen ? true : `${id} not chosen`;

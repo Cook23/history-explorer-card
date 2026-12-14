@@ -480,10 +480,10 @@ type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-The entity selector shows the friendly names, and filters on the names and the ids at once (case, accents, ligatures and exponents ignored); the id is shown in a tooltip on selection. With the keyboard:
+The entity selector lists the devices, each opening its entities ▸, each with attributes to show opening them ▸; the entities without a device are grouped by integration (*Template*, *Group*…), under *Other* when none is known. It filters on the entities' names and ids at once (case, accents, ligatures and exponents ignored): a device is shown with the entities found only. The id is shown in a tooltip on selection. With the keyboard:
 
 - **ArrowUp / ArrowDown** — moves through the list;
-- **Enter** — chooses the highlighted entry (with a `*` pattern, the first Enter selects every match, a second one adds them);
+- **Enter** — opens the highlighted device or chooses the highlighted entity (with a `*` pattern, the first Enter selects every match, of every device, a second one adds them);
 - **Escape** — closes the list and clears the field.
 
 Clicking an entry chooses it, as Enter does.
@@ -502,7 +502,8 @@ The attributes offered hold a number, a text or a yes/no — or a dictionary, or
 - a reference to something else: an entity (`source: sensor.x`) or a web address (`release_url: https://…`);
 - a version or an update (`installed_version`, `latest_version`, `auto_update`);
 - a setting, a limit or a description of the entity (`display_precision`, `min_temp` / `max_temp`, `min` / `max` / `step`, `manufacturer`, `model`, `serial_number`, `code_format`…);
-- a date, with or without its time (`last_triggered`, `next_rising`, `last_seen`…).
+- a date, with or without its time (`last_triggered`, `next_rising`, `last_seen`…);
+- an icon's name (`mdi:water`) or a free text of 40 characters or more (a description, a message).
 
 Choosing an entity (a click, or Enter) doesn't add it right away: the curve menu opens first, the most fitting type pre-selected — line (*Smart*, *Curve*, *Straight* or *Stepped*), *Bar*, *Direction* or *Timeline*.
 - **Nothing added before a type is picked** — the choice sets the type and adds the entity, in one step;
@@ -841,13 +842,13 @@ labelAreaWidth: 160
 - **`device`** — the device's name (`Channel 2`), always; an entity without a device keeps its own;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
-The lists of the entity selectors (*Add an entity*, a graph's *Add ▸*) take the card's `nameMode` only — the same list wherever it's opened —, `full` by default: the list covers every entity, and a device's name tells them apart; whatever the mode, a name alike with another of the list takes the full name there — unless the full names are alike too: then its own, the full one for `device`.
+The entity selectors (*Add an entity*, a graph's *Add ▸*) list by device, whatever `nameMode`: a device's name, then its entities' own names.
 
 The names are read again from Home Assistant each time the card is shown (see [Adding entities](#adding-entities)): an entity renamed since shows its new name — in the legend, a timeline's rows and the graph's header —; a `name:` set in the YAML stays.
 
 ```yaml
 type: custom:history-explorer-card
-nameMode: entity            # the curves and the selectors: the entities' own names
+nameMode: entity            # the curves: the entities' own names
 entityOptions:
   - match: sensor.plug_*
     nameMode: full          # these: the device's name and the entity's
@@ -2460,7 +2461,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entity`** | **Default** none: required<br>The entity's id. `*` is a wildcard (`sensor.*`), `exclude` leaves matches out. An attribute can follow the id: `climate.salon.current_temperature` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes, drawn instead of its state, from the history only (Home Assistant keeps no statistics of attributes). A number is drawn as a curve, anything else as a timeline. `forecast.0.temperature` reads a sub-attribute, level by level — see [Attributes](#attributes) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity's only* |
-| **`nameMode`** | **Default** `auto` — `full` in the entity selectors' lists, which take the card's only<br>The names shown: `full`, Home Assistant's (the device's and the entity's); `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown would have the same — see [Legend / entity labels](#legend--entity-labels) |
+| **`nameMode`** | **Default** `auto`<br>The names shown: `full`, Home Assistant's (the device's and the entity's); `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown would have the same — see [Legend / entity labels](#legend--entity-labels) |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:` (`sensor.*`, but not `*fridge*`): a string, a list, or `{entity: '...'}`. An item's `exclude` and an entity's combine — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the entity selector lists: a pattern (`sensor.*energy*`, `*` as a wildcard) or a list of them — see [Adding entities](#adding-entities) — *the card's only* |

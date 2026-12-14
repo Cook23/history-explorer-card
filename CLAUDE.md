@@ -59,15 +59,6 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     or a pen — there the pan's alias, a tap then a press and a drag (`touch-action: none` from
     the tap, everywhere, on every browser), must not have its first tap open a tooltip. WebKit is
     told by `GestureEvent` (an iPad's user agent says a Mac).
-  - **`nameMode` has two defaults: `full` for the entity selectors' lists, `auto` everywhere
-    else** (`history-options.js` `OPTION_DEFAULTS`, both there). A `nameMode` set on the card
-    is the selectors' too, and goes down to every level below; the selectors never read a
-    graph's or an entity's. The user's reasons: a selector's list must be the same wherever it
-    is opened from (the card's field or a graph's *Add ▸*); a device's name may have nothing
-    to do with its entities' (a device hosting entities of other functions), so the list,
-    covering every entity, keeps Home Assistant's composed names unless the card says
-    otherwise, while the curves drawn take their entity's own name — the device's added only
-    to tell two curves of the same name apart (`auto`).
   - **`alignment` lines up the elements of one level only — never inherited from a group by
     its graphs** (`card-timerange.js` `_axisRoom`, `history-options.js` `GROUP_ALIGNMENT`).
     The graphs of a block of linked graphs are `justified` with each other unless a graph of a

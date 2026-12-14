@@ -95,6 +95,16 @@ class Tester
 
     // ── Touch (client coordinates = viewport coordinates) ──
     touch(type, pts) { return this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, i) => ({ x: q.x, y: q.y, id: i })) }); }
+    // Entity id chosen in selector k as a user does: its device's line clicked, then its own
+    // in the device's submenu (with attributes: their submenu opened, #es_k_series_more) —
+    // opts: the second click's (a position)
+    async pickEntity(k, id, opts = {})
+    {
+        const g = await this.E(`(()=>{ const a=selGroup(${k}, ${JSON.stringify(id)}); return a ? linePt(a) : null; })()`);
+        if( !g ) throw new Error('not in the selector: ' + id);
+        await this.page.mouse.click(g.x, g.y); await this.wait(300);
+        await this.page.click(`#es_${k}_series a[data-entity="${id}"]`, opts);
+    }
     async tap(q) { await this.touch('touchStart', [q]); await this.wait(60); await this.touch('touchEnd', []); }
     async touchMove(a, c, steps = 16, ms = 30) { for( let i = 1; i <= steps; i++ ) { await this.touch('touchMove', [{ x: a.x + (c.x - a.x) * i / steps, y: a.y + (c.y - a.y) * i / steps }]); await this.wait(ms); } }
     async swipe(a, c) { await this.touch('touchStart', [a]); await this.wait(40); await this.touchMove(a, c); await this.touch('touchEnd', []); await this.wait(700); }

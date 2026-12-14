@@ -46,7 +46,7 @@ module.exports = async function()
     await t.wait(800);
     const choice = () => t.E(`(()=>{ const m=el.querySelector('#es_0_choice'); return m.style.display==='none' ? 'closed' : [...m.querySelectorAll('a')].map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '); })()`);
     const curveMenuOpen = () => t.E(`el.querySelector('#et_0').style.display !== 'none'`);
-    const pick = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400); await t.page.click(`#es_0 a[data-entity="sensor.power2"]`); await t.wait(500); };
+    const pick = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400); await t.pickEntity(0, 'sensor.power2'); await t.wait(500); };
     await t.E(`(()=>{ const I=el.instance; I.addCurves(['sensor.power2'], 'line', 'smart'); })()`);
     await t.wait(1500);
     await t.step('an entity already shown: said so, its graph outlined, then a choice — cancel first, marked', async () => {
