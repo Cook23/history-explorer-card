@@ -125,7 +125,7 @@ export class CardToolbar
                 <div id="es_${i}_series" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 <div id="es_${i}_choice" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 ${curveMenuHtml(i, true)}
-                <button id="bo_${i}" style="border:0px solid black;color:inherit;background-color:#00000000;height:30px;margin-left:1px;margin-right:0px;">${CHEVRON_SVG}</button>
+                <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}
             </div>`;
 
@@ -174,15 +174,11 @@ export class CardToolbar
             _date.addEventListener('click', (e) => e.preventDefault(), false);
             Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.todayNoReset());
         }
-        // (the range: a single click opens the menu of the ranges, a double-click goes back to the
-        // default range — Chart.hecUi.clicks, as the magnifier)
+        // (the range: a single click opens or closes the menu of the ranges, a double-click goes
+        // back to the default range — Chart.hecUi.clicks, as the magnifier)
         const _range = this._this.querySelector(`#by_${i}`);
-        // (open or not as the button was pressed: its menu, losing the focus to it, closes before
-        // the click is confirmed single — whenFocusLeaves)
-        if( _range ) {
-            _range.addEventListener('pointerdown', () => { _range._menuWasOpen = this.rangeMenuOpen(i); });
-            Chart.hecUi.clicks(_range, () => { const _was = _range._menuWasOpen ?? this.rangeMenuOpen(i); _range._menuWasOpen = undefined; this.rangeMenuSetVisibility(i, !_was); }, () => this.defaultRange());
-        }
+        // (its chevron: opening and closing the menu — listenMenuButton, as the options')
+        this.listenMenuButton(_range, () => this.rangeMenuOpen(i), show => this.rangeMenuSetVisibility(i, show), () => this.defaultRange());
         this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
@@ -200,7 +196,8 @@ export class CardToolbar
         // modes, ez_N: what the elastic box zooms)
         this.listenLongPress(this._this.querySelector(`#bz_${i}`), () => this.showZoomMenu(i));
         this.initZoomMenu(i);
-        this._this.querySelector(`#bo_${i}`)?.addEventListener('click', this.menuClicked.bind(this), false);
+        // (the options' chevron: opening and closing their menu — listenMenuButton, as the range's)
+        this.listenMenuButton(this._this.querySelector(`#bo_${i}`), () => this.optionsMenuOpen(i), show => this.menuSetVisibility(i, show));
         // A click on the toolbar beside its small buttons — none under it: the one picked
         // (Chart.hecUi.pick: the nearest, unless about halfway between two)
         this._this.querySelector(`#tb_${i}`)?.addEventListener('click', (e) => {

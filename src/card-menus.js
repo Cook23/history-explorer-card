@@ -1828,13 +1828,12 @@ export class CardMenus
     }
 
     // The menu of the ranges opened under its button, or closed — its chevron turned over while
-    // it's open, as the options menu's (menuSetVisibility)
+    // it's open (listenMenuButton, as the options menu's)
     rangeMenuSetVisibility(i, show)
     {
         const m = this._rangeMenu(i), _by = this._this.querySelector(`#by_${i}`);
         if( !m.el() || !_by ) return;
-        const _chevron = _by.querySelector('svg');
-        if( _chevron ) _chevron.style.transform = show ? 'scale(1,-1)' : 'scale(1,1)';
+        this._turnChevron(_by, show);
         if( !show ) return this._closeMenu(m);
         const _r = _by.getBoundingClientRect();
         this._openMenuAt(m, { x: _r.left + _r.width / 2, y: _r.bottom }, 'center', _by);
@@ -1851,7 +1850,7 @@ export class CardMenus
         const dropdown = this._this.querySelector(`#eo_${idx}`);
         if( !dropdown ) return;
         const m = this._optionsMenu(idx), _bo = this._this.querySelector(`#bo_${idx}`);
-        _bo.style.transform = show ? 'scale(1,-1)' : 'scale(1,1)';
+        this._turnChevron(_bo, show);
         if( !show ) return this._closeMenu(m);
         // (below the toggle button)
         const _r = _bo.getBoundingClientRect();
@@ -1862,11 +1861,33 @@ export class CardMenus
         if( _key && !dropdown.dataset.cramped ) this.showOptionsSubmenu(idx, _key);
     }
 
-    menuClicked(event)
+    // Is the options menu of toolbar idx open?
+    optionsMenuOpen(idx)
     {
-        if( !event.currentTarget ) return;
-        const idx = event.currentTarget.id.substr(3) * 1;
-        this.menuSetVisibility(idx, this._this.querySelector(`#eo_${idx}`)?.style.display == 'none');
+        const el = this._this.querySelector(`#eo_${idx}`);
+        return !!el && el.style.display !== 'none';
+    }
+
+    // A menu opened and closed by its button — a chevron after it (the options', the range's):
+    // one way for them all. A click opens it, or closes it if it was open as the button was
+    // pressed (isOpen — read then: the menu, losing the focus to the button, closes on its own
+    // before a click is confirmed, whenFocusLeaves); setOpen(show) opens or closes it, its
+    // chevron turned over while it's open (_turnChevron); double: what a double-click does
+    // (Chart.hecUi.clicks — none: a click acts at once)
+    listenMenuButton(button, isOpen, setOpen, double)
+    {
+        if( !button ) return;
+        button.addEventListener('pointerdown', () => { button._menuWasOpen = isOpen(); });
+        const _single = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; setOpen(!_was); };
+        if( double ) Chart.hecUi.clicks(button, _single, double);
+        else button.addEventListener('click', _single, false);
+    }
+
+    // A menu button's chevron (its svg) turned over while its menu is open (listenMenuButton)
+    _turnChevron(button, open)
+    {
+        const _chevron = button?.querySelector('svg');
+        if( _chevron ) _chevron.style.transform = open ? 'scale(1,-1)' : 'scale(1,1)';
     }
 
     // --------------------------------------------------------------------------------------
