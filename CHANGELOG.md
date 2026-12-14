@@ -27,6 +27,7 @@ Changelog for the HA History Explorer Card.
 - The range chosen in its menu; its menu's years
 - A group's submenu, then an entity's over it, each opened within 200 ms, the entity selector holding 2 000 entities
 - The values and the Y axes written for a person (1.2 kW: 1200 W)
+- `yAxis: auto` by amplitude: a small curve on the right, back from a third; the padlock closed, nothing changes
 
 ## [v1.2.102] - 2026-12-10
 
