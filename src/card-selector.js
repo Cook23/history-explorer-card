@@ -483,7 +483,8 @@ export class CardSelector
     // The types of data the entity selector lists entities by, its first level — set by the
     // user: what an entity measures, Home Assistant's device class (its name in the user's
     // language, Home Assistant's: a binary sensor's too — door, motion…), else its unit's
-    // (UNIT_CLASSES); on / off without one: Binary; a text: State; else Other → [{ key, name,
+    // (UNIT_CLASSES); on / off without one: Binary; not a measure (no unit nor state class): State;
+    // a measure of no class known: Other → [{ key, name,
     // entities }]: the measures' first, then the binary sensors' (Binary among them), State, then
     // Other last — set by the user —, each in natural order by name; under each, its devices
     // (selectorGroups)
@@ -505,15 +506,19 @@ export class CardSelector
     // The type of data entity id is listed under (selectorTypes) → { key, name, rank }
     _selectorType(id)
     {
-        const st = this.stateOf(id), s = st?.state, _domain = this.getDomainForEntity(id), _known = s !== undefined && !isMissingState(s);
+        const st = this.stateOf(id), s = st?.state, _domain = this.getDomainForEntity(id);
         const _dc = st?.attributes?.device_class;
         // (on / off: its device class's — a door, a motion: the user's, Binary too long a list —,
         // none: Binary)
         if( _domain === 'binary_sensor' || s === 'on' || s === 'off' )
             return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 1 };
-        if( _known && ( s === '' || !isFinite(Number(s)) ) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
-        const cls = _dc ?? UNIT_CLASSES[unitOfState(st)];
-        if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
+        // (a measure as Home Assistant tells one — a unit or a state class, its frontend's
+        // isNumericFromAttributes —, never by its state now: unavailable, a cover's open, a
+        // date… say nothing of what it is): its device class's, else its unit's; a text: State)
+        if( unitOfState(st) || st?.attributes?.state_class ) {
+            const cls = _dc ?? UNIT_CLASSES[unitOfState(st)];
+            if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
+        } else return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
         return { key: 't:', name: i18n('ui.menu.selector_other'), rank: 3 };
     }
 
@@ -619,8 +624,8 @@ export class CardSelector
             o.dataset.name = g.name;
             o.dataset.tail = ' ▸';
             o.textContent = g.name + o.dataset.tail;
-            // (a line between two kinds of types — the measures', the binary sensors', State, Other)
-            if( datalist.lastChild && datalist.lastChild._rank !== g.rank ) o.style.borderTop = '1px solid #444';
+            // (one line, before State and Other — set by the user)
+            if( g.rank >= 2 && datalist.lastChild && datalist.lastChild._rank < 2 ) o.style.borderTop = '1px solid #444';
             o._rank = g.rank;
             o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
             datalist.appendChild(o);
