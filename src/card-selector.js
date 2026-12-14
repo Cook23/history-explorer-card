@@ -102,12 +102,11 @@ export class CardSelector
         let dropdown = this._this.querySelector(`#es_${input_idx}`);
         if( !input || !dropdown ) return;
         if( show ) {
-            // (a toolbar's: as wide as its lines — the types' —, the field's at most, its lines
-            // fitted to it, fitEntityLines — the field as wide as the entities' names need, for
-            // the submenus over it; a menu's: see below)
+            // (a toolbar's: as wide as the field — the room its submenus open in, over it (the
+            // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
+            // fitEntityLines; a menu's: see below)
             if( !_isMenuSelector(input_idx) ) {
-                dropdown.style.width = '';
-                dropdown.style.maxWidth = input.getBoundingClientRect().width + 'px';
+                dropdown.style.width = input.getBoundingClientRect().width + 'px';
                 this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
             }
             // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
