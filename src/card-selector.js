@@ -625,8 +625,10 @@ export class CardSelector
             o.dataset.name = g.name;
             o.dataset.tail = ' ▸';
             o.textContent = g.name + o.dataset.tail;
-            // (one line, before State and Other — set by the user)
-            if( g.rank >= 2 && datalist.lastChild && datalist.lastChild._rank < 2 ) o.style.borderTop = '1px solid #444';
+            // (a line before the binary sensors' types, and one before State and Other — set by
+            // the user: three blocks)
+            const _block = r => Math.min(r, 2);
+            if( datalist.lastChild && _block(datalist.lastChild._rank) !== _block(g.rank) ) o.style.borderTop = '1px solid #444';
             o._rank = g.rank;
             o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
             datalist.appendChild(o);
