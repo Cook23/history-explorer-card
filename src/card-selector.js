@@ -483,8 +483,10 @@ export class CardSelector
     // The types of data the entity selector lists entities by, its first level — set by the
     // user: what an entity measures, Home Assistant's device class (its name in the user's
     // language, Home Assistant's: a binary sensor's too — door, motion…), else its unit's
-    // (UNIT_CLASSES); on / off without one: Binary; a text: State; else Other → [{ key, name, entities }]: in natural order by name, State then
-    // Other last; under each, its devices (selectorGroups)
+    // (UNIT_CLASSES); on / off without one: Binary; a text: State; else Other → [{ key, name,
+    // entities }]: the measures' first, then the binary sensors' (Binary among them), State, then
+    // Other last — set by the user —, each in natural order by name; under each, its devices
+    // (selectorGroups)
     selectorTypes(ids)
     {
         const _natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -492,7 +494,10 @@ export class CardSelector
         for( const id of ids ) {
             const t = this._selectorType(id);
             if( !_types.has(t.key) ) _types.set(t.key, { ...t, entities: [] });
-            _types.get(t.key).entities.push(id);
+            // (a class of measures and of binary sensors alike — battery, power —: with the measures')
+            const _t = _types.get(t.key);
+            _t.rank = Math.min(_t.rank, t.rank);
+            _t.entities.push(id);
         }
         return [..._types.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name));
     }
@@ -505,11 +510,11 @@ export class CardSelector
         // (on / off: its device class's — a door, a motion: the user's, Binary too long a list —,
         // none: Binary)
         if( _domain === 'binary_sensor' || s === 'on' || s === 'off' )
-            return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 0 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 0 };
-        if( _known && ( s === '' || !isFinite(Number(s)) ) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 1 };
+            return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 1 };
+        if( _known && ( s === '' || !isFinite(Number(s)) ) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
         const cls = _dc ?? UNIT_CLASSES[unitOfState(st)];
         if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
-        return { key: 't:', name: i18n('ui.menu.selector_other'), rank: 2 };
+        return { key: 't:', name: i18n('ui.menu.selector_other'), rank: 3 };
     }
 
     // A device class's name (cls, of an entity of domain): Home Assistant's, in the user's
@@ -680,8 +685,11 @@ export class CardSelector
         const L = this._entityList;
         if( !L?.ready ) return this.savedSelectorWidths() ?? { most: 0, all: 0 };
         if( !L.widths ) {
-            const _lines = [...( this._this.querySelector('#es_0')?.children ?? [] )];
-            const _w = this._textWidths(_lines.map(a => a.dataset.name + a.dataset.tail)).sort((a, b) => a - b);
+            // (the entities' lines, as the list showed them before its levels — each one's full
+            // name, its value, ▸ with attributes —, set by the user: the field and its menus as
+            // wide as they were, never the types' short names)
+            const _ids = ( this._listedGroups ?? [] ).flatMap(g => g.entities);
+            const _w = this._textWidths(_ids.map(id => this._selectorLabel(id) + ( seriesAttributes(this.stateOf(id)).length ? ' ▸' : '' ))).sort((a, b) => a - b);
             if( !_w.length || !_w[_w.length - 1] ) return { most: 0, all: 0 };
             const _box = 2 * LINE_PAD_X + 2 + this._scrollbarWidth();
             L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box };
