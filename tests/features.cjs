@@ -979,7 +979,7 @@ module.exports = async function()
     done(await t.close());
 
     // ── The date: a click opens the calendar, a double-click goes back to real time; the
-    // magnifier: a double-click brings the default range back ──
+    // range: a double-click brings the default range back ──
     t = await openCard(card({ defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true } });
     const win = () => t.E(`[el.instance.startTime, el.instance.endTime, el.instance.activeRange.timeRangeHours]`);
     const at = sel => t.E(`(()=>{ const r=el.querySelector('${sel}').getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
@@ -1009,12 +1009,12 @@ module.exports = async function()
         const late = await t.E(`Math.abs(Date.now() - new Date(${JSON.stringify(t1)}).getTime())`);
         return late < 3 * 3600e3 && h === 24 && p === 0 ? true : JSON.stringify({ t1, late, h, p });
     });
-    await t.step('a double-click on the magnifier: the default range back, the zoom mode as it was; in real time, kept there — as every range change: the buttons, the duration menu', async () => {
+    await t.step('a double-click on the range: the default range back, the zoom mode as it was; in real time, kept there — as every range change: the buttons, the duration menu', async () => {
         const live = async () => { const [, t1] = await win(); return await t.E('el.instance.isLive()') && await t.E(`Math.abs(Date.now() - new Date(${JSON.stringify(t1)}).getTime()) < 120e3`); };
         await t.E('el.instance.todayNoReset()'); await t.wait(1200);
         await t.E('(()=>{ el.instance.applyTimeRange(6, true); })()'); await t.wait(1200);
         const l6 = await live();
-        const z = await at('#bz_0'); await t.page.mouse.dblclick(z.x, z.y); await t.wait(1200);
+        const z = await at('#by_0'); await t.page.mouse.dblclick(z.x, z.y); await t.wait(1200);
         const [, , h] = await win(), mode = await t.E('!!el.instance.state.zoomMode'), l24 = await live();
         await t.E('el.instance.incZoom()'); await t.wait(1200); const lInc = await live();
         await t.E('el.instance.decZoom()'); await t.wait(1200); const lDec = await live();

@@ -188,10 +188,9 @@ export class CardToolbar
             const b = this._this.querySelector(`#${id}_${i}`);
             if( b ) Chart.hecUi.hover(b, () => b.classList.add('hec-big'), () => b.classList.remove('hec-big'));
         }
-        // (the magnifier: a single click toggles the zoom mode, a double-click goes back to the
-        // default range — Chart.hecUi.clicks)
-        const _zoom = this._this.querySelector(`#bz_${i}`);
-        if( _zoom ) Chart.hecUi.clicks(_zoom, () => this.toggleZoom(), () => this.defaultRange());
+        // (the magnifier: a click toggles the zoom mode, at once — the default range back is the
+        // range's double-click, set by the user)
+        this._this.querySelector(`#bz_${i}`)?.addEventListener('click', () => this.toggleZoom(), false);
         // (the magnifier: a long press — or a right click, a pen's button — opens the menu of its
         // modes, ez_N: what the elastic box zooms; another closes it — listenMenuButton, as the others)
         this.listenMenuButton(this._this.querySelector(`#bz_${i}`), () => this.zoomMenuOpen(i), show => this.zoomMenuSetVisibility(i, show), { long: true });
