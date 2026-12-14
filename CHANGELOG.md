@@ -12,8 +12,12 @@ Changelog for the HA History Explorer Card.
 ### Changed
 - The entity selectors tell their names apart whatever the card's `nameMode`, `auto` only before; with `device`, the full name when that fails
 
+### Fixed
+- An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
+
 ### Tests
 - `nameMode: device` on the card and in the selectors; the selectors' names told apart with `entity`
+- An entity's submenu opened within 200 ms, the entity selector holding 2 000 entities
 
 ## [v1.2.102] - 2026-12-10
 
