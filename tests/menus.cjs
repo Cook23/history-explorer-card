@@ -201,9 +201,34 @@ module.exports = async function()
         const right=a=>{ const n=document.createTreeWalker(a, NodeFilter.SHOW_TEXT).nextNode(); if( !n ) return 0; const r=document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().right; };
         return { hidden: lines.filter(a=>{ const q=a.getBoundingClientRect(); return q.bottom>sq.top+1 && q.top<sq.bottom-1 && right(a)>sq.left+1; }).map(a=>a.textContent.trim()),
                  shows: Math.round(sq.left-bq.left), last: lines[lines.length-1]===l, full: sq.width>=bq.width-2 }; })()`);
-    // (menu box of root walked: each line opening a submenu clicked, the submenu checked, then
-    // walked; a fault: the path, what it hides)
-    const walk = async (t, R, root, box, path, narrow, faults) => {
+    // The cascade open from menu box menu of root, as every menu's (CLAUDE.md, "Menus"): room
+    // to spare (the menu wider than what each box needs — each box over another, its lines'
+    // text; the last one, its own width) — no line cut nor wrapped, the room shared equally
+    // (what each box shows past its need: the same, 1 px apart at most); no room — a line of
+    // the last box cut only once each box over it shows no more than its strip. A fault, or ''
+    const cascadeFault = (t, root, menu) => t.E(`(()=>{ const R=${root}, I=${root === 'el' ? 'el.instance' : 'inst()'}, m=R.querySelector('#${menu}');
+        const chain=( m?._cascade ?? [m] ).filter(b=>b && b.style.display!=='none'), n=chain.length;
+        if( n < 2 ) return '';
+        const lines=b=>[...b.children].filter(a=>( a.tagName==='A' || a.tagName==='LABEL' ) && a.style.display!=='none');
+        const wrapped=a=>{ const x=document.createTreeWalker(a, NodeFilter.SHOW_TEXT).nextNode(); if( !x ) return false; const r=document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map(q=>Math.round(q.top))).size > 1; };
+        const cut=b=>lines(b).filter(a=>a.scrollWidth > a.clientWidth + 0.5 || wrapped(a)).map(a=>a.textContent.trim());
+        const L=chain.map(b=>b.getBoundingClientRect()), last=chain[n-1];
+        const readable=chain.slice(0, -1).map(b=>I._readableWidth(b)), own=I._ownWidth(last);
+        const free=L[0].right - L[0].left - readable.reduce((a, b)=>a + b, 0) - own;
+        const where=chain.map(b=>b.id).join(' ▸ ');
+        if( free >= 0 ) {
+            const cuts=chain.flatMap(cut);
+            if( cuts.length ) return where + ': room to spare (' + Math.round(free) + ' px), cut: ' + cuts.join(', ');
+            if( last.querySelector('input') ) return '';
+            const shares=[...readable.map((w, j)=>L[j+1].left - L[j].left - w), L[n-1].width - own];
+            return Math.max(...shares) - Math.min(...shares) <= 1 ? '' : where + ': room not shared equally: ' + shares.map(Math.round).join(', ');
+        }
+        const lastCut=cut(last);
+        const wide=chain.slice(0, -1).filter((b, j)=>L[j+1].left - L[j].left > I._menuStrip(b) + 1).map(b=>b.id);
+        return lastCut.length && wide.length ? where + ': ' + lastCut.join(', ') + ' cut while ' + wide.join(', ') + ' show more than their strip' : ''; })()`);
+    // (menu box of root walked: each line opening a submenu clicked, the submenu checked — and
+    // the cascade open, cascadeFault —, then walked; a fault: the path, what it hides)
+    const walk = async (t, R, root, box, path, narrow, faults, menu = box) => {
         for( const id of await subLines(t, root, box) ) {
             const name = await t.E(`${root}.querySelector('#${id}').textContent.trim().replace(/ ▸$/,'')`);
             await R.click(`#${id}`); await t.wait(300);
@@ -211,7 +236,9 @@ module.exports = async function()
             if( c.closed ) { faults.push(where + ': not opened'); continue; }
             const ok = !c.hidden.length || ( narrow && ( c.shows >= 40 || ( c.last && c.full ) ) );
             if( !ok ) faults.push(`${where}: hides ${c.hidden.join(', ')} (${c.shows} px of its menu show)`);
-            await walk(t, R, root, `${id}_sub`, [...path, name], narrow, faults);
+            const f = await cascadeFault(t, root, menu);
+            if( f ) faults.push(`${where}: ${f}`);
+            await walk(t, R, root, `${id}_sub`, [...path, name], narrow, faults, menu);
         }
     };
     const close = async t => { for( let i = 0; i < 4; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(3, 3); await t.wait(300); };
@@ -221,7 +248,7 @@ module.exports = async function()
         t = await openCard(STATS(), { height: 900 });
         await t.E(`(()=>{ document.body.style.width='${width}px'; document.getElementById('host').style.width='${width}px'; })()`); await t.wait(1500);
         const R = run(t, 'el');
-        await t.step(`${width} px: every submenu of the options menu, a curve's, a graph's and a timeline row's menu — ${narrow ? 'without room: 2 or 3 characters of each line it covers show, the last line\'s as wide as the menu when it needs it' : 'each within the menu calling it, hiding no line\'s text, the last line\'s too'}`, async () => {
+        await t.step(`${width} px: every submenu of the options menu, a curve's, a graph's and a timeline row's menu — ${narrow ? 'without room: 2 or 3 characters of each line it covers show, the last line\'s as wide as the menu when it needs it' : 'each within the menu calling it, hiding no line\'s text, the last line\'s too'}; the cascade open, as every menu's: room to spare shared equally, no line cut — without room, a line cut only once the menus over it show their strip alone`, async () => {
             const faults = [];
             await R.click('#bo_0'); await t.wait(400); await walk(t, R, 'el', 'eo_0', ['Options'], narrow, faults); await close(t);
             await t.longPress(await t.E('legendPt(0,0)')); await t.wait(400); await walk(t, R, 'el', 'et_0', ['curve'], narrow, faults); await close(t);
@@ -237,6 +264,25 @@ module.exports = async function()
             const faults = [];
             await Q.click('#tf_0'); await t.wait(400); await walk(t, Q, 'inst()._this', 'et_0', ['panel'], narrow, faults);
             return faults.length ? faults.join(' / ') : true;
+        });
+        done(await t.close());
+        // (the entity selector: devices of long names, one of their entities a long name and a
+        // value — a line of one name longer still: the field as wide as the room)
+        const lc = new Date().toISOString(), st = (id, name, v) => ({ entity_id: id, state: String(v), last_changed: lc, last_updated: lc,
+            attributes: { friendly_name: name, unit_of_measurement: '%', device_class: 'battery', state_class: 'measurement' } });
+        const _devs = ['Calypso SPLIT VS 270L', 'Fumée Bureau Thierry', 'Robot Aspirateur Mezzanine', 'Robot Aspirateur Montpellier', 'Switch mobile'];
+        const _mock = { series: true, language: 'fr', extraStates: {}, entities: {}, devices: {} };
+        _devs.forEach((d, k) => { const id = 'sensor.bat_' + k; _mock.devices['dv' + k] = { id: 'dv' + k, name: d }; _mock.entities[id] = { entity_id: id, device_id: 'dv' + k };
+            _mock.extraStates[id] = st(id, d + ' Batterie Haptic Array', 40 + k); });
+        _mock.extraStates['sensor.bat_long'] = st('sensor.bat_long', 'Batterie du capteur de la cabane au fond du jardin près de la piscine, côté nord', 80);
+        t = await openCard(card(), { height: 900, mock: _mock });
+        await t.E(`(()=>{ document.body.style.width='${width}px'; document.getElementById('host').style.width='${width}px'; })()`); await t.wait(1500);
+        await t.step(`${width} px: the entity selector's type, device and entity open, as every menu's cascade — ${narrow ? 'a line cut only once the menus over it show their strip alone' : 'room to spare shared equally, no line cut'}`, async () => {
+            await t.page.click('history-explorer-card >> #b7_0'); await t.wait(600);
+            await t.openDevice(0, 'sensor.bat_3'); await t.wait(300);
+            const n = await t.E(`( el.querySelector('#es_0')._cascade ?? [] ).filter(b => b.style.display !== 'none').length`);
+            const f = await cascadeFault(t, 'el', 'es_0');
+            return n === 3 && !f ? true : f || `${n} boxes open`;
         });
         done(await t.close());
     }

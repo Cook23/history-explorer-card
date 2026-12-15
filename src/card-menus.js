@@ -491,6 +491,10 @@ export class CardMenus
             const b = _chain[k], w = Math.max(0, R - L[k]) + 'px';
             b.style.boxSizing = 'border-box';
             Object.assign(b.style, { minWidth: w, maxWidth: w });
+            // (its right edge back on the menu's: opened at its own width, it may have been
+            // moved to stay within the screen — clampToViewport)
+            const _dx = R - b.getBoundingClientRect().right;
+            if( Math.abs(_dx) > 0.5 ) b.style.left = ( parseFloat(b.style.left) || 0 ) + _dx + 'px';
         }
     }
 
