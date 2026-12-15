@@ -171,11 +171,13 @@ const BLOCK_KEY_SYNONYMS = { uiColors: { cursorLine: ['cursorline'], gridLines: 
 // of it)
 const CURVE_TOOLTIP_KEYS = { largeScreen: 'largeScreenTooltip', smallScreen: 'smallScreenTooltip', largeChart: 'largeChartTooltip',
                              smallChart: 'smallChartTooltip', behavior: 'tooltipBehavior' };
+// (the ones saved: tooltipBehavior is folded into them — see normalizeOptions)
+export const CURVE_TOOLTIP_FIELDS = Object.values(CURVE_TOOLTIP_KEYS).filter(k => k !== 'tooltipBehavior');
 // A graph's cursor line and tooltips across graphs (cursor.mode, cursor.types, tooltip.mode —
 // at every level, a graph's options as alignment: see card-charts.js cursorLineOf): the names
 // the card keeps them under, read through the one chain (CardConfig.resolveOption)
 export const GRAPH_BLOCK_KEYS = { cursor: { mode: 'cursorMode', types: 'cursorTypes' }, tooltip: { mode: 'tooltipMode' } };
-const _GRAPH_BLOCK_NAMES = Object.values(GRAPH_BLOCK_KEYS).flatMap(b => Object.values(b));
+export const GRAPH_BLOCK_FIELDS = Object.values(GRAPH_BLOCK_KEYS).flatMap(b => Object.values(b));
 const _isBlock = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // How a group of values gives its point (aggregateFunc, see card-datasets.js _aggregate),
@@ -557,6 +559,7 @@ export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 
 export const CURVE_GRAPH_KEYS = ['yAxis', 'showState', 'showStats', 'showStateFor', 'showStatsFor'];
 // The options copied onto a curve when it's added, from the levels above it (card-graphs.js
 // _levelFields — resolveOption): its own from then on, kept when it's moved to another graph
+// — those the card can set (card-storage.js settableFields; the others the YAML's, always)
 export const CURVE_LEVEL_KEYS = ['dashMode', 'lineWidth', 'lineMode', 'interpolation', 'scale', 'netBars', 'showPoints', 'showMinMax', 'name', 'arrowLength', 'arrowMax', 'arrowWeighting',
     'siConversionFactor', 'unit', 'process', 'circular', 'rounding', 'tapAction', 'showCurrentValues', ...CURVE_OPTION_KEYS];
 // A curve's options given when it's added besides the levels' (card-graphs.js
@@ -581,7 +584,7 @@ export const PERSISTENCE_CATEGORIES = ['range', 'entities', 'order'];
 const _GRAPH_OPTIONS = [...ENTITY_OPTION_KEYS.filter(k => !ENTITY_ONLY_KEYS.includes(k)), 'fill', 'arrowLength', 'arrowMax', 'arrowWeighting', 'showMinMax', 'showState', 'showStats', 'dashMode', 'lineMode', 'interpolation', 'lineWidth',
     'showPoints', 'sizePoints', 'netBars', 'interval', 'exclude', 'height', 'stacked', 'ylock',
     'ymin', 'ymax', 'ystepSize', 'showTimeLabels', 'showGrid', 'yLabels', 'yAxis', 'tapAction', 'rounding', 'pointsPerHour', 'aggregateFunc', 'groupBy',
-    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ..._GRAPH_BLOCK_NAMES, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
+    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
     'showName', 'showIcon', 'icon', 'iconImage', 'alignHeader', 'alignIcon', 'alignState', 'fontSize', 'fontSizeHeader', 'nameAdaptiveColor', 'iconAdaptiveColor',
     'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor',
     'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'tooltipBehavior'];
@@ -599,7 +602,7 @@ export const GRAPH_STORED_KEYS = _GRAPH_OPTIONS.filter(k => !['interval', 'exclu
 // Options of the graph an entity is shown in (its Y axis, its size...) that can also be set
 // on the card (for every graph), in entityOptions or on an entity (for the graph it's in)
 export const GRAPH_SCOPE_KEYS = ['ymin', 'ymax', 'ystepSize', 'ylock', 'stacked', 'height', 'showTimeLabels', 'showGrid', 'yLabels',
-    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ..._GRAPH_BLOCK_NAMES, 'barSpacing'];
+    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'barSpacing'];
 
 // The options the card sets for its curves and its graphs — every curve's (CURVE_OPTION_KEYS,
 // and those copied onto a curve with them: card-graphs.js _levelFields), every graph's
@@ -609,6 +612,13 @@ export const GRAPH_SCOPE_KEYS = ['ymin', 'ymax', 'ystepSize', 'ylock', 'stacked'
 // (CardConfig.resolveOption)
 export const CARD_LEVEL_KEYS = [...new Set([...CURVE_OPTION_KEYS, ...CURVE_GRAPH_KEYS, ...GRAPH_HEADER_KEYS, ...CARD_ENTITY_KEYS,
     ...GRAPH_SCOPE_KEYS.filter(k => k !== 'height'), ...CURVE_LEVEL_KEYS, 'interval', 'lineColor'])].filter(k => !ENTITY_ONLY_KEYS.includes(k));
+
+// The options an entry of the card's entity list may hold, under its fields' names
+// (CURVE_FIELD_OF) — every option of an entity, a curve, its graph, the card's for every
+// entity. Those the card can't set (card-storage.js settableFields) are never saved nor read
+// back: the YAML gives them, always
+export const ENTRY_OPTION_FIELDS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_LOOK_KEYS, ...GRAPH_STORED_KEYS, ...CARD_LEVEL_KEYS]
+    .map(k => CURVE_FIELD_OF[k] ?? k))];
 
 // A bar graph's intervals, in the order its selector shows them: the code saved for each
 // (weekly, added last, gets the next one: the codes saved before keep their meaning), its

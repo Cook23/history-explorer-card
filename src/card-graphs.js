@@ -641,7 +641,8 @@ export class CardGraphs
     // entityOptions', the card's (options: _optionsInGraph's; the others as card-config.js
     // resolves them for entity id at place — { groupId, graphId }, an entry's), else their defaults —, by its entry's
     // fields: copied onto the entry when it's added (_applyEntityDefaults), its own from then
-    // on — a curve moved to another graph keeps them, as its color. Not the graph's
+    // on — a curve moved to another graph keeps them, as its color; those the card can set:
+    // one it can't is the YAML's at its place, always (card-storage.js settableFields). Not the graph's
     // properties (yAxis, showState, showStats, showStateFor, showStatsFor): an exception agreed
     // by the user (CLAUDE.md, STANDARD) — they belong to the graph, resolved from it when drawn
     // (resolveYAxis, _resolveShow)
@@ -715,9 +716,11 @@ export class CardGraphs
         if( !colorSpec(e.color)?.color )
             e.paletteColor = e.paletteColor ?? this.getNextDefaultColor().color;
 
-        // (every option of the curve the levels give it: its own from now on — see _levelFields)
-        const L = this._levelFields(e.entity, entityOptions);
-        for( const k in L ) e[k] = e[k] ?? L[k];
+        // (every option of the curve the levels give it: its own from now on — see _levelFields;
+        // but one the card can't set, the YAML's at its place, always — its own line's, else
+        // the levels' —, at every build: never kept from another place — see settableFields)
+        const L = this._levelFields(e.entity, entityOptions), _yamlOnly = new Set(this.unsettableFields());
+        for( const k in L ) e[k] = _yamlOnly.has(k) ? this.yamlOwnOptionOf(e, k) ?? L[k] : e[k] ?? L[k];
         e.hidden     = hidden !== undefined ? hidden : (e.hidden ?? entityOptions?.hidden);
 
         // (a bar's and a timeline's default fill: solid, its color defined or not)

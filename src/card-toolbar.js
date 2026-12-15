@@ -78,6 +78,15 @@ function copyToClipboard(text, host)
 
 export class CardToolbar
 {
+    // The parameters the controls over the graphs set — a curve's entry's fields: a bar
+    // graph's interval (its selector, see setBarInterval). What the card can set is kept, the
+    // rest is the YAML's (card-storage.js settableFields): A CONTROL ADDED THAT SETS A
+    // PARAMETER DECLARES IT HERE, or the YAML takes it back at the next load
+    controlFields()
+    {
+        return ['interval'];
+    }
+
     // --------------------------------------------------------------------------------------
     // HTML generation
     // --------------------------------------------------------------------------------------

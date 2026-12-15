@@ -7,11 +7,11 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, TIME_RANGES } from "./history-options.js";
+import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, TIME_RANGES, CURVE_TOOLTIP_FIELDS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
 import { CARD_TESTS, openCardTest } from "./card-tests.js";
 import { GESTURE_SETTINGS } from "./gesture-settings.js";
 import { localGestures, infoPanelEnabled } from "./card-storage.js";
-import { keyOf } from "./history-entity-store.js";
+import { keyOf, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { seriesOfGraphs, seriesOf, seriesId } from "./history-series.js";
 import { isColorSeries, colorSpec, isBlendable, NO_FILL } from "./history-default-colors.js";
 import { maxOf } from "./history-arrays.js";
@@ -72,13 +72,14 @@ const _CURSOR_CHOICES = {
 // each opened in the submenu itself, over it (← or Escape: back) — its points (none, the
 // hovered one, all), its extremes (its min/max band: none, where, which sides), its fill,
 // its line's width, its line's style. Each line: the entry's field
-// it sets, its name; a list's values: the value set, its name
+// it sets (also: the other fields it sets — a color's thresholds, their transition; a width,
+// the dots' size not hidden by it), its name; a list's values: the value set, its name
 const _APPEARANCE = {
-    color:  { field: 'color', label: 'ui.menu.look_color' },
+    color:  { field: 'color', also: ['colorTransition'], label: 'ui.menu.look_color' },
     points: { field: 'showPoints', label: 'ui.menu.look_points', values: POINTS_VALUES.map(v => [v, 'ui.menu.points_' + v]) },
     minmax: { field: 'showMinMax', label: 'ui.menu.look_minmax', values: MIN_MAX_VALUES.map(v => [v, 'ui.menu.minmax_' + v]) },
     fill:   { field: 'fill', label: 'ui.menu.look_fill', values: Object.entries(FILL_VALUES).map(([k, v]) => [v, 'ui.menu.fill_' + k]) },
-    width:  { field: 'width', label: 'ui.menu.look_width', values: LINE_WIDTHS.map(w => [w, `${w} px`]) },
+    width:  { field: 'width', also: ['sizePoints'], label: 'ui.menu.look_width', values: LINE_WIDTHS.map(w => [w, `${w} px`]) },
     dash:   { field: 'dashMode', label: 'ui.menu.look_dash',
               values: Object.keys(DASH_MODES).map(k => [k, 'ui.menu.dash_' + k]) },
     length: { field: 'arrowLength', label: 'ui.menu.look_length' },
@@ -102,6 +103,21 @@ const _OPTIONS_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', card
 // (defaultGraphs), everything back to the YAML (defaultDisplay)
 const _CARD_ACTIONS = { defgraphs: { label: 'ui.menu.default_graphs', run: 'defaultGraphs' },
                         defdisplay: { label: 'ui.menu.default_display', run: 'defaultDisplay' } };
+
+// The parameters the menus set — a curve's entry's fields, section by section (_SECTIONS: the
+// same in every menu acting on curves; the others set none of a curve's): what the display
+// types' table sets; the appearance table's fields; the interpolation; the behavior's — the
+// tooltip's behaviors, the cursor's choices (cursor.mode, cursor.types, tooltip.mode), the Y
+// axis' side and lock, the curves' places. What the card can set is kept, the rest is the
+// YAML's (card-storage.js settableFields): A LINE ADDED TO A MENU THAT SETS A PARAMETER
+// DECLARES IT — in its table (field, also), else here —, or the YAML takes it back at the next
+// load
+const _MENU_FIELDS = {
+    rep: [...new Set(_CURVE_MENU_DEFS.flatMap(d => Object.keys(d).filter(k => k !== 'label')))],
+    appearance: Object.values(_APPEARANCE).flatMap(d => [d.field, ...( d.also ?? [] )]),
+    interp: ['interpolation'],
+    behavior: [...CURVE_TOOLTIP_FIELDS, ...GRAPH_BLOCK_FIELDS, 'yAxis', 'yAxisLock', ...PLACEMENT_FIELDS],
+};
 
 // The symbols before the Export lines' names: what is saved to a file (a floppy disk: its
 // shutter at the top, its label at the bottom), what goes to the clipboard (a clipboard) —
@@ -277,6 +293,30 @@ const SUBMENU_MEMORY_MS = 10000;
 
 export class CardMenus
 {
+    // The parameters this card's menus set (_MENU_FIELDS) — none when it shows none of them
+    // (menusReachable)
+    menuFields()
+    {
+        return this.menusReachable() ? Object.values(_MENU_FIELDS).flat() : [];
+    }
+
+    // Can a menu acting on curves be opened on this card, as its YAML sets it: the options
+    // menu (its toolbar's ▾, with the entity selector), a graph's (a long-press on its handle,
+    // shown when there are several graphs), a curve's (a long-press on its legend label, on a
+    // row's name — a timeline's, an arrowline's)
+    menusReachable()
+    {
+        if( !this.ui.hideSelector || Object.keys(this.pconfig.graphs).length > 1 ) return true;
+        const _statics = this.store.statics();
+        return _statics.some(e => {
+            const _y = this.yamlEntryOf(e), _type = _y.type || this.baseTypeOf(e.entity);
+            if( _type === 'timeline' || _type === 'arrowline' ) return true;
+            // (a label shown — legendVisible auto: when its graph holds several curves)
+            const _legend = this.resolveOption(e, 'legendVisible');
+            return _legend === true || ( _legend === 'auto' && _statics.filter(x => x.groupId === e.groupId && x.graphId === e.graphId).length > 1 );
+        });
+    }
+
     // --------------------------------------------------------------------------------------
     // A menu, whichever it is — an entity's curve menu, a graph's, the options menu: its box
     // (prefix), what it shows — lines(): its own lines; sub(path): a submenu's, path the

@@ -6,7 +6,7 @@
 import { i18n } from "./languages.js";
 import { keyOf, repairedGroupIds, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
-import { PERSISTENCE_CATEGORIES, listOf } from "./history-options.js";
+import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, listOf } from "./history-options.js";
 import { Version } from "./version.js";
 
 // --------------------------------------------------------------------------------------
@@ -289,7 +289,7 @@ export class CardStorage
             // Active values
             // (an entity dropped where its placement isn't saved: saved where it was — see
             // moveCurve)
-            entities            : this.store.savedList(),
+            entities            : this.store.savedList().map(e => this.settableEntry(e)),
             timeRangeHours      : this.activeRange.timeRangeHours,
             timeRangeMinutes    : this.activeRange.timeRangeMinutes,
             // (the magnifier's mode: kept as the time range is — _resolveZoomBox)
@@ -312,6 +312,33 @@ export class CardStorage
             ha_infoPanelEnabled : this._lastHaInfoEnabled,
             ha_gestures         : this._lastHaGestures,
         };
+    }
+
+    // --- What the card can set, and only that, is kept ---
+    // A parameter the card can set — a menu's, a gesture's, a control's, those this card shows —
+    // follows the persistence options (the last one to speak wins); one it can't set is the
+    // YAML's, always: never saved, never read back from what was saved. What was saved of it
+    // (an older version's, a bug's, a menu since gone) is let go at the next load and never
+    // written again: what's kept, the user can always set again from the card
+    settableFields()
+    {
+        return new Set([...this.menuFields(), ...this.gestureFields(), ...this.controlFields()]);
+    }
+
+    // The fields of an entry the card can't set (ENTRY_OPTION_FIELDS, settableFields)
+    unsettableFields()
+    {
+        const _settable = this.settableFields();
+        return ENTRY_OPTION_FIELDS.filter(f => !_settable.has(f));
+    }
+
+    // Entry e without the parameters the card can't set (unsettableFields): what's saved of it
+    settableEntry(e, unsettable = this.unsettableFields())
+    {
+        if( typeof e !== 'object' || e === null ) return e;
+        const _out = { ...e };
+        for( const f of unsettable ) delete _out[f];
+        return _out;
     }
 
     // The saved state merged with the YAML, by the "last one to speak wins" rules: the
@@ -509,7 +536,9 @@ export class CardStorage
         // (each saved list repaired as it was read — group ids left wrong by older versions —,
         // before they're merged: see repairedGroupIds)
         const _typeOf = e => e.type ?? this.detectDefaultType(e.entity).type;
-        const _read = list => repairedGroupIds((list ?? []).map(e => typeof e === 'string' ? { entity: e } : e), _typeOf);
+        // (only what the card can set — settableFields: the rest is the YAML's, whatever was saved)
+        const _unsettable = this.unsettableFields();
+        const _read = list => repairedGroupIds((list ?? []).map(e => this.settableEntry(typeof e === 'string' ? { entity: e } : e, _unsettable)), _typeOf);
         const _lsEntities   = _read(_ls?.entities);
         const _haEntities   = _read(_haCard?.entities);
         const _yamlEntities = this.store.statics();
@@ -805,7 +834,8 @@ export class CardStorage
     // the YAML entity's own enable_* options (staticEntry), else the card's 'entities'
     // switch, which defaults to every field for an entity added from the card (no YAML
     // value to fall back to) and to none for a YAML one. A 'local' field (never synced) is
-    // never in multi: kept on this device by enable_persistence only
+    // never in multi: kept on this device by enable_persistence only; a parameter the card can't
+    // set (unsettableFields) in neither
     _persistedFieldSets(staticEntry)
     {
         const _resolve = (_entityFields, _cardRaw) => {
@@ -817,7 +847,10 @@ export class CardStorage
         // this device by enable_persistence only)
         const _multi = new Set(_resolve(staticEntry?.enableMultidevicePersistence, this.pconfig.enableMultidevicePersistence));
         for( const _f of LOCAL_ONLY_FIELDS ) _multi.delete(_f);
-        return { multi: _multi, local: _resolve(staticEntry?.enablePersistence, this.pconfig.enablePersistence) };
+        const _local = new Set(_resolve(staticEntry?.enablePersistence, this.pconfig.enablePersistence));
+        // (never a parameter the card can't set: the YAML's — settableFields)
+        for( const _f of this.unsettableFields() ) { _multi.delete(_f); _local.delete(_f); }
+        return { multi: _multi, local: _local };
     }
 
     // Is what graph g holds — its entities' group — saved? A YAML graph's (one holding a
