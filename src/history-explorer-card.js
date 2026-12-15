@@ -294,6 +294,7 @@ export class HistoryCardState {
         this._densityWatch?.(); this._densityWatch = null;
         this.clearGraphs();
         this.stopWatchingShown();
+        this.stopClosingPointedOut();
         this.contentValid = false;
     }
 

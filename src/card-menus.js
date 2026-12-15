@@ -706,14 +706,48 @@ export class CardMenus
     // Home Assistant's shadow roots, document.activeElement is only their host. Every box
     // focusable (tabindex): a click in it gives it the focus — Safari never gives it to the
     // line clicked (a link), only to the nearest focusable box around it
+    // The same close() runs too once a pointer is put down out of them all, whatever the
+    // focus (_closeWhenPointedOut): back in the app, the focus a menu had may not be given back
+    // — a click elsewhere then took nothing from it, and nothing closed it
     whenFocusLeaves(boxes, close)
     {
+        this._closeWhenPointedOut(boxes, close);
         return () => setTimeout(() => {
             const _boxes = boxes().filter(b => b);
             const _a = _boxes[0]?.getRootNode()?.activeElement;
             const _in = el => el.contains(document.activeElement) || ( _a && el.contains(_a) );
             if( !_boxes.some(_in) ) close();
         }, 150);
+    }
+
+    // Every menu open (its boxes(): the first, the menu itself) closed — close() — once a
+    // pointer is put down out of its boxes, checked as the focus leaving them is (a moment
+    // later; the menu opened again meanwhile — its button clicked —: left open). One listener
+    // for the card, every menu registered once (by its first box)
+    _closeWhenPointedOut(boxes, close)
+    {
+        const _menu = boxes().find(b => b);
+        if( !_menu ) return;
+        this._pointedOut ??= new Map();
+        this._pointedOut.set(_menu, { boxes, close });
+        if( this._pointedOutListener ) return;
+        this._pointedOutListener = e => {
+            const _path = e.composedPath(), _at = performance.now();
+            for( const [menu, { boxes, close }] of this._pointedOut ) {
+                if( !menu.isConnected ) { this._pointedOut.delete(menu); continue; }
+                if( menu.style.display === 'none' || boxes().some(b => b && _path.includes(b)) ) continue;
+                setTimeout(() => { if( menu.style.display !== 'none' && !( menu._openedAt > _at ) ) close(); }, 150);
+            }
+        };
+        document.addEventListener('pointerdown', this._pointedOutListener, true);
+    }
+
+    // The card let go: no menu of it closed any more by a pointer put down (_closeWhenPointedOut)
+    stopClosingPointedOut()
+    {
+        if( this._pointedOutListener ) document.removeEventListener('pointerdown', this._pointedOutListener, true);
+        this._pointedOutListener = null;
+        this._pointedOut?.clear();
     }
 
     // A menu closed MENU_CLOSE_DELAY_MS from now (key: which one; close: how) — after a choice
@@ -2035,6 +2069,8 @@ export class CardMenus
     }
 
     openMenu(menuEl, top, left, align = 'left') {
+        // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
+        menuEl._openedAt = performance.now();
         // (a curve's tooltip closes: a menu opened is never under it)
         for( const g of this.graphs ?? [] ) g.chart?.hecEndTooltip();
         menuEl.style.display = 'block';
