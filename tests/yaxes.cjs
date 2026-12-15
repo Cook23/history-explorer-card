@@ -484,5 +484,52 @@ module.exports = async function()
     await t.step('three multiples of W imposed (mW, kW, W): never two on one axis — the graph split in two —, each point the same value everywhere', async () => _check(await physical(t), 2));
     done(await t.close());
 
+    // ── siHarmonizeMultiple (set by the user): graph — the curves of one SI unit in a graph and its
+    // linked graphs in one multiple, the best for the largest of their values; none — each its
+    // own (an automatic siConversionFactor: two on a graph, two Y axes); a siConversionFactor
+    // wins over it ──
+    const units = r => r.filter(x => typeof x === 'object').map(x => x.unit).join();
+    t = await openCard(card({ graphs: [{ group: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siHarmonizeMultiple graph (the default): 16 640 W and 300 W in two linked graphs — both in kW, the best for the largest; each point the same value everywhere', async () => {
+        const r = await physical(t);
+        return units(r) === 'kW,kW' ? _check(r, 2) : `drawn in ${units(r)} — ${_check(r, 2)}`;
+    });
+    done(await t.close());
+    t = await openCard(card({ siHarmonizeMultiple: 'none', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siHarmonizeMultiple none: 16 640 W and 300 W in one graph — each its own, kW and W, on two Y axes; each point the same value everywhere', async () => {
+        const r = await physical(t);
+        return units(r) === 'kW,W' ? _check(r, 1) : `drawn in ${units(r)} — ${_check(r, 1)}`;
+    });
+    done(await t.close());
+    t = await openCard(card({ siHarmonizeMultiple: 'none', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2', siConversionFactor: 1000 }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siHarmonizeMultiple none, a siConversionFactor on a curve: it wins — kW (its own best) and mW (imposed: × 1000)', async () => {
+        const r = await physical(t);
+        return units(r) === 'kW,mW' ? _check(r, 1) : `drawn in ${units(r)} — ${_check(r, 1)}`;
+    });
+    done(await t.close());
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('Appearance ▸ SI multiples: in a graph\'s menu, not a curve\'s; Per curve chosen there — kW, W on two axes; Common (graph) back — kW, kW', async () => {
+        // (a menu opened — graph: its handle's; entity: a curve's label's —, its Appearance submenu: its SI multiples line)
+        const open = how => t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; ${how}; el.querySelector('#et_0_appearance').click(); })()`).then(() => t.wait(400));
+        const line = () => t.E(`!!el.querySelector('#et_0_appearance_harmonize')?.offsetParent`);
+        const choose = async label => {
+            await open('I.showGraphMenu(0, g, 100, 100)');
+            await t.E(`el.querySelector('#et_0_appearance_harmonize').click()`); await t.wait(400);
+            await t.E(`[...el.querySelectorAll('[id^="et_0_"] a')].find(a => a.textContent === '${label}' && a.offsetParent).click()`); await t.wait(1500);
+            const r = await physical(t); return { units: units(r), ok: _check(r, 1) };
+        };
+        await open(`I.showEntityCurveMenu(0, 'sensor.power', g, { from: 'label', clientX: 100, clientY: 100 })`);
+        const r = { curveMenu: await line() };
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(300);
+        r.none = await choose('Per curve');
+        r.graph = await choose('Common (graph)');
+        return !r.curveMenu && r.none.units === 'kW,W' && r.none.ok === true && r.graph.units === 'kW,kW' && r.graph.ok === true && !t.errors.length ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     return { passed, failed };
 };
