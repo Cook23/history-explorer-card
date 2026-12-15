@@ -363,5 +363,32 @@ module.exports = async function()
     });
     done(await t3.close());
 
+    // ── A menu open, its focus lost without it being told (back in the app, the focus not given
+    // back): a pointer put down out of it closes it, a click in it doesn't — every menu ──
+    const t4 = await openCard(card(), { height: 900, mock: { series: true } });
+    await t4.wait(1200);
+    const _shown = id => t4.E(`(()=>{ const m=el.querySelector('#${id}'); return !!m && m.style.display!=='none'; })()`);
+    // (its boxes deaf to the focus leaving them)
+    const _deaf = id => t4.E(`(()=>{ const m=el.querySelector('#${id}'); m.addEventListener('focusout', e => e.stopImmediatePropagation(), true); for( const b of el.querySelectorAll('[id^="${id}"]') ) b.addEventListener('focusout', e => e.stopImmediatePropagation(), true); })()`);
+    await t4.step('a menu whose focus was lost without it knowing (back in the app): a click in it leaves it open, a click out of it closes it at once — the options menu, a curve\'s, the entity selector', async () => {
+        const out = [], away = { x: 500, y: 880 };
+        const check = async (name, open, id, inside) => {
+            await open(); await t4.wait(400); await _deaf(id);
+            if( !await _shown(id) ) { out.push(name + ': not opened'); return; }
+            const p = await t4.E(inside); await t4.page.mouse.click(p.x, p.y); await t4.wait(400);
+            const stays = await _shown(id);
+            await t4.page.mouse.click(away.x, away.y); await t4.wait(400);
+            const closed = !await _shown(id);
+            if( !stays || !closed ) out.push(`${name}: after a click in it open ${stays}, after a click out of it closed ${closed}`);
+            for( let i = 0; i < 3; i++ ) await t4.page.keyboard.press('Escape'); await t4.wait(300);
+        };
+        const mid = sel => `(()=>{ const r=el.querySelector('${sel}').getBoundingClientRect(); return { x: r.left + 8, y: r.top + 4 }; })()`;
+        await check('options', () => t4.E(`el.querySelector('#bo_0').click()`), 'eo_0', mid('#eo_0'));
+        await check('curve', async () => t4.longPress(await t4.E('legendPt(0,0)')), 'et_0', mid('#et_0'));
+        await check('entity selector', () => t4.page.click('history-explorer-card >> #b7_0'), 'es_0', mid('#es_0'));
+        return out.length ? out.join(' / ') : true;
+    });
+    done(await t4.close());
+
     return { passed, failed };
 };
