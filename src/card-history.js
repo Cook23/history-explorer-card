@@ -35,6 +35,9 @@ const YEAR_DAYS = YEAR_HOURS / 24, CACHE_MAX_DAYS = 2 * MAX_RANGE_YEARS * YEAR_D
 // statistics, the statistics of the period, the daily, weekly and monthly ones — from the finest
 const LAYER = { month: 'month', week: 'week', day: 'day', stats: 'stats', fine: 'fine', history: 'hist' };
 const LAYERS = ['hist', 'fine', 'stats', 'day', 'week', 'month'];
+// The revision of a track's rows (tr.rev): one more at each change of any of them — a stamp
+// never given twice, whatever the track (see knownRange)
+let _rowsRevision = 0;
 // The period of a kind of statistics request (Home Assistant's)
 const periodOfKind = (kind, period) => ( { fine: FINE_PERIOD, day: DAY_PERIOD, week: WEEK_PERIOD, month: MONTH_PERIOD } )[kind] ?? period;
 // Phase 1's source gives the window COARSE_POINTS values at least (see _planOf)
@@ -1075,7 +1078,7 @@ export class CardHistory
         const _add = _hist ? mergeRows(rows, _given) : rows;
         const out = mergeRows(old.filter((x, k) => ( k < i0 || k >= i1 ) && !_new.has(msOf(x.last_changed))), _add);
         tr.spans = setSpan(tr.spans, a, b, { at, upto, proof });
-        if( !_hist ) { tr.rows = out; return; }
+        if( !_hist ) { tr.rows = out; tr.rev = ++_rowsRevision; return; }
         // (from the part's first row — a, or its boundary before — to the first row after b: a
         // state given the same as the row before it, no change; a request's start where all the
         // time from the row before it is known — see _knownSince —: the same, nothing; another,
@@ -1089,6 +1092,7 @@ export class CardHistory
             if( !_repeats(p, x) ) { const { b: _b, ...y } = x; _kept.push(y); }
         });
         tr.rows = _kept;
+        tr.rev = ++_rowsRevision;
     }
 
     // (track tr known — every change — from row p to row x: their time within a known span, up
@@ -1111,19 +1115,20 @@ export class CardHistory
         if( k < tr.rows.length && _sameTime(tr.rows[k], row) || k > 0 && _sameTime(tr.rows[k - 1], row) ) return;
         if( k > 0 && _sameValue(tr.rows[k - 1].state, row.state) ) return;
         tr.rows.splice(k, 0, row);
+        tr.rev = ++_rowsRevision;
         this._checkCache('live');
     }
 
     // The least and the most of series id's values the cache knows — all of it, whatever the
     // window: its states, its statistics' min and max, every layer — → { lo, hi }, none known:
     // null. What the curve usually takes, written for a person (card-values.js humanText) and
-    // shared between the Y axes (card-charts.js _decideYAxes) by — worked out again only once
-    // what the cache holds of id changed (its rows in each layer: an answer for another series
-    // changes nothing of it)
+    // shared between the Y axes (card-charts.js _decideYAxes) by — worked out again once the
+    // rows the cache holds of id changed, whatever changed them (their revision, tr.rev: an
+    // answer, a value given live, the purge), never for another series' answer
     knownRange(id)
     {
         const _tracks = this._cacheReady() ? LAYERS.map(l => this._track(l, id)) : [];
-        const _what = _tracks.map(tr => tr ? tr.rows.length + ':' + ( tr.rows[0]?.last_changed ?? '' ) + ':' + ( tr.rows[tr.rows.length - 1]?.last_changed ?? '' ) : '').join('|');
+        const _what = _tracks.map(tr => tr ? tr.rev ?? 0 : '').join('|');
         const _memo = this._knownRanges ??= new Map(), _kept = _memo.get(id);
         if( _kept?.what === _what ) return _kept.range;
         let lo = Infinity, hi = -Infinity;
@@ -1393,6 +1398,7 @@ export class CardHistory
                 }
                 n -= tr.rows.length - rows.length;
                 tr.rows = rows;
+                tr.rev = ++_rowsRevision;
                 tr.spans = tr.spans.map(s => ({ ...s, a: Math.max(s.a, A), b: Math.min(s.b, B) })).filter(s => s.b > s.a);
             }
             this._cacheVersion = this.cacheVersion() + 1;

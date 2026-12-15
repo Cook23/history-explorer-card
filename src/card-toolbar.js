@@ -255,11 +255,11 @@ export class CardToolbar
 
     // Element el as wide whatever text it shows of those texts() gives (what: their name —
     // the range's language, the date's format and year): the widest's in its font, the others
-    // padded, centered — its max-width at most, past it '…'. Measured once per what and font,
-    // the texts made only then. Not laid out (the card hidden): its text's width meanwhile
+    // padded, centered — its max-width at most, past it '…'. Measured once per what and font
+    // (fontKey: the fonts loaded too), the texts made only then. Not laid out (the card hidden): its text's width meanwhile
     _keepWidest(el, what, texts)
     {
-        const _cs = getComputedStyle(el), _key = _cs.fontFamily + _cs.fontSize + _cs.fontWeight + '\n' + what, _known = ( this._widestByKey ??= new Map() );
+        const _cs = getComputedStyle(el), _key = this.fontKey(el) + '\n' + what, _known = ( this._widestByKey ??= new Map() );
         let _w = _known.get(_key);
         if( _w === undefined ) {
             _w = maxOf(this.textWidths(texts(), el));

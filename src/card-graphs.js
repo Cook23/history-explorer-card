@@ -678,7 +678,6 @@ export class CardGraphs
             if( _lc !== undefined ) { color = _lc; e.colorSet = true; }
         }
 
-        e.color = e.color ?? "#000000";
         e.fill = e.fill ?? "#00000000";
 
         // (for every type — a timeline doesn't draw them, but they must round-trip through
@@ -691,8 +690,8 @@ export class CardGraphs
             e.color = entityOptions?.color;
             e.fill = _ownFill ?? entityOptions?.fill ?? NO_FILL;
             e.colorSet = true;
-        } else if( e.color === "#000000" ) {
-            // (automatic: its class's color — the graph it joins gives it another one of its
+        } else if( e.color == null ) {
+            // (none yet — a black chosen is a color like any other —, automatic: its class's color — the graph it joins gives it another one of its
             // class if that one's taken there, see _freeColorIn —, else the palette's)
             e.color = this.autoColor(e, []);
             e.fill = _ownFill ?? entityOptions?.fill ?? 'light';

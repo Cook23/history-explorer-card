@@ -717,13 +717,15 @@ export class CardSelector
     }
 
     // The widths the selector's lines need (px, the list's border and scrollbar included):
-    // { most: 90 % of them, all: every one } — measured once, on the whole list; until it's
-    // built, as measured the last time on this device (savedSelectorWidths)
+    // { most: 90 % of them, all: every one } — measured once, on the whole list, again once the
+    // fonts change (fontKey); until it's built, as measured the last time on this device
+    // (savedSelectorWidths)
     entityLineWidths()
     {
         const L = this._entityList;
         if( !L?.ready ) return this.savedSelectorWidths() ?? { most: 0, all: 0 };
-        if( !L.widths ) {
+        const _font = this.fontKey(this);
+        if( L.widths?.font !== _font ) {
             // (the entities' lines, as the list showed them before its levels — each one's full
             // name, its value, ▸ with attributes —, set by the user: the field and its menus as
             // wide as they were, never the types' short names)
@@ -731,7 +733,7 @@ export class CardSelector
             const _w = this.textWidths(_ids.map(id => this._selectorLabel(id) + ( seriesAttributes(this.stateOf(id)).length ? ' ▸' : '' ))).sort((a, b) => a - b);
             if( !_w.length || !_w[_w.length - 1] ) return { most: 0, all: 0 };
             const _box = 2 * LINE_PAD_X + 2 + this._scrollbarWidth();
-            L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box };
+            L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box, font: _font };
         }
         return L.widths;
     }

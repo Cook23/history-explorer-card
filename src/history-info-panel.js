@@ -1,7 +1,7 @@
 
 import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, buttonsColor } from "./history-default-colors";
 import { HistoryCardState } from "./history-explorer-card";
-import { getDomainForEntityPure, getDeviceClassPure } from "./card-config.js";
+import { getDomainForEntityPure, getDeviceClassPure, isTimelineState } from "./card-config.js";
 import { curveMenuHtml } from "./card-menus.js";
 import { timeButtonsHtml, rangeControlsHtml } from "./card-toolbar.js";
 import { i18n } from "./languages.js";
@@ -290,10 +290,9 @@ function hxHookInfoPanel()
             return this._oldRender();
         }
 
-        // Entity curve menu access — same all-or-nothing rule as the main card:
-        // only offered when the entity's current state is numeric-convertible
-        const _state = this.hass.states[entity_id]?.state;
-        const _isNumeric = _state !== undefined && _state !== null && !isNaN(Number(_state));
+        // (the curve menu offered as the card offers it — the rule of an entity's type: a state
+        // class, a unit, or a number — see card-config.js isNumericEntity)
+        const _isNumeric = !isTimelineState(this.hass.states[entity_id]);
 
         const bgcol = buttonsColor(hec_panel?.config?.uiColors);
         const tools = hec_panel?.config?.uiLayout?.toolbar != 'hide';

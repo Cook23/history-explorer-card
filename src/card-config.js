@@ -439,14 +439,13 @@ export class CardConfig
     }
 
 
+    // Whether an entity is a number — what the curve menu offers it (line, bar, arrowline,
+    // timeline; a state, on / off, a text: a timeline only): the rule of its type
+    // (isTimelineState) — a state class, a unit, or a number —, a state that tells nothing now
+    // (unavailable) read as the last one that does (typeState)
     isNumericEntity(entity_id)
     {
-        // The entity curve menu (line/bar/arrowline/timeline) only offers a real choice for
-        // entities whose current state can be treated as a number. Non-numeric states
-        // (on/off, text) can only ever be represented as a timeline — the menu is still
-        // shown for these (see showEntityCurveMenu), just reduced to timeline only.
-        const state = this.stateOf(entity_id)?.state;
-        return state !== undefined && state !== null && !isNaN(Number(state));
+        return !isTimelineState(typeState(this.stateOf(entity_id), this.lastUsableState(entity_id)));
     }
 
     // The most fitting way to show an entity added from the UI — preselected (bold) in the

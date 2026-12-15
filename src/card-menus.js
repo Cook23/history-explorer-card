@@ -19,7 +19,10 @@ import { MENU_SELECTOR, LINE_PAD_X } from "./card-selector.js";
 // What a text's width depends on in an element's style (textWidths) — each property, never the
 // font shorthand: Firefox gives it empty
 const _FONT_PROPS = ['fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'fontFamily', 'letterSpacing'];
-const _fontOf = cs => _FONT_PROPS.map(k => cs[k]).join('|');
+// The fonts' generation: one more each time the page's fonts finish loading — a text measured
+// before in a web font not loaded yet was measured in another (fontKey)
+let _fontsLoaded = 0;
+document.fonts?.addEventListener('loadingdone', () => { _fontsLoaded++; });
 const Chart = window.HXLocal_Chart;
 
 // The display types of the curve menu (et_N_<index>), in the order it shows them: a line in
@@ -493,6 +496,14 @@ export class CardMenus
         input.style.paddingLeft = Math.max(0, _textAt - input.getBoundingClientRect().left - ( parseFloat(getComputedStyle(input).borderLeftWidth) || 0 )) + 'px';
     }
 
+    // The key of a text's width measured in element el: its font (_FONT_PROPS) and the fonts
+    // loaded
+    fontKey(el)
+    {
+        const cs = getComputedStyle(el);
+        return _fontsLoaded + '|' + _FONT_PROPS.map(k => cs[k]).join('|');
+    }
+
     // A box's lines' text, its widest — what it shows of them beside a box over it
     _readableWidth(box)
     {
@@ -504,8 +515,8 @@ export class CardMenus
     // long list measured line by line at each opening of a box over it, or each closing
     _measuredOnce(box, key, fn)
     {
-        const _hidden = [...box.children].reduce((n, a) => n + ( a.style.display === 'none' ? 1 : 0 ), 0);
-        const _what = box.childElementCount + '|' + _hidden + '|' + box.textContent.length + '|' + box.textContent.slice(0, 200);
+        const _hidden = [...box.children].map(a => a.style.display === 'none' ? 1 : 0).join('');
+        const _what = this.fontKey(box) + '\n' + _hidden + '\n' + box.textContent;
         if( box[key]?.what !== _what ) box[key] = { what: _what, value: fn() };
         return box[key].value;
     }
@@ -2122,11 +2133,11 @@ export class CardMenus
     }
 
     // The width of n wide characters ('M') in line's font — its input's for a field —, measured
-    // once per font (a menu's lines share theirs: measured for each, line after line, the page
+    // once per font, fonts loaded (a menu's lines share theirs: measured for each, line after line, the page
     // laid out again each time — seconds for a list of thousands)
     _wideChars(line, n)
     {
-        const _el = line.querySelector('input') ?? line, _key = `${n}|${_fontOf(getComputedStyle(_el))}`;
+        const _el = line.querySelector('input') ?? line, _key = `${n}|${this.fontKey(_el)}`;
         const _known = ( this._wideCharsByFont ??= new Map() ).get(_key);
         if( _known !== undefined ) return _known;
         const _w = this.textWidths(['M'.repeat(n)], _el)[0];
