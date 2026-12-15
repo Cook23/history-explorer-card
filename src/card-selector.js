@@ -89,6 +89,9 @@ export class CardSelector
                 _t.innerHTML = `<div id="es_${k}${part}"></div>`;
                 const d = _t.content.firstChild;
                 d.style.cssText = ref?.style.cssText ?? 'display:none;position:absolute;';
+                // (its look as the toolbar's, never the widths that one was fitted to: its own
+                // from what it shows — its least width the toolbar's as built, see _fitMenuToSubmenus)
+                Object.assign(d.style, { width: '', maxWidth: '', minWidth: ref?.dataset.minWidth !== undefined ? ref.dataset.minWidth + 'px' : d.style.minWidth });
                 d.style.display = 'none';
                 d.style.zIndex = '4';
                 if( ref?.hasAttribute('tabindex') ) d.tabIndex = 0;
