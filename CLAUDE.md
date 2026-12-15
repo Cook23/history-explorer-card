@@ -29,7 +29,8 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
 - An exception agreed is written here, with the user's reason, and commented in the code
   where it applies, with the same reason. The ones agreed:
   - **A curve's options are copied onto it when it's added, and kept when it's moved to
-    another graph — except the graph's properties: `yAxis`, `showState`, `showStats`,
+    another graph — those the card can set (see Persistence, "Only what the card can set is
+    kept": one it can't set is the YAML's at the curve's place, always) — except the graph's properties: `yAxis`, `showState`, `showStats`,
     `showStateFor`, `showStatsFor`**, resolved from the graph when drawn (`card-config.js`
     `resolveYAxis`, `card-values.js` `_resolveShow`). The user's reason: they are properties
     of the graph, not of the curve — its axes, and what's shown over it (`showStateFor:
@@ -107,6 +108,17 @@ changes to persist (`enablePersistence` / `enableMultidevicePersistence`).
 **Never mention `enableMultidevicePersistence` about a value that isn't synced across devices**
 — not in a discussion with the user, a code comment, a doc, a test or its name. For such a
 value, only `enablePersistence` exists.
+
+**Only what the card can set is kept** (set by the user, after a `siConversionFactor` saved by
+an old version stayed for good on curves): a parameter no menu, gesture or control of this card
+sets is the YAML's (or its default), always — never saved, never read back from what was saved
+(`card-storage.js` `settableFields`, `settableEntry`; `card-graphs.js` `_applyEntityDefaults`). The
+rest follows "the last one to speak wins" and the persistence options, unchanged. What was saved
+of the others heals at the next load: whatever is kept, the user can set again from the card.
+The list is worked out per card: the menus' (`card-menus.js` `_MENU_FIELDS`, from their tables —
+none when the card shows no menu: `menusReachable`), the gestures' (`card-gestures.js`
+`GESTURE_FIELDS`), the controls' (`card-toolbar.js` `controlFields`). A line, a gesture or a
+control added that sets a parameter declares it there, or the YAML takes it back at each load.
 
 **What the card works out and keeps on this device so as not to work it out again — never a
 user's choice** (the probes' verdicts, the automatic Y axes, the entity selector's widths and

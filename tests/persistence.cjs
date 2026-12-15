@@ -549,5 +549,56 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── Only what the card can set is kept (card-storage.js settableFields): a parameter no menu,
+    // gesture or control of the card sets is the YAML's — what was saved of it (an older
+    // version's, a bug's) let go at the next load, never written again ──
+    {
+        const _key = `'history-explorer_card_' + el.instance.id`;
+        // (the saved entry of entity id, on this device and in Home Assistant, changed by fn)
+        const corrupt = (id, fn) => t.E(`(async()=>{ const key = ${_key}, hs = el.instance._hass, f = ${fn};
+            const ls = JSON.parse(localStorage.getItem(key)); f(ls.entities.find(e => e.entity === '${id}')); localStorage.setItem(key, JSON.stringify(ls));
+            const v = (await hs.callWS({ type: 'frontend/get_user_data', key })).value; if( v ) { f(v.entities.find(e => e.entity === '${id}')); await hs.callWS({ type: 'frontend/set_user_data', key, value: v }); } })()`);
+        const saved = id => t.E(`(()=>{ const e = JSON.parse(localStorage.getItem(${_key})).entities.find(e => e.entity === '${id}'); return e; })()`);
+        const live = id => t.E(`(()=>{ const e = el.instance.pconfig.entities.find(e => e.entity === '${id}'); return { si: e.siConversionFactor ?? null, unit: e.unit ?? null, scale: e.scale ?? null, color: e.color, hidden: !!e.hidden }; })()`);
+        const all = { enable_persistence: 'all', enable_multidevice_persistence: 'all' };
+
+        t = await openCard({ ...YAML(all), entityOptions: [{ match: 'sensor.energy', siConversionFactor: 0.001 }] }, { mock: { series: true } });
+        await t.wait(1500);
+        await t.step('a YAML curve: a siConversionFactor, a unit and a scale saved on it (no menu sets them) — after a reload, the YAML\'s (none); a color chosen from the menu kept; neither saved again', async () => {
+            await t.E("el.instance.setCurvesLook([{ g: el.instance.graphs[0], curves: [el.instance.graphs[0].entities[0]] }], 'color', '#123456')"); await t.wait(800);
+            await corrupt('sensor.power', `e => { e.siConversionFactor = 1000; e.unit = 'kW'; e.scale = 5; }`);
+            await t.page.reload(); await t.wait(2500);
+            const r = await live('sensor.power');
+            await t.E("el.instance.writeLocalState()"); await t.wait(500);
+            const s = await saved('sensor.power');
+            r.saved = [s.siConversionFactor, s.unit, s.scale].filter(v => v !== undefined);
+            return r.si === null && r.unit === null && r.scale === null && r.color === '#123456' && !r.saved.length && !t.errors.length ? true : JSON.stringify(r);
+        });
+        await t.step('a curve added from the card: a siConversionFactor saved on it, not the YAML\'s — after a reload, the YAML\'s (entityOptions: 0.001)', async () => {
+            await t.E("el.instance.addCurves(['sensor.energy'], 'line', 'curves')"); await t.wait(1500);
+            await t.E("el.instance.writeLocalState()"); await t.wait(500);
+            await corrupt('sensor.energy', `e => { e.siConversionFactor = 1000; }`);
+            await t.page.reload(); await t.wait(2500);
+            const r = await live('sensor.energy');
+            return r.si === 0.001 && !t.errors.length ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+
+        // (no menu on the card: no selector — no options menu —, one graph — no handle —, no legend —
+        // no curve menu)
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, ...all,
+                             uiLayout: { selector: 'hide' }, legendVisible: false, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+        await t.wait(1500);
+        await t.step('a card without any menu: a color saved — set from a menu, none here — is the YAML\'s after a reload; a curve hidden (a gesture) kept', async () => {
+            const before = (await live('sensor.power')).color;
+            await t.E("el.instance.writeLocalState()"); await t.wait(500);
+            await corrupt('sensor.power', `e => { e.color = '#123456'; e.hidden = true; }`);
+            await t.page.reload(); await t.wait(2500);
+            const r = { before, ...await live('sensor.power'), reachable: await t.E('el.instance.menusReachable()') };
+            return r.color === before && r.color !== '#123456' && r.hidden && r.reachable === false && !t.errors.length ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     return { passed, failed };
 };
