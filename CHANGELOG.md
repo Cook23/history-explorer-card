@@ -8,9 +8,13 @@ Changelog for the HA History Explorer Card.
 
 ### Added
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
+- *Export ▸ Entities list* in every Export menu, *All entities list* in the options menu's: a CSV file of the entities — device, friendly name, entity id, integration, device class, state class, unit, state —, raw, with the type the selector lists each under
 
 ### Changed
-- The entity selector by type of data, then device, entity and attributes: Home Assistant's device class, else the unit's — the card's types first, then the measures, the binary sensors, State, Other —; the entities without a device grouped by integration; the filter's matches shown so
+- The entity selector by type of data, then device, entity and attributes — by what an entity is, never by its state —, in titled sections (*Types used*, *Other measures*, *Other binaries*, *Miscellaneous*): Home Assistant's device class, else the unit's, else the domain's (*Number*, *Other (%)*…: a number without a unit, or of a unit of no class or of several); two named alike one type, unless one of binary sensors only; the entities without a device grouped by integration; the filter's matches shown so
+- The units told without a device class: every unit of one device class only in Home Assistant (VA, var, m², min, kg…), one written as one sign (㎡, ㎥…), a duration in English words (hours, days, months, years)
+- A list of choices (`select`, `input_select`) never a number, whatever its option
+- With room to spare, a cascade of menus shares it equally between the menu and its submenus open
 - Update entities never offered
 - `nameMode` no longer sets the entity selectors' names
 - Not offered as an attribute: an icon's name, a free text of 40 characters or more
@@ -20,6 +24,14 @@ Changelog for the HA History Explorer Card.
 - `yAxis: auto` by amplitude, the values a curve usually takes: one taking less than a tenth of its axis goes on the other one, back from a third; decided again at the end of each change of the window, never while the padlock is closed
 
 ### Fixed
+- A submenu cut ('…') with room to spare: measured where it opened, against the edge it's right-aligned on, rather than whole; its width rounded down; once fitted, its right edge not put back on its menu's — every menu
+- A menu not closed by a click out of it back in the app (the focus not given back): closed by a click or a touch out of it, whatever the focus
+- The Y axes and an arrowline's scale kept by the graph's id: lost when the graph was built again
+- A graph built again once its data arrived, when an axis' unit changed: the unit decided from the curves' values now while none is known; an axis' unit every curve has converts nothing
+- A curve's known range kept while its data changed (an answer, a live value, the purge)
+- A text's width kept for another font, or another line hidden
+- A black chosen as a curve's color taken for none
+- An entity told a number by its state alone in the info panel and the curve menu: the rule of its type everywhere (a state class, a unit, or a number)
 - An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
 - `min` and `in` taken for one unit with two prefixes, sharing a Y axis
 - The factor converting a curve into its Y axis' unit saved and exported as the curve's `siConversionFactor`
@@ -36,6 +48,10 @@ Changelog for the HA History Explorer Card.
 - The values and the Y axes written for a person (1.2 kW: 1,200 W in English)
 - `yAxis: auto` by amplitude: a small curve on the right, a zoom changing nothing; the padlock closed, nothing changes
 - A device's submenu following its line as its list scrolls, closed once out of it, the list still open
+- Every cascade of menus, the entity selector's too, at two widths: no line cut with room to spare, the room shared equally; without room, a line cut only once the menus over it show their strip
+- A menu whose focus was lost without it knowing closed by a click out of it
+- The speed of a menu's opening and of its choices while the loading in the background is under way
+- The mock's series holding their value from the page's opening (a test no longer depending on the clock)
 
 ## [v1.2.102] - 2026-12-10
 

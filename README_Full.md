@@ -480,7 +480,7 @@ type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-The entity selector lists the types of data — a measure's device class, else its unit's (*Temperature*, *Power*…), then the binary sensors' (*Door*…, *Binary* without one), *State* and *Other* —, the card's types first; each opens its devices ▸, each its entities ▸, each its attributes ▸ when it has some. The entities without a device are grouped by integration, under *Other* when none is known; automations, scripts, zones, cameras, notifications, timers and updates are never offered. It filters on the entities' names and ids at once (case, accents, ligatures and exponents ignored): a device is shown with the entities found only. The id is shown in a tooltip on selection. With the keyboard:
+The entity selector lists the types of data — by what an entity is, never by its state at the moment —, in titled sections: *Types used* (the card's curves'), *Other measures* (a number's device class, else its unit's; *Number* without a unit), *Other binaries* (an on / off entity's device class, else its domain), *Miscellaneous* (another entity's domain, then *Other (%)*…: a unit of no device class, or of several). Home Assistant names them, in its language; two named alike are one, unless one holds binary sensors only: *(Binary sensor)* after its name. Each opens its devices ▸, each its entities ▸, each its attributes ▸ when it has some. The entities without a device are grouped by integration, under *Other* when none is known; automations, scripts, zones, cameras, notifications, timers and updates are never offered. It filters on the entities' names and ids at once (case, accents, ligatures and exponents ignored): a device is shown with the entities found only. The id is shown in a tooltip on selection. With the keyboard:
 
 - **ArrowUp / ArrowDown** — moves through the list;
 - **Enter** — opens the highlighted device or chooses the highlighted entity (with a `*` pattern, the first Enter selects every match, of every device, a second one adds them);
@@ -541,7 +541,7 @@ The entities added from the card are removed one by one by clicking twice the `�
 
 ### Choosing an entity's display type
 
-An entity whose current state can be read as a number can be shown as a line (*Smart*, *Curve*, *Straight* or *Stepped*), as bars (*Bar*), as direction arrows (*Direction*, the `arrowline` type) or as a timeline (*Timeline*); any other entity only as a timeline.
+An entity whose current state can be read as a number — never a list of choices (`select`, `input_select`), whatever its option — can be shown as a line (*Smart*, *Curve*, *Straight* or *Stepped*), as bars (*Bar*), as direction arrows (*Direction*, the `arrowline` type) or as a timeline (*Timeline*); any other entity only as a timeline.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/add-type.png" alt="An entity being added: its curve menu, the type that fits it in bold" width="912">
 
@@ -574,7 +574,7 @@ The curve menu's items each open their submenu over the menu, level with it — 
   - *Tooltip ▸* — *Selected*, *Nearest*, *Mixed*, *All* (see [Interactive navigation](#interactive-navigation));
   - *Y axis ▸* — *Left*, *Right* (see [Two Y axes](#two-y-axes)); *Locked*, a switch: its graph's padlock;
   - opened by a long-press on a label, also *Separate (linked)* (the entity taken out into its own graph, linked, as a double-click on its label), *Separate* (the same, the new graph in a group of its own), *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Cut* (the entity moved to another graph, as a drag — see [The graph menu, cut and paste](#the-graph-menu-cut-and-paste)), *Delete* (the entity removed from the card);
-- **Export ▸** — *History* and *Statistics ▸* (by the period chosen), as the [options menu's](#exporting-data-as-csv), for this entity alone, and *YAML ▸* (*Simplified*, *Complete*): its curve's entry (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)) — in the info panel's curve menu too.
+- **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for this entity alone, and *YAML ▸* (*Simplified*, *Complete*): its curve's entry (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)) — in the info panel's curve menu too.
 
 The curve menu opens:
 
@@ -781,7 +781,7 @@ A long-press (or a right click) on the ⠿ zone of a graph opens its menu, title
 - **Appearance ▸** — as in the curve menu, its color aside (but for a graph of arrows), for all the graph's curves at once: a switch on when all of them show it, a value in bold when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph — a timeline's or arrowline's too;
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
 - **Behavior ▸** — *Tooltip ▸* and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete the graph* (a graph added from the card, as two clicks on its × button);
-- **Export ▸** — *History* and *Statistics ▸* (by the period chosen), as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)).
+- **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)).
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-graph.png" alt="A graph's menu, Behavior open" width="918">
 
@@ -1011,7 +1011,8 @@ A long-press — or a right click — opens a menu: on a curve's or a row's labe
   - a menu follows what it was opened from (a curve's label, a graph's ⠿ zone, the entity field, the ▾ button), its submenus with it, when the page, the dialog or the panel scrolls, even under a sticky toolbar; a submenu follows its line when its menu scrolls;
   - each shows in its zone — a menu, the screen minus what covers it (a sticky toolbar, the page's header); a submenu, its menu at the top and that zone at the bottom: what goes past is masked;
   - the menu closes once its first line is wholly out (a submenu opened from a first or last line isn't closed by the least scroll).
-- **Widths** — a menu is wider than each of its submenus, so its lines stay readable beside the one open — the last line's too. On a card or a screen too narrow, the menu opens without any submenu. The menu stays where it opened; each submenu takes its own width, and when the last one opened lacks room, it's taken from the submenus over it — the menu's lines shown beside them reduced first to the width of two wide characters (two to three characters), then the first submenu's, and so on down —; only once all of them show no more than that are its own lines cut ('…'). Every menu does so, the entity selector's lists too; a submenu closed, they take back their width.
+- **Widths** — a menu is wider than each of its submenus, so its lines stay readable beside the one open — the last line's too. On a card or a screen too narrow, the menu opens without any submenu. The menu stays where it opened; each submenu takes its own width, and when the last one opened lacks room, it's taken from the submenus over it — the menu's lines shown beside them reduced first to the width of two wide characters (two to three characters), then the first submenu's, and so on down —; only once all of them show no more than that are its own lines cut ('…'). With room to spare, it's shared equally between the menu and its submenus open. Every menu does so, the entity selector's lists too; a submenu closed, they take back their width.
+- **Closing** — a menu closes once the focus leaves it and its submenus (the keyboard's Tab), or a click or a touch out of them — even when the focus wasn't given back to the page (back in the app after leaving it with a menu open).
 
 #### The options menu
 
@@ -1020,6 +1021,7 @@ The ▾ button beside the entity selector opens the options menu, in submenus:
 - **Export ▸**:
   - *History* — the history of the entities shown, over the time window shown, as a CSV file (a floppy disk icon before it);
   - *Statistics ▸* — their statistics, with long-term statistics on, for the period chosen in its submenu: *5 min*, *Hour*, *Day*, *Week*, *Month* (see [Exporting data as CSV](#exporting-data-as-csv)), as a CSV file (a floppy disk icon before each);
+  - *Entities list*, *All entities list* — the entities shown, or every entity the selector lists, as a CSV file (a floppy disk icon before each — see [Exporting data as CSV](#exporting-data-as-csv));
   - *YAML ▸* — *Simplified*, *Complete*: the card's YAML, copied to the clipboard (a clipboard icon before it — see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
 - **Card ▸**:
   - *Default graphs ▸* — the graphs added from the card removed, the YAML's kept as they were changed;
@@ -1046,6 +1048,8 @@ Arrows move through it, Enter or → opens a submenu, ← or Escape goes back.
 ### Exporting data as CSV
 
 *Export ▸ History* — or *Export ▸ Statistics ▸* and a period — of the options menu (▾ beside the entity selector) exports the values of the entities shown, over the window shown, as a CSV file; a graph's own entities from the same *Export ▸* in its menu (a long-press on its ⠿ zone), a curve's own entity from its menu (a long-press on its label) or the info panel's.
+
+*Export ▸ Entities list* exports the list of those entities, *All entities list* (the options menu's) every entity the selector lists: one line each, as Home Assistant gives it — its device's name, its friendly name, its entity id, its integration (its domain), its device class, its state class, its unit, its state at the moment —, then the type the selector lists it under, as the menu shows it. The file is named `Entities` and the time (`Entities - 2026-12-15 14-55.csv`).
 
 Home Assistant's recorder keeps two kinds of statistics, for the entities with a state class: every 5 minutes (short-term, kept as long as the history — the recorder's `purge_keep_days`) and every hour (long-term, kept for ever).
 - **The periods** — *5 min* exports the first, *Hour* the second; *Day*, *Week* and *Month* are computed by Home Assistant from the hourly ones;

@@ -29,6 +29,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
+- **v1.2.103** — The entity selector by type of data, device and entity; the entities' list exported.
 - **v1.2.102** — Tablets in portrait and landscape: the card follows the screen both ways.
 - **v1.2.96** — Groups of linked graphs: in the YAML, linked from the card, aligned.
 - **v1.2.92** — The tooltips of several graphs opened at once, at the cursor line's time.
@@ -285,7 +286,7 @@ gestures:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="385">
 
-*Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities:
+*Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities; *Entities list* their list (device, name, id, integration, classes, unit, state, type), *All entities list* every entity the selector lists:
 
 ```yaml
 csv:
