@@ -160,6 +160,7 @@ export class CardSelector
                 i.style.display = match ? 'block' : 'none';
                 i.style.fontWeight = (match && isWildcard) ? 'bold' : 'normal';
             }
+            this._lineSeparators(dropdown);
             // Filtering means user is searching again — reset selection flag
             if( !this._entitySelected ) this._entitySelected = [false, false];
             this._entitySelected[input_idx] = false;
@@ -607,19 +608,29 @@ export class CardSelector
     }
 
     // Selector i's list ordered as it opens — set by the user: the types of the card's curves
-    // first, then the others as listed (the measures', the binary sensors', State and Other);
-    // a line between those blocks. Its lines moved, never made again nor measured
+    // first, then the others as listed (the measures', the binary sensors', State and Other) —
+    // each line's block kept (_block, see _lineSeparators). Its lines moved, never made again nor
+    // measured
     _orderSelectorLines(i)
     {
         const datalist = this._this.querySelector(`#es_${i}`);
         if( !datalist?.childElementCount ) return;
         const _shown = new Set(seriesOfGraphs(this.graphs).map(id => this._selectorType(seriesOf(id).entity).key));
-        const _block = a => _shown.has(a.dataset.group) ? 0 : 1 + Math.min(a._rank, 2);
-        const _lines = [...datalist.children].sort((a, b) => _block(a) - _block(b) || a._order - b._order);
-        _lines.forEach((a, k) => {
-            a.style.borderTop = k && _block(_lines[k - 1]) !== _block(a) ? '1px solid #444' : '';
-            datalist.appendChild(a);
-        });
+        for( const a of datalist.children ) a._block = _shown.has(a.dataset.group) ? 0 : 1 + Math.min(a._rank, 2);
+        const _lines = [...datalist.children].sort((a, b) => a._block - b._block || a._order - b._order);
+        for( const a of _lines ) datalist.appendChild(a);
+    }
+
+    // A line between two blocks of selector i's list (_orderSelectorLines), of the lines shown
+    // only — never above the first one, nor around a block the filter hid: nothing to set apart
+    _lineSeparators(datalist)
+    {
+        let _prev = null;
+        for( const a of datalist.children ) {
+            if( a.style.display === 'none' ) continue;
+            a.style.borderTop = _prev && _prev._block !== a._block ? '1px solid #444' : '';
+            _prev = a;
+        }
     }
 
     // Selector i's list (#es_i): a line for each of groups — its name, ▸: its entities in a
