@@ -104,6 +104,8 @@ export const UNIT_CLASSES = {
     'L/min': 'volume_flow_rate', 'L/s': 'volume_flow_rate', 'gal/d': 'volume_flow_rate', 'gal/h': 'volume_flow_rate', 'gal/min': 'volume_flow_rate', 'mL/s': 'volume_flow_rate',
     'dBm': 'signal_strength', 'dB': 'sound_pressure', 'dBA': 'sound_pressure',
     'mHz': 'frequency', 'Hz': 'frequency', 'kHz': 'frequency', 'MHz': 'frequency', 'GHz': 'frequency',
+    // (a unit written as one sign — ㎡: m², as some integrations write it —: its own)
+    '㎡': 'area', '㎠': 'area', '㎢': 'area', '㎟': 'area', '㎥': 'water',
     'm²': 'area', 'cm²': 'area', 'km²': 'area', 'mm²': 'area', 'in²': 'area', 'ft²': 'area', 'yd²': 'area', 'mi²': 'area', 'ac': 'area', 'ha': 'area',
     'km': 'distance', 'm': 'distance', 'mi': 'distance', 'nmi': 'distance', 'yd': 'distance', 'ft': 'distance',
     'd': 'duration', 'h': 'duration', 'min': 'duration', 's': 'duration', 'ms': 'duration', 'μs': 'duration',
