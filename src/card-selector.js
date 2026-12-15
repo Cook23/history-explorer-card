@@ -144,7 +144,7 @@ export class CardSelector
             // both right-aligned, so left-aligned too —, its lines fitted again only when that
             // width changes)
             if( _isMenuSelector(input_idx) ) {
-                const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = Math.floor(_box.width);
+                const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
                 dropdown.style.boxSizing = 'border-box';
                 dropdown.style.width = _w + 'px';
                 if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }

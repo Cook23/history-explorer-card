@@ -453,7 +453,12 @@ export class CardMenus
     // one after the other — the room the last one lacks taken from the boxes over it, the
     // farthest one first (the menu's lines shown beside the box over it reduced to their
     // first three characters, _menuStrip), then the next one, and so on down; only once all of
-    // them show no more than that, the last one's lines cut ('…', an entity's name shortened)
+    // them show no more than that, the last one's lines cut ('…', an entity's name shortened).
+    // Room to spare — the menu wider than what every box needs (each box over another, its
+    // lines' text, all of them, those out of view too; the last one, its own width) —: shared
+    // equally between the boxes. Their widths never rounded down: a line cut by a part of a px.
+    // (A box holding a field — Add ▸, Entity ▸ — and the list under it are one menu: the list
+    // opens as wide as its field's box, its own submenus a cascade within it)
     fitCascade(box)
     {
         const _root = box?._root ?? box;
@@ -463,22 +468,27 @@ export class CardMenus
         for( const b of _chain.slice(1) ) if( b._base ) Object.assign(b.style, b._base);
         if( _chain.length < 2 ) return;
         const R = _chain[0].getBoundingClientRect().right;
-        // (a box wanting more than its lines: one holding an Entity ▸'s field, as wide as its
-        // list's names whole — the field's _wantWidth)
-        const _natural = _chain.map(b => Math.max(b.getBoundingClientRect().width, [...b.querySelectorAll('input')].reduce((w, i) => Math.max(w, i._wantWidth?.() ?? 0), 0)));
+        // (each box's own width, _ownWidth; a box wanting more than its lines: one holding an
+        // Entity ▸'s field, as wide as its list's names whole — the field's _wantWidth)
+        const _natural = _chain.map(b => Math.max(this._ownWidth(b), [...b.querySelectorAll('input')].reduce((w, i) => Math.max(w, i._wantWidth?.() ?? 0), 0)));
         const _strip = _chain.map(b => this._menuStrip(b));
-        const L = [_chain[0].getBoundingClientRect().left];
-        for( let k = 1; k < _chain.length; k++ ) {
+        const L = [_chain[0].getBoundingClientRect().left], n = _chain.length;
+        const _readable = _chain.slice(0, -1).map(b => this._readableWidth(b));
+        const _free = R - L[0] - _readable.reduce((a, b) => a + b, 0) - _natural[n - 1];
+        // (room to spare: each box its share — what it shows beside the next one, its lines'
+        // text and its share; the last one, its own width and its share)
+        if( _free >= 0 ) for( let k = 1; k < n; k++ ) L[k] = L[k - 1] + _readable[k - 1] + _free / n;
+        else for( let k = 1; k < n; k++ ) {
             // (what each box over it shows of its lines: up to the next box; the one under
             // it, its lines' text)
-            const _shown = L.map((x, j) => j < k - 1 ? L[j + 1] - x : this._readableWidth(_chain[j]));
+            const _shown = L.map((x, j) => j < k - 1 ? L[j + 1] - x : _readable[j]);
             let _lack = _natural[k] - ( R - L[k - 1] - _shown[k - 1] );
             if( _lack <= 0 ) { L[k] = R - _natural[k]; continue; }
             const _cut = _shown.map((v, j) => { const t = Math.max(0, Math.min(_lack, v - _strip[j])); _lack -= t; return t; });
             for( let j = 1; j <= k; j++ ) L[j] = L[j - 1] + _shown[j - 1] - _cut[j - 1];
         }
         for( let k = 1; k < _chain.length; k++ ) {
-            const b = _chain[k], w = Math.max(0, Math.floor(R - L[k])) + 'px';
+            const b = _chain[k], w = Math.max(0, R - L[k]) + 'px';
             b.style.boxSizing = 'border-box';
             Object.assign(b.style, { minWidth: w, maxWidth: w });
         }
@@ -2079,8 +2089,9 @@ export class CardMenus
         menuEl.style.boxSizing = 'border-box';
         const _room = Math.min(this._menuRoom(), +menuEl.dataset.room || Infinity);
         const _need = Math.max(+menuEl.dataset.minWidth, _hasSubs ? this._menuNeed(menuEl, _room) : 0);
-        menuEl.style.maxWidth = Math.floor(_room) + 'px';
-        menuEl.style.minWidth = Math.floor(Math.min(_need, _room)) + 'px';
+        // (never rounded down: a line cut by a part of a px)
+        menuEl.style.maxWidth = _room + 'px';
+        menuEl.style.minWidth = Math.min(_need, _room) + 'px';
         menuEl.dataset.cramped = _need > _room ? '1' : '';
     }
 
@@ -2099,10 +2110,10 @@ export class CardMenus
         return this._laidOut(menuEl, () => {
             const _lines = this._menuLines(menuEl);
             const _withSub = _lines.filter(a => this._submenuOf(a));
-            if( !_withSub.length ) return menuEl.offsetWidth;
+            if( !_withSub.length ) return this._ownWidth(menuEl);
             const _readable = maxOf(_lines.map(a => this._lineTextWidth(a)));
             const _last = _lines[_lines.length - 1];
-            return Math.max(menuEl.offsetWidth, maxOf(_withSub.map(a => {
+            return Math.max(this._ownWidth(menuEl), maxOf(_withSub.map(a => {
                 const _sub = this._menuNeed(this._submenuOf(a), room);
                 return a === _last && _sub + _readable > room ? _sub : _sub + _readable;
             })));
@@ -2194,6 +2205,18 @@ export class CardMenus
         _range.setEnd(_text, Math.min(n, _text.length));
         // (its first characters: no more — a box over it starts right after; its whole text: a gap)
         return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? 8 : 0 );
+    }
+
+    // A menu's or a submenu's own width (px): its lines whole (max-content), its minimum width as
+    // built — never the width the browser gave it where it is (its room cut by the edge it's
+    // right-aligned on, its lines then wrapped or cut). The one measure of every menu's width
+    _ownWidth(el)
+    {
+        return this._laidOut(el, () => {
+            const _s = el.style, _w = _s.width;
+            _s.width = 'max-content';
+            try { return el.getBoundingClientRect().width; } finally { _s.width = _w; }
+        });
     }
 
     // fn() run with el laid out at its own width — shown (hidden from sight) if it isn't,

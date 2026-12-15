@@ -236,6 +236,8 @@ const RULES = [
       files: CARD, re: /(?:stateOf\([^)]*\)|states\[[^\]]*\])\??\.state[^;\n]*isNaN|isNaN\(Number\(_?state\)\)/g },
     { id: 'graph-id-key', why: "what is kept for a graph or a curve is keyed on what it shows (its curves, keyOf) — never on the graph's id (g.id: its canvas' number), which a graph built again changes",
       files: CARD, re: /\b_?g\.id\s*\+\s*['"`]|_?key\w*\s*=\s*[^;\n]*\b_?g\.id\b/g },
+    { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
+      files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];
 
 // The answers the card gives during a gesture of Chart.js (deps/Chart Custom.js.md §0)
