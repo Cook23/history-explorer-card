@@ -1,10 +1,6 @@
 {
   "name": "history-explorer-card",
-<<<<<<< HEAD
-  "version": "1.2.103b60",
-=======
-  "version": "1.2.103b59",
->>>>>>> parent of 9149ce5 (1.2.103b60: b59 taken back — the Y axes' units and values wrong after a look given in place; back to b58's code)
+  "version": "1.2.103b61",
   "description": "A card for Home Assistant Lovelace for exploring the history of your entities interactively and in real time.",
   "main": "src/index.js",
   "repository": "https://github.com/Cook23/history-explorer-card",
