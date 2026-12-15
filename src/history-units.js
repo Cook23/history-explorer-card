@@ -92,6 +92,24 @@ export function siUnitOf(unit)
     return null;
 }
 
+// The unit unit's values are in once multiplied by factor (a curve's siConversionFactor): its
+// base with the prefix it gives (W × 1000: mW) → { unit, factor: from the base to it }; none (not
+// an SI unit, or a factor no prefix gives): null
+export function unitOfFactor(unit, factor)
+{
+    const si = siUnitOf(unit), _to = si && factor ? si.factor / factor : NaN;
+    const p = _PREFIX_ORDER.find(q => Math.abs(SI_PREFIXES[q] / _to - 1) < 1e-9);
+    return p === undefined ? null : { unit: p + si.base, factor: SI_PREFIXES[p] };
+}
+
+// The unit a curve's values are in on its Y axis when its siConversionFactor imposes one (factor):
+// its unit converted by it (unitOfFactor); a factor no SI prefix gives: its unit and the factor
+// ('W ×3.6') — a unit of its own, never shared
+export function imposedUnit(unit, factor)
+{
+    return unitOfFactor(unit, factor)?.unit ?? `${unit ?? ''} ×${factor}`.trim();
+}
+
 // The most decimals a value written for a person has (significant): near 0, 0.0004 W is 0 W
 export const MAX_DECIMALS = 3;
 // The prefixes a value is written with, the smallest first — set by the user: the SI unit and
@@ -131,6 +149,15 @@ export function humanValues(vs, unit, digits, usual, nl)
     return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits, nl)), unit: p + si.base, prefix: p };
 }
 
+// Whether two curves can share one Y axis — each { unit: the one its values are in, imposed:
+// whether its siConversionFactor imposes it (imposedUnit) } — set by the user: never two multiples
+// of one SI unit on one axis (mW and kW imposed: two axes); a curve whose unit isn't imposed
+// takes the axis' unit (areSICompatible: W and kW, its values converted)
+export function axisCompatible(a, b)
+{
+    return a.imposed && b.imposed ? a.unit === b.unit : areSICompatible(a.unit, b.unit);
+}
+
 // Whether two units can share one Y axis: the same, or the same SI unit with another prefix
 // (siUnitOf: W and kW — not min and in)
 export function areSICompatible(unitA, unitB)
@@ -147,24 +174,27 @@ export function areSICompatible(unitA, unitB)
 // window)
 export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 
-// The Y axis of each of a graph's curves — curves, in order: { unit, lo, hi: its least and its
+// The Y axis of each of a graph's curves — curves, in order: { unit, imposed (axisCompatible), lo, hi: its least and its
 // most usually (all the card knows of it), in its unit's SI base (none known: undefined), side: the one it was on,
 // if any, own: its own (the YAML's, the menu's: kept as it is) } → each one's side, 'left' or
 // 'right' — a curve with its own side on it, the others as if it had none:
-// - one group of compatible units (areSICompatible): the curve of the largest amplitude on
+// - one group of compatible units (axisCompatible): the curve of the largest amplitude on
 //   the left; each other one on the right when its amplitude would take less than 1/AXIS_SPLIT
 //   of the axis it would share with it — on the right before: less than 1/AXIS_JOIN;
 // - two groups: one per axis, the first on the left;
 // - more: the groups split in two by their amplitude — at the largest ratio between two
 //   groups next in amplitude —, the small ones on one axis, the large ones on the other, the
 //   axis with more curves on the left (as many: the first curve's); a group with a side
-//   decided keeps it, a new group goes on the side whose amplitudes are nearest its own
+//   decided keeps it, a new group goes on the side whose amplitudes are nearest its own; two
+//   groups of one SI unit (two multiples imposed: axisCompatible) never on one side — set by
+//   the user —, the second one on the other side (more than two: never in one graph — see
+//   axesFit)
 export function yAxisSides(curves)
 {
     const _side = new Map();
     const _amp = idx => { const l = idx.filter(i => isFinite(curves[i].lo) && isFinite(curves[i].hi));
                           return l.length ? maxOf(l.map(i => curves[i].hi)) - minOf(l.map(i => curves[i].lo)) : undefined; };
-    const _groups = unitGroups(curves.map(c => c.unit));
+    const _groups = unitGroups(curves);
     if( _groups.length === 1 ) {
         const _known = _groups[0].filter(i => _amp([i]) !== undefined);
         const _main = _known.reduce((m, i) => m === undefined || _amp([i]) > _amp([m]) ? i : m, undefined);
@@ -194,21 +224,33 @@ export function yAxisSides(curves)
             const _l = _mean('left'), _r = _mean('right');
             for( const g of _g ) if( !g.side ) g.side = isNaN(_r) || Math.abs(_size(g) - _l) <= Math.abs(_size(g) - _r) ? 'left' : 'right';
         }
+        // (two multiples of one SI unit never on one side: the second on the other)
+        const _base = g => siUnitOf(curves[g.idx[0]].unit)?.base;
+        _g.forEach((g, k) => { if( _base(g) && _g.slice(0, k).some(h => _base(h) === _base(g) && h.side === g.side) ) g.side = g.side === 'left' ? 'right' : 'left'; });
         for( const g of _g ) g.idx.forEach(i => _side.set(i, g.side));
     }
     return curves.map((c, i) => c.own ?? _side.get(i));
 }
 
-// Units, in order, by group of compatible units (areSICompatible): each group, the indices of
-// its units, in the order the groups first appear
-export function unitGroups(units)
+// Curves ({ unit, imposed }), in order, by group of curves that can share one Y axis
+// (axisCompatible: each with every one of its group): each group, the indices of its curves, in
+// the order the groups first appear
+export function unitGroups(curves)
 {
     const _groups = [];
-    units.forEach((u, i) => {
-        const g = _groups.find(g => areSICompatible(units[g[0]], u));
+    curves.forEach((c, i) => {
+        const g = _groups.find(g => g.every(j => axisCompatible(curves[j], c)));
         if( g ) g.push(i); else _groups.push([i]);
     });
     return _groups;
+}
+
+// Whether curves ({ unit, imposed }) fit in one graph — set by the user: never two multiples of
+// one SI unit on one axis, so at most two in a graph, one an axis (more: the graph split)
+export function axesFit(curves)
+{
+    const _bases = unitGroups(curves).map(g => siUnitOf(curves[g[0]].unit)?.base).filter(Boolean);
+    return _bases.every(b => _bases.filter(x => x === b).length <= 2);
 }
 
 // The units of a Y axis' curves, as its label shows them: each once, separated by " / " —

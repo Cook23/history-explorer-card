@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
-import { siUnitOf, axisUnit, yAxisSides, unitsLabel, localNumber, withUnit } from "./history-units.js";
+import { siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, withUnit } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
@@ -1045,7 +1045,7 @@ export class CardCharts
     _assignYAxes(datasets, entities)
     {
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(datasets.map((d, i) => ({ unit: d.unit, own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this._axisCurve(d, entities[i]), own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
         datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
     }
 
@@ -1081,14 +1081,15 @@ export class CardCharts
         // 0 in it splits no axis)
         const _ranges = _sets.map((ds, i) => this._usualRange(ds, g.entities[i]));
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this._axisCurve(_sets[i], e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
-        // (changed: a curve's side, or an axis' unit — _axisUnitOf, as the graph restyled would)
+        // (changed: a curve's side, or the unit a curve is drawn in — _axisUnits, as the graph
+        // restyled would)
         const _on = side => _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0);
         const _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e))
             || ['left', 'right'].some(side => { const _idx = _on(side);
-                return _idx.length && ( this._axisUnitOf(_idx.map(i => _sets[i]), _idx.map(i => g.entities[i]))?.unit ?? null ) !== ( _sets[_idx[0]].axisUnit ?? null ); });
+                return this._axisUnits(_idx.map(i => _sets[i]), _idx.map(i => g.entities[i])).some((u, k) => u.unit !== ( _sets[_idx[k]].axisUnit ?? _sets[_idx[k]].unit )); });
         if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.restyleGraphs([g]); });
         return !!_changed;
     }
@@ -1120,37 +1121,59 @@ export class CardCharts
         return e.siConversionFactor ?? this._siFactors?.get(e) ?? 1;
     }
 
-    // The unit the Y axis of curves list (datasets; entities: theirs) shows them in, when they
-    // share one SI base (siUnitOf) → { unit, factor: from the base to it }, null: each as it is.
-    // A curve whose options give its unit (asGiven), or a meter (total): its unit — none to
-    // convert when they all have it —; else the unit written for a person (axisUnit) from what
-    // they usually take (_usualRange) — nothing known yet: from their values now —; the unit
-    // they all have: null. The one rule, the graph built (_applySIConversion) or its axes
-    // decided again (_decideYAxes)
-    _axisUnitOf(list, entities)
+    // Curve e as a Y axis takes it (axisCompatible): the unit its values are in — the one its
+    // siConversionFactor imposes (imposedUnit: its own unit converted, however absurd — set by
+    // the user: ugly, but right), else its own — and whether it's imposed
+    axisCurveOf(e)
     {
-        const _si = list.map(d => siUnitOf(d.unit));
-        if( !list.length || !_si.every(s => s && s.base === _si[0].base) ) return null;
-        const _given = list.find(d => d.asGiven || d.total);
-        if( _given ) return list.every(d => d.unit === _given.unit) ? null : { unit: _given.unit, factor: siUnitOf(_given.unit).factor };
-        const _usual = this._axisUsual(list.map((d, i) => this._usualRange(d, entities[i])));
-        const u = axisUnit(list.map(d => d.unit), _usual ?? maxOf(list.map((d, i) => Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0) * _si[i].factor)));
-        // (the unit every curve has: none to convert — as with a unit given)
-        return list.every(d => d.unit === u.unit) ? null : u;
+        const u = this.getUnitOfMeasure(e.entity, e.unit), f = e.siConversionFactor;
+        return f === undefined || f === null ? { unit: u, imposed: false } : { unit: imposedUnit(u, f), imposed: true };
     }
 
-    // The curves of one Y axis (list, their entities) shown in its unit (_axisUnitOf): each
-    // one's factor (siFactorOf — worked out again each time: none until it is), and the axis'
-    // unit (axisUnit)
+    // (a dataset d of curve e: its curve's — axisCurveOf)
+    _axisCurve(d, e)
+    {
+        return this.axisCurveOf(e);
+    }
+
+    // The unit each curve of one Y axis (list: their datasets; entities: theirs) is drawn in, and
+    // the factor from its own unit to it → [{ unit, factor }] — set by the user: the axis
+    // graduated in these units, its title showing them (one source, unitsLabel); never two
+    // multiples of one SI unit on it:
+    // - a curve whose siConversionFactor imposes its unit (_axisCurve): that unit, that factor;
+    // - each other curve of an SI unit: its base's unit on the axis — one imposed there; else the
+    //   unit a curve's options give (asGiven) or a meter's (total); else the one written for a
+    //   person from what they usually take (_usualRange — nothing known yet: their values now;
+    //   axisUnit) —, its factor from its own unit to it;
+    // - a curve of another unit: as it is.
+    // The one rule — the graph built (_applySIConversion), its axes decided again (_decideYAxes)
+    _axisUnits(list, entities)
+    {
+        const _c = list.map((d, i) => this._axisCurve(d, entities[i]));
+        const out = list.map((d, i) => _c[i].imposed ? { unit: _c[i].unit, factor: entities[i].siConversionFactor } : null);
+        const _baseOf = u => siUnitOf(u)?.base;
+        for( const b of new Set(list.map(d => _baseOf(d.unit)).filter(Boolean)) ) {
+            const _idx = list.map((d, i) => !out[i] && _baseOf(d.unit) === b ? i : -1).filter(i => i >= 0);
+            if( !_idx.length ) continue;
+            const _imposed = out.find(o => o && _baseOf(o.unit) === b)?.unit, _given = _idx.map(i => list[i]).find(d => d.asGiven || d.total);
+            const _usual = () => this._axisUsual(_idx.map(i => this._usualRange(list[i], entities[i])))
+                ?? maxOf(_idx.map(i => Math.abs(parseFloat(this.stateOf(list[i].entity_id)?.state) || 0) * siUnitOf(list[i].unit).factor));
+            const u = _imposed ?? _given?.unit ?? axisUnit(_idx.map(i => list[i].unit), _usual()).unit;
+            for( const i of _idx ) out[i] = { unit: u, factor: siUnitOf(list[i].unit).factor / siUnitOf(u).factor };
+        }
+        return list.map((d, i) => out[i] ?? { unit: d.unit, factor: 1 });
+    }
+
+    // The curves of one Y axis (list, their entities) shown in its units (_axisUnits): each one
+    // its unit there (axisUnit — its title's), and its factor (siFactorOf: a curve's own, else
+    // the one worked out here — never kept on the curve)
     _applySIConversion(list, entities)
     {
         const _factors = this._siFactors ??= new WeakMap();
-        entities.forEach(e => _factors.delete(e));
-        const u = this._axisUnitOf(list, entities);
-        if( !u ) return;
-        list.forEach((d, i) => {
-            _factors.set(entities[i], siUnitOf(d.unit).factor / u.factor);
-            d.axisUnit = u.unit;
+        this._axisUnits(list, entities).forEach((u, i) => {
+            if( u.factor === 1 || this._axisCurve(list[i], entities[i]).imposed ) _factors.delete(entities[i]);
+            else _factors.set(entities[i], u.factor);
+            list[i].axisUnit = u.unit;
         });
     }
 

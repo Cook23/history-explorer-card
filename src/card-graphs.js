@@ -7,7 +7,7 @@ import { defaultColors, colorSpec, fillKept, NO_FILL, CLASS_COLORS, UNIT_CLASSES
 import { seriesOf } from "./history-series.js";
 import { i18n } from "./languages.js";
 import { keyOf, entityIdOf } from "./history-entity-store.js";
-import { areSICompatible } from "./history-units.js";
+import { areSICompatible, axesFit } from "./history-units.js";
 import { typesCompatible, GRAPH_SCOPE_KEYS, HEADER_ALIGNS, CURVE_LEVEL_KEYS, CURVE_FIELD_OF, CARD_ENTITY_KEYS, GRAPH_DEFAULTS } from "./history-options.js";
 
 // The icon of an entity without its own, by its device class (mini-graph-card's)
@@ -746,11 +746,14 @@ export class CardGraphs
     {
         const _free = g => !g.entities.some(x => x.entity === e.entity);
         const _freeOfCurve = g => !g.entities.some(x => keyOf(x) === keyOf(e));
+        // (set by the user: never two multiples of one SI unit on one axis — more than two in a
+        // graph, imposed by siConversionFactor: the curve in another graph of its group, axesFit)
+        const _fits = g => axesFit([...g.entities, e].map(x => this.axisCurveOf(x)));
         if( groupId !== null )
-            return this.graphs.filter(g => g.groupId === groupId && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e)).pop() ?? null;
+            return this.graphs.filter(g => g.groupId === groupId && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e) && _fits(g)).pop() ?? null;
 
         const _last = this.graphs[this.graphs.length - 1];
-        return _last && _free(_last) && _last.type === type &&
+        return _last && _free(_last) && _last.type === type && _fits(_last) &&
                ( type == 'timeline' || this.pconfig.combineSameUnits && areSICompatible(this.getUnitOfMeasure(e.entity, e.unit), this.getUnitOfMeasure(_last.entities[0].entity, _last.entities[0].unit)) )
             ? _last : null;
     }
