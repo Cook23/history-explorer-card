@@ -9,6 +9,7 @@ Changelog for the HA History Explorer Card.
 ### Added
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
 - *Export ▸ Entities list* in every Export menu, *All entities list* in the options menu's: a CSV file of the entities — device, friendly name, entity id, integration, device class, state class, unit, state —, raw, with the type the selector lists each under
+- `siHarmonizeMultiple`: `graph` (the default), one multiple of an SI unit for the curves set so in a graph and its linked graphs, the best for the largest of their values; `none`, each curve its own, on its own Y axis; a `siConversionFactor` wins over it; *Appearance ▸ SI multiples* in a graph's menu and the card's
 
 ### Changed
 - The entity selector by type of data, then device, entity and attributes — by what an entity is, never by its state —, in titled sections (*Types used*, *Other measures*, *Other binaries*, *Miscellaneous*): Home Assistant's device class, else the unit's, else the domain's (*Number*, *Other (%)*…: a number without a unit, or of a unit of no class or of several); two named alike one type, unless one of binary sensors only; the entities without a device grouped by integration; the filter's matches shown so
@@ -22,6 +23,10 @@ Changelog for the HA History Explorer Card.
 - The range and the date as wide whatever they show
 - Values written for a person without `rounding`: 4 significant digits, 3 decimals at most, one SI prefix per curve from the values it usually takes — none below Home Assistant's own unit —, a meter in its unit; in the user's number format — legend, tooltip, values over the graph, Y axes (not the CSV export)
 - `yAxis: auto` by amplitude, the values a curve usually takes: one taking less than a tenth of its axis goes on the other one, back from a third; decided again at the end of each change of the window, never while the padlock is closed
+- A Y axis graduated in one unit, its title's: never two multiples of one SI unit on it; a curve's `siConversionFactor` imposes its multiple, however unusual — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs
+- Only what the card can set is kept: an option no menu, gesture or control of the card sets is the YAML's, always — never saved, never read back; a value saved of one let go at the next load
+- A graph built again for a change of its structure only: a look chosen in a menu given in place (Extremes ▸ History: 1 s → 0.2 s)
+- The entity selector: an entity's value shown in the cascade's last menu only
 
 ### Fixed
 - A submenu cut ('…') with room to spare: measured where it opened, against the edge it's right-aligned on, rather than whole; its width rounded down; once fitted, its right edge not put back on its menu's — every menu
@@ -39,6 +44,7 @@ Changelog for the HA History Explorer Card.
 - A wheel or a finger over a menu scrolling the page — the menu, following what opened it, closed
 - A submenu closed by its menu's scroll closing the menu too
 - A text's width measured with the font shorthand, which Firefox may give empty: each font property now
+- A Y axis titled in one multiple and graduated in another: a curve's `siConversionFactor` applied to its values, never to its axis' unit (16 640 W read as 16 640 000 kW)
 
 ### Tests
 - `nameMode: device`; the selector's devices, an entity without one under Other
@@ -52,6 +58,11 @@ Changelog for the HA History Explorer Card.
 - A menu whose focus was lost without it knowing closed by a click out of it
 - The speed of a menu's opening and of its choices while the loading in the background is under way
 - The mock's series holding their value from the page's opening (a test no longer depending on the clock)
+- A point's value the same in its data, its tooltip and read on its Y axis: W and kW automatically, a `siConversionFactor` absurd, three multiples imposed (the graph split)
+- `siHarmonizeMultiple`: `graph` across linked graphs, `none` on two axes, a `siConversionFactor` winning, *Appearance ▸ SI multiples* in a graph's menu only
+- Only what the card can set is kept: a `siConversionFactor`, a `unit`, a `scale` saved let go at the next load; a card without menus
+- The options menu's Export: its entities' lists
+- The dashboard being edited: a card in its preview cuts nothing
 
 ## [v1.2.102] - 2026-12-10
 

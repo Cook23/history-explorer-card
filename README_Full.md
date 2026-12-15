@@ -778,7 +778,7 @@ Dragged near the top or bottom edge of the screen, a graph or a curve scrolls th
 A long-press (or a right click) on the ⠿ zone of a graph opens its menu, titled with the graph's `title` — or, without one, with the first two words of each curve's name (a word: two letters or digits at least — the `:` of an attribute's curve, `salon : Current…`, is kept but not counted), each start once. It is one zone: a click there toggles the Y axis lock, a double-click takes the graph out of its block, a drag moves the graph, a long-press opens the menu — so that what a gesture does there is also in a menu:
 - **Add ▸** — an entity added to this graph: the same field as the card's *Add an entity* (its attributes ▸, a `*` pattern and Enter for every entity it shows), then the display types this graph can show it as. The graph takes it as a curve dragged onto it: one the graph already shows, or a state that isn't a number on a graph other than a timeline, is refused (a message says why, the graph outlined); one shown in another graph offers *Cancel* or *Second curve*, as the card's field does;
 - **Display ▸** — open with the menu (*Behavior* for a graph of timelines): the display types that fit every entity of the graph, the one they all share in bold: chosen, every entity of the graph is shown that way, saved with each, and the graph stays one graph, in its place (three curves made a timeline: one timeline of three rows). Not shown for a graph of entities that can only be a timeline;
-- **Appearance ▸** — as in the curve menu, its color aside (but for a graph of arrows), for all the graph's curves at once: a switch on when all of them show it, a value in bold when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph — a timeline's or arrowline's too;
+- **Appearance ▸** — as in the curve menu, its color aside (but for a graph of arrows), for all the graph's curves at once: a switch on when all of them show it, a value in bold when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph — a timeline's or arrowline's too —, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [Rounding](#rounding)), for its curves;
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
 - **Behavior ▸** — *Tooltip ▸* and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete the graph* (a graph added from the card, as two clicks on its × button);
 - **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)).
@@ -870,9 +870,26 @@ showCurrentValues: false
 
 Not set, a curve's values are written for a person:
 - **4 significant digits** (`21.35`, `1234`), 3 decimals at most (`0.0004 W` is `0 W`);
-- **an SI prefix** for an SI unit (W, Wh, V, A, g, m, L…), one for the curve wherever its values show — legend, tooltip, over the graph, its Y axis: the smallest keeping the values it usually takes (all the card has loaded of it) at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW`. Never a prefix below the unit Home Assistant gives: no mW nor mWh, but a rain in mm stays in mm. Other units (°C, %, hPa…) are left as they are;
+- **an SI prefix** for an SI unit (W, Wh, V, A, g, m, L…), one for the curve wherever its values show — legend, tooltip, over the graph (its Y axis: see below): the smallest keeping the values it usually takes (all the card has loaded of it) at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW`. Never a prefix below the unit Home Assistant gives: no mW nor mWh, but a rain in mm stays in mm. Other units (°C, %, hPa…) are left as they are;
 - **a meter** (state class `total`, `total_increasing`) in Home Assistant's unit, with 7 significant digits — an index read in kWh;
 - a curve whose `unit` is set, or whose values `scale` (with `unit`) or `valueFactor` change, in that unit.
+
+**On a Y axis** — an axis is graduated in one unit, the one its title shows; never two multiples of one SI unit on it. The curves of an SI unit take their multiple there by `siHarmonizeMultiple` (on the card, in `entityOptions`, on an item or on an entity — or *Appearance ▸ SI multiples* in a graph's menu or the card's):
+- **`graph`** — the default: one multiple for the curves set so in the graph and its linked graphs, the best for the largest of their values (300 W beside 16 640 W: both in kW);
+- **`none`** — each curve its own best multiple: two on a graph, each on its own Y axis.
+
+`siConversionFactor`, on an entity, imposes its multiple and wins over both: its values are multiplied by it on its Y axis (`1000`: W into mW, `0.001`: W into kW), however unusual the result — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs. A meter's curve, or one whose `unit` or `scale` is set, keeps its unit.
+
+```yaml
+type: custom:history-explorer-card
+siHarmonizeMultiple: none          # each curve in its own multiple
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.ev_power
+        siConversionFactor: 0.001  # this one in kW, whatever its values
+      - entity: sensor.fridge_power
+```
 
 Numbers are written in the user's number format of Home Assistant (`12 345,6` in French). The entity selector shows each entity's value as Home Assistant gives it, rounded to 2 decimals (`rounding` when set); the CSV export keeps its own format.
 
@@ -2222,13 +2239,14 @@ What each variable obeys, for its persistence on this device and on every device
 | The time range | `range` (either option) | `enableMultidevicePersistence: range` |
 | The magnifier's mode | `range` (either option) | `enableMultidevicePersistence: range` |
 | The graphs' order, the linked graphs' too | `order` (either option) | `enableMultidevicePersistence: order` |
-| An entity's `type`, `color`, `fill`, `arrowLength`, `colorTransition`, `interval`, `name`, `scale`, `siConversionFactor`, `dashMode`, `lineMode`, `interpolation`, `width`, `sizePoints`, `yAxis` (its side, the *Behavior* menu's), `showMinMax`, `unit`, `process`, `netBars`, `circular`, `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
+| An entity's `type`, `color`, `fill`, `arrowLength`, `colorTransition`, `interval`, `dashMode`, `lineMode`, `interpolation`, `width`, `sizePoints`, `yAxis` (its side, the *Behavior* menu's), `showMinMax`, `siHarmonizeMultiple`, `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
 | A curve hidden (`hidden`), its points (`showPoints`), its tooltip behaviors, its graph's Y axes locked with their ranges (`yAxisLock`: the padlock, or a gesture on a Y axis) | `enablePersistence: entities` — a YAML entity: its own `enablePersistence` first | Never |
 | The info panel's switch, the gesture thresholds | Always | Always |
+| An option no menu, gesture or control of the card sets — `siConversionFactor`, `unit`, `scale`, `process`, `name`… —, and on a card showing no menu (no entity selector, one graph, no legend), those of the menus too | Never: the YAML's, always | Never |
 | The statistics export's period | Always | Never |
 | What the card worked out, to spare working it out again: the statistics probes' verdicts (a day), the automatic Y axes, the entity selector's widths and shorter lines | Always, until a new version of the card — let go then: the card's title reads "(new)" after its version, that first time only | Never |
 
-`enableMultidevicePersistence` is the sync across devices: what it syncs is kept on this device too ("either option"). Not kept: what the YAML says, at each load. Kept: a change of the YAML still wins — the last one to speak wins.
+`enableMultidevicePersistence` is the sync across devices: what it syncs is kept on this device too ("either option"). Only what the card can set is kept — what is kept, the card can always set again; a value kept of another option is let go at the next load. Not kept: what the YAML says, at each load. Kept: a change of the YAML still wins — the last one to speak wins.
 
 #### Enabling persistence (`enablePersistence` / `enableMultidevicePersistence`)
 
@@ -2306,7 +2324,7 @@ graphs:
 ```
 
 Protectable/coverable fields (`order` isn't one of them — it's card-level only, see [Enabling persistence](#enabling-persistence-enablepersistence--enablemultidevicepersistence)):
-- **Display** — `type`, `interval`, `name`, `unit`, `scale`, `siConversionFactor`, `process`, `netBars`, `circular`;
+- **Display** — `type`, `interval`; `name`, `unit`, `scale`, `process`, `netBars`, `circular` accepted, no effect: no action of the card sets them (see [What is kept, and where](#what-is-kept-and-where));
 - **Look** — `color`, `fill`, `dashMode`, `lineMode`, `interpolation`, `width` (the line width), `showPoints`, `sizePoints`, `showMinMax`, `hidden`;
 - **Axes and tooltip** — `yAxis`, `yAxisLock` (its graph's Y axes locked, with their ranges), `largeScreenTooltip`, `smallScreenTooltip`, `largeChartTooltip`, `smallChartTooltip` (the tooltip behaviors);
 - **Layout** — `groupId`.
@@ -2603,8 +2621,8 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`statistics.force`** | **Default** `false`<br>`true`: the long term statistics only (the 5-minute ones included) — the history only for the last minutes, and for entities without statistics — see [Long term statistics](#long-term-statistics) — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: the graphs not refreshed as new values come in (at most every 2 s) — only at a reload, or every `refresh.interval` — see [Auto refresh](#auto-refresh) — *the card's only* |
 | **`refresh.interval`** | **Default** not set<br>The graphs refreshed every so many seconds, whatever comes in — see [Auto refresh](#auto-refresh) — *the card's only* |
-| **`siConversionFactor`** | **Default** automatic, from the units<br>The factor converting the entity's unit into its Y axis' (W and kW on one axis, or an axis shown in another prefix: see [Rounding](#rounding)). The card works it out from the units; it's rarely set — *an entity's only* |
-| **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple of an SI unit its curves are drawn in on their Y axis: `graph`, one for the curves set so in the graph and its linked graphs — the best for the largest of their values; `none`, each curve its own (two on one graph: two Y axes; more: graphs of their own). A `siConversionFactor` wins over it — or *Appearance ▸ SI multiples* in a graph's menu or the card's — see [Rounding](#rounding) |
+| **`siConversionFactor`** | **Default** not set: the multiple `siHarmonizeMultiple` gives<br>The factor the entity's values are multiplied by on its Y axis, imposing its multiple (`1000`: W into mW, `0.001`: W into kW), over `siHarmonizeMultiple` — see [Rounding](#rounding) — *an entity's only* |
+| **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple of an SI unit its curves are drawn in on their Y axis: `graph`, one for the curves set so in the graph and its linked graphs — the best for the largest of their values; `none`, each curve its own, on its own Y axis. Also set from a graph's menu or the card's, *Appearance ▸ SI multiples*; a `siConversionFactor` wins over it — see [Rounding](#rounding) |
 | **`decimation`** | **Default** — (accepted, no effect)<br>Accepted, without effect: the card draws what the screen can show, one point per column of pixels — see [Data decimation](#data-decimation) |
 | **`statistics.mode` / `statistics.retention`** | **Default** —<br>Accepted, without effect: the card loads what the screen can show — see [Long term statistics](#long-term-statistics) — *the card's only* |
 
