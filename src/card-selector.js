@@ -5,7 +5,7 @@
 import { i18n } from "./languages.js";
 import { formatNumber, unitOfState, isMissingState, withUnit } from "./history-units.js";
 import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, seriesOfGraphs, seriesOf } from "./history-series.js";
-import { configWarning } from "./history-options.js";
+import { configWarning, BINARY_DOMAINS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 
@@ -496,13 +496,10 @@ export class CardSelector
     }
 
     // The types of data the entity selector lists entities by, its first level — set by the
-    // user: what an entity measures, Home Assistant's device class (its name in the user's
-    // language, Home Assistant's: a binary sensor's too — door, motion…), else its unit's
-    // (UNIT_CLASSES); on / off without one: Binary; not a measure (no unit nor state class): State;
-    // a measure of no class known: Other → [{ key, name,
-    // entities }]: the measures' first, then the binary sensors' (Binary among them), State, then
-    // Other last — set by the user —, each in natural order by name; under each, its devices
-    // (selectorGroups)
+    // user: what an entity is (_selectorType), each named in the user's language, Home
+    // Assistant's → [{ key, name, entities }]: the measures' first, then the on / off ones',
+    // the others' (their domains'), Other (by its unit) last — set by the user —, each in
+    // natural order by name; under each, its devices (selectorGroups)
     selectorTypes(ids)
     {
         return this._selectorLines(ids, id => this._selectorType(id));
@@ -522,19 +519,20 @@ export class CardSelector
         return [..._groups.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name) || _natural(a.key, b.key));
     }
 
-    // The type of data entity id is listed under (selectorTypes) → { key, name, rank }
+    // The type of data entity id is listed under (selectorTypes) → { key, name, rank } — by
+    // what it is, never by its state now (set by the user): an entity on / off only (its domain:
+    // BINARY_DOMAINS), its device class's, else its domain's (Home Assistant's name: Switch,
+    // Light…); a number (the card's one rule, isNumericEntity — a list of choices never is one),
+    // its device class's, else its unit's (UNIT_CLASSES), else without a unit: Number — a unit of
+    // no class, or of several: Other, by its unit ('Other (%)'); anything else (a list of
+    // choices, a text, a cover…): its domain's
     _selectorType(id)
     {
-        const st = this.stateOf(id), s = st?.state, _domain = this.getDomainForEntity(id);
+        const st = this.stateOf(id), _domain = this.getDomainForEntity(id);
         const _dc = st?.attributes?.device_class;
-        // (on / off: its device class's — a door, a motion: the user's, Binary too long a list —,
-        // none: Binary)
-        if( _domain === 'binary_sensor' || s === 'on' || s === 'off' )
-            return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 1 };
-        // (a number — the card's one rule, isNumericEntity —: its device class's, else its
-        // unit's (UNIT_CLASSES), else without a unit: Number; a unit of no class, or of several:
-        // Other, by its unit — set by the user: 'Other (%)'; not a number: State)
-        if( !this.isNumericEntity(id) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
+        const _ofDomain = rank => ({ key: 'd:' + _domain, name: this.integrationName(_domain), rank });
+        if( BINARY_DOMAINS.includes(_domain) ) return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : _ofDomain(1);
+        if( !this.isNumericEntity(id) ) return _ofDomain(2);
         const _unit = unitOfState(st), cls = _dc ?? UNIT_CLASSES[_unit];
         if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
         if( !_unit ) return { key: 't:number', name: i18n('ui.menu.selector_number'), rank: 0 };
@@ -631,7 +629,7 @@ export class CardSelector
     }
 
     // Selector i's list ordered as it opens — set by the user: the types of the card's curves
-    // first, then the others as listed (the measures', the binary sensors', State and Other) —
+    // first, then the others as listed (the measures', the on / off ones', the others') —
     // each line's block kept (_block, see _lineSeparators). Its lines moved, never made again nor
     // measured
     _orderSelectorLines(i)

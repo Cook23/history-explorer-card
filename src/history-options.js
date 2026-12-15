@@ -7,6 +7,12 @@ import { normalizeColor, normalizeFill, normalizeIndirect, isColorSeries } from 
 // line modes), each as the Interpolation submenu names it (not translated) — the first one is
 // the default; see hecSplineTangents in deps/chart-hec.js, and helpers.canvas.lineTo in
 // deps/Chart.js for bspline
+// The domains whose entities are on / off only — the entity selector's binary types — and those
+// of a list of choices — never a number, an option a digit or not (isTimelineState) — set by
+// the user
+export const BINARY_DOMAINS = ['binary_sensor', 'switch', 'input_boolean', 'light', 'fan', 'remote', 'siren'];
+export const CHOICE_DOMAINS = ['select', 'input_select'];
+
 export const INTERPOLATION_LABELS = { monotone: 'Monotone', steffen: 'Steffen', makima: 'Makima', catmullrom: 'Catmull-Rom', bspline: 'B-spline' };
 export const INTERPOLATIONS = Object.keys(INTERPOLATION_LABELS);
 

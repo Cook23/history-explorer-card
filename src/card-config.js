@@ -7,7 +7,7 @@ import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, s
 import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState, numberLocale } from "./history-units.js";
 import { yamlGraphKey } from "./history-entity-store.js";
-import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS } from "./history-options.js";
+import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS, CHOICE_DOMAINS } from "./history-options.js";
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -23,11 +23,13 @@ export function getDeviceClassPure(hass, entity)
     return seriesState(hass, entity)?.attributes?.device_class;
 }
 
-// Whether an entity is shown as a timeline when nothing sets its type, by its state: no
-// state class, no unit (unitOfState), its state not a number — one that tells nothing
-// (unavailable, unknown) isn't one: the two others decide
+// Whether an entity is shown as a timeline when nothing sets its type, by its state: a list
+// of choices (CHOICE_DOMAINS: its option a digit or not); else no state class, no unit
+// (unitOfState), its state not a number — one that tells nothing (unavailable, unknown)
+// isn't one: the two others decide
 export function isTimelineState(state)
 {
+    if( CHOICE_DOMAINS.includes(getDomainForEntityPure(state?.entity_id ?? '')) ) return true;
     const s = state?.state;
     const _number = s !== undefined && s !== null && String(s).trim() !== '' && !isNaN(Number(s));
     return state?.attributes?.state_class == null && unitOfState(state) == null && !_number;
