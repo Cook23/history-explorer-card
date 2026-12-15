@@ -694,6 +694,11 @@ and any one to come):
   (`sensor.consigne_*` stepped, `sensor.*_daily_precipitation` bars of 10 min,
   `sensor.sun_azimuth` an arrowline). Two instances in a report are the same card made again
   by Home Assistant — never ask whether there are two cards.
+- Home Assistant's two places to edit a card, never mixed up: **the dashboard being edited**
+  (its cards in place, `hui-card-edit-mode`) cuts nothing — a card's menus open in full; **the
+  card editor's window** (the YAML on one side, the preview on the other, `hui-dialog-edit-card`)
+  shows the card in a preview that scrolls and cuts what goes past it — the card keeps room
+  under itself for its menus there only (`_keepEditorRoom`). Both give the card `preview: true`.
 - Observed (open): back on the page after the app was in the background (HA Companion, Android),
   the page stays blank for a moment — the whole page in the app, the card's graphs only in
   Chrome (Home Assistant's frame and the card's title shown) —, then appears all at once; the

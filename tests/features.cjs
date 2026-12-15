@@ -322,23 +322,23 @@ module.exports = async function()
     done(await t.close());
 
     // ── Home Assistant's card editor: the card in its preview, a box that scrolls as high as
-    // what it holds, in its window (hui-dialog-edit-card, the box in its shadow root) — room
-    // kept under the card for its menus; on the dashboard being edited (preview: true too, no
-    // such window): none ──
+    // what it holds — what goes past it cut —, in its window (hui-dialog-edit-card, the box in
+    // its shadow root): room kept under the card for its menus. On the dashboard being edited
+    // (preview: true too — hui-card-edit-mode: nothing cut there): none. Either way an entity
+    // chosen there, its menu opens ──
     for( const where of ['dashboard', 'editor'] ) {
         t = await openCard(card({ statistics: { enabled: false } }), { mock: { series: true }, height: 900 });
         await t.wait(800);
-        await t.E(`(()=>{ const box=document.createElement('div'); box.style.cssText='overflow:auto;position:relative;width:600px';
-            if( '${where}' === 'editor' ) { const d=document.createElement('hui-dialog-edit-card'); el.parentNode.insertBefore(d, el); d.attachShadow({ mode: 'open' }).appendChild(box); }
-            else el.parentNode.insertBefore(box, el);
-            el.preview=true; box.appendChild(el); })()`);
+        await t.E(`(()=>{ if( '${where}' === 'editor' ) { const box=document.createElement('div'); box.style.cssText='overflow:auto;position:relative;width:600px';
+                const d=document.createElement('hui-dialog-edit-card'); el.parentNode.insertBefore(d, el); d.attachShadow({ mode: 'open' }).appendChild(box); box.appendChild(el); }
+            el.preview=true; })()`);
         await t.wait(400);
         const _room = await t.E(`el.style.paddingBottom`);
         await t.page.click('#b7_0'); await t.page.keyboard.type('power'); await t.wait(400);
         await t.pickEntity(0, 'sensor.power'); await t.wait(600);
         const _open = await t.E(`el.querySelector('#et_0').style.display !== 'none'`);
         if( where === 'editor' ) await t.step('in the card editor\'s window, its preview: room kept under the card — an entity chosen there, its menu opens, the entity can be added', async () => _open && _room !== '' ? true : JSON.stringify({ _open, _room }));
-        else await t.step('on the dashboard being edited (preview: true, not in the card editor\'s window): no room under the card (in a box no higher than the card, the menu closes at once: what the room is for)', async () => !_open && _room === '' ? true : JSON.stringify({ _open, _room }));
+        else await t.step('on the dashboard being edited (preview: true, not in the card editor\'s window — nothing cuts the card there): no room under the card — an entity chosen there, its menu opens', async () => _open && _room === '' ? true : JSON.stringify({ _open, _room }));
         done(await t.close());
     }
 

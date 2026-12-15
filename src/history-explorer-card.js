@@ -560,7 +560,8 @@ class HistoryExplorerCard extends HTMLElement
     // hui-panel-view.ts) — so not used for the room. In the card editor's window only, room
     // kept under the card for its menus and the entity selector's lists to open in: its
     // preview scrolls, and is no higher than the card when its YAML is short — a menu that
-    // doesn't fit in it closes at once (card-menus.js followAnchor); on the dashboard, none
+    // doesn't fit in it closes at once (card-menus.js followAnchor); on the dashboard being
+    // edited, none: nothing cuts the card there (hui-card-edit-mode)
     set preview(on)
     {
         this._preview = !!on;
