@@ -109,6 +109,9 @@ export const UNIT_CLASSES = {
     'm²': 'area', 'cm²': 'area', 'km²': 'area', 'mm²': 'area', 'in²': 'area', 'ft²': 'area', 'yd²': 'area', 'mi²': 'area', 'ac': 'area', 'ha': 'area',
     'km': 'distance', 'm': 'distance', 'mi': 'distance', 'nmi': 'distance', 'yd': 'distance', 'ft': 'distance',
     'd': 'duration', 'h': 'duration', 'min': 'duration', 's': 'duration', 'ms': 'duration', 'μs': 'duration',
+    // (a duration written in words, as some integrations write it — set by the user: no confusion)
+    'hour': 'duration', 'hours': 'duration', 'day': 'duration', 'days': 'duration',
+    'month': 'duration', 'months': 'duration', 'year': 'duration', 'years': 'duration',
     'kg': 'weight', 'g': 'weight', 'mg': 'weight', 'μg': 'weight', 'oz': 'weight', 'lb': 'weight', 'st': 'weight',
     'mg/dL': 'blood_glucose_concentration', 'mmol/L': 'blood_glucose_concentration',
     'S/cm': 'conductivity', 'mS/cm': 'conductivity', 'μS/cm': 'conductivity',
