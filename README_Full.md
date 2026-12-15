@@ -480,7 +480,7 @@ type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-The entity selector lists the devices, each opening its entities ▸, each with attributes to show opening them ▸; the entities without a device are grouped by integration (*Template*, *Group*…), under *Other* when none is known. It filters on the entities' names and ids at once (case, accents, ligatures and exponents ignored): a device is shown with the entities found only. The id is shown in a tooltip on selection. With the keyboard:
+The entity selector lists the types of data — a measure's device class, else its unit's (*Temperature*, *Power*…), then the binary sensors' (*Door*…, *Binary* without one), *State* and *Other* —, the card's types first; each opens its devices ▸, each its entities ▸, each its attributes ▸ when it has some. The entities without a device are grouped by integration, under *Other* when none is known; automations, scripts, zones, cameras, notifications, timers and updates are never offered. It filters on the entities' names and ids at once (case, accents, ligatures and exponents ignored): a device is shown with the entities found only. The id is shown in a tooltip on selection. With the keyboard:
 
 - **ArrowUp / ArrowDown** — moves through the list;
 - **Enter** — opens the highlighted device or chooses the highlighted entity (with a `*` pattern, the first Enter selects every match, of every device, a second one adds them);
@@ -841,7 +841,7 @@ labelAreaWidth: 160
 - **`device`** — the device's name (`Channel 2`), always; an entity without a device keeps its own;
 - **`full`** — Home Assistant's name, the device's and the entity's.
 
-The entity selectors (*Add an entity*, a graph's *Add ▸*) list by device, whatever `nameMode`: a device's name, then its entities' own names.
+The entity selectors (*Add an entity*, a graph's *Add ▸*) list by type, then device, whatever `nameMode`: a device's name, then its entities' own names.
 
 The names are read again from Home Assistant each time the card is shown (see [Adding entities](#adding-entities)): an entity renamed since shows its new name — in the legend, a timeline's rows and the graph's header —; a `name:` set in the YAML stays.
 
@@ -868,10 +868,13 @@ showCurrentValues: false
 
 `rounding` sets how many decimals the values are written with — in the legend, the tooltip, over the graph and in the entity selector: exactly that many (`rounding: 1` gives `20.0`, `rounding: 0` none), in the entity's unit. It can be set on the card, in `entityOptions`, on an item or on an entity — the most specific one wins.
 
-Not set, the values are written for a person:
-- **4 significant digits** (`21.35`, `1234`), 7 for a meter (state class `total`, `total_increasing`);
-- **an SI prefix** (m, k, M) for an SI unit (W, Wh, V, A, g, m, L…): the smallest keeping the number at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW` —, kept by each place while the number stays between 1 and 9999.99. A Y axis too, from its largest value in the window. Other units (°C, %, hPa…) are left as they are;
-- a curve whose `unit` is set, or whose values `scale` (with `unit`) or `valueFactor` change, is written in that unit, without a prefix.
+Not set, a curve's values are written for a person:
+- **4 significant digits** (`21.35`, `1234`), 3 decimals at most (`0.0004 W` is `0 W`);
+- **an SI prefix** for an SI unit (W, Wh, V, A, g, m, L…), one for the curve wherever its values show — legend, tooltip, over the graph, its Y axis: the smallest keeping the values it usually takes (all the card has loaded of it) at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW`. Never a prefix below the unit Home Assistant gives: no mW nor mWh, but a rain in mm stays in mm. Other units (°C, %, hPa…) are left as they are;
+- **a meter** (state class `total`, `total_increasing`) in Home Assistant's unit, with 7 significant digits — an index read in kWh;
+- a curve whose `unit` is set, or whose values `scale` (with `unit`) or `valueFactor` change, in that unit.
+
+Numbers are written in the user's number format of Home Assistant (`12 345,6` in French). The entity selector shows each entity's value as Home Assistant gives it, rounded to 2 decimals (`rounding` when set); the CSV export keeps its own format.
 
 ```yaml
 type: custom:history-explorer-card
@@ -979,9 +982,9 @@ graphs:
 #### Two Y axes
 
 Line and bar graphs have up to two Y axes, by group of compatible units and by amplitude:
-- **One group** — a curve whose amplitude (its highest value less its lowest, in the window) would take less than a tenth of the axis it shares with the curve of the largest amplitude goes on the right axis, with its own scale; it comes back once it would take a third of it at least;
+- **One group** — a curve whose amplitude (its highest value less its lowest, as it usually is: all the card has loaded of it) would take less than a tenth of the axis it shares with the curve of the largest amplitude goes on the right axis, with its own scale; it comes back once it would take a third of it at least;
 - **Two groups** (a power in W and kW, and a temperature) — the first on the left, the second on the right, each with its own scale; in the legend, each curve's color mark is a triangle pointing to its axis, ◀ or ▶ (a dot with one axis);
-- **More groups** — shared between the two axes by their amplitude: the small ones on one axis, the large ones on the other (split where two neighbouring groups' amplitudes differ the most), the axis with more curves on the left — as many: the first curve's. Decided once their values are shown (on the left meanwhile), then kept. Each axis' title lists its units, separated by " / " (`% / °C`);
+- **More groups** — shared between the two axes by their usual amplitude: the small ones on one axis, the large ones on the other (split where two neighbouring groups' amplitudes differ the most), the axis with more curves on the left — as many: the first curve's. Decided once their values are shown (on the left meanwhile), then kept. Each axis' title lists its units, separated by " / " (`% / °C`);
 - **When** — decided again at the end of each change of the time window, its values loaded: never during a gesture, nor while the window follows the present, nor while the padlock is closed (sides and units as they are);
 - **Chosen by hand** — *Behavior ▸ Y axis ▸* in a curve's menu (or a graph's: all its curves) puts it on the left or the right axis, saved with it;
 - **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on an item or the card, every curve that doesn't set its own — `yAxis: left` on a graph keeps it on one axis, `yAxis: auto` on an entity brings back the choice by unit;

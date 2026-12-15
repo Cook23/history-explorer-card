@@ -4,13 +4,14 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
-## [v1.2.103] - 2026-12-14
+## [v1.2.103] - 2026-12-15
 
 ### Added
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
 
 ### Changed
-- The entity selector by type of data, then device, entity and attributes: Home Assistant's device class, else the unit's — the measures, the binary sensors, State, Other —; the entities without a device grouped by integration; the filter's matches shown so
+- The entity selector by type of data, then device, entity and attributes: Home Assistant's device class, else the unit's — the card's types first, then the measures, the binary sensors, State, Other —; the entities without a device grouped by integration; the filter's matches shown so
+- Update entities never offered
 - `nameMode` no longer sets the entity selectors' names
 - Not offered as an attribute: an icon's name, a free text of 40 characters or more
 - The range a menu of the card, its chevron as the options': a click opens or closes it, a double-click brings the default range back; the magnifier's menu opened and closed by a long press, its double-click gone
@@ -22,14 +23,19 @@ Changelog for the HA History Explorer Card.
 - An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
 - `min` and `in` taken for one unit with two prefixes, sharing a Y axis
 - The factor converting a curve into its Y axis' unit saved and exported as the curve's `siConversionFactor`
+- The domains never offered (automations, scripts, zones, cameras, notifications, timers) offered all the same from the recorder's list
+- A wheel or a finger over a menu scrolling the page — the menu, following what opened it, closed
+- A submenu closed by its menu's scroll closing the menu too
+- A text's width measured with the font shorthand, which Firefox may give empty: each font property now
 
 ### Tests
-- `nameMode: device`; the selector's groups by device, an entity without one under Other
-- The selector's tests through a device's submenu
+- `nameMode: device`; the selector's devices, an entity without one under Other
+- The selector's tests through a type, then a device; the preview of an entity under a pointer
 - The range chosen in its menu; its menu's years
-- A group's submenu, then an entity's over it, each opened within 200 ms, the entity selector holding 2 000 entities
-- The values and the Y axes written for a person (1.2 kW: 1200 W)
-- `yAxis: auto` by amplitude: a small curve on the right, back from a third; the padlock closed, nothing changes
+- A type's submenu, a device's, then an entity's, each opened within 200 ms, the entity selector holding 2 000 entities
+- The values and the Y axes written for a person (1.2 kW: 1,200 W in English)
+- `yAxis: auto` by amplitude: a small curve on the right, a zoom changing nothing; the padlock closed, nothing changes
+- A device's submenu following its line as its list scrolls, closed once out of it, the list still open
 
 ## [v1.2.102] - 2026-12-10
 
