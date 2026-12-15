@@ -112,7 +112,9 @@ module.exports = async function()
         });
         await t.step('an arrowline\'s tooltip: its value, in its unit', async () => {
             const r = await t.E(`(()=>{ const c = ${G(4)}, ds = c.data.datasets[0]; return { v: el.instance._tooltipValue('arrowline', ds, { index: 0 }), unit: ds.unit, state: ds.data[0][2] }; })()`);
-            return r.v.trim() === `${Math.round(r.state * 100) / 100} ${r.unit}`.trim() || r.v.startsWith(String(r.state).slice(0, 3)) && r.v.endsWith(r.unit) ? true : JSON.stringify(r);
+            // (its spread around it — the least / the mean / the most —: the mean its value)
+            const _v = r.v.replace(r.unit, '').trim().split(' / '), _mean = parseFloat(_v[_v.length === 3 ? 1 : 0]);
+            return Math.abs(_mean - r.state) < 0.06 && r.v.endsWith(r.unit) ? true : JSON.stringify(r);
         });
         done(await t.close());
     }

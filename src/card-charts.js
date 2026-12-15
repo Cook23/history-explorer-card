@@ -1115,9 +1115,9 @@ export class CardCharts
     // share one SI base (siUnitOf) → { unit, factor: from the base to it }, null: each as it is.
     // A curve whose options give its unit (asGiven), or a meter (total): its unit — none to
     // convert when they all have it —; else the unit written for a person (axisUnit) from what
-    // they usually take (_usualRange) — nothing known yet: one unit as it is, units mixed from
-    // their values now; the unit they all have: null. The one rule, the graph built
-    // (_applySIConversion) or its axes decided again (_decideYAxes)
+    // they usually take (_usualRange) — nothing known yet: from their values now —; the unit
+    // they all have: null. The one rule, the graph built (_applySIConversion) or its axes
+    // decided again (_decideYAxes)
     _axisUnitOf(list, entities)
     {
         const _si = list.map(d => siUnitOf(d.unit));
@@ -1125,7 +1125,6 @@ export class CardCharts
         const _given = list.find(d => d.asGiven || d.total);
         if( _given ) return list.every(d => d.unit === _given.unit) ? null : { unit: _given.unit, factor: siUnitOf(_given.unit).factor };
         const _usual = this._axisUsual(list.map((d, i) => this._usualRange(d, entities[i])));
-        if( _usual === undefined && list.every(d => d.unit === list[0].unit) ) return null;
         const u = axisUnit(list.map(d => d.unit), _usual ?? maxOf(list.map((d, i) => Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0) * _si[i].factor)));
         // (the unit every curve has: none to convert — as with a unit given)
         return list.every(d => d.unit === u.unit) ? null : u;
