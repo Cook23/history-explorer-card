@@ -191,12 +191,12 @@ export class HistoryCardState {
 
     // Home Assistant's theme switched (dark ↔ light) once the graphs are shown — the card's
     // (darkBackground: its background dark), the info panel's: their colors — labels, grid,
-    // cursor line, states — those of the new one, every graph given them in place (restyleGraphs)
+    // cursor line, states — those of the new one, every graph built again in them, in its place
     followTheme(darkBackground = false)
     {
         if( this.themeIsDark(darkBackground) === this.ui.darkMode ) return;
         this.applyTheme(darkBackground);
-        this.restyleGraphs(this.graphs);
+        this.rebuildGraphsInPlace();
     }
 
     // --------------------------------------------------------------------------------------

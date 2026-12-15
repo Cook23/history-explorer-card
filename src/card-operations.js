@@ -514,17 +514,31 @@ export class CardOperations
         this.writeLocalState();
     }
 
-    // Graphs gs built again in their places, each from its entities (options: see
-    // rebuildGraph) — then the graphs' controls, what they lack asked, and what they show
-    // worked out once for them all: theirs only (the series they show — every graph showing one)
-    rebuildGraphs(gs, options = {})
+    // Every graph built again in its place, from its entities — as they are: their colors,
+    // looks, Y axes locked kept — e.g. in the colors of a new theme (followTheme)
+    rebuildGraphsInPlace()
     {
-        this._rebuildCharts(gs, options);
-        this.updateHistoryOf(gs);
+        this.buildingGraphs(() => { for( const g of this.graphsInDisplayOrder() ) {
+            const _nextG = this.nextGraph(g);
+            this.detachGraph(g);
+            this.rebuildGraph(g.entities, g.groupId, _nextG);
+        } });
+        this.refreshGraphControls();
+        this.updateHistory();
     }
 
-    // Graphs gs built again in their places (see rebuildGraphs), what they show not worked out
-    _rebuildCharts(gs, options = {})
+    // Graph g built again in its place, from its entities (options: more addGraph options for
+    // each, see rebuildGraph) → its entities
+    rebuildInPlace(g, options = {})
+    {
+        this.rebuildGraphs([g], options);
+        return g.entities;
+    }
+
+    // Graphs gs built again in their places, each from its entities (options: see
+    // rebuildInPlace) — then the graphs' controls, what they lack asked, and what they show
+    // worked out once for them all: theirs only (the series they show — every graph showing one)
+    rebuildGraphs(gs, options = {})
     {
         this.buildingGraphs(() => { for( const g of gs ) {
             const _nextG = this.nextGraph(g);
@@ -532,23 +546,13 @@ export class CardOperations
             this.rebuildGraph(g.entities, g.groupId, _nextG, options);
         } });
         this.refreshGraphControls();
-    }
-
-    // Graphs gs given their curves as they are now — their look, their Y axes and units, the
-    // theme's colors —: each chart in place (restyleGraph), one whose structure changed (its
-    // datasets, its Y axes) built again in its place; then what they show worked out once for
-    // them all. A graph is built again for a change of its structure only: never for a look
-    restyleGraphs(gs)
-    {
-        const _built = gs.filter(g => !this.restyleGraph(g));
-        if( _built.length ) this._rebuildCharts(_built);
         this.updateHistoryOf(gs);
     }
 
     // The curves of pairs ([{ g, curves }]: the curves among a graph's entities) given their
     // default color back: the one the configuration gives them (configuredColor), else each its
     // class's first free in the graph, else the palette's (autoColor) — saved so, each graph
-    // given them in place (restyleGraphs), once for them all
+    // rebuilt in its place, once for them all
     setCurvesAutoColor(pairs)
     {
         for( const { g, curves } of pairs ) for( const e of curves ) {
@@ -557,14 +561,14 @@ export class CardOperations
             e.color = _conf ?? this.autoColor(e, _used) ?? this.getNextDefaultColor().color;
             e.colorSet = _conf !== undefined || undefined;
         }
-        this.restyleGraphs(pairs.map(p => p.g));
+        this.rebuildGraphs(pairs.map(p => p.g));
         this.writeLocalState();
     }
 
     // The look of the curves of pairs ([{ g, curves }]: the curves among a graph's entities) —
     // field (color, fill, width, dashMode, showMinMax, showPoints, alignment, yAxis — its side,
-    // the Behavior submenu's) set to value on each, saved once for them all — each graph given
-    // them in place (restyleGraphs), what they show worked out once. Nor that: the points (shown on the
+    // the Behavior submenu's) set to value on each, saved once for them all — each graph rebuilt
+    // in its place, what they show worked out once. Without a rebuild: the points (shown on the
     // graph as they are, see showCurvePoints), an alignment (the time axes only: see
     // applyTimeAxis). A width: a sizePoints the YAML sets, the larger of it and its dots' default
     // (dotDiameterOf). A fill: none (false), light (true its alias: the curve's color, light —
@@ -592,7 +596,7 @@ export class CardOperations
         // (the points: only their size changes — the curves in the tooltip mode, the tooltip
         // open, the point hovered kept)
         if( field === 'showPoints' ) for( const { g, curves } of pairs ) this.showCurvePoints(g, curves, value);
-        else if( field !== 'alignment' ) this.restyleGraphs(pairs.map(p => p.g));
+        else if( field !== 'alignment' ) this.rebuildGraphs(pairs.map(p => p.g));
         // (an alignment, a Y axis' side — a right one now, or none: the right room of every
         // graph worked out again — see applyTimeAxis)
         if( field === 'alignment' || field === 'yAxis' ) this.applyTimeAxes();
