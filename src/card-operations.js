@@ -537,10 +537,12 @@ export class CardOperations
     // Graphs gs given their curves as they are now — their look, their Y axes and units, the
     // theme's colors —: each chart in place (restyleGraph), one whose structure changed (its
     // datasets, its Y axes) built again in its place; then what they show worked out once for
-    // them all. A graph is built again for a change of its structure only: never for a look
+    // them all. A graph is built again for a change of its structure only: never for a look —
+    // its curves no longer fitting in one graph (fitsAxes: more multiples of a unit imposed than
+    // its axes hold), built again into its group's graphs
     restyleGraphs(gs)
     {
-        const _built = gs.filter(g => !this.restyleGraph(g));
+        const _built = gs.filter(g => !this.fitsAxes(g.entities) || !this.restyleGraph(g));
         if( _built.length ) this._rebuildCharts(_built);
         this.updateHistoryOf(gs);
     }

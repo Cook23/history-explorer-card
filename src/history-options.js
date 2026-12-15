@@ -307,6 +307,11 @@ const _dashName = oneOf('dashMode', Object.keys(DASH_MODES), { expected: `${Obje
 // The alignments of a graph's plot (alignment): auto — left, none on a narrow card (the curves'
 // room first) —, none, its left side, both
 export const ALIGNMENTS = ['auto', 'none', 'left', 'justified'];
+// How the curves of one SI unit choose their multiple on a Y axis (siHarmonizeMultiple — see
+// card-charts.js axisCurveOf): graph — the curves of a graph and of its linked graphs set so, a
+// common one, the best for the largest of their values; none — each its own best one (an
+// automatic siConversionFactor)
+export const SI_HARMONIZE_VALUES = ['graph', 'none'];
 
 // Each option's value in its one form, whatever the user wrote — the rest of the card only
 // ever sees that form
@@ -345,6 +350,7 @@ const OPTION_VALUES = {
     // side with theirs; justified, both sides; auto, left — none on a narrow card —
     // card-timerange.js _axisRoom)
     alignment     : oneOf('alignment', ALIGNMENTS, { synonyms: { justified: ['justify'] } }),
+    siHarmonizeMultiple : oneOf('siHarmonizeMultiple', SI_HARMONIZE_VALUES),
     // (auto: the legend only when the graph has several labels in it)
     legendVisible : oneOf('legendVisible', [true, false, 'auto']),
     // (top: the legend over the plot; left: in a column, in the room left of the left Y
@@ -503,7 +509,7 @@ export const OPTION_DEFAULTS = {
     showLine: true, showGraph: true, fixedValue: false, stateAdaptiveColor: true, showIndicator: false, valueFactor: 0,
     // (a graph's — card-graphs.js _optionsInGraph)
     legendVisible: true, showGrid: true, showTimeLabels: true, stacked: false, logarithmic: false, ylock: false, labelsLeft: true, labelsRight: true, yScaleSteadiness: 50,
-    alignment: 'auto', legendPosition: 'top', yLabels: 'auto',
+    alignment: 'auto', legendPosition: 'top', yLabels: 'auto', siHarmonizeMultiple: 'graph',
     // (a graph's header — CardConfig.graphOption)
     showIcon: false, alignHeader: 'center',
     // (a bar graph's interval — CardConfig.applyConfig, defaultInterval)
@@ -551,7 +557,7 @@ export const ENTITY_ONLY_KEYS = ['type', 'name', 'siConversionFactor'];
 // The options of every curve the card can set (CardConfig.resolveOption: the entity's, else
 // its graph's, else entityOptions', else the card's, else OPTION_DEFAULTS)
 export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 'showLine', 'showIndicator', 'showGraph', 'fixedValue', 'stateAdaptiveColor', 'nameMode',
-    'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'sizePoints',
+    'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'sizePoints', 'siHarmonizeMultiple',
     // (its aggregation — mini-graph-card's: a property of the curve, it follows it — see resolveAggregation)
     'pointsPerHour', 'aggregateFunc', 'groupBy'];
 // A curve's options resolved from its graph when it's drawn, never copied onto it (an
@@ -586,7 +592,7 @@ const _GRAPH_OPTIONS = [...ENTITY_OPTION_KEYS.filter(k => !ENTITY_ONLY_KEYS.incl
     'ymin', 'ymax', 'ystepSize', 'showTimeLabels', 'showGrid', 'yLabels', 'yAxis', 'tapAction', 'rounding', 'pointsPerHour', 'aggregateFunc', 'groupBy',
     'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
     'showName', 'showIcon', 'icon', 'iconImage', 'alignHeader', 'alignIcon', 'alignState', 'fontSize', 'fontSizeHeader', 'nameAdaptiveColor', 'iconAdaptiveColor',
-    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor',
+    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor', 'siHarmonizeMultiple',
     'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'tooltipBehavior'];
 
 // A graph's header and values options (see card-graphs.js updateGraphHeader): the graph's,

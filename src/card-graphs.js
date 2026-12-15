@@ -730,6 +730,13 @@ export class CardGraphs
         return _ownFill;
     }
 
+    // Can curves (entities) be shown in one graph — never more than two multiples of one SI
+    // unit imposed there, each on its own Y axis (axesFit, axisCurveOf)
+    fitsAxes(entities)
+    {
+        return axesFit(entities.map(x => this.axisCurveOf(x)));
+    }
+
     // The graph an entry joins, if any:
     // - With an explicit groupId (static YAML graph, or any graph being rebuilt): the
     //   graph of that same group showing the same sub-graph (graphKey — see
@@ -751,7 +758,7 @@ export class CardGraphs
         const _freeOfCurve = g => !g.entities.some(x => keyOf(x) === keyOf(e));
         // (set by the user: never two multiples of one SI unit on one axis — more than two in a
         // graph, imposed by siConversionFactor: the curve in another graph of its group, axesFit)
-        const _fits = g => axesFit([...g.entities, e].map(x => this.axisCurveOf(x)));
+        const _fits = g => this.fitsAxes([...g.entities, e]);
         if( groupId !== null )
             return this.graphs.filter(g => g.groupId === groupId && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e) && _fits(g)).pop() ?? null;
 

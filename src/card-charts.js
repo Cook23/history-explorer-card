@@ -1079,7 +1079,7 @@ export class CardCharts
         if( g.chart.hecYAxisLocked() ) return false;
         // (each curve's usual values: all the card knows of it, whatever the window — a value near
         // 0 in it splits no axis)
-        const _ranges = _sets.map((ds, i) => this._usualRange(ds, g.entities[i]));
+        const _ranges = g.entities.map(e => this._usualRange(e));
         const _decided = this._yAxisSides ??= new Map();
         const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this._axisCurve(_sets[i], e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
@@ -1097,11 +1097,11 @@ export class CardCharts
     // What curve d (a dataset; e: its entity) usually takes, as drawn on its axis, in its unit's SI
     // base (its scale kept): its least and most (card-history.js knownRange: all the card knows
     // of it) → { lo, hi }, none known: undefined
-    _usualRange(d, e)
+    _usualRange(e)
     {
-        const r = d.entity_id ? this.knownRange(d.entity_id) : null;
+        const r = this.knownRange(e.entity);
         if( !r ) return undefined;
-        const f = ( siUnitOf(d.unit)?.factor ?? 1 ) * this.drawScaleOf(e);
+        const f = ( siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.factor ?? 1 ) * this.drawScaleOf(e);
         return { lo: Math.min(r.lo * f, r.hi * f), hi: Math.max(r.lo * f, r.hi * f) };
     }
 
@@ -1123,11 +1123,46 @@ export class CardCharts
 
     // Curve e as a Y axis takes it (axisCompatible): the unit its values are in — the one its
     // siConversionFactor imposes (imposedUnit: its own unit converted, however absurd — set by
-    // the user: ugly, but right), else its own — and whether it's imposed
+    // the user: ugly, but right); else, siHarmonizeMultiple none, its own best multiple for
+    // what it usually takes (_usualOf: an automatic siConversionFactor — set by the user); else
+    // its own, harmonized on its axis (_axisUnits) — whether it's imposed, and the factor from
+    // its own unit to the one imposed
     axisCurveOf(e)
     {
-        const u = this.getUnitOfMeasure(e.entity, e.unit), f = e.siConversionFactor;
-        return f === undefined || f === null ? { unit: u, imposed: false } : { unit: imposedUnit(u, f), imposed: true };
+        const u = this.getUnitOfMeasure(e.entity, e.unit), f = e.siConversionFactor, si = siUnitOf(u);
+        if( f !== undefined && f !== null ) return { unit: imposedUnit(u, f), factor: f, imposed: true };
+        if( si && !this.keepsUnit(e) && this.resolveOption(e, 'siHarmonizeMultiple') === 'none' ) {
+            const a = axisUnit([u], this._usualOf([e]));
+            return { unit: a.unit, factor: si.factor / a.factor, imposed: true };
+        }
+        return { unit: u, imposed: false };
+    }
+
+    // Is curve e shown in the unit its options give (unitAsGiven), or a meter's (isMeter) —
+    // never another multiple of it
+    keepsUnit(e)
+    {
+        return this.unitAsGiven(e) || this.isMeter(e);
+    }
+
+    // Does curve e's unit come from its options (unit, a factor shown — scale)
+    unitAsGiven(e)
+    {
+        return e.unit !== undefined || this.shownScaleOf(e) !== 1;
+    }
+
+    // Is curve e a meter's (a total: its state class)
+    isMeter(e)
+    {
+        return /^total/.test(this.getStateClass(e.entity) ?? '');
+    }
+
+    // The largest value (absolute) curves (entities) usually take, in their SI base (_usualRange),
+    // nothing known yet: their values now
+    _usualOf(entities)
+    {
+        return this._axisUsual(entities.map(e => this._usualRange(e)))
+            ?? maxOf(entities.map(e => Math.abs(parseFloat(this.stateOf(e.entity)?.state) || 0) * ( siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.factor ?? 1 )));
     }
 
     // (a dataset d of curve e: its curve's — axisCurveOf)
@@ -1140,28 +1175,40 @@ export class CardCharts
     // the factor from its own unit to it → [{ unit, factor }] — set by the user: the axis
     // graduated in these units, its title showing them (one source, unitsLabel); never two
     // multiples of one SI unit on it:
-    // - a curve whose siConversionFactor imposes its unit (_axisCurve): that unit, that factor;
+    // - a curve whose unit is imposed (_axisCurve: its siConversionFactor, its own best multiple
+    //   — siHarmonizeMultiple none): that unit, that factor;
     // - each other curve of an SI unit: its base's unit on the axis — one imposed there; else the
-    //   unit a curve's options give (asGiven) or a meter's (total); else the one written for a
-    //   person from what they usually take (_usualRange — nothing known yet: their values now;
-    //   axisUnit) —, its factor from its own unit to it;
+    //   unit a curve's options give or a meter's (keepsUnit); else the one written for a person
+    //   from what they usually take — the curves of that base harmonized in its graph and its
+    //   linked graphs (_harmonizedWith; _usualOf, axisUnit: one multiple for them all) —, its
+    //   factor from its own unit to it;
     // - a curve of another unit: as it is.
     // The one rule — the graph built (_applySIConversion), its axes decided again (_decideYAxes)
     _axisUnits(list, entities)
     {
         const _c = list.map((d, i) => this._axisCurve(d, entities[i]));
-        const out = list.map((d, i) => _c[i].imposed ? { unit: _c[i].unit, factor: entities[i].siConversionFactor } : null);
+        const out = list.map((d, i) => _c[i].imposed ? { unit: _c[i].unit, factor: _c[i].factor } : null);
         const _baseOf = u => siUnitOf(u)?.base;
         for( const b of new Set(list.map(d => _baseOf(d.unit)).filter(Boolean)) ) {
             const _idx = list.map((d, i) => !out[i] && _baseOf(d.unit) === b ? i : -1).filter(i => i >= 0);
             if( !_idx.length ) continue;
-            const _imposed = out.find(o => o && _baseOf(o.unit) === b)?.unit, _given = _idx.map(i => list[i]).find(d => d.asGiven || d.total);
-            const _usual = () => this._axisUsual(_idx.map(i => this._usualRange(list[i], entities[i])))
-                ?? maxOf(_idx.map(i => Math.abs(parseFloat(this.stateOf(list[i].entity_id)?.state) || 0) * siUnitOf(list[i].unit).factor));
-            const u = _imposed ?? _given?.unit ?? axisUnit(_idx.map(i => list[i].unit), _usual()).unit;
+            const _imposed = out.find(o => o && _baseOf(o.unit) === b)?.unit, _given = _idx.find(i => this.keepsUnit(entities[i]));
+            const u = _imposed ?? ( _given !== undefined ? list[_given].unit
+                : axisUnit(_idx.map(i => list[i].unit), this._usualOf(this._harmonizedWith(_idx.map(i => entities[i]), b))).unit );
             for( const i of _idx ) out[i] = { unit: u, factor: siUnitOf(list[i].unit).factor / siUnitOf(u).factor };
         }
         return list.map((d, i) => out[i] ?? { unit: d.unit, factor: 1 });
+    }
+
+    // The curves of SI base b harmonized with curves (entities, of one Y axis): them, and those
+    // of their graph and its linked graphs (linkedBlock) of that base given a multiple with
+    // them — neither imposed (axisCurveOf) nor keeping their unit (keepsUnit)
+    _harmonizedWith(entities, b)
+    {
+        const g = this.graphs.find(x => x.entities.includes(entities[0]));
+        const _peers = ( g ? this.linkedBlock(g).flatMap(x => x.entities) : [] ).filter(e => !entities.includes(e)
+            && siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.base === b && !this.keepsUnit(e) && !this.axisCurveOf(e).imposed);
+        return [...entities, ..._peers];
     }
 
     // The curves of one Y axis (list, their entities) shown in its units (_axisUnits): each one
@@ -1171,7 +1218,7 @@ export class CardCharts
     {
         const _factors = this._siFactors ??= new WeakMap();
         this._axisUnits(list, entities).forEach((u, i) => {
-            if( u.factor === 1 || this._axisCurve(list[i], entities[i]).imposed ) _factors.delete(entities[i]);
+            if( u.factor === 1 ) _factors.delete(entities[i]);
             else _factors.set(entities[i], u.factor);
             list[i].axisUnit = u.unit;
         });
@@ -1231,9 +1278,9 @@ export class CardCharts
                 "unit": this.getUnitOfMeasure(d.entity, d.unit),
                 // (a value shown as the curve's options give it — their unit, or a factor shown
                 // (scale with a unit, valueFactor) —: as it is, never another prefix — see humanText)
-                "asGiven": d.unit !== undefined || this.shownScaleOf(d) !== 1,
+                "asGiven": this.unitAsGiven(d),
                 // (a total — a meter —: more significant digits, see humanText)
-                "total": /^total/.test(this.getStateClass(d.entity) ?? ''),
+                "total": this.isMeter(d),
                 "rounding": this.roundingOf(d),
                 // (the factor between the entity's value and the value shown in the legend and
                 // tooltip: with its own `unit`, `scale` is a conversion and the converted value
