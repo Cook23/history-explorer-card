@@ -220,6 +220,20 @@ const RULES = [
     { id: 'option-lists', why: "a list of options is written in history-options.js, named, with the others: the rest of the card uses it, never writes its own",
       files: CARD.filter(f => f !== 'src/history-options.js'),
       check: (s, f) => stringLists(s, f).filter(l => l.names.length >= 3 && l.names.every(n => OPTION_NAMES.has(n))).map(l => ({ index: l.index, text: l.key })) },
+    // (a result kept, never reused once what it was worked out from changed — CLAUDE.md, the
+    // user: "ne pas recalculer alors que justement ça a changé")
+    { id: 'rows-revision', why: "every change of a track's rows in the cache gives it a new revision (tr.rev = ++_rowsRevision), on its line or the next: what's kept from them (knownRange) is worked out again then, and only then",
+      files: ['src/card-history.js'],
+      check: s => { const L = s.split('\n'); return [...s.matchAll(/\b\w+\.rows\s*=(?!=)|\.rows\.(?:splice|push|unshift|pop|shift|length\s*=(?!=))/g)].filter(m => {
+          const i = s.slice(0, m.index).split('\n').length - 1;
+          return !/\+\+_rowsRevision/.test(L[i] + L[i + 1]);
+      }).map(m => ({ index: m.index, text: m[0] })); } },
+    { id: 'font-key', why: "a text's width kept is keyed on its font through fontKey (card-menus.js: every property of the font, and the fonts loaded) — never a few properties of its own",
+      files: CARD, re: /\.font(?:Family|Size|Weight|Style)\s*\+|\+\s*[\w.]+\.font(?:Family|Size|Weight|Style)\b/g },
+    { id: 'no-sentinel-color', why: "the absence of a color is the absence of a value (null, undefined), never a color compared to: a color written there is one a user may choose (a black)",
+      files: CARD, re: /[!=]==?\s*['"`]#[0-9a-fA-F]{3,8}['"`]|['"`]#[0-9a-fA-F]{3,8}['"`]\s*[!=]==?/g },
+    { id: 'numeric-entity', why: "whether an entity is a number is decided by one rule, its type's (card-config.js isTimelineState, isNumericEntity: a state class, a unit, or a number) — never by its state now alone",
+      files: CARD, re: /(?:stateOf\([^)]*\)|states\[[^\]]*\])\??\.state[^;\n]*isNaN|isNaN\(Number\(_?state\)\)/g },
 ];
 
 // The answers the card gives during a gesture of Chart.js (deps/Chart Custom.js.md §0)
