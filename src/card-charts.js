@@ -1267,13 +1267,17 @@ export class CardCharts
     restyleGraph(g)
     {
         const ch = g.chart, c = this._chartConfig(g, this._graphDatasets(g));
-        const _axes = o => ( o.scales?.yAxes ?? [] ).map(a => a.id).join();
+        // (its scales by their ids — those Chart.js gives a scale without one, as when it builds
+        // the chart (ensureScalesHaveIDs): the same scales, each given its new options)
+        const _opts = Chart.helpers.configMerge(Chart.defaults.global, Chart.defaults[c.type], c.options);
+        const _scales = o => [...( o.scales?.xAxes ?? [] ).map((a, k) => a.id || 'x-axis-' + k), ...( o.scales?.yAxes ?? [] ).map((a, k) => a.id || 'y-axis-' + k)].sort().join();
         const _was = ch.data.datasets, _now = c.data.datasets;
-        if( c.type !== ch.config.type || _now.length !== _was.length || _axes(c.options) !== _axes(ch.options)
+        if( c.type !== ch.config.type || _now.length !== _was.length || _scales(_opts) !== Object.keys(ch.scales ?? {}).sort().join()
             || _now.some((d, i) => d.type !== _was[i].type || d.yAxisID !== _was[i].yAxisID) ) return false;
         _now.forEach((d, i) => { const { data, ...look } = d; Object.assign(_was[i], look); });
         if( c.data.labels ) ch.data.labels = c.data.labels;
-        ch.options = ch.config.options = Chart.helpers.configMerge(Chart.defaults.global, Chart.defaults[c.type], c.options);
+        ch.options = ch.config.options = _opts;
+        ch.ensureScalesHaveIDs();
         this._yAxesAuto.set(ch, c.auto);
         this.restoreYAxisLock(g);
         return true;
