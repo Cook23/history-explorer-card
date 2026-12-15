@@ -502,7 +502,37 @@ export class CardSelector
     // natural order by name; under each, its devices (selectorGroups)
     selectorTypes(ids)
     {
+        this._typeAliases = this._typeAliasesOf(ids);
         return this._selectorLines(ids, id => this._selectorType(id));
+    }
+
+    // Two types of ids of the same name (Home Assistant's: a binary sensor's class named as a
+    // domain or another class — Opening, Plug…), set by the user: one of binary sensors only
+    // told apart — its name followed by the binary sensors' domain's ('Opening (Binary
+    // sensor)') —; the others of a name still the same, one type → Map(key → { key, name })
+    _typeAliasesOf(ids)
+    {
+        const _types = new Map();
+        for( const id of ids ) {
+            const t = this._typeOfEntity(id), _e = _types.get(t.key) ?? _types.set(t.key, { ...t, binary: true }).get(t.key);
+            _e.binary &&= this.getDomainForEntity(id) === 'binary_sensor';
+        }
+        const _byName = list => { const m = new Map(); for( const t of list ) m.set(t.name, [...( m.get(t.name) ?? [] ), t]); return [...m.values()]; };
+        const _aliases = new Map();
+        for( const same of _byName([..._types.values()]) ) if( same.length > 1 )
+            for( const t of same ) if( t.binary ) _aliases.set(t.key, { key: t.key, name: `${t.name} (${this.integrationName('binary_sensor')})` });
+        const _named = [..._types.values()].map(t => ({ ...t, ..._aliases.get(t.key) }));
+        for( const same of _byName(_named) ) if( same.length > 1 )
+            for( const t of same ) _aliases.set(t.key, { key: same[0].key, name: same[0].name });
+        return _aliases;
+    }
+
+    // The type entity id is listed under: its own (_typeOfEntity), as told apart from another
+    // of the same name, or one with it (_typeAliasesOf)
+    _selectorType(id)
+    {
+        const t = this._typeOfEntity(id);
+        return { ...t, ...this._typeAliases?.get(t.key) };
     }
 
     // Entities ids grouped as the selector lists them — groupOf(id): { key, name, rank } →
@@ -519,14 +549,14 @@ export class CardSelector
         return [..._groups.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name) || _natural(a.key, b.key));
     }
 
-    // The type of data entity id is listed under (selectorTypes) → { key, name, rank } — by
+    // The type of data entity id is, alone (selectorTypes: _selectorType) → { key, name, rank } — by
     // what it is, never by its state now (set by the user): an entity on / off only (its domain:
     // BINARY_DOMAINS), its device class's, else its domain's (Home Assistant's name: Switch,
     // Light…); a number (the card's one rule, isNumericEntity — a list of choices never is one),
     // its device class's, else its unit's (UNIT_CLASSES), else without a unit: Number — a unit of
     // no class, or of several: Other, by its unit ('Other (%)'); anything else (a list of
     // choices, a text, a cover…): its domain's
-    _selectorType(id)
+    _typeOfEntity(id)
     {
         const st = this.stateOf(id), _domain = this.getDomainForEntity(id);
         const _dc = st?.attributes?.device_class;
