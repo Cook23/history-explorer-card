@@ -1806,21 +1806,10 @@ export class CardMenus
         });
     }
 
-    // Is the magnifier's menu of toolbar i open?
-    zoomMenuOpen(i)
-    {
-        const el = this._zoomMenu(i).el();
-        return !!el && el.style.display !== 'none';
-    }
-
-    // The magnifier's menu opened under it, or closed (listenMenuButton, as the others)
+    // The magnifier's menu opened under it, or closed (_showButtonMenu, as the others)
     zoomMenuSetVisibility(i, show)
     {
-        const m = this._zoomMenu(i), _bz = this._this.querySelector(`#bz_${i}`);
-        if( !m.el() || !_bz ) return;
-        if( !show ) return this._closeMenu(m);
-        const _r = _bz.getBoundingClientRect();
-        this._openMenuAt(m, { x: _r.left + _r.width / 2, y: _r.bottom }, 'center', _bz);
+        this._showButtonMenu(this._zoomMenu(i), this._this.querySelector(`#bz_${i}`), show);
     }
 
     // Listeners of the magnifier's menu
@@ -1837,7 +1826,7 @@ export class CardMenus
             index: i,
             keys: [],
             kind: () => 'range',
-            lines: () => TIME_RANGES.filter(r => r.menu !== false).map(r => ({ id: `ey_${i}_${r.hours}`, label: i18n('ui.ranges.' + r.label, r.n),
+            lines: () => TIME_RANGES.filter(r => r.menu !== false).map(r => ({ id: `ey_${i}_${r.hours}`, label: this.rangeLabel(r),
                 marked: !this.activeRange.timeRangeMinutes && this.activeRange.timeRangeHours === r.hours, final: true,
                 choose: () => { this.rangeChosen(r.hours); this._menuChosen(this._rangeMenu(i)); } })),
             sub: () => [],
@@ -1845,23 +1834,10 @@ export class CardMenus
         });
     }
 
-    // Is the menu of the ranges of toolbar i open?
-    rangeMenuOpen(i)
-    {
-        const el = this._rangeMenu(i).el();
-        return !!el && el.style.display !== 'none';
-    }
-
-    // The menu of the ranges opened under its button, or closed — its chevron turned over while
-    // it's open (listenMenuButton, as the options menu's)
+    // The menu of the ranges opened under its button, or closed (_showButtonMenu, as the others)
     rangeMenuSetVisibility(i, show)
     {
-        const m = this._rangeMenu(i), _by = this._this.querySelector(`#by_${i}`);
-        if( !m.el() || !_by ) return;
-        this._turnChevron(_by, show);
-        if( !show ) return this._closeMenu(m);
-        const _r = _by.getBoundingClientRect();
-        this._openMenuAt(m, { x: _r.left + _r.width / 2, y: _r.bottom }, 'center', _by);
+        this._showButtonMenu(this._rangeMenu(i), this._this.querySelector(`#by_${i}`), show);
     }
 
     // Listeners of the menu of the ranges
@@ -1874,35 +1850,54 @@ export class CardMenus
     {
         const dropdown = this._this.querySelector(`#eo_${idx}`);
         if( !dropdown ) return;
-        const m = this._optionsMenu(idx), _bo = this._this.querySelector(`#bo_${idx}`);
-        this._turnChevron(_bo, show);
-        if( !show ) return this._closeMenu(m);
-        // (below the toggle button)
-        const _r = _bo.getBoundingClientRect();
-        this._openMenuAt(m, { x: _r.left - 30, y: _r.bottom }, 'left', _bo);
+        // (under its button, from a little left of it — _showButtonMenu, as the others)
+        if( !this._showButtonMenu(this._optionsMenu(idx), this._this.querySelector(`#bo_${idx}`), show, r => ({ x: r.left - 30, y: r.bottom }), 'left') ) return;
         // (reopened soon after it was closed: with the submenu it had open)
         // (no room for the menu and a submenu beside its lines: the menu alone, read first)
         const _key = this._submenuToOpen('options', null);
         if( _key && !dropdown.dataset.cramped ) this.showOptionsSubmenu(idx, _key);
     }
 
-    // Is the options menu of toolbar idx open?
-    optionsMenuOpen(idx)
+    // Menu m of button opened under it — at: where, from the button's box (its middle, by
+    // default), align: how — or closed, a chevron turned over while it's open (_turnChevron):
+    // every menu a button opens (listenMenuButton) → whether it's open
+    _showButtonMenu(m, button, show, at = r => ({ x: r.left + r.width / 2, y: r.bottom }), align = 'center')
     {
-        const el = this._this.querySelector(`#eo_${idx}`);
+        if( !m.el() || !button ) return false;
+        this._turnChevron(button, show);
+        if( !show ) { this._closeMenu(m); return false; }
+        this._openMenuAt(m, at(button.getBoundingClientRect()), align, button);
+        return true;
+    }
+
+    // Is menu m open?
+    menuOpen(m)
+    {
+        const el = m.el();
         return !!el && el.style.display !== 'none';
     }
 
-    // A menu opened and closed by its button (the options' chevron, the range's, the magnifier):
-    // one way for them all, bistable. Its gesture opens it, or closes it if it was open as the
-    // button was pressed (isOpen — read then: the menu, losing the focus to the button, closes on
-    // its own before the gesture is known, whenFocusLeaves); setOpen(show) opens or closes it, a
-    // chevron turned over while it's open (_turnChevron). The gesture — how: a click (double:
-    // what a double-click does, Chart.hecUi.clicks — none: the click acts at once), or a long
-    // press ('long': listenLongPress — the button's click its own)
-    listenMenuButton(button, isOpen, setOpen, { double, long } = {})
+    // The menu of toolbar i a button opens — kind: 'options', 'range', 'zoom' (the magnifier's)
+    // → { m: the menu, setOpen(show): how it opens (_showButtonMenu) }
+    _buttonMenu(kind, i)
+    {
+        switch( kind ) {
+            case 'options': return { m: this._optionsMenu(i), setOpen: show => this.menuSetVisibility(i, show) };
+            case 'range':   return { m: this._rangeMenu(i), setOpen: show => this.rangeMenuSetVisibility(i, show) };
+            case 'zoom':    return { m: this._zoomMenu(i), setOpen: show => this.zoomMenuSetVisibility(i, show) };
+        }
+    }
+
+    // The menu of kind of toolbar i (_buttonMenu) opened and closed by its button (the options'
+    // chevron, the range's, the magnifier): one way for them all, bistable. Its gesture opens
+    // it, or closes it if it was open as the button was pressed (read then: the menu, losing the
+    // focus to the button, closes on its own before the gesture is known, whenFocusLeaves). The
+    // gesture — how: a click (double: what a double-click does, Chart.hecUi.clicks — none: the
+    // click acts at once), or a long press ('long': listenLongPress — the button's click its own)
+    listenMenuButton(button, kind, i, { double, long } = {})
     {
         if( !button ) return;
+        const { setOpen } = this._buttonMenu(kind, i), isOpen = () => this.menuOpen(this._buttonMenu(kind, i).m);
         button.addEventListener('pointerdown', () => { button._menuWasOpen = isOpen(); });
         const _toggle = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; setOpen(!_was); };
         if( long ) this.listenLongPress(button, _toggle);

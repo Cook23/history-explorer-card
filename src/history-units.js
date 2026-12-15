@@ -37,6 +37,9 @@ export function localNumber(x, nl, decimals, fixed = false)
     return f.format(x);
 }
 
+// A number's text with its unit after it, a space between — none: the text alone
+export const withUnit = (text, unit) => unit ? text + ' ' + unit : text;
+
 // A number as the card writes it when nothing is known of the values it usually takes (the
 // entity selector), or a curve's rounding is set: with exactly `rounding` decimals (20.0);
 // rounding not set, with at most 2 (20) — as the user reads numbers (nl: localNumber)
@@ -97,6 +100,13 @@ export const MAX_DECIMALS = 3;
 // 300 mW)
 const _shownPrefixes = natives => _PREFIX_ORDER.filter(p => SI_PREFIXES[p] >= 1 || natives.includes(p));
 
+// The prefix a value usually as large as usual (absolute, in its SI base) is written with: the
+// smallest shown (_shownPrefixes of natives) keeping it at most HUMAN_MAX, else the largest
+const _humanPrefix = (usual, natives) => {
+    const _ps = _shownPrefixes(natives);
+    return _ps.find(p => Math.abs(usual) / SI_PREFIXES[p] <= HUMAN_MAX) ?? _ps[_ps.length - 1];
+};
+
 // Number x with digits significant digits, as a person reads it (nl: localNumber — 12 345,6
 // in French): no exponent, no trailing zeros (20, not 20.00), MAX_DECIMALS decimals at most;
 // past digits figures, the whole number
@@ -117,8 +127,7 @@ export function humanValues(vs, unit, digits, usual, nl)
 {
     const si = siUnitOf(unit);
     if( !si || !isFinite(usual) ) return { texts: vs.map(x => significant(x, digits, nl)), unit, prefix: null };
-    const _ps = _shownPrefixes([si.prefix]), _in = p => Math.abs(usual * si.factor / SI_PREFIXES[p]);
-    const p = _ps.find(q => _in(q) <= HUMAN_MAX) ?? _ps[_ps.length - 1];
+    const p = _humanPrefix(usual * si.factor, [si.prefix]);
     return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits, nl)), unit: p + si.base, prefix: p };
 }
 
@@ -152,10 +161,10 @@ export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 //   decided keeps it, a new group goes on the side whose amplitudes are nearest its own
 export function yAxisSides(curves)
 {
-    const _auto = curves.map((c, i) => i), _side = new Map();
+    const _side = new Map();
     const _amp = idx => { const l = idx.filter(i => isFinite(curves[i].lo) && isFinite(curves[i].hi));
                           return l.length ? maxOf(l.map(i => curves[i].hi)) - minOf(l.map(i => curves[i].lo)) : undefined; };
-    const _groups = unitGroups(_auto.map(i => curves[i].unit)).map(g => g.map(k => _auto[k]));
+    const _groups = unitGroups(curves.map(c => c.unit));
     if( _groups.length === 1 ) {
         const _known = _groups[0].filter(i => _amp([i]) !== undefined);
         const _main = _known.reduce((m, i) => m === undefined || _amp([i]) > _amp([m]) ? i : m, undefined);
@@ -177,7 +186,7 @@ export function yAxisSides(curves)
             let _cut = 1;
             for( let k = 2; k < _sorted.length; k++ ) if( _size(_sorted[k]) - _size(_sorted[k - 1]) > _size(_sorted[_cut]) - _size(_sorted[_cut - 1]) ) _cut = k;
             const _small = _sorted.slice(0, _cut), _large = _sorted.slice(_cut), _n = s => s.reduce((a, g) => a + g.idx.length, 0);
-            const _left = _n(_small) !== _n(_large) ? ( _n(_small) > _n(_large) ? _small : _large ) : ( _small.some(g => g.idx.includes(_auto[0])) ? _small : _large );
+            const _left = _n(_small) !== _n(_large) ? ( _n(_small) > _n(_large) ? _small : _large ) : ( _small.some(g => g.idx.includes(0)) ? _small : _large );
             for( const g of _g ) g.side = _left.includes(g) ? 'left' : 'right';
         } else {
             // (a new group: the side whose groups' amplitudes, on average, are nearest its own)
@@ -215,7 +224,6 @@ export function unitsLabel(units)
 // submultiple only when one of them is in it) → { unit, prefix, factor: from the base to it }
 export function axisUnit(units, usual)
 {
-    const _si = units.map(siUnitOf), _ps = _shownPrefixes(_si.map(s => s.prefix)), u = isFinite(usual) ? Math.abs(usual) : 0;
-    const p = _ps.find(q => u / SI_PREFIXES[q] <= HUMAN_MAX) ?? _ps[_ps.length - 1];
+    const _si = units.map(siUnitOf), p = _humanPrefix(isFinite(usual) ? usual : 0, _si.map(s => s.prefix));
     return { unit: p + _si[0].base, prefix: p, factor: SI_PREFIXES[p] };
 }

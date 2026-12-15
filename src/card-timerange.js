@@ -280,18 +280,18 @@ export class CardTimeRange
     rangeText()
     {
         const _h = this.activeRange?.timeRangeMinutes ? 0 : this.activeRange?.timeRangeHours;
-        return this._rangeLabel(TIME_RANGES.find(x => x.hours === _h) ?? { label: 'n_hours', n: _h });
+        return this.rangeLabel(TIME_RANGES.find(x => x.hours === _h) ?? { label: 'n_hours', n: _h });
     }
 
     // Every range of the list (TIME_RANGES) as its button writes it (rangeText) — the width it
     // keeps is the widest's
     rangeTexts()
     {
-        return TIME_RANGES.map(r => this._rangeLabel(r));
+        return TIME_RANGES.map(r => this.rangeLabel(r));
     }
 
-    // Range r of the list as its button writes it, ▾ after it
-    _rangeLabel(r)
+    // Range r of the list by its name — its button's, its menu's
+    rangeLabel(r)
     {
         return i18n('ui.ranges.' + r.label, r.n);
     }

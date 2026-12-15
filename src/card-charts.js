@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
-import { siUnitOf, axisUnit, yAxisSides, unitsLabel, localNumber } from "./history-units.js";
+import { siUnitOf, axisUnit, yAxisSides, unitsLabel, localNumber, withUnit } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
@@ -38,15 +38,6 @@ const SMALL_CHART_PX = 600;
 // every layout's exact width). The info panel is always small by its room, its screen's
 // as any card's
 const SMALL_SCREEN_PX = 640;
-
-// The points of a curve shown in the window t0–t1 (ms) — points: in time order, xOf: a point's
-// time in ms —: those in it, with the last before it and the first after it, its line drawn to
-// its edges
-const shownInWindow = (points, t0, t1, xOf) => {
-    const _in = points.filter(p => xOf(p) >= t0 && xOf(p) <= t1);
-    const _before = points.findLast(p => xOf(p) < t0), _after = points.find(p => xOf(p) > t1);
-    return [...( _before ? [_before] : [] ), ..._in, ...( _after ? [_after] : [] )];
-};
 // Where a bar graph's interval selector is: this far from the graph's right edge (px)
 // The graphs' text, in px: Chart.js's own (12), a timeline's states (13); on a narrow card,
 // a little smaller; the Y labels drawn inside the plot at mini-graph-card's size, its
@@ -75,7 +66,7 @@ export class CardCharts
         const v = Number(this.stateOf(d.entity_id)?.state) * ( d.shownScale ?? 1 );
         if( isNaN(v) ) return '';
         const h = this.humanText(d, v);
-        return '(' + h.text + ( h.unit ? ' ' + h.unit : '' ) + ')';
+        return '(' + withUnit(h.text, h.unit) + ')';
     }
 
     newGraph(canvas, graphtype, datasets, config, first)
@@ -530,7 +521,9 @@ export class CardCharts
             // (an angle: its points in the window only, with the nearest on each side — outside,
             // unwrapped from the window, they're in other turns than they'd be shown in)
             if( ds.circularPeriod ) {
-                const _kept = shownInWindow(entries, msOf(this.startTime), msOf(this.endTime), e => e.x);
+                const t0 = msOf(this.startTime), t1 = msOf(this.endTime), _in = entries.filter(e => e.x >= t0 && e.x <= t1);
+                const _before = entries.filter(e => e.x < t0).pop(), _after = entries.find(e => e.x > t1);
+                const _kept = [...( _before ? [_before] : [] ), ..._in, ...( _after ? [_after] : [] )];
                 entries.length = 0; appendAll(entries, _kept);
             }
         });
@@ -942,7 +935,7 @@ export class CardCharts
         const _human = (vs, at, unit = ds.unit) => {
             const h = this.humanText(ds, vs.map(at), unit);
             const [_m, _lo = _m, _hi = _m] = h.texts;
-            return ( _lo === _m && _hi === _m ? _m : `${_lo} / ${_m} / ${_hi}` ) + ( h.unit ? ' ' + h.unit : '' );
+            return withUnit(_lo === _m && _hi === _m ? _m : `${_lo} / ${_m} / ${_hi}`, h.unit);
         };
         if( graphtype == 'arrowline' ) {
             // (a circular entity: its values in [0, period))
@@ -1082,17 +1075,13 @@ export class CardCharts
         const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
-        let _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e));
-        // (each axis' unit, from its curves' usual values)
-        for( const side of ['left', 'right'] ) {
-            const _idx = _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0), _si = _idx.map(i => siUnitOf(_sets[i].unit));
-            if( !_idx.length || !_si.every(s => s && s.base === _si[0].base) || _idx.some(i => _sets[i].asGiven || _sets[i].total) ) continue;
-            const _usual = this._axisUsual(_idx.map(i => _ranges[i]));
-            if( _usual === undefined ) continue;
-            if( ( _sets[_idx[0]].axisUnit ?? _sets[_idx[0]].unit ) !== axisUnit(_idx.map(i => _sets[i].unit), _usual).unit ) _changed = true;
-        }
+        // (changed: a curve's side, or an axis' unit — _axisUnitOf, as the graph built again would)
+        const _on = side => _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0);
+        const _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e))
+            || ['left', 'right'].some(side => { const _idx = _on(side);
+                return _idx.length && ( this._axisUnitOf(_idx.map(i => _sets[i]), _idx.map(i => g.entities[i]))?.unit ?? null ) !== ( _sets[_idx[0]].axisUnit ?? null ); });
         if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.rebuildInPlace(g); });
-        return _changed;
+        return !!_changed;
     }
 
     // What curve d (a dataset; e: its entity) usually takes, as drawn on its axis, in its unit's SI
@@ -1122,29 +1111,36 @@ export class CardCharts
         return e.siConversionFactor ?? this._siFactors?.get(e) ?? 1;
     }
 
-    // The curves of one Y axis (list, their entities) shown in one SI unit, when they share one
-    // base (siUnitOf): the unit of a curve whose options give it (asGiven: the YAML's — when
-    // the curves have several), else the unit written for a person (axisUnit) from what they
-    // usually take (_usualRange) — nothing known yet: one unit as it is, units mixed from their
-    // values now —: each one's factor (siFactorOf), and the axis' unit (axisUnit)
+    // The unit the Y axis of curves list (datasets; entities: theirs) shows them in, when they
+    // share one SI base (siUnitOf) → { unit, factor: from the base to it }, null: each as it is.
+    // A curve whose options give its unit (asGiven), or a meter (total): its unit — none to
+    // convert when they all have it —; else the unit written for a person (axisUnit) from what
+    // they usually take (_usualRange) — nothing known yet: one unit as it is, units mixed from
+    // their values now. The one rule, the graph built (_applySIConversion) or its axes decided
+    // again (_decideYAxes)
+    _axisUnitOf(list, entities)
+    {
+        const _si = list.map(d => siUnitOf(d.unit));
+        if( !list.length || !_si.every(s => s && s.base === _si[0].base) ) return null;
+        const _given = list.find(d => d.asGiven || d.total);
+        if( _given ) return list.every(d => d.unit === _given.unit) ? null : { unit: _given.unit, factor: siUnitOf(_given.unit).factor };
+        const _usual = this._axisUsual(list.map((d, i) => this._usualRange(d, entities[i])));
+        if( _usual === undefined && list.every(d => d.unit === list[0].unit) ) return null;
+        return axisUnit(list.map(d => d.unit), _usual ?? maxOf(list.map((d, i) => Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0) * _si[i].factor)));
+    }
+
+    // The curves of one Y axis (list, their entities) shown in its unit (_axisUnitOf): each
+    // one's factor (siFactorOf — worked out again each time: none until it is), and the axis'
+    // unit (axisUnit)
     _applySIConversion(list, entities)
     {
-        // (worked out again each time: none until it is)
         const _factors = this._siFactors ??= new WeakMap();
         entities.forEach(e => _factors.delete(e));
-        const _si = list.map(d => siUnitOf(d.unit));
-        if( !list.length || !_si.every(s => s && s.base === _si[0].base) ) return;
-        // (a meter's — total —: its unit as Home Assistant gives it, as its values are written)
-        const _given = list.find(d => d.asGiven || d.total);
-        if( _given && list.every(d => d.unit === _given.unit) ) return;
-        const _usual = this._axisUsual(list.map((d, i) => this._usualRange(d, entities[i])));
-        // (nothing known yet of what they take, one unit: as it is)
-        if( _usual === undefined && list.every(d => d.unit === list[0].unit) ) return;
-        const { unit, factor } = _given ? { unit: _given.unit, factor: siUnitOf(_given.unit).factor }
-            : axisUnit(list.map(d => d.unit), _usual ?? maxOf(list.map((d, i) => Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0) * _si[i].factor)));
+        const u = this._axisUnitOf(list, entities);
+        if( !u ) return;
         list.forEach((d, i) => {
-            _factors.set(entities[i], _si[i].factor / factor);
-            d.axisUnit = unit;
+            _factors.set(entities[i], siUnitOf(d.unit).factor / u.factor);
+            d.axisUnit = u.unit;
         });
     }
 

@@ -14,7 +14,7 @@ const Chart = window.HXLocal_Chart;
 
 const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background-color:#00000000';
 // The chevron of a button opening a menu (the options', the range's): turned over while its
-// menu is open (menuSetVisibility, rangeMenuSetVisibility)
+// menu is open (_showButtonMenu)
 const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
 // The highest a list of the entity selector opens (its entities, an entity's series, the choice
 // for an entity already shown) — the room kept under the card in Home Assistant's card editor
@@ -178,7 +178,7 @@ export class CardToolbar
         // back to the default range — Chart.hecUi.clicks, as the magnifier)
         const _range = this._this.querySelector(`#by_${i}`);
         // (its chevron: opening and closing the menu — listenMenuButton, as the options')
-        this.listenMenuButton(_range, () => this.rangeMenuOpen(i), show => this.rangeMenuSetVisibility(i, show), { double: () => this.defaultRange() });
+        this.listenMenuButton(_range, 'range', i, { double: () => this.defaultRange() });
         this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
@@ -193,10 +193,10 @@ export class CardToolbar
         this._this.querySelector(`#bz_${i}`)?.addEventListener('click', () => this.toggleZoom(), false);
         // (the magnifier: a long press — or a right click, a pen's button — opens the menu of its
         // modes, ez_N: what the elastic box zooms; another closes it — listenMenuButton, as the others)
-        this.listenMenuButton(this._this.querySelector(`#bz_${i}`), () => this.zoomMenuOpen(i), show => this.zoomMenuSetVisibility(i, show), { long: true });
+        this.listenMenuButton(this._this.querySelector(`#bz_${i}`), 'zoom', i, { long: true });
         this.initZoomMenu(i);
         // (the options' chevron: opening and closing their menu — listenMenuButton, as the range's)
-        this.listenMenuButton(this._this.querySelector(`#bo_${i}`), () => this.optionsMenuOpen(i), show => this.menuSetVisibility(i, show));
+        this.listenMenuButton(this._this.querySelector(`#bo_${i}`), 'options', i);
         // A click on the toolbar beside its small buttons — none under it: the one picked
         // (Chart.hecUi.pick: the nearest, unless about halfway between two)
         this._this.querySelector(`#tb_${i}`)?.addEventListener('click', (e) => {
@@ -249,27 +249,34 @@ export class CardToolbar
         const _text = by.querySelector('span');
         if( !_text ) return;
         _text.textContent = this.rangeText();
-        this._keepWidest(_text, this.rangeTexts());
+        // (the ranges' names: their language's — told by a day's)
+        this._keepWidest(_text, 'range|' + i18n('ui.ranges.day'), () => this.rangeTexts());
     }
 
-    // Element el as wide whatever text of texts it shows: the widest's in its font (measured
-    // once per font and texts), the others padded, centered — its max-width at most, past it
-    // '…'. Not laid out (the card hidden): its text's width meanwhile
-    _keepWidest(el, texts)
+    // Element el as wide whatever text it shows of those texts() gives (what: their name —
+    // the range's language, the date's format and year): the widest's in its font, the others
+    // padded, centered — its max-width at most, past it '…'. Measured once per what and font,
+    // the texts made only then. Not laid out (the card hidden): its text's width meanwhile
+    _keepWidest(el, what, texts)
     {
-        const _key = getComputedStyle(el).font + '\n' + texts.join('\n'), _known = ( this._widestByKey ??= new Map() );
+        const _cs = getComputedStyle(el), _key = _cs.font + '\n' + what, _known = ( this._widestByKey ??= new Map() );
         let _w = _known.get(_key);
         if( _w === undefined ) {
             const _s = document.createElement('span');
             _s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
             el.appendChild(_s);
-            _w = maxOf(texts.map(x => { _s.textContent = x; return _s.getBoundingClientRect().width; }));
+            _w = maxOf(texts().map(x => { _s.textContent = x; return _s.getBoundingClientRect().width; }));
             _s.remove();
             if( _w > 0 ) _known.set(_key, _w);
         }
         if( !( _w > 0 ) ) return;
-        const _cs = getComputedStyle(el);
         el.style.width = `${Math.ceil(_w + parseFloat(_cs.paddingLeft) + parseFloat(_cs.paddingRight))}px`;
+    }
+
+    // What the dates of format fmt are (_keepWidest): the format, the window's year, moment's language
+    _datesNamed(fmt)
+    {
+        return `date|${fmt}|${moment(this.startTime).year()}|${moment.locale()}`;
     }
 
     // Every date format fmt can write, for the widest of them (keepWidest): a day of two
@@ -320,7 +327,7 @@ export class CardToolbar
     _showStartDate(bxEl, i, fmt)
     {
         bxEl.innerHTML = `<a id="eh_${i}" href="#" style="display:block;text-decoration:none;color:inherit">${moment(this.startTime).format(fmt)}</a>`;
-        this._keepWidest(bxEl, this._dateTexts(fmt));
+        this._keepWidest(bxEl, this._datesNamed(fmt), () => this._dateTexts(fmt));
     }
 
     // The form of toolbar i's date (dl) and range (dr) for its width tbw: the first that fits
@@ -582,7 +589,7 @@ export class CardToolbar
     {
         const fmt = this.ui.dateFormat ?? this.i18n._styleDateLong;
         for( const i of this.ui.dateSelector )
-            if( i ) { i.innerHTML = moment(this.startTime).format(fmt); this._keepWidest(i, this._dateTexts(fmt)); }
+            if( i ) { i.innerHTML = moment(this.startTime).format(fmt); this._keepWidest(i, this._datesNamed(fmt), () => this._dateTexts(fmt)); }
     }
 
     // The width of a bar graph's interval selector (px)

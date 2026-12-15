@@ -5,7 +5,7 @@
 // may be decimated). Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { formatNumber, humanValues, significant, MEASURE_DIGITS, TOTAL_DIGITS } from "./history-units.js";
+import { formatNumber, humanValues, significant, MEASURE_DIGITS, TOTAL_DIGITS, withUnit } from "./history-units.js";
 import { msOf } from "./history-series.js";
 import { timeWeightedMean, circularMean } from "./history-stats.js";
 import { stateLabel } from "./history-options.js";
@@ -97,7 +97,7 @@ export class CardValues
             const st = curveStats(g.valueSamples?.[x.j] ?? [], t0, t1, ( this.circularPeriodOf(x.e) ?? 0 ) * Math.abs(x.d.shownScale ?? 1));
             return st && { curve: x.j, key: x.e.entity, color: _color(x), name: _stats.length > 1 ? ( x.d.name ?? x.e.entity ) : null,
                            cells: x.which.map(k => { const h = this._roundedValue(st[k].v, x.d);
-                               return { stat: k, label: i18n('ui.values.' + k), value: h.text + ( h.unit ? ' ' + h.unit : '' ), time: k !== 'average' ? _time(st[k].t) : null }; }) };
+                               return { stat: k, label: i18n('ui.values.' + k), value: withUnit(h.text, h.unit), time: k !== 'average' ? _time(st[k].t) : null }; }) };
         }).filter(x => x);
         // (a value at a point of curve j — the point hovered: as its value now, with its time;
         // a circular curve's given by Chart.js in [0, period), as its labels show it)

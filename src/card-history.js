@@ -1117,20 +1117,23 @@ export class CardHistory
     // The least and the most of series id's values the cache knows — all of it, whatever the
     // window: its states, its statistics' min and max, every layer — → { lo, hi }, none known:
     // null. What the curve usually takes, written for a person (card-values.js humanText) and
-    // shared between the Y axes (card-charts.js _decideYAxes) by — worked out once per state
-    // of the cache
+    // shared between the Y axes (card-charts.js _decideYAxes) by — worked out again only once
+    // what the cache holds of id changed (its rows in each layer: an answer for another series
+    // changes nothing of it)
     knownRange(id)
     {
-        const _memo = this._knownRanges?.version === this.cacheVersion() ? this._knownRanges : ( this._knownRanges = { version: this.cacheVersion(), of: new Map() } );
-        if( _memo.of.has(id) ) return _memo.of.get(id);
+        const _tracks = this._cacheReady() ? LAYERS.map(l => this._track(l, id)) : [];
+        const _what = _tracks.map(tr => tr ? tr.rows.length + ':' + ( tr.rows[0]?.last_changed ?? '' ) + ':' + ( tr.rows[tr.rows.length - 1]?.last_changed ?? '' ) : '').join('|');
+        const _memo = this._knownRanges ??= new Map(), _kept = _memo.get(id);
+        if( _kept?.what === _what ) return _kept.range;
         let lo = Infinity, hi = -Infinity;
         const _add = v => { const n = Number(v); if( v !== null && v !== '' && isFinite(n) ) { if( n < lo ) lo = n; if( n > hi ) hi = n; } };
-        if( this._cacheReady() ) for( const l of LAYERS ) for( const x of this._track(l, id)?.rows ?? [] ) {
+        for( const tr of _tracks ) for( const x of tr?.rows ?? [] ) {
             if( x.statistics ) { _add(x.statistics.min); _add(x.statistics.max); } else _add(x.state);
         }
-        const r = lo <= hi ? { lo, hi } : null;
-        _memo.of.set(id, r);
-        return r;
+        const range = lo <= hi ? { lo, hi } : null;
+        _memo.set(id, { what: _what, range });
+        return range;
     }
 
     // The values of series id's history the cache knows, in order — every one recorded, or

@@ -3,7 +3,7 @@
 // menu — or removes. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { formatNumber, unitOfState, isMissingState } from "./history-units.js";
+import { formatNumber, unitOfState, isMissingState, withUnit } from "./history-units.js";
 import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, seriesOfGraphs, seriesOf } from "./history-series.js";
 import { configWarning } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
@@ -15,6 +15,11 @@ const ADDED_CONFIRM_MS = 500;
 
 // The domains never offered by the entity selector (nothing to draw)
 const UNLISTED_DOMAINS = ['automation', 'script', 'zone', 'camera', 'persistent_notification', 'timer', 'update'];
+// Two names in natural order — 2 before 10, case and accents aside
+const _natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+// A name of Home Assistant's (a device class, an integration) when it has none in the user's
+// language: its words apart, the first one capitalized
+const _prettyName = id => { const _w = id.replace(/_/g, ' '); return _w.charAt(0).toUpperCase() + _w.slice(1); };
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -317,13 +322,13 @@ export class CardSelector
         _dropdown._focusTarget = this._this.querySelector(`#b7_${idx}`);
         _dropdown._whenLeft = () => this._closeSelectorIfLeft(idx);
         this.listenCascadeBox(_dropdown, _sub);
-        const _items = this.selectorGroups(typeLine._matched ?? typeLine._entities).map(d => ({ label: d.name + ' ▸', choose: line => {
+        const _devices = this.selectorGroups(typeLine._matched ?? typeLine._entities);
+        const _items = _devices.map(d => ({ label: d.name + ' ▸', choose: line => {
             const _next = this._this.querySelector(`#${_sub.id}_more`) ?? this.cascadeBox(_sub, `${_sub.id}_more`);
             this.listenCascadeBox(_dropdown, _next);
             this._openEntities(idx, _sub, line, _next, d.entities);
         } }));
         // (each device's line its entities, as a type's line holds its own)
-        const _devices = this.selectorGroups(typeLine._matched ?? typeLine._entities);
         this.fillMenuItems(_sub, _items).forEach((a, i) => { a._entities = _devices[i].entities; });
         this.openInCascade(_dropdown, typeLine, _sub);
     }
@@ -335,22 +340,23 @@ export class CardSelector
     {
         const _dropdown = this._this.querySelector(`#es_${idx}`);
         const _items = ids.map(id => seriesAttributes(this.stateOf(id)).length
-            ? { label: this.nameByMode(id, 'entity') + this._valueSuffix(id) + ' ▸', series: id, choose: l => {
+            ? { label: this._withValue(this.nameByMode(id, 'entity'), this.stateOf(id)) + ' ▸', series: id, choose: l => {
                 const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
                 this.listenCascadeBox(_dropdown, _next);
                 this._openSeries(idx, box, l, _next, id, null);
             } }
-            : { label: this.nameByMode(id, 'entity') + this._valueSuffix(id), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
+            : { label: this._withValue(this.nameByMode(id, 'entity'), this.stateOf(id)), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
         this.fillMenuItems(box, _items).forEach((a, i) => { a.dataset.entity = _items[i].series; });
         this._listenPreview(idx, box);
         this.openInCascade(parent, line, box);
     }
 
-    // An entity's value after its name in the selector (_valueText): ' (value)', none: ''
-    _valueSuffix(id)
+    // A name as the selector writes it with its state's value after it (_valueText): 'name
+    // (value)', none: the name alone
+    _withValue(name, state)
     {
-        const v = this._valueText(this.stateOf(id));
-        return v ? ` (${v})` : '';
+        const v = this._valueText(state);
+        return v ? `${name} (${v})` : name;
     }
 
     // The series of entity_id at path (null: its value and its attributes; else the
@@ -360,8 +366,7 @@ export class CardSelector
     _openSeries(idx, parent, line, box, entity_id, path)
     {
         const _state = this._hass.states[entity_id];
-        const _label = (name, state) => { const v = this._valueText(state); return v ? `${name} (${v})` : name; };
-        const _item = (id, name) => ({ label: _label(name, this.stateOf(id)), series: id,
+        const _item = (id, name) => ({ label: this._withValue(name, this.stateOf(id)), series: id,
             choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
         const _group = (k, name) => ({ label: name + ' ▸',
             choose: groupLine => {
@@ -492,17 +497,21 @@ export class CardSelector
     // (selectorGroups)
     selectorTypes(ids)
     {
-        const _natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-        const _types = new Map();
+        return this._selectorLines(ids, id => this._selectorType(id));
+    }
+
+    // Entities ids grouped as the selector lists them — groupOf(id): { key, name, rank } →
+    // [{ key, name, rank, entities }] in order of rank, then natural order by name (2 before 10),
+    // each its entities in the order given (a group's rank: its entities' lowest)
+    _selectorLines(ids, groupOf)
+    {
+        const _groups = new Map();
         for( const id of ids ) {
-            const t = this._selectorType(id);
-            if( !_types.has(t.key) ) _types.set(t.key, { ...t, entities: [] });
-            // (a class of measures and of binary sensors alike — battery, power —: with the measures')
-            const _t = _types.get(t.key);
-            _t.rank = Math.min(_t.rank, t.rank);
-            _t.entities.push(id);
+            const g = groupOf(id), _g = _groups.get(g.key) ?? _groups.set(g.key, { ...g, entities: [] }).get(g.key);
+            _g.rank = Math.min(_g.rank, g.rank);
+            _g.entities.push(id);
         }
-        return [..._types.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name));
+        return [..._groups.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name) || _natural(a.key, b.key));
     }
 
     // The type of data entity id is listed under (selectorTypes) → { key, name, rank }
@@ -528,10 +537,7 @@ export class CardSelector
     // language, else the class, words apart, the first one capitalized
     _className(cls, domain)
     {
-        const _t = this._hass?.localize?.(`component.${domain}.entity_component.${cls}.name`) || this._hass?.localize?.(`component.sensor.entity_component.${cls}.name`);
-        if( _t ) return _t;
-        const _w = cls.replace(/_/g, ' ');
-        return _w.charAt(0).toUpperCase() + _w.slice(1);
+        return this._hass?.localize?.(`component.${domain}.entity_component.${cls}.name`) || this._hass?.localize?.(`component.sensor.entity_component.${cls}.name`) || _prettyName(cls);
     }
 
     // The groups the entity selector lists entities in: a device's (its name), or, an entity
@@ -540,16 +546,11 @@ export class CardSelector
     // Other last, each in natural order (2 before 10) by name, its entities by their own names
     selectorGroups(ids)
     {
-        const _natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-        const _groups = new Map();
-        for( const id of ids ) {
+        const _list = this._selectorLines(ids, id => {
             const _dev = this.deviceNameOf(id), _p = this._hass?.entities?.[id]?.platform;
-            const [key, name, rank] = _dev ? ['d:' + this._hass.entities[id].device_id, _dev, 0]
-                : _p ? ['p:' + _p, this.integrationName(_p), 1] : ['p:', i18n('ui.menu.selector_other'), 2];
-            if( !_groups.has(key) ) _groups.set(key, { key, name, rank, entities: [] });
-            _groups.get(key).entities.push(id);
-        }
-        const _list = [..._groups.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name) || _natural(a.key, b.key));
+            return _dev ? { key: 'd:' + this._hass.entities[id].device_id, name: _dev, rank: 0 }
+                : _p ? { key: 'p:' + _p, name: this.integrationName(_p), rank: 1 } : { key: 'p:', name: i18n('ui.menu.selector_other'), rank: 2 };
+        });
         for( const g of _list ) g.entities.sort((a, b) => _natural(this.nameByMode(a, 'entity'), this.nameByMode(b, 'entity')) || _natural(a, b));
         return _list;
     }
@@ -558,17 +559,13 @@ export class CardSelector
     // when the frontend has it, else its domain, words apart, the first one capitalized
     integrationName(platform)
     {
-        const _t = this._hass?.localize?.(`component.${platform}.title`);
-        if( _t ) return _t;
-        const _w = platform.replace(/_/g, ' ');
-        return _w.charAt(0).toUpperCase() + _w.slice(1);
+        return this._hass?.localize?.(`component.${platform}.title`) || _prettyName(platform);
     }
 
     // An entity as the filter reads it: its full name and its value — what its line showed
     _selectorLabel(id)
     {
-        const _v = this._valueText(this.stateOf(id));
-        return this.nameByMode(id, 'full') + ( _v ? ` (${_v})` : '' );
+        return this._withValue(this.nameByMode(id, 'full'), this.stateOf(id));
     }
 
     // What a search text (filter) matches, as the entity selector filters its list: a line's
@@ -808,7 +805,7 @@ export class CardSelector
         const _unit = unitOfState(state);
         if( _stateVal === undefined || isMissingState(_stateVal) ) return '';
         const _numVal = Number(_stateVal);
-        if( !isNaN(_numVal) ) return formatNumber(_numVal, this.resolveOption(null, 'rounding'), this.numberLocale()) + (_unit ? ' ' + _unit : '');
+        if( !isNaN(_numVal) ) return withUnit(formatNumber(_numVal, this.resolveOption(null, 'rounding'), this.numberLocale()), _unit);
         // Try to parse as date and show HH:MM
         const _d = new Date(_stateVal);
         return isNaN(_d.getTime()) ? _stateVal : (_d.getHours().toString().padStart(2,'0') + ':' + _d.getMinutes().toString().padStart(2,'0'));
