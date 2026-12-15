@@ -562,14 +562,16 @@ export class CardSelector
         return _list;
     }
 
-    // The entities ids as the entity list exports them (exportEntities): a line each — its
-    // device, its name, its entity_id, its integration, its device class, its state class, its
-    // unit, its state now, the type the selector lists it under (_selectorType)
+    // The entities ids as the entity list exports them (exportEntities): a line each, as Home
+    // Assistant gives it — set by the user: every export raw — its device's name, its friendly
+    // name, its entity_id, its integration (its domain), its device class, its state class, its
+    // unit, its state now; then the type the selector lists it under (_selectorType), as the
+    // menu shows it: a term of the card's own
     entityRows(ids)
     {
         return ids.map(id => {
-            const st = this.stateOf(id), a = st?.attributes ?? {}, _p = this._hass?.entities?.[id]?.platform;
-            return [this.deviceNameOf(id) ?? '', this.nameByMode(id, 'entity'), id, _p ? this.integrationName(_p) : '',
+            const st = this.stateOf(id), a = st?.attributes ?? {};
+            return [this.deviceNameOf(id) ?? '', a.friendly_name ?? '', id, this._hass?.entities?.[id]?.platform ?? '',
                     a.device_class ?? '', a.state_class ?? '', unitOfState(st) ?? '', st?.state ?? '', this._selectorType(id).name];
         });
     }
