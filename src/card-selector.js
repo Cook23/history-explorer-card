@@ -724,7 +724,10 @@ export class CardSelector
     {
         const L = this._entityList;
         if( !L?.ready ) return this.savedSelectorWidths() ?? { most: 0, all: 0 };
-        const _font = this.fontKey(this);
+        const _main = this._this.querySelector('#maincard');
+        if( !_main ) return { most: 0, all: 0 };
+        // (measured in the card's font — textWidths' without an element)
+        const _font = this.fontKey(_main);
         if( L.widths?.font !== _font ) {
             // (the entities' lines, as the list showed them before its levels — each one's full
             // name, its value, ▸ with attributes —, set by the user: the field and its menus as
