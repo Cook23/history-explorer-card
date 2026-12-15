@@ -117,10 +117,7 @@ export class CardSelector
             // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
             // fitEntityLines; a menu's: see below)
             this._orderSelectorLines(input_idx);
-            if( !_isMenuSelector(input_idx) ) {
-                dropdown.style.width = input.getBoundingClientRect().width + 'px';
-                this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
-            }
+            if( !_isMenuSelector(input_idx) ) this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
             // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
             const inputRect = input.getBoundingClientRect();
             // #tb_N directly, not dropdown.offsetParent — offsetParent of a display:none
@@ -150,12 +147,10 @@ export class CardSelector
             // width changes)
             if( _isMenuSelector(input_idx) ) {
                 const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
-                dropdown.style.boxSizing = 'border-box';
-                dropdown.style.width = _w + 'px';
                 if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
                 dropdown.style.maxHeight = Math.max(0, Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - _box.bottom)) + 'px';
-                this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right');
-            } else this.openMenu(dropdown, topPos, leftPos);
+                this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w);
+            } else this.openMenu(dropdown, topPos, leftPos, 'left', input.getBoundingClientRect().width);
             this.alignFieldText(input_idx);
             // (kept on its field — see followAnchor)
             this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.setDropdownVisibility(input_idx, false); });

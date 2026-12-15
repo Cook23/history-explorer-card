@@ -2086,9 +2086,12 @@ export class CardMenus
         return this._this.querySelector(`#tb_${i}`) ?? this._this.querySelector(`#hm_${i}`);
     }
 
-    openMenu(menuEl, top, left, align = 'left') {
+    // width: the menu's set (px) — a field's list: as wide as its field, the field's width
+    // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own
+    openMenu(menuEl, top, left, align = 'left', width) {
         // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
         menuEl._openedAt = performance.now();
+        if( width !== undefined ) Object.assign(menuEl.style, { boxSizing: 'border-box', width: width + 'px' });
         // (a curve's tooltip closes: a menu opened is never under it)
         for( const g of this.graphs ?? [] ) g.chart?.hecEndTooltip();
         menuEl.style.display = 'block';

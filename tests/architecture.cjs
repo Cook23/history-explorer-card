@@ -236,6 +236,18 @@ const RULES = [
       files: CARD, re: /(?:stateOf\([^)]*\)|states\[[^\]]*\])\??\.state[^;\n]*isNaN|isNaN\(Number\(_?state\)\)/g },
     { id: 'graph-id-key', why: "what is kept for a graph or a curve is keyed on what it shows (its curves, keyOf) — never on the graph's id (g.id: its canvas' number), which a graph built again changes",
       files: CARD, re: /\b_?g\.id\s*\+\s*['"`]|_?key\w*\s*=\s*[^;\n]*\b_?g\.id\b/g },
+    { id: 'menu-width-set', why: "a menu's width is set in one place, for every menu: when it opens (openMenu: its own, or the one given — a field's list, as wide as its field), fitted to its submenus (_fitMenuToSubmenus), fitted in its cascade (fitCascade); a box built (cascadeBox, menuSelector) starts without one, a measure lays it out a moment (_laidOut, _ownWidth, textWidths) — never anywhere else",
+      files: ['src/card-menus.js', 'src/card-selector.js'], check: s => {
+        const ALLOWED = ['openMenu', '_fitMenuToSubmenus', 'fitCascade', 'cascadeBox', 'menuSelector', '_laidOut', '_ownWidth', 'textWidths'];
+        const out = [];
+        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+            if( n.type !== 'MethodDefinition' || ALLOWED.includes(n.key.name) ) return;
+            const body = s.slice(n.start, n.end);
+            for( const m of body.matchAll(/\.style\.(?:width|minWidth|maxWidth)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:width|minWidth|maxWidth)\s*:/g) )
+                out.push({ index: n.start + m.index, text: n.key.name + ': ' + m[0] });
+        });
+        return out;
+      } },
     { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
       files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];
