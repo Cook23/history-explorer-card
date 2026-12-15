@@ -530,7 +530,8 @@ export class CardSelector
     {
         const st = this.stateOf(id), _domain = this.getDomainForEntity(id);
         const _dc = st?.attributes?.device_class;
-        const _ofDomain = rank => ({ key: 'd:' + _domain, name: this.integrationName(_domain), rank });
+        // (a domain's type, its key a class's: a class of its name — a switch's — the same type)
+        const _ofDomain = rank => ({ key: 't:' + _domain, name: this.integrationName(_domain), rank });
         if( BINARY_DOMAINS.includes(_domain) ) return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : _ofDomain(1);
         if( !this.isNumericEntity(id) ) return _ofDomain(2);
         const _unit = unitOfState(st), cls = _dc ?? UNIT_CLASSES[_unit];
@@ -583,7 +584,7 @@ export class CardSelector
     // when the frontend has it, else its domain, words apart, the first one capitalized
     integrationName(platform)
     {
-        return this._hass?.localize?.(`component.${platform}.title`) || _prettyName(platform);
+        return ( this._titles ?? this._hass?.localize )?.(`component.${platform}.title`) || _prettyName(platform);
     }
 
     // An entity as the filter reads it: its full name and its value — what its line showed
@@ -608,6 +609,13 @@ export class CardSelector
 
     _fillEntitySelectors(candidates)
     {
+        // (the names of the integrations and the domains — Home Assistant's, in the user's
+        // language: loaded on demand (the translations' 'title') — asked once, the list built
+        // again with them)
+        if( this._titles === undefined && this._hass?.loadBackendTranslation ) {
+            this._titles = null;
+            this._hass.loadBackendTranslation('title').then(l => { this._titles = l; }, () => {}).finally(() => this._fillEntitySelectors(candidates));
+        }
         const regex = this.buildFilterRegexList(this.pconfig.filterEntities);
         const excludeRegex = this.buildFilterRegexList(this.pconfig.excludeFilterEntities);
         // (never a domain with nothing to draw — UNLISTED_DOMAINS —, the recorder's list as Home
