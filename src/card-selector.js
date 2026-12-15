@@ -4,7 +4,7 @@
 
 import { i18n } from "./languages.js";
 import { formatNumber, unitOfState, isMissingState } from "./history-units.js";
-import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel } from "./history-series.js";
+import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, seriesOfGraphs, seriesOf } from "./history-series.js";
 import { configWarning } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
@@ -103,6 +103,7 @@ export class CardSelector
             // (a toolbar's: as wide as the field — the room its submenus open in, over it (the
             // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
             // fitEntityLines; a menu's: see below)
+            this._orderSelectorLines(input_idx);
             if( !_isMenuSelector(input_idx) ) {
                 dropdown.style.width = input.getBoundingClientRect().width + 'px';
                 this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
@@ -605,6 +606,22 @@ export class CardSelector
         this._prepareEntityForms();
     }
 
+    // Selector i's list ordered as it opens — set by the user: the types of the card's curves
+    // first, then the others as listed (the measures', the binary sensors', State and Other);
+    // a line between those blocks. Its lines moved, never made again nor measured
+    _orderSelectorLines(i)
+    {
+        const datalist = this._this.querySelector(`#es_${i}`);
+        if( !datalist?.childElementCount ) return;
+        const _shown = new Set(seriesOfGraphs(this.graphs).map(id => this._selectorType(seriesOf(id).entity).key));
+        const _block = a => _shown.has(a.dataset.group) ? 0 : 1 + Math.min(a._rank, 2);
+        const _lines = [...datalist.children].sort((a, b) => _block(a) - _block(b) || a._order - b._order);
+        _lines.forEach((a, k) => {
+            a.style.borderTop = k && _block(_lines[k - 1]) !== _block(a) ? '1px solid #444' : '';
+            datalist.appendChild(a);
+        });
+    }
+
     // Selector i's list (#es_i): a line for each of groups — its name, ▸: its entities in a
     // submenu (showGroupMenu) —, chosen by a click
     _fillSelectorLines(i, groups)
@@ -626,11 +643,9 @@ export class CardSelector
             o.dataset.name = g.name;
             o.dataset.tail = ' ▸';
             o.textContent = g.name + o.dataset.tail;
-            // (a line before the binary sensors' types, and one before State and Other — set by
-            // the user: three blocks)
-            const _block = r => Math.min(r, 2);
-            if( datalist.lastChild && _block(datalist.lastChild._rank) !== _block(g.rank) ) o.style.borderTop = '1px solid #444';
+            // (its kind, its place in the list — the lines ordered as it opens: _orderSelectorLines)
             o._rank = g.rank;
+            o._order = datalist.childElementCount;
             o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
             datalist.appendChild(o);
         }
@@ -671,15 +686,16 @@ export class CardSelector
     }
 
     // Each line's forms — its name, then its shorter forms, each with what follows it (its
-    // value, ▸) — and their widths (px): the list's forms; false when nothing can be
-    // measured yet (not shown)
+    // value, ▸) — and their widths (px): the list's forms, by line's group (the lists' lines
+    // ordered each as it opens, _orderSelectorLines); false when nothing can be measured yet
+    // (not shown)
     _setEntityForms(_lines, forms)
     {
         const _all = _lines.map((a, k) => [a.dataset.name, ...forms[k]].map(n => n + a.dataset.tail));
         const _w = this._textWidths(_all.flat());
         if( !_w.some(x => x > 0) ) return false;
         let _n = 0;
-        this._entityList.forms = _all.map(f => f.map(text => ({ text, width: _w[_n++] })));
+        this._entityList.forms = new Map(_all.map((f, k) => [_lines[k].dataset.group, f.map(text => ({ text, width: _w[_n++] }))]));
         return true;
     }
 
@@ -726,15 +742,17 @@ export class CardSelector
             if( !L.forms && !this._setEntityForms(_lines, this._computeEntityForms(_lines)) ) return;
             // (the first form that fits; then, two lines the same, the more shortened one back
             // a step, until none are)
-            const _step = L.forms.map(f => { const k = f.findIndex(x => x.width <= _room); return k < 0 ? f.length - 1 : k; });
+            const F = _lines.map(a => L.forms.get(a.dataset.group));
+            if( F.some(f => !f) ) return;
+            const _step = F.map(f => { const k = f.findIndex(x => x.width <= _room); return k < 0 ? f.length - 1 : k; });
             for( let _changed = true; _changed; ) {
                 _changed = false;
                 const _seen = new Map();
-                L.forms.forEach((f, k) => { const t = f[_step[k]].text; _seen.set(t, [...( _seen.get(t) ?? [] ), k]); });
+                F.forEach((f, k) => { const t = f[_step[k]].text; _seen.set(t, [...( _seen.get(t) ?? [] ), k]); });
                 for( const ks of _seen.values() ) if( ks.length > 1 )
                     for( const k of ks ) if( _step[k] > 0 ) { _step[k]--; _changed = true; }
             }
-            _lines.forEach((a, k) => { a.textContent = L.forms[k][_step[k]].text; });
+            _lines.forEach((a, k) => { a.textContent = F[k][_step[k]].text; });
         }
     }
 
