@@ -48,7 +48,8 @@ module.exports = async function()
     for( const [menu, open] of Object.entries(openers) ) {
         await fresh();
         await t.step(`the ${menu}'s menu opened: ${BUDGET.open} ms busy at most`, async () => {
-            await close(); await t.wait(400);
+            // (the loading around the window in the background held: the opening measured alone)
+            await quiet(); await close(); await t.wait(400);
             const t0 = await t.E('performance.now()'); await open(); await t.wait(600);
             const busy = await t.E(`window.__busy(${t0})`);
             return busy <= BUDGET.open ? true : `${busy} ms`;
