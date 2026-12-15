@@ -778,6 +778,19 @@ export class CardMenus
         requestAnimationFrame(() => setTimeout(choose));
     }
 
+    // A menu's title line (label; id: the card's own name for it): a line of its own, not
+    // picked — every menu's (fillMenuItems: a title); its dataset.title set
+    menuTitle(label, id)
+    {
+        const _tpl = document.createElement('template');
+        _tpl.innerHTML = `<div${id ? ` id="${id}"` : ''}></div>`;
+        const _t = _tpl.content.firstChild;
+        _t.style.cssText = _TITLE_STYLE;
+        _t.dataset.title = '';
+        _t.textContent = label;
+        return _t;
+    }
+
     // A menu's lines written in menuEl — { id, label, lead, style, title, marked, markedItalic,
     // strong, disabled, on, final, input, choose(line) }: a title (a line of its own, not picked); an input (a number entered
     // there: its GESTURE_SETTINGS bounds, value, labelId, change(value) → the value kept); a
@@ -796,15 +809,14 @@ export class CardMenus
             // (its id — the card's own name for it — and an input's name's)
             const _id = it.id ? ` id="${it.id}"` : '';
             const _t = document.createElement('template');
-            _t.innerHTML = it.title ? `<div${_id}></div>`
+            _t.innerHTML = it.title ? ''
                 : it.input ? `<label${it.lineId ? ` id="${it.lineId}"` : ''} style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 5px;white-space:nowrap"><span${it.labelId ? ` id="${it.labelId}"` : ''} style="overflow:hidden;text-overflow:ellipsis;min-width:0"></span>` +
                              `<input${_id} type="${it.input.text ? 'text' : 'number'}" style="${it.input.text ? 'flex:1 1 10em;width:10em' : 'flex:0 1 auto;width:5em'};min-width:3em;color:inherit;background:transparent;border:1px solid #888"></label>`
                 : it.on !== undefined ? SWITCH_LINE_HTML.replace('<a ', `<a${_id} `)
                 : `<a${_id} href="#" style="${_MENU_LINE_STYLE}"></a>`;
-            const _line = _t.content.firstChild;
+            const _line = it.title ? this.menuTitle(it.label, it.id) : _t.content.firstChild;
             if( it.title ) {
-                _line.style.cssText = _TITLE_STYLE + ( it.style ?? '' );
-                _line.textContent = it.label;
+                _line.style.cssText += it.style ?? '';
             } else if( it.input ) {
                 const [_name, _in] = _line.children;
                 _name.textContent = it.label;

@@ -30,6 +30,11 @@ export const LINE_PAD_X = 5;
 // MENU_SELECTOR on, a menu's (Entity ▸ — the curve menu of toolbar i: MENU_SELECTOR + i), the
 // same in every way but what a choice does (a series chosen, not added: see _selectSeries)
 export const MENU_SELECTOR = 2;
+
+// The titles of the blocks of a selector's list (_orderSelectorLines: its line's _block) —
+// set by the user: the types of the card's curves, the other measures', the other binary
+// sensors', the rest
+const _BLOCK_TITLES = ['selector_used', 'selector_measures', 'selector_binaries', 'selector_misc'];
 const _isMenuSelector = idx => idx >= MENU_SELECTOR;
 
 export class CardSelector
@@ -526,13 +531,13 @@ export class CardSelector
         // none: Binary)
         if( _domain === 'binary_sensor' || s === 'on' || s === 'off' )
             return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 1 };
-        // (a measure as Home Assistant tells one — a unit or a state class, its frontend's
-        // isNumericFromAttributes —, never by its state now: unavailable, a cover's open, a
-        // date… say nothing of what it is): its device class's, else its unit's; a text: State)
-        if( unitOfState(st) || st?.attributes?.state_class ) {
-            const cls = _dc ?? UNIT_CLASSES[unitOfState(st)];
-            if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
-        } else return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
+        // (a number — the card's one rule, isNumericEntity —: its device class's, else its
+        // unit's (UNIT_CLASSES), else without a unit: Number; a unit of no class, or of several:
+        // Other; not a number: State)
+        if( !this.isNumericEntity(id) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
+        const _unit = unitOfState(st), cls = _dc ?? UNIT_CLASSES[_unit];
+        if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
+        if( !_unit ) return { key: 't:number', name: i18n('ui.menu.selector_number'), rank: 0 };
         return { key: 't:', name: i18n('ui.menu.selector_other'), rank: 3 };
     }
 
@@ -616,21 +621,28 @@ export class CardSelector
         const datalist = this._this.querySelector(`#es_${i}`);
         if( !datalist?.childElementCount ) return;
         const _shown = new Set(seriesOfGraphs(this.graphs).map(id => this._selectorType(seriesOf(id).entity).key));
-        for( const a of datalist.children ) a._block = _shown.has(a.dataset.group) ? 0 : 1 + Math.min(a._rank, 2);
-        const _lines = [...datalist.children].sort((a, b) => a._block - b._block || a._order - b._order);
+        for( const a of this._listLines(datalist) ) a._block = _shown.has(a.dataset.group) ? 0 : 1 + Math.min(a._rank, 2);
+        const _lines = this._listLines(datalist).sort((a, b) => a._block - b._block || a._order - b._order);
         for( const a of _lines ) datalist.appendChild(a);
     }
 
-    // A line between two blocks of selector i's list (_orderSelectorLines), of the lines shown
-    // only — never above the first one, nor around a block the filter hid: nothing to set apart
+    // Each block of selector i's list (_orderSelectorLines) under its title (_BLOCK_TITLES, a
+    // menu's title line, menuTitle), of the lines shown only — a block the filter hid: none
     _lineSeparators(datalist)
     {
+        for( const t of [...datalist.children].filter(a => a.dataset.title !== undefined) ) t.remove();
         let _prev = null;
-        for( const a of datalist.children ) {
+        for( const a of this._listLines(datalist) ) {
             if( a.style.display === 'none' ) continue;
-            a.style.borderTop = _prev && _prev._block !== a._block ? '1px solid #444' : '';
+            if( !_prev || _prev._block !== a._block ) datalist.insertBefore(this.menuTitle(i18n('ui.menu.' + _BLOCK_TITLES[a._block])), a);
             _prev = a;
         }
+    }
+
+    // A selector list's lines (its types), its blocks' titles left out (_lineSeparators)
+    _listLines(datalist)
+    {
+        return [...datalist.children].filter(a => a.tagName === 'A');
     }
 
     // Selector i's list (#es_i): a line for each of groups — its name, ▸: its entities in a
@@ -668,7 +680,7 @@ export class CardSelector
     // lines fitted again if it's open and they changed
     _prepareEntityForms()
     {
-        const L = this._entityList, _lines = [...( this._this.querySelector('#es_0')?.children ?? [] )];
+        const L = this._entityList, _es = this._this.querySelector('#es_0'), _lines = _es ? this._listLines(_es) : [];
         if( !_lines.length ) return;
         const _later = f => setTimeout(() => { if( L === this._entityList ) f(); }, 0);
         const _refit = () => {
@@ -751,7 +763,7 @@ export class CardSelector
         if( !L?.ready ) return;
         const _room = width - 2 * LINE_PAD_X - 2 - this._scrollbarWidth();
         {
-            const _lines = [...( this._this.querySelector(`#es_${i}`)?.children ?? [] )];
+            const _es = this._this.querySelector(`#es_${i}`), _lines = _es ? this._listLines(_es) : [];
             if( !_lines.length ) return;
             // (each line's forms, and their widths, measured once — the two lists hold the same
             // lines; prepared out of the way once the list is built, see _prepareEntityForms;
@@ -984,7 +996,7 @@ export class CardSelector
 
             // Collect matching, non-duplicate entity ids first — nothing created yet
             const _matchedIds = [];
-            for( let e of Array.from(datalist.children) ) {
+            for( let e of this._listLines(datalist) ) {
                 const _eid = e.dataset.entity;
                 if( !regex.test(_eid) ) continue;
                 if( this.stateOf(_eid) == undefined ) continue;
