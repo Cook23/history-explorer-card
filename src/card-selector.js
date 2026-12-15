@@ -336,14 +336,15 @@ export class CardSelector
         this.openInCascade(_dropdown, typeLine, _sub);
     }
 
-    // The entities ids of a device, in box opened over parent from line: each by its own name
-    // with its value; one with attributes that can be shown marked ▸, opening them in a submenu
-    // over this one (its value first, then them — see _openSeries), the other ones chosen at once
+    // The entities ids of a device, in box opened over parent from line: each by its own name;
+    // one with attributes that can be shown marked ▸, opening them in a submenu over this one
+    // (its value first, then them — see _openSeries), the other ones chosen at once, with their
+    // value — set by the user: a value shown in the cascade's last menu only, the one it's chosen in
     _openEntities(idx, parent, line, box, ids)
     {
         const _dropdown = this._this.querySelector(`#es_${idx}`);
         const _items = ids.map(id => seriesAttributes(this.stateOf(id)).length
-            ? { label: this._withValue(this.nameByMode(id, 'entity'), this.stateOf(id)) + ' ▸', series: id, choose: l => {
+            ? { label: this.nameByMode(id, 'entity') + ' ▸', series: id, choose: l => {
                 const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
                 this.listenCascadeBox(_dropdown, _next);
                 this._openSeries(idx, box, l, _next, id, null);
