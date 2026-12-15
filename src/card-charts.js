@@ -69,8 +69,14 @@ export class CardCharts
         return '(' + withUnit(h.text, h.unit) + ')';
     }
 
-    newGraph(canvas, graphtype, datasets, config, first)
+    // Graph g's whole Chart.js configuration, from its curves (datasets: _graphDatasets) and
+    // what the card says of it now — its data's datasets, its scales, its legend, its floating
+    // icons (close button, move handle, chain, top control) — → { type, data, options, auto: its
+    // Y axes' automatic sides }. The one way a chart is configured: built (buildChart) or
+    // given its curves' new look in place (restyleGraph)
+    _chartConfig(g, datasets)
     {
+        const { type: graphtype, canvas, isStatic, graphConfig: config } = g, first = g.entities[0];
         // Any dataset drawn as a curve / as bars (a bar graph can hold both)
         const _hasCurves = ( graphtype == 'line' ) || ( graphtype == 'bar' && datasets.some(d => d.kind === 'line') );
         const _hasBars   = graphtype == 'bar' && datasets.some(d => d.kind === 'bar');
@@ -79,13 +85,26 @@ export class CardCharts
         const _auto = new Map();
         const _yAxis = id => this._chartYAxis(id, graphtype, datasets, config, _hasCurves && !_hasBars, _auto);
 
-        var chart = new Chart(canvas, {
+        return {
 
             type: graphtype,
+
+            auto: _auto,
 
             data: this._chartData(graphtype, datasets, config),
 
             options: {
+                // (a graph added from the card: its close button, Chart.js' floating icon — a
+                // click on it removes the graph, _onGraphClick)
+                closeButtonVisible: !isStatic,
+                closeButtonTitle: i18n('ui.menu.graph_delete'),
+                // (its move handle shown when the card has other graphs — see _updateMoVisibility)
+                moveHandleVisible: this.graphs.length > 1,
+                // (its top control — Chart.js hecTopControl: its bar interval selector, placed by
+                // its chart in its top row, between the handle and the close button; none: null)
+                hecTopControl: this._this.querySelector(`#bd-${g.id}`) ?? null,
+                // (the chain icon, and what is shown above it — linkOptions)
+                ...this.linkOptions(g),
                 // Static (YAML) graphs have draggable legend/timeline labels too: their
                 // curves can be split (double-click) and dropped onto another graph — see
                 // curveMoveRefusal.
@@ -185,10 +204,7 @@ export class CardCharts
                 }
             }
 
-        });
-
-        ( this._yAxesAuto ??= new WeakMap() ).set(chart, _auto);
-        return chart;
+        };
     }
 
     // Graph g drawn again (Chart.js' update, duration: its own), its Y axes' automatic sides
@@ -196,8 +212,8 @@ export class CardCharts
     // what it shows: every drawing the card asks goes through here
     redrawChart(g, duration)
     {
-        // (its curves' Y axes decided from the values in a window the user set: built again
-        // with them when they changed)
+        // (its curves' Y axes decided from the values in a window the user set: given them
+        // when they changed — restyleGraphs)
         if( ( g.type === 'line' || g.type === 'bar' ) && this._decideYAxes(g) ) return;
         // (its legend's values written again once the cache changed: their prefix from what the
         // curves usually take — card-values.js humanText, card-history.js knownRange)
@@ -1016,14 +1032,6 @@ export class CardCharts
         return _days ? `${_days > 1 ? i18n('ui.ranges.n_days', _days) : i18n('ui.ranges.day')}, ${_rest}` : _rest;
     }
 
-    // Graph g's top control (Chart.js hecTopControl): its bar interval selector, placed by
-    // its chart in its top row, between the handle and the close button — none: null. Set as
-    // the graph is built: placed as it's drawn with its data, never drawn again for it
-    setTopControl(g, el)
-    {
-        g.chart.options.hecTopControl = el ?? null;
-    }
-
     // How many points graph g draws, all its datasets together (the performance test)
     pointsShown(g)
     {
@@ -1058,7 +1066,8 @@ export class CardCharts
     // its sides; axisUnit, each axis' unit) — set by the user: only once a window the user sets
     // (windowSets) is shown, its values loaded, no drag under way: never while the window
     // follows the present, nor during a gesture, nor while its Y axes are locked —, kept for the session (_yAxisSides,
-    // _axisPrefixes), the graph built again in its place when they changed → whether it is
+    // _axisPrefixes), the graph given them when they changed (restyleGraphs: in place, or built
+    // again for a side added or gone) → whether it is
     _decideYAxes(g)
     {
         if( g.axesWindow === this.windowSets() || this.state.loading || this.state.drag ) return false;
@@ -1075,12 +1084,12 @@ export class CardCharts
         const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: _sets[i].unit, own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
-        // (changed: a curve's side, or an axis' unit — _axisUnitOf, as the graph built again would)
+        // (changed: a curve's side, or an axis' unit — _axisUnitOf, as the graph restyled would)
         const _on = side => _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0);
         const _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e))
             || ['left', 'right'].some(side => { const _idx = _on(side);
                 return _idx.length && ( this._axisUnitOf(_idx.map(i => _sets[i]), _idx.map(i => g.entities[i]))?.unit ?? null ) !== ( _sets[_idx[0]].axisUnit ?? null ); });
-        if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.rebuildInPlace(g); });
+        if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.restyleGraphs([g]); });
         return !!_changed;
     }
 
@@ -1153,19 +1162,16 @@ export class CardCharts
         const canvas = this._this.querySelector(`#graph${gid}`);
         const h = config?._mixed ? this.calcGraphHeight('line', entities.length, config?.height) + 24 : this.calcGraphHeight(type, entities.length, config?.height);
         const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId,
-                    "_config": config };
+                    "graphConfig": config };
         this.graphs.push(g);
         return g;
     }
 
-    // Graph g's chart built (see addGraphToCanvas): its datasets from its curves, its Y axes
-    buildChart(g)
+    // Graph g's curves as its chart draws them (_chartConfig): each one's look and values'
+    // options from its entity, on its Y axis, converted to that axis' SI unit
+    _graphDatasets(g)
     {
-        const { type, entities, canvas, isStatic, _config: config } = g;
-        delete g._config;
-
-        // Needed before building the datasets: it decides how each bar entity is drawn
-        const interval = config._graphInterval;
+        const { type, entities, interval } = g;
 
         let datasets = [];
         for( let d of entities ) {
@@ -1240,17 +1246,37 @@ export class CardCharts
             datasets.forEach((d, i) => { d.siConversionFactor = this.siFactorOf(entities[i]); });
         }
 
-        const chart = this.newGraph(canvas, type, datasets, config, entities[0]);
-        // (a graph added from the card: its close button, Chart.js' floating icon — a click on
-        // it removes the graph, _onGraphClick)
-        chart.options.closeButtonVisible = !isStatic;
-        // (its move handle shown when the card has other graphs — set here, not drawn again for
-        // it: see _updateMoVisibility)
-        chart.options.moveHandleVisible = this.graphs.length > 1;
-        chart.options.closeButtonTitle = i18n('ui.menu.graph_delete');
+        return datasets;
+    }
 
-        g.chart = chart;
+    // Graph g's chart built (see addGraphToCanvas), configured from its curves (_chartConfig);
+    // whether it's on the screen known at once (_watchShown)
+    buildChart(g)
+    {
+        const c = this._chartConfig(g, this._graphDatasets(g));
+        g.chart = new Chart(g.canvas, { type: c.type, data: c.data, options: c.options });
+        ( this._yAxesAuto ??= new WeakMap() ).set(g.chart, c.auto);
         this._watchShown(g);
+    }
+
+    // Graph g's chart given its curves as they are now (their look, their Y axes, their units),
+    // in place — its datasets' options and the chart's, as building it gives them
+    // (_chartConfig), its data, its Y axes' lock kept: what it shows worked out after (its
+    // caller). The same chart only for the same structure — the same datasets, of the same
+    // kinds, on the same Y axes —: false otherwise, the graph to be built again
+    restyleGraph(g)
+    {
+        const ch = g.chart, c = this._chartConfig(g, this._graphDatasets(g));
+        const _axes = o => ( o.scales?.yAxes ?? [] ).map(a => a.id).join();
+        const _was = ch.data.datasets, _now = c.data.datasets;
+        if( c.type !== ch.config.type || _now.length !== _was.length || _axes(c.options) !== _axes(ch.options)
+            || _now.some((d, i) => d.type !== _was[i].type || d.yAxisID !== _was[i].yAxisID) ) return false;
+        _now.forEach((d, i) => { const { data, ...look } = d; Object.assign(_was[i], look); });
+        if( c.data.labels ) ch.data.labels = c.data.labels;
+        ch.options = ch.config.options = Chart.helpers.configMerge(Chart.defaults.global, Chart.defaults[c.type], c.options);
+        this._yAxesAuto.set(ch, c.auto);
+        this.restoreYAxisLock(g);
+        return true;
     }
 
     // Whether graph g is on the screen — its plot area, the curves', at least in part in the
@@ -1271,9 +1297,12 @@ export class CardCharts
 
     // Graph g watched (IntersectionObserver, its canvas — told again each fiftieth of it that
     // comes or goes): on the screen when its plot area (Chart.js hecPlotRect) is, at least in
-    // part, in what the page shows of its canvas; one that isn't, drawn after those that are —
-    // marked to be drawn (_staleGraphs), one at a time when the page is free (card-history.js
-    // _drawStaleSoon) —, at once if it comes on the screen first
+    // part, in what the page shows of its canvas (_plotShown); one that isn't, drawn after those
+    // that are — marked to be drawn (_staleGraphs), one at a time when the page is free
+    // (card-history.js _drawStaleSoon) —, at once if it comes on the screen first. Known at once,
+    // its chart just built (the screen's rectangle: the observer's, the viewport) — never taken
+    // for on the screen until the observer tells, a graph built again off it drawn at once for
+    // nothing; the observer then tells what its ancestors hide of it
     _watchShown(g)
     {
         if( typeof IntersectionObserver === 'undefined' ) return;
@@ -1281,14 +1310,23 @@ export class CardCharts
             for( const en of entries ) {
                 const x = this.graphs.find(y => y.canvas === en.target);
                 if( !x ) continue;
-                const p = x.chart.hecPlotRect(), b = en.boundingClientRect, r = en.intersectionRect;
-                const _on = en.isIntersecting && r.bottom > b.top + p.top && r.top < b.top + p.bottom && r.right > b.left + p.left && r.left < b.left + p.right;
-                if( !_on ) { ( this._offscreen ??= new Set() ).add(x); continue; }
+                if( !( en.isIntersecting && this._plotShown(x, en.boundingClientRect, en.intersectionRect) ) ) { ( this._offscreen ??= new Set() ).add(x); continue; }
                 this._offscreen?.delete(x);
                 if( this._staleGraphs?.delete(x) ) this.generateGraphDataFromCache(REDRAW_CAUSES.shown, new Set(x.entities.map(e => e.entity)));
             }
         }, { threshold: SHOWN_THRESHOLDS });
         this._shownObserver.observe(g.canvas);
+        const b = g.canvas.getBoundingClientRect();
+        const r = { left: Math.max(b.left, 0), top: Math.max(b.top, 0), right: Math.min(b.right, window.innerWidth), bottom: Math.min(b.bottom, window.innerHeight) };
+        if( !this._plotShown(g, b, r) ) ( this._offscreen ??= new Set() ).add(g);
+    }
+
+    // Graph g's plot area in what is shown of its canvas (b: its canvas' rectangle; r: the part of
+    // it shown — both in the viewport's coordinates)
+    _plotShown(g, b, r)
+    {
+        const p = g.chart.hecPlotRect();
+        return r.right > r.left && r.bottom > r.top && r.bottom > b.top + p.top && r.top < b.top + p.bottom && r.right > b.left + p.left && r.left < b.left + p.right;
     }
 
     // No graph watched any more (see _watchShown): the card let go
