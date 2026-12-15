@@ -728,7 +728,7 @@ export class CardSelector
         if( !_main ) return { most: 0, all: 0 };
         // (measured in the card's font — textWidths' without an element)
         const _font = this.fontKey(_main);
-        if( L.widths?.font !== _font ) {
+        if( !L.widths || L.widthsFont !== _font ) {
             // (the entities' lines, as the list showed them before its levels — each one's full
             // name, its value, ▸ with attributes —, set by the user: the field and its menus as
             // wide as they were, never the types' short names)
@@ -736,7 +736,8 @@ export class CardSelector
             const _w = this.textWidths(_ids.map(id => this._selectorLabel(id) + ( seriesAttributes(this.stateOf(id)).length ? ' ▸' : '' ))).sort((a, b) => a - b);
             if( !_w.length || !_w[_w.length - 1] ) return { most: 0, all: 0 };
             const _box = 2 * LINE_PAD_X + 2 + this._scrollbarWidth();
-            L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box, font: _font };
+            L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box };
+            L.widthsFont = _font;
         }
         return L.widths;
     }
