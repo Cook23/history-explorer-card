@@ -700,7 +700,7 @@ export class CardSelector
     _setEntityForms(_lines, forms)
     {
         const _all = _lines.map((a, k) => [a.dataset.name, ...forms[k]].map(n => n + a.dataset.tail));
-        const _w = this._textWidths(_all.flat());
+        const _w = this.textWidths(_all.flat());
         if( !_w.some(x => x > 0) ) return false;
         let _n = 0;
         this._entityList.forms = new Map(_all.map((f, k) => [_lines[k].dataset.group, f.map(text => ({ text, width: _w[_n++] }))]));
@@ -725,7 +725,7 @@ export class CardSelector
             // name, its value, ▸ with attributes —, set by the user: the field and its menus as
             // wide as they were, never the types' short names)
             const _ids = ( this._listedGroups ?? [] ).flatMap(g => g.entities);
-            const _w = this._textWidths(_ids.map(id => this._selectorLabel(id) + ( seriesAttributes(this.stateOf(id)).length ? ' ▸' : '' ))).sort((a, b) => a - b);
+            const _w = this.textWidths(_ids.map(id => this._selectorLabel(id) + ( seriesAttributes(this.stateOf(id)).length ? ' ▸' : '' ))).sort((a, b) => a - b);
             if( !_w.length || !_w[_w.length - 1] ) return { most: 0, all: 0 };
             const _box = 2 * LINE_PAD_X + 2 + this._scrollbarWidth();
             L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box };
@@ -762,25 +762,6 @@ export class CardSelector
             }
             _lines.forEach((a, k) => { a.textContent = F[k][_step[k]].text; });
         }
-    }
-
-    // The widths of texts as the selector's lines show them (px), in one layout
-    _textWidths(texts)
-    {
-        const _host = this._this.querySelector('#maincard');
-        if( !_host ) return texts.map(() => 0);
-        // (in a box of no size that hides what goes past it: the lines — every entity's, as
-        // wide as the widest, as tall as all of them — never make the card nor the page larger,
-        // even for the time of the measure: Safari on iOS kept the page that large after it)
-        const _box = document.createElement('div'), m = document.createElement('div');
-        _box.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:0;height:0;overflow:hidden';
-        m.style.cssText = 'position:absolute;left:0;top:0;width:max-content;white-space:nowrap';
-        for( const t of texts ) { const d = document.createElement('div'); d.style.width = 'max-content'; d.textContent = t; m.appendChild(d); }
-        _box.appendChild(m);
-        _host.appendChild(_box);
-        const _w = [...m.children].map(d => Math.ceil(d.getBoundingClientRect().width));
-        _box.remove();
-        return _w;
     }
 
     // The width of a scrollbar on this device (0 where it's drawn over the content)

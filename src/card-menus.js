@@ -16,6 +16,10 @@ import { seriesOfGraphs, seriesOf, seriesId } from "./history-series.js";
 import { isColorSeries, colorSpec, isBlendable, NO_FILL } from "./history-default-colors.js";
 import { maxOf } from "./history-arrays.js";
 import { MENU_SELECTOR, LINE_PAD_X } from "./card-selector.js";
+// What a text's width depends on in an element's style (textWidths) — each property, never the
+// font shorthand: Firefox gives it empty
+const _FONT_PROPS = ['fontStyle', 'fontVariant', 'fontWeight', 'fontStretch', 'fontSize', 'fontFamily', 'letterSpacing'];
+const _fontOf = cs => _FONT_PROPS.map(k => cs[k]).join('|');
 const Chart = window.HXLocal_Chart;
 
 // The display types of the curve menu (et_N_<index>), in the order it shows them: a line in
@@ -2118,20 +2122,36 @@ export class CardMenus
     }
 
     // The width of n wide characters ('M') in line's font — its input's for a field —, measured
-    // once per font (a menu's lines share theirs: measured for each, an element added and taken
-    // away line after line laid the page out again each time — seconds for a list of thousands)
+    // once per font (a menu's lines share theirs: measured for each, line after line, the page
+    // laid out again each time — seconds for a list of thousands)
     _wideChars(line, n)
     {
-        const _font = getComputedStyle(line.querySelector('input') ?? line).font, _key = `${n}|${_font}`;
+        const _el = line.querySelector('input') ?? line, _key = `${n}|${_fontOf(getComputedStyle(_el))}`;
         const _known = ( this._wideCharsByFont ??= new Map() ).get(_key);
         if( _known !== undefined ) return _known;
-        const _s = document.createElement('span');
-        _s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${_font}`;
-        _s.textContent = 'M'.repeat(n);
-        line.appendChild(_s);
-        const _w = _s.getBoundingClientRect().width;
-        _s.remove();
+        const _w = this.textWidths(['M'.repeat(n)], _el)[0];
         this._wideCharsByFont.set(_key, _w);
+        return _w;
+    }
+
+    // The widths of texts (px), written as in element of (its font, its letter spacing; none: the
+    // card's), each on one line — every text measured in one layout. The card's one way to
+    // measure a text. (In a box of no size that hides what goes past it: the texts — a list of
+    // thousands, as wide as the widest, as tall as all of them — never make the card nor the
+    // page larger, even for the time of the measure: Safari on iOS kept the page that large)
+    textWidths(texts, of = null)
+    {
+        const _host = this._this.querySelector('#maincard');
+        if( !_host ) return texts.map(() => 0);
+        const _box = document.createElement('div'), m = document.createElement('div');
+        _box.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:0;height:0;overflow:hidden';
+        m.style.cssText = 'position:absolute;left:0;top:0;width:max-content;white-space:nowrap';
+        if( of ) { const cs = getComputedStyle(of); for( const k of _FONT_PROPS ) m.style[k] = cs[k]; }
+        for( const t of texts ) { const d = document.createElement('div'); d.style.width = 'max-content'; d.textContent = t; m.appendChild(d); }
+        _box.appendChild(m);
+        _host.appendChild(_box);
+        const _w = [...m.children].map(d => Math.ceil(d.getBoundingClientRect().width));
+        _box.remove();
         return _w;
     }
 

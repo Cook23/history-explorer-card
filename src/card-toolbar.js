@@ -259,14 +259,10 @@ export class CardToolbar
     // the texts made only then. Not laid out (the card hidden): its text's width meanwhile
     _keepWidest(el, what, texts)
     {
-        const _cs = getComputedStyle(el), _key = _cs.font + '\n' + what, _known = ( this._widestByKey ??= new Map() );
+        const _cs = getComputedStyle(el), _key = _cs.fontFamily + _cs.fontSize + _cs.fontWeight + '\n' + what, _known = ( this._widestByKey ??= new Map() );
         let _w = _known.get(_key);
         if( _w === undefined ) {
-            const _s = document.createElement('span');
-            _s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre';
-            el.appendChild(_s);
-            _w = maxOf(texts().map(x => { _s.textContent = x; return _s.getBoundingClientRect().width; }));
-            _s.remove();
+            _w = maxOf(this.textWidths(texts(), el));
             if( _w > 0 ) _known.set(_key, _w);
         }
         if( !( _w > 0 ) ) return;
@@ -481,13 +477,7 @@ export class CardToolbar
     // in its own font, with its padding and border
     _placeholderWidth(input)
     {
-        const cs = getComputedStyle(input);
-        const s = document.createElement('span');
-        s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
-        s.textContent = input.placeholder || '';
-        input.parentNode.appendChild(s);
-        const _text = s.getBoundingClientRect().width;
-        s.remove();
+        const cs = getComputedStyle(input), _text = this.textWidths([input.placeholder || ''], input)[0];
         const _box = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + ( parseFloat(cs[k]) || 0 ), 0);
         return Math.ceil(_text + _box);
     }
