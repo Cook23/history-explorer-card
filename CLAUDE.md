@@ -476,6 +476,30 @@ around it. Search globally for the general cause it shows — which rule, in whi
 produces it for every case — explain that cause to the user, and propose the general rule
 that fixes it. The example then only checks that the rule holds.
 
+## A bad configuration met by chance is a gift — set by the user, not negotiable
+
+A bad configuration that appears by chance (a stale saved value, an absurd YAML, a strange
+entity) and makes a bug show is a gift: never fix the problem by making the bad configuration
+go away. Thank chance; fix the bug; test that the bug is gone — "ugly, but right": the bad
+configuration still there, the result right —; only then is the bad configuration corrected.
+The rule above says it already, for an example and for a failed test (each a symptom of a
+general fault, never a special case to silence — else the test is useless).
+
+The episode (1.2.103): `siConversionFactor` values saved on the user's curves by older versions
+(`1000`, `0.001` — never set in the YAML) made a graph's Y axis graduated in mW titled "kW"
+(15 kW drawn as 15 000 000 "kW"), the tooltip right. Claude proposed to ignore the saved values
+(the bad configuration gone, the bug hidden) — refused. The bug was the axis: its graduations
+and its title worked out by two pieces of code (the factor applied to the values, the unit
+worked out without it). The rules set then by the user:
+- an axis is graduated in one unit, and that unit is the one its title shows — one source;
+- a curve's `siConversionFactor` imposes its unit (its own converted by the factor): honoured,
+  however absurd — ugly, but right;
+- never two multiples of one SI unit (mW, kW) on one axis — worse than two units: the curves of
+  one quantity compared on one scale, their places false. Different units on one axis: as they
+  are (their titles listed). Automatically: all in the best multiple (9999.99), else on the
+  two axes, else squashed curves — right; imposed multiples of one unit: each its own axis,
+  more than two: the graph split into several.
+
 ## The logic is the cake, the tests the cherry — set by the user, not negotiable
 
 A test is built on one example or a few — that is normal —, so a test never validates a logic:
