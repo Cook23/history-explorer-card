@@ -1826,7 +1826,8 @@ export class CardMenus
     // window shown; level 'yaml': simplified, complete — the message saying it's copied where
     // the line was. Each file line says how many of them have data there, at least in part
     // (greyed, none: see exportAvailability); a period the cache holds over the whole window in
-    // bold, the one chosen last time in italic
+    // bold, the one chosen last time in italic. Then the list of their entities — the card's:
+    // of every entity the selector lists too — a file (exportEntities), how many said
     _exportLines(m, level, ids, scope)
     {
         const a = this.exportAvailability(ids), _n = (label, n) => `${label} (${n})`;
@@ -1837,8 +1838,13 @@ export class CardMenus
         if( level === 'yaml' )
             return [['simple', false], ['full', true]].map(([k, full]) => ({ id: `${m.prefix}_yaml_${k}`, label: i18n(`ui.menu.export_yaml_${k}`),
                 choose: line => { const r = line.getBoundingClientRect(); m.close(); this.exportYaml(scope, full, { clientX: r.left, clientY: r.top + r.height / 2 }); } }));
+        // (the entities' lists: its own — the card's: every one the selector lists too)
+        const _lists = [['export_entities', [...new Set(ids.map(id => seriesOf(id).entity))]],
+                        ...( scope.kind === 'card' ? [['export_all_entities', this.listedEntities()]] : [] )];
         return [{ id: `${m.prefix}_csv`, lead: _FILE_ICON, label: _n(i18n('ui.menu.export_csv'), a.history), disabled: !a.history, choose: () => { m.close(); this.exportFile(ids); } },
                 ...( this.statistics?.enabled ? [{ ...this._submenuLine(m, `${m.prefix}_stats`, _n(i18n('ui.menu.export_stats'), a.statistics), ['export', 'stats']), lead: _FILE_ICON, disabled: !a.statistics }] : [] ),
+                ..._lists.map(([k, l]) => ({ id: `${m.prefix}_${k}`, lead: _FILE_ICON, label: _n(i18n(`ui.menu.${k}`), l.length), disabled: !l.length,
+                                             choose: () => { m.close(); this.exportEntities(l); } })),
                 { ...this._submenuLine(m, `${m.prefix}_yaml`, i18n('ui.menu.export_yaml'), ['export', 'yaml']), lead: _CLIPBOARD_ICON }];
     }
 

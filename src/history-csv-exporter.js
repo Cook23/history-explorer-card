@@ -3,6 +3,7 @@ import "../deps/moment.js";
 import "../deps/FileSaver.js";
 import { HA_ATTRIBUTES } from "./history-series.js";
 import { STATS_EXPORT_PERIODS } from "./history-options.js";
+import { i18n } from "./languages.js";
 
 var moment = window.HXLocal_moment;
 
@@ -82,14 +83,15 @@ class CSVExporter {
     // Statistics and their period —, then the window: its start, its end (its time alone on
     // the same day) — 'Statistics 1 h - 2026-11-01 00-00 - 2026-11-09 11-15.csv' (no ':' in a
     // file name: it can't hold one everywhere); the spinner removed
+    // (a window of one time — the entities' list, as they are now —: that time alone)
     save(data)
     {
         // (a CSV: its type says so — an app naming the file by it, HA Companion, gives it .csv)
         const blob = new Blob(data, { type: "text/csv;charset=utf-8" });
         document.body.removeChild(this.overlay);
         const t0 = moment(this.window[0]), t1 = moment(this.window[1]);
-        const _end = t1.format(t0.isSame(t1, 'day') ? 'HH-mm' : 'YYYY-MM-DD HH-mm');
-        saveAs(blob, `${this.source} - ${t0.format('YYYY-MM-DD HH-mm')} - ${_end}.csv`);
+        const _end = +t1 === +t0 ? '' : ' - ' + t1.format(t0.isSame(t1, 'day') ? 'HH-mm' : 'YYYY-MM-DD HH-mm');
+        saveAs(blob, `${this.source} - ${t0.format('YYYY-MM-DD HH-mm')}${_end}.csv`);
     }
 
     exportFailed(error)
@@ -218,6 +220,36 @@ export class StatisticsCSVExporter extends CSVExporter {
             }
         }
 
+        this.save(data);
+    }
+
+}
+
+
+// --------------------------------------------------------------------------------------
+// Export CSV : the entities' list — what the entity selector knows of each, now
+// --------------------------------------------------------------------------------------
+
+export class EntitiesCSVExporter extends CSVExporter {
+
+    // (l: entity ids; the file's time: now)
+    _request(cardstate, l)
+    {
+        this.window = [Date.now(), Date.now()];
+        return Promise.resolve(cardstate.entityRows(l));
+    }
+
+    // (the file's source: Entities)
+    sourceOf(cardstate)
+    {
+        return i18n('ui.label.source_entities');
+    }
+
+    exportCallback(rows)
+    {
+        const S = this.separator, nf = this.numberFormat();
+        const data = [['Device', 'Name', 'Entity ID', 'Integration', 'Device class', 'State class', 'Unit', 'State', 'Type'].join(S) + '\r\n'];
+        for( const r of rows ) data.push(r.map((v, k) => escapeSeperator(S, k === 7 ? localizeNumber(v, nf) : v)).join(S) + '\r\n');
         this.save(data);
     }
 

@@ -533,12 +533,12 @@ export class CardSelector
             return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : { key: 't:binary', name: i18n('ui.menu.selector_binary'), rank: 1 };
         // (a number — the card's one rule, isNumericEntity —: its device class's, else its
         // unit's (UNIT_CLASSES), else without a unit: Number; a unit of no class, or of several:
-        // Other; not a number: State)
+        // Other, by its unit — set by the user: 'Other (%)'; not a number: State)
         if( !this.isNumericEntity(id) ) return { key: 't:state', name: i18n('ui.menu.selector_state'), rank: 2 };
         const _unit = unitOfState(st), cls = _dc ?? UNIT_CLASSES[_unit];
         if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
         if( !_unit ) return { key: 't:number', name: i18n('ui.menu.selector_number'), rank: 0 };
-        return { key: 't:', name: i18n('ui.menu.selector_other'), rank: 3 };
+        return { key: 't:u:' + _unit, name: `${i18n('ui.menu.selector_other')} (${_unit})`, rank: 3 };
     }
 
     // A device class's name (cls, of an entity of domain): Home Assistant's, in the user's
@@ -561,6 +561,24 @@ export class CardSelector
         });
         for( const g of _list ) g.entities.sort((a, b) => _natural(this.nameByMode(a, 'entity'), this.nameByMode(b, 'entity')) || _natural(a, b));
         return _list;
+    }
+
+    // The entities ids as the entity list exports them (exportEntities): a line each — its
+    // device, its name, its entity_id, its integration, its device class, its state class, its
+    // unit, its state now, the type the selector lists it under (_selectorType)
+    entityRows(ids)
+    {
+        return ids.map(id => {
+            const st = this.stateOf(id), a = st?.attributes ?? {}, _p = this._hass?.entities?.[id]?.platform;
+            return [this.deviceNameOf(id) ?? '', this.nameByMode(id, 'entity'), id, _p ? this.integrationName(_p) : '',
+                    a.device_class ?? '', a.state_class ?? '', unitOfState(st) ?? '', st?.state ?? '', this._selectorType(id).name];
+        });
+    }
+
+    // Every entity the selector lists (its types' entities)
+    listedEntities()
+    {
+        return ( this._listedGroups ?? [] ).flatMap(g => g.entities);
     }
 
     // An integration's name (platform: its domain): Home Assistant's, in the user's language,

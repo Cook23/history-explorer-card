@@ -495,6 +495,16 @@ export class CardToolbar
         this.csvExporter.exportFile(this, ids);
     }
 
+    // The list of entities ids — what the entity selector knows of each, now — exported to a
+    // file (entityRows)
+    exportEntities(ids)
+    {
+        this.menuSetVisibility(0, false);
+        this.menuSetVisibility(1, false);
+
+        this.entitiesExporter.exportFile(this, ids);
+    }
+
     // The YAML of what a menu exports (scope: see CardYaml.yamlText), simplified or complete
     // (full), copied to the clipboard — the clipboard refused (outside a secure context):
     // through a selection —, a message at `at` ({ clientX, clientY }) saying whether it is

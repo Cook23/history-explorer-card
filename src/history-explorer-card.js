@@ -6,7 +6,7 @@ import "../deps/timeline.js";
 import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
-import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
+import { HistoryCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, parseColor, buttonsColor, UI_COLOR_DEFAULTS } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import { EntityStore } from "./history-entity-store.js";
@@ -47,6 +47,7 @@ export class HistoryCardState {
 
         this.csvExporter = new HistoryCSVExporter();
         this.statsExporter = new StatisticsCSVExporter();
+        this.entitiesExporter = new EntitiesCSVExporter();
 
         this.stateColors = stateColors;
         this.stateColorsDark = stateColorsDark;
