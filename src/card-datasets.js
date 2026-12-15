@@ -934,7 +934,8 @@ export class CardDatasets
     // (ARROW_SPACING_PX of the plot — on a grid of time fixed from 1970 —, each value weighted by
     // how long it lasts there), their absolute values — the longest arrow at its whole length,
     // or nearly —, 0 at the bottom; a soft arrowMax (~value) reached at least. Kept for the next
-    // update, by graph and curve
+    // update, by curve (keyOf: one per curve of the card) — never by its graph's id, which a
+    // graph built again changes
     arrowLengthMax(g, e, id, history)
     {
         const M = this.resolveOption(e, 'arrowMax');
@@ -948,7 +949,7 @@ export class CardDatasets
             return _soft === undefined ? r : { lo: 0, hi: Math.max(r?.hi ?? 0, _soft) };
         };
         this._arrowScales ??= new Map();
-        const _key = g.id + ':' + keyOf(e);
+        const _key = keyOf(e);
         const a = chooseYAxis(this._arrowScales.get(_key), rangeOf, msOf(this.startTime), msOf(this.endTime),
                               { steady: ARROW_SCALE_STEADY, moving: !!this.state.drag, zero: true });
         if( a ) this._arrowScales.set(_key, a);

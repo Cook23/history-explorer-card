@@ -234,6 +234,8 @@ const RULES = [
       files: CARD, re: /[!=]==?\s*['"`]#[0-9a-fA-F]{3,8}['"`]|['"`]#[0-9a-fA-F]{3,8}['"`]\s*[!=]==?/g },
     { id: 'numeric-entity', why: "whether an entity is a number is decided by one rule, its type's (card-config.js isTimelineState, isNumericEntity: a state class, a unit, or a number) — never by its state now alone",
       files: CARD, re: /(?:stateOf\([^)]*\)|states\[[^\]]*\])\??\.state[^;\n]*isNaN|isNaN\(Number\(_?state\)\)/g },
+    { id: 'graph-id-key', why: "what is kept for a graph or a curve is keyed on what it shows (its curves, keyOf) — never on the graph's id (g.id: its canvas' number), which a graph built again changes",
+      files: CARD, re: /\b_?g\.id\s*\+\s*['"`]|_?key\w*\s*=\s*[^;\n]*\b_?g\.id\b/g },
 ];
 
 // The answers the card gives during a gesture of Chart.js (deps/Chart Custom.js.md §0)

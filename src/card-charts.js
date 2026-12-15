@@ -538,14 +538,14 @@ export class CardCharts
             const r = _index(t0, t1);
             return r && _keep.length ? { lo: Math.min(r.lo, minOf(_keep)), hi: Math.max(r.hi, maxOf(_keep)) } : r;
         };
-        // (the axes chosen, by graph — its id and its curves, each with what changes its values
-        // drawn (scale, valueFactor, SI conversion, process, stateMap): the same graph built
-        // again, the page loaded again, keeps them; two graphs — of two cards of the same name —
-        // whose curves are drawn otherwise, each its own —, kept on this device: see
-        // card-storage.js keptYAxes)
+        // (the axes chosen, by graph — its curves, each with what changes its values drawn
+        // (scale, valueFactor, SI conversion, process, stateMap) —, never its id, which a graph
+        // built again changes: the same graph built again, the page loaded again, keeps them;
+        // two graphs — of two cards of the same name — whose curves are drawn otherwise, each
+        // its own —, kept on this device: see card-storage.js keptYAxes)
         this._yAxesKept ??= this.keptYAxes();
         const _g = this.graphs.find(g => g.chart === chart);
-        const _key = _g ? _g.id + ':' + _g.entities.map(e => [e.entity, this.drawScaleOf(e), this.siFactorOf(e), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
+        const _key = _g ? _g.entities.map(e => [e.entity, this.drawScaleOf(e), this.siFactorOf(e), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
         const _kept = this._yAxesKept[_key] ?? {};
         const a = chooseYAxis(_kept[id], rangeOf, msOf(this.startTime), msOf(this.endTime),
                               { steady: ( steady ?? OPTION_DEFAULTS.yScaleSteadiness ) / 100, moving: !!this.state.drag, zero: !log });
