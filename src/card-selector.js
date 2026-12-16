@@ -837,18 +837,18 @@ export class CardSelector
         // own width: its widest line)
         const line = (text, lead = 0) => LINE_PAD_X + lead + _w.get(text) + 8;
         const box = lines => ({ own: lines.length ? maxOf(lines) + LINE_PAD_X : null, lines: [] });
-        const _display = sid => box(_types[this.isNumericEntity(sid) ? 0 : 1].map(t => line(t)));
-        // (a series: in an Add menu, its symbol, ▸ and its display types; else a line its box ends with)
-        const _seriesBox = items => adds
-            ? { own: null, lines: items.map(x => ({ w: line(x.sid ? x.text + _SUB_MARK : x.text, x.sid ? LEAD_WIDTH : 0), sub: x.sid ? _display(x.sid) : box([]) })) }
-            : { ...box(items.filter(x => x.sid).map(x => line(x.text))), lines: items.filter(x => !x.sid).map(x => ({ w: line(x.text), sub: box([]) })) };
-        const _entityBox = entities => {
-            const _plain = entities.filter(e => !e.series).map(e => ({ sid: e.id, text: e.text }));
-            const _withAttrs = entities.filter(e => e.series).map(e => ({ w: line(e.text), sub: _seriesBox(e.series) }));
-            const _own = _seriesBox(_plain);
-            return { own: _own.own, lines: [..._own.lines, ..._withAttrs] };
+        // (a box's lines: [width, the submenu it opens or null] — each opening one beside the
+        // box's widest line, as flatWidths reads it; the box a path's end when one opens nothing)
+        const node = lines => {
+            const _widest = maxOf(lines.map(([w]) => w));
+            return { own: lines.some(([, sub]) => !sub) ? _widest + LINE_PAD_X : null, lines: lines.filter(([, sub]) => sub).map(([, sub]) => ({ w: _widest, sub })) };
         };
-        const _root = { own: null, lines: _tree.map(t => ({ w: line(t.text), sub: { own: null, lines: t.devices.map(d => ({ w: line(d.text), sub: _entityBox(d.entities) })) } })) };
+        const _display = sid => box(_types[this.isNumericEntity(sid) ? 0 : 1].map(t => line(t)));
+        // (a series: in an Add menu, its symbol, ▸ and its display types; else a line its box
+        // ends with — a group of sub-attributes ▸, opening nothing more here)
+        const _seriesLine = x => adds && x.sid ? [line(x.text + _SUB_MARK, LEAD_WIDTH), _display(x.sid)] : [line(x.text), x.sid ? null : box([])];
+        const _entityBox = entities => node(entities.map(e => e.series ? [line(e.text), node(e.series.map(_seriesLine))] : _seriesLine({ sid: e.id, text: e.text })));
+        const _root = node(_tree.map(t => [line(t.text), node(t.devices.map(d => [line(d.text), _entityBox(d.entities)]))]));
         const r = flatWidths(_root), _border = 2 + this._scrollbarWidth();
         return { most: r.most + _border, all: r.all + _border };
     }

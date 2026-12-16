@@ -143,9 +143,10 @@ const _ADD_LEADS = {
     refused: _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6'),
 };
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
-// the entity selector's too): each path through it, its lines one after the other — those it
-// opens submenus from, then the box it ends in, whole — node: a box, { own: its width as a path's
-// end (null: none ends there), lines: [{ w: a line opening a submenu, sub: that submenu's node }] }
+// the entity selector's too): each path through it, its boxes one after the other — in each box
+// it opens a submenu from, its widest line (all of them show beside the submenu), then the box
+// it ends in, whole — node: a box, { own: its width as a path's end (null: none ends there),
+// lines: [{ w: its widest line, sub: the submenu a line of it opens }] }
 // → { most: what 90 % of its paths need, all: what every one needs } (px)
 export function flatWidths(node)
 {
@@ -2380,14 +2381,15 @@ export class CardMenus
 
     // The cascade of menuEl, as flatWidths reads it: each box its own width when it holds a line
     // that opens nothing (a path ends there), and its lines opening a submenu, each with that
-    // submenu's — at any depth
+    // submenu's, beside the box's widest line — at any depth
     _cascadeNode(menuEl)
     {
         return this._laidOut(menuEl, () => {
             const _lines = this._menuLines(menuEl);
             const _subs = _lines.filter(a => this._submenuOf(a));
+            const _widest = maxOf(_lines.map(a => this._lineTextWidth(a)));
             return { own: _subs.length < _lines.length ? this._ownWidth(menuEl) : null,
-                     lines: _subs.map(a => ({ w: this._lineTextWidth(a), sub: this._cascadeNode(this._submenuOf(a)) })) };
+                     lines: _subs.map(a => ({ w: _widest, sub: this._cascadeNode(this._submenuOf(a)) })) };
         });
     }
 
