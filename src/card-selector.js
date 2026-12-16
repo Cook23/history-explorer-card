@@ -29,6 +29,9 @@ const Chart = window.HXLocal_Chart;
 export const LINE_PAD_X = 5;
 // What follows the name of a line opening a submenu
 const _SUB_MARK = ' ▸';
+// The room between a line and the tooltip over it (px: showMessage puts a message's top 16 px
+// over its point, its bottom a few px under it)
+const _TIP_GAP = 8;
 
 // The selectors: the toolbars' fields (0, 1: the top one's, the bottom one's) and, from
 // MENU_SELECTOR on, a menu's (Entity ▸ — the curve menu of toolbar i: MENU_SELECTOR + i), the
@@ -76,12 +79,13 @@ export class CardSelector
         let _previewed = null;
         const _preview = (e) => {
             const _a = e.target.closest('a[data-entity]');
-            // (at the pointer, where it came on the line: kept there while it stays on it)
-            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i, { x: e.clientX, y: e.clientY, el: _a }); }
+            // (where the pointer came on the line, just over the line — never on it: kept there
+            // while it stays on it)
+            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i, { x: e.clientX, y: _a.getBoundingClientRect().top - _TIP_GAP, el: _a }); }
         };
         Chart.hecUi.hover(box, () => {}, () => { _previewed = null; }, _preview);
         // (a line highlighted with the keyboard: over it)
-        box._onHighlight = a => { if( a.dataset.entity ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top, el: a }); } };
+        box._onHighlight = a => { if( a.dataset.entity ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
