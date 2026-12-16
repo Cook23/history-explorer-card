@@ -50,7 +50,7 @@ module.exports = async function()
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(10500);
         await graphMenu('rain'); const late = await menu();
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
-        return /Behavior ▸\* \| Export ▸ \|\| Tooltip ▸ \| Cursor ▸ \| Y axis ▸ \| Link to the graph above \| Cut/.test(soon) && /Display ▸\* /.test(late) ? true : `${soon} / ${late}`;
+        return /Behavior ▸\* \| Export ▸ \| Reset ▸ \|\| Tooltip ▸ \| Cursor ▸ \| Y axis ▸ \| Link to the graph above \| Cut/.test(soon) && /Display ▸\* /.test(late) ? true : `${soon} / ${late}`;
     });
     await t.step('Behavior ▸ Y axis ▸ Locked, a switch: on, the axis locked; the menu then shows it on, and off releases it', async () => {
         const sw = () => t.E(`el.querySelector('#et_0_ylock').getAttribute('aria-checked')`);
