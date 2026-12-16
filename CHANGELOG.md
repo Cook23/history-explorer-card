@@ -25,33 +25,24 @@ Changelog for the HA History Explorer Card.
 - The range and the date keep their width
 - Values written for a person without `rounding`: 4 significant digits, one SI prefix per curve, the user's number format
 - `yAxis: auto` by amplitude: a small curve goes on the other axis
-- One unit per Y axis, never two multiples of it; a `siConversionFactor` imposes its multiple
+- One SI multiple per Y axis, never W and kW on the same one; a `siConversionFactor` imposes its multiple
 - On a YAML curve in its YAML group, only what the card can set is saved
 - Every option of a curve saved by the same rule
 - *Export ▸ YAML* to a file and the clipboard
 - Keyboard: Enter takes a menu's only choice; Ctrl+Enter goes through every menu of one choice
 - A look chosen in a menu applied without rebuilding the graph
 - The entity selector shows a value in its last menu only
-- A legend's value written in its Y axis' multiple
 
 ### Fixed
-- A submenu cut ('…') though room was left
 - A menu not closed by a click outside it when back in the app
-- The Y axes and an arrowline's scale lost when a graph was rebuilt
-- A graph rebuilt when its data arrived with another unit
-- A curve's range lost while its data changed
 - A text measured in the wrong font
 - Black taken for no color
 - An entity taken for a number by its state alone
-- The entity selector slow to open a device with many entities (3 s for 2 000)
-- `min` and `in` taken for prefixed units
-- The Y axis' conversion saved and exported as the curve's `siConversionFactor`
+- The entity selector slow to open an entity's submenu with many entities (3 s for 2 000)
 - Hidden domains (automations, scripts, zones…) offered from the recorder's list
 - The page scrolled by a wheel or a finger over a menu
 - A submenu's scroll closing its menu
 - Text widths wrong in Firefox
-- A Y axis titled in one multiple and graduated in another (16 640 W read as 16 640 000 kW)
-- A submenu hiding its own line
 
 ### Tests
 - `nameMode: device`; the selector by type and device; an entity's preview
