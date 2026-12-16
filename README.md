@@ -265,7 +265,7 @@ graphs:
 
 - **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate — linked or not —, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
 - **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs'), *Behavior ▸* also *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete the graph*.
-- **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML), *Card ▸* (back to the YAML's graphs or display), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
+- **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML, the import of a YAML), *Reset ▸* (keep my additions, the initial configuration), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
 
 A choice made in a menu applies to every curve it concerns: the last one made wins, whatever its level.
 

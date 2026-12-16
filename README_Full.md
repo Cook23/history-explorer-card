@@ -358,13 +358,15 @@ graphs:
 
 ### Exporting the configuration as YAML
 
-*Export ▸ YAML ▸* copies to the clipboard, as YAML, the settings of what its menu acts on — what the YAML says and what was chosen in the menus: from the options menu, the whole card; from a graph's menu, that graph (an item of `graphs:`); from a curve's menu (the info panel's too), that curve (an item of a graph's `entities:`). Pasted into another card's YAML, it makes there a graph or a curve defined statically, shown as it is here. A message says it's copied — or that the clipboard refused it.
+*Export ▸ YAML ▸* saves to a file and copies to the clipboard, both, as YAML, the settings of what its menu acts on — what the YAML says and what was chosen in the menus: from the options menu, the whole card; from a graph's menu, that graph (an item of `graphs:`); from a curve's menu (the info panel's too), that curve (an item of a graph's `entities:`). Pasted into another card's YAML, it makes there a graph or a curve defined statically, shown as it is here. The file is named by its kind and the time (`History explorer - Simplified - 2026-12-16 10-30.yaml`); a message says it's copied — or that the clipboard refused it.
 
 It's written in the card's own syntax: each option under its own name, never a synonym (`lineWidth`, not `width` or `line_width`), a bar interval by its name (`daily`, `raw`). What is kept on each device is left out: a curve hidden, its points, the tooltip's behaviors, the Y axes locked (see [What is kept, and where](#what-is-kept-and-where)). Each level — the card, a graph, a curve — writes what it holds that the level above it gives otherwise; the first level copied, what differs from the option's default:
 - **Simplified** — what is necessary: those only. The card's `look:` and `entityOptions` are written as its YAML says them: the options they give are left to them. A curve's color is written when it was set (in the YAML, `entityOptions` or the menu), not when it's automatic.
 - **Complete** — what is useful to change it, the options at their default value included: those, plus, at each level, the options the look sets, and the ones any of its neighbours writes — the others of its level in the export: the card exported, every graph and every curve of the card; a graph, its curves; a curve alone, none —, each with its own value. No `entityOptions`: each curve writes what they give it. Each curve writes its `name`.
 
 An item of `graphs:` drawn as several graphs — an entity of a type its graph can't show (see [Linked graphs](#linked-graphs)) — is written as a `group:` of items: each with its graph's type and entities, the title on the first, the item's options beside `group:`.
+
+**Import YAML** — the last line of the options menu's *Export ▸*: a YAML file chosen (the browser's own file picker) adds its graphs to the card, after the others, as graphs added from the card — each curve with its options, its graph's and its `entityOptions'` written on it; its title and its links to other graphs not kept, nor the card's own options of the file. An entity already shown becomes a second curve of it. The card's YAML is saved to a file first, complete; then nothing is saved until the window *Keep this configuration?* says so, as after a reset (see [The options menu](#the-options-menu)). A file the card can't read — a text on several lines (`|`, `>`), an anchor (`&`, `*`), a tag (`!`) — is refused, a message giving its line.
 
 **In Home Assistant's card editor** — it helps write a card's YAML: set the card up in the editor's preview with its menus (the entities added, their display, their look), export it from the options menu (▾), and paste it in place of the YAML there — it holds `type:` and `cardName:` too. In the editor's window, the card keeps room under itself for its menus to open; on the dashboard being edited, none.
 
@@ -537,7 +539,7 @@ excludeFilterEntities:
   - 'sensor.power_supply_test'
 ```
 
-The entities added from the card are removed one by one by clicking twice the `×` close button at the top right of their graph — a round button drawn over the graph, like the handle: a first click turns it into a red cross in a red circle for one second, a second click during that second removes the graph — or all together with *Card ▸ Default graphs* in the [options menu](#the-options-menu).
+The entities added from the card are removed one by one by clicking twice the `×` close button at the top right of their graph — a round button drawn over the graph, like the handle: a first click turns it into a red cross in a red circle for one second, a second click during that second removes the graph — or all together with *Reset ▸ Initial configuration* in the [options menu](#the-options-menu).
 
 ### Choosing an entity's display type
 
@@ -592,7 +594,7 @@ For a **wildcard match** (multiple new entities added at once), *Display* gets a
 - **Default** — each matched entity created with its own type, detected as if it had been added on its own;
 - **Any other type** — applied to every entity of the batch, except an entity whose state isn't a number, always a timeline. When no entity of the batch has a number as its state, the menu only offers *Timeline*.
 
-**Keyboard** — in a submenu, ArrowUp / ArrowDown move a highlight between the options, from the pre-selected one; Enter confirms — at once, the pre-selected or default option.
+**Keyboard** — in a submenu, ArrowUp / ArrowDown move a highlight between the options, from the pre-selected one; Enter confirms — at once, the pre-selected or default option, or a menu's only one. An entity typed whole: Enter through each list of one line (its type, its device, the entity), the curve menu opened, Enter there adds it; Ctrl+Enter goes through every menu of one choice at once, the last one too.
 
 The type chosen is kept as everything added from the card: in the Home Assistant user's account, on every device.
 
@@ -781,7 +783,8 @@ A long-press (or a right click) on the ⠿ zone of a graph opens its menu, title
 - **Appearance ▸** — as in the curve menu, its color aside (but for a graph of arrows), for all the graph's curves at once: a switch on when all of them show it, a value in bold when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph — a timeline's or arrowline's too —, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [Rounding](#rounding)), for its curves;
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
 - **Behavior ▸** — *Tooltip ▸* and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete the graph* (a graph added from the card, as two clicks on its × button);
-- **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)).
+- **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
+- **Reset ▸** — *Keep my additions ▸*, *Initial configuration ▸*, as the [options menu's](#the-options-menu), for the graph's group only (the graphs it's shown in).
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-graph.png" alt="A graph's menu, Behavior open" width="918">
 
@@ -1020,7 +1023,7 @@ A long-press — or a right click — opens a menu: on a curve's or a row's labe
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-curve.png" alt="A curve's menu, Appearance open" width="918">
 
-- **Choosing** — click an item, or Enter or → on it; ← or Escape goes back to the menu. A click on a line closes the submenu another line opened (a line with a submenu then opens its own).
+- **Choosing** — click an item, or Enter or → on it; ← or Escape goes back to the menu. A menu of one choice: Enter takes it, no arrow needed; Ctrl+Enter goes on through every submenu of one choice it opens, the last one taken too. A click on a line closes the submenu another line opened (a line with a submenu then opens its own).
 - **Applied at once** — a choice that changes what the menu shows (a display type, an interpolation, a look, a switch) is applied, and the menu stays open half a second showing it, then closes; another choice meanwhile is applied too, and the half second starts again. An action whose result is elsewhere — *Separate*, *Merge back*, *Cut*, *Delete*, *Info*, a test, *Color* (the picker takes over), a type for an entity being added — closes the menu at once.
 - **Switches** — a line with its name and Home Assistant's switch on its right: green and on the right when on, red and on the left when off; toggled by a click on the switch, or Enter on its line — not by a click on its name.
 - **Reopened** — less than 10 s after it was closed, a menu opens the submenu it had open (a new entity's always opens on *Display*).
@@ -1039,11 +1042,12 @@ The ▾ button beside the entity selector opens the options menu, in submenus:
   - *History* — the history of the entities shown, over the time window shown, as a CSV file (a floppy disk icon before it);
   - *Statistics ▸* — their statistics, with long-term statistics on, for the period chosen in its submenu: *5 min*, *Hour*, *Day*, *Week*, *Month* (see [Exporting data as CSV](#exporting-data-as-csv)), as a CSV file (a floppy disk icon before each);
   - *Entities list*, *All entities list* — the entities shown, or every entity the selector lists, as a CSV file (a floppy disk icon before each — see [Exporting data as CSV](#exporting-data-as-csv));
-  - *YAML ▸* — *Simplified*, *Complete*: the card's YAML, copied to the clipboard (a clipboard icon before it — see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
-- **Card ▸**:
-  - *Default graphs ▸* — the graphs added from the card removed, the YAML's kept as they were changed;
-  - *Default display ▸* — back to the YAML: the graphs added from the card removed, every change made from the card to the YAML's forgotten (their order, display, interpolation, colors, splits, hidden curves, points), and the YAML's time range;
-  - each confirmed in a submenu over *Card ▸*, right-aligned on it (*Confirm* / *Cancel*, Cancel marked: Enter changes nothing; Cancel, ← or Escape close it); saved as any change: it reaches the user's other devices for what they share (a hidden curve and its points stay each device's own);
+  - *YAML ▸* — *Simplified*, *Complete*: the card's YAML, saved to a file and copied to the clipboard (a floppy disk and a clipboard icon before it — see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
+  - *Import YAML* — a YAML file's graphs added to the card (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
+- **Reset ▸** — on the whole card (a graph's menu: on its group only):
+  - *Keep my additions ▸* — what's the YAML's back as the YAML declares it, what was made from the card kept: a YAML curve in its YAML group, and one deleted, as the YAML declares it, at its YAML place; a curve added from the card, or a YAML curve moved to another group, where it is, what the card can set kept, the rest as the levels give it there; the groups added from the card, the time range and the magnifier as they are;
+  - *Initial configuration ▸* — back to the YAML: the curves added from the card removed, every change made from the card forgotten (their order, display, interpolation, colors, splits, hidden curves, points), a YAML curve moved to another group back in its own; on the whole card, the YAML's time range and magnifier too;
+  - each confirmed in a submenu over *Reset ▸*, right-aligned on it (*Confirm* / *Cancel*, Cancel marked: Enter changes nothing; Cancel, ← or Escape close it); then shown, saved nowhere — on this device nor in Home Assistant — until a window over the page, *Keep this configuration?*, says so: *Confirm* saves it as any change (it reaches the user's other devices for what they share); *Cancel*, selected (Enter), shows the card again as it is saved. Unanswered, nothing is saved — a change made meanwhile neither;
 - **Global ▸** — what applies to every card of every dashboard, on every device: *Enhanced native history*, a switch turning the info panel on (green) or off (red) — see `defaultInfoPanel` —, and the [gesture settings](#gesture-settings), entered right in the submenu.
 - **Tests (beta) ▸** — diagnostics run where the card is shown (browser, Home Assistant app), to report what that system gives the card; a report can be copied or sent as a GitHub issue, with the device, the system and the browser or app used:
   - *Pen events* — what the browser reports of a pen (hover, its button, a long press), on three test zones;
@@ -2239,14 +2243,14 @@ What each variable obeys, for its persistence on this device and on every device
 | The time range | `range` (either option) | `enableMultidevicePersistence: range` |
 | The magnifier's mode | `range` (either option) | `enableMultidevicePersistence: range` |
 | The graphs' order, the linked graphs' too | `order` (either option) | `enableMultidevicePersistence: order` |
-| An entity's `type`, `color`, `fill`, `arrowLength`, `colorTransition`, `interval`, `dashMode`, `lineMode`, `interpolation`, `width`, `sizePoints`, `yAxis` (its side, the *Behavior* menu's), `showMinMax`, `siHarmonizeMultiple`, `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
+| Every option of a curve — `type`, `color`, `fill`, `lineMode`, `interpolation`, `width`, `alignment`, `siHarmonizeMultiple`, `siConversionFactor`, `pointsPerHour`… —, its `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
 | A curve hidden (`hidden`), its points (`showPoints`), its tooltip behaviors, its graph's Y axes locked with their ranges (`yAxisLock`: the padlock, or a gesture on a Y axis) | `enablePersistence: entities` — a YAML entity: its own `enablePersistence` first | Never |
 | The info panel's switch, the gesture thresholds | Always | Always |
-| An option no menu, gesture or control of the card sets — `siConversionFactor`, `unit`, `scale`, `process`, `name`… —, and on a card showing no menu (no entity selector, one graph, no legend), those of the menus too | Never: the YAML's, always | Never |
+| On a YAML curve in its YAML group (in one graph of it or several), an option no menu, gesture or control of the card sets — `siConversionFactor`, `unit`, `scale`, `process`, `name`… —, and on a card showing no menu (no entity selector, one graph, no legend), those of the menus too | Never: the YAML's, always | Never |
 | The statistics export's period | Always | Never |
 | What the card worked out, to spare working it out again: the statistics probes' verdicts (a day), the automatic Y axes, the entity selector's widths and shorter lines | Always, until a new version of the card — let go then: the card's title reads "(new)" after its version, that first time only | Never |
 
-`enableMultidevicePersistence` is the sync across devices: what it syncs is kept on this device too ("either option"). Only what the card can set is kept — what is kept, the card can always set again; a value kept of another option is let go at the next load. Not kept: what the YAML says, at each load. Kept: a change of the YAML still wins — the last one to speak wins.
+`enableMultidevicePersistence` is the sync across devices: what it syncs is kept on this device too ("either option"). On a YAML curve in its YAML group, only what the card can set is kept — what is kept, the card can always set again; a value kept of another option is let go at the next load. A curve added from the card, or a YAML curve moved to another group — a copy, no YAML speaking for it there —, keeps every option; to give it back to its YAML: delete it (it comes back in its YAML group), put it back in its group, or *Reset ▸ Keep my additions* (what the card can't set let go). Not kept: what the YAML says, at each load. Kept: a change of the YAML still wins — the last one to speak wins.
 
 #### Enabling persistence (`enablePersistence` / `enableMultidevicePersistence`)
 
@@ -2324,9 +2328,8 @@ graphs:
 ```
 
 Protectable/coverable fields (`order` isn't one of them — it's card-level only, see [Enabling persistence](#enabling-persistence-enablepersistence--enablemultidevicepersistence)):
-- **Display** — `type`, `interval`; `name`, `unit`, `scale`, `process`, `netBars`, `circular` accepted, no effect: no action of the card sets them (see [What is kept, and where](#what-is-kept-and-where));
-- **Look** — `color`, `fill`, `dashMode`, `lineMode`, `interpolation`, `width` (the line width), `showPoints`, `sizePoints`, `showMinMax`, `hidden`;
-- **Axes and tooltip** — `yAxis`, `yAxisLock` (its graph's Y axes locked, with their ranges), `largeScreenTooltip`, `smallScreenTooltip`, `largeChartTooltip`, `smallChartTooltip` (the tooltip behaviors);
+- **Every option of a curve** — `type`, `interval`, `color`, `fill`, `dashMode`, `lineMode`, `interpolation`, `width` (the line width), `showPoints`, `sizePoints`, `showMinMax`, `hidden`, `yAxis`, `alignment`, `siHarmonizeMultiple`… — under its own name; on a YAML curve in its YAML group, one no action of the card sets (`name`, `unit`, `scale`, `siConversionFactor`…) accepted, no effect (see [What is kept, and where](#what-is-kept-and-where));
+- **Axes and tooltip** — `yAxisLock` (its graph's Y axes locked, with their ranges), `largeScreenTooltip`, `smallScreenTooltip`, `largeChartTooltip`, `smallChartTooltip` (the tooltip behaviors);
 - **Layout** — `groupId`.
 - **Never synced** — `hidden`, `showPoints`, the tooltip behaviors and `yAxisLock`: only `enablePersistence` keeps them, on this device;
 - **`groupId`** — also covers how graphs are linked (a double-click, a drop, the graph menu); their order within their block follows `order`, like the order of everything else.
