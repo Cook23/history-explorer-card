@@ -495,6 +495,10 @@ module.exports = async function()
         const r = await physical(t);
         return units(r) === 'kW,kW' ? _check(r, 2) : `drawn in ${units(r)} — ${_check(r, 2)}`;
     });
+    await t.step('siHarmonizeMultiple graph: the legend\'s values in that multiple too (kW) — homogeneous, never mixed', async () => {
+        const v = await t.E(`el.instance.graphsInDisplayOrder().map(g => g.chart.data.datasets.map(d => el.instance._legendValue(d)).join()).join(' / ')`);
+        return /^\([\d.,\s]+ kW\) \/ \([\d.,\s]+ kW\)$/.test(v) ? true : v;
+    });
     done(await t.close());
     t = await openCard(card({ siHarmonizeMultiple: 'none', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { mock: { series: true, rows: _rows } });
     await t.wait(1500);

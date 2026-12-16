@@ -370,15 +370,18 @@ module.exports = async function()
         return r.shown && r.right === 0 && r.marked && r.lines === 'Confirm|Cancel' && !afterCancel.confirm && afterCancel.card && afterCancel.ids === i0 && afterEnter === i0
             ? true : JSON.stringify({ i0, r, afterCancel, afterEnter });
     });
-    await t.step('Keep my additions confirmed: shown, nothing saved, a window asks — Cancel: the card shown again as it is saved', async () => {
+    await t.step('Keep my additions confirmed: the card\'s YAML saved to a file first, then shown, nothing saved, a window asks — Cancel: the card shown again as it is saved', async () => {
         const before = { ids: await ids(), saved: await savedIds() };
-        await cardAction('additions'); await t.E(`el.querySelector('#eo_0_additions_ok').click()`); await t.wait(1200);
+        await cardAction('additions');
+        const backup = t.page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+        await t.E(`el.querySelector('#eo_0_additions_ok').click()`); await t.wait(1200);
+        before.backup = ( await backup )?.suggestedFilename() ?? null;
         const shownReset = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, saved: await savedIds(), window: await t.E(`!!el.querySelector('#hec_keep_shown')`) };
         await t.E('el.instance.writeLocalState()'); await t.wait(800);
         const meanwhile = await savedIds();
         await keep(false);
         const after = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, window: await t.E(`!!el.querySelector('#hec_keep_shown')`) };
-        return /rain/.test(before.ids) && shownReset.ids === before.ids && shownReset.interp === 'monotone' && shownReset.window && JSON.stringify(shownReset.saved) === JSON.stringify(before.saved)
+        return /^History explorer - Complete - .*\.yaml$/.test(before.backup) && /rain/.test(before.ids) && shownReset.ids === before.ids && shownReset.interp === 'monotone' && shownReset.window && JSON.stringify(shownReset.saved) === JSON.stringify(before.saved)
             && JSON.stringify(meanwhile) === JSON.stringify(before.saved) && after.ids === before.ids && after.interp === 'makima' && !after.window
             ? true : JSON.stringify({ before, shownReset, meanwhile, after });
     });

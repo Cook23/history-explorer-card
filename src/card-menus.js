@@ -2366,11 +2366,17 @@ export class CardMenus
         if( line.querySelector('input') ) return this._lineStart(line) + this._wideChars(line, 2);
         const _text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode();
         if( !_text ) return 0;
-        const _range = document.createRange();
-        _range.setStart(_text, 0);
-        _range.setEnd(_text, Math.min(n, _text.length));
-        // (its first characters: no more — a box over it starts right after; its whole text: a gap)
-        return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? 8 : 0 );
+        // (its whole text, a line opening a submenu: as it shows while it's open — in bold, wider;
+        // see openInCascade)
+        const _weight = line.style.fontWeight, _bold = n === Infinity && !!this._submenuOf(line);
+        if( _bold ) line.style.fontWeight = 'bold';
+        try {
+            const _range = document.createRange();
+            _range.setStart(_text, 0);
+            _range.setEnd(_text, Math.min(n, _text.length));
+            // (its first characters: no more — a box over it starts right after; its whole text: a gap)
+            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? 8 : 0 );
+        } finally { if( _bold ) line.style.fontWeight = _weight; }
     }
 
     // A menu's or a submenu's own width (px): its lines whole (max-content), its minimum width as

@@ -252,12 +252,13 @@ module.exports = async function()
             return { text: await t.E('__copied[0] ?? ""'), message: await t.E(`document.querySelector('#hec-label-tooltip')?.textContent ?? ''`) };
         };
         const options = () => t.E(`el.querySelector('#bo_0').click()`).then(() => t.wait(300));
-        await t.step('the Export submenu: a file icon before History and Statistics, a clipboard icon before YAML ▸', async () => {
+        await t.step('the Export submenu: a file icon before History, Statistics and Import YAML, a file and a clipboard icon before YAML ▸', async () => {
             await options(); await t.E(`el.querySelector('#eo_0_export').click()`); await t.wait(300);
-            const r = await t.E(`['csv', 'stats', 'yaml'].map(k => { const a = el.querySelector('#eo_0_' + k); return a.textContent.trim() + ':' + ( a.firstElementChild?.tagName === 'svg' ? a.firstElementChild.querySelector('path').getAttribute('d') : '' ); })`);
+            const r = await t.E(`['csv', 'stats', 'yaml', 'import'].map(k => { const a = el.querySelector('#eo_0_' + k); return a.textContent.trim() + ':' + [...a.querySelectorAll('svg path')].map(p => p.getAttribute('d')).join('+'); })`);
             await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape');
-            const [csv, stats, y] = r.map(x => x.split(':'));
-            return csv[1] && csv[1] === stats[1] && y[0] === 'YAML ▸' && y[1] && y[1] !== csv[1] ? true : JSON.stringify(r);
+            const [csv, stats, y, imp] = r.map(x => x.split(':'));
+            const [yFile, yClip] = y[1].split('+');
+            return csv[1] && csv[1] === stats[1] && csv[1] === imp[1] && y[0] === 'YAML ▸' && yFile === csv[1] && yClip && yClip !== csv[1] ? true : JSON.stringify(r);
         });
         await t.step('the card\'s menu: Export ▸ YAML ▸ Simplified — the card\'s options, entityOptions, each graph and only what each curve sets (the dashes chosen; never the points, kept on each device); copied, said so', async () => {
             const { text, message } = await yaml(options, 'eo_0', 'simple');
