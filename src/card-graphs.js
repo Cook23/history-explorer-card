@@ -540,17 +540,16 @@ export class CardGraphs
 
         this._placeGraphElement(e, before, _combineGl, _combineInsertBefore);
 
-        // For bar graphs, connect the interval selector dropdown listener
+        // For bar graphs, the interval button opens the interval menu (as the range's)
         if( type == 'bar' && !this.ui.hideInterval )
-            this._this.querySelector(`#bd-${this.g_id}`).addEventListener('change', this.selectBarInterval.bind(this));
+            this.listenMenuButton(this._this.querySelector(`#bd-${this.g_id}`), 'interval', this.g_id);
 
         // The graph, its chart built once the operation knows all its curves (buildingGraphs)
         const _g = this.addGraphToCanvas(this.newGraphId(), type, entities, entityOptions, isStatic);
         this.updateGraphHeader(_g); this._showPlot(_g);
         if( interval !== null && interval !== undefined ) {
             _g.interval = interval;
-            const _bd = this._this.querySelector(`#bd-${_g.id}`);
-            if( _bd ) _bd.value = interval;
+            this.showBarInterval(_g);
         }
     }
 
@@ -883,7 +882,7 @@ export class CardGraphs
         html += `<div style='height:${h}px;margin-top:${_graphMarginTop}px;position:relative'>`;
         html += `<canvas id="graph${this.g_id}" height="${h}px"></canvas>`;
         if( type == 'bar' && !this.ui.hideInterval )
-            html += this.createIntervalSelectorHtml(this.g_id, graphInterval, this.ui.optionStyle);
+            html += this.createIntervalSelectorHtml(this.g_id, graphInterval);
         html += `</div>`;
 
         const e = document.createElement('div');

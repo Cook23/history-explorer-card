@@ -7,7 +7,7 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, SI_HARMONIZE_VALUES, TIME_RANGES, CURVE_TOOLTIP_FIELDS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
+import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, SI_HARMONIZE_VALUES, TIME_RANGES, BAR_INTERVALS, CURVE_TOOLTIP_FIELDS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
 import { CARD_TESTS, openCardTest } from "./card-tests.js";
 import { GESTURE_SETTINGS } from "./gesture-settings.js";
 import { localGestures, infoPanelEnabled } from "./card-storage.js";
@@ -263,6 +263,13 @@ export function zoomMenuHtml(i)
 export function rangeMenuHtml(i)
 {
     return menuBoxesHtml(`ey_${i}`, [], 0, 2);
+}
+
+// The menu of a bar graph's intervals (ei_N), under the graph's interval button (bd-<graph id>)
+// — beside the curve menu, as the graph menu
+export function intervalMenuHtml(i)
+{
+    return menuBoxesHtml(`ei_${i}`, [], 0, 2);
 }
 
 // A menu line with a switch — a choice on or off: its name, then the switch on its right, in
@@ -1327,10 +1334,12 @@ export class CardMenus
         return this._openFirstSubmenu(this._curveMenu(input_idx), key);
     }
 
-    // Listeners of the curve menu et_N and its submenus — the card's and the info panel's
+    // Listeners of the curve menu et_N and its submenus, and of the interval menu beside it —
+    // the card's and the info panel's
     initEntityCurveMenu(_ii)
     {
         this._listenMenu(this._curveMenu(_ii));
+        this._listenMenu(this._intervalMenu(_ii));
     }
 
     // --------------------------------------------------------------------------------------
@@ -2028,6 +2037,35 @@ export class CardMenus
         this._listenMenu(this._rangeMenu(i));
     }
 
+    // The menu of a bar graph's intervals (ei_N, the graph it was opened for: its box's
+    // _graphId): BAR_INTERVALS, the graph's marked; one chosen: the graph shown by it
+    // (setBarInterval), its button telling it (showBarInterval)
+    _intervalMenu(i)
+    {
+        return this._menuOf(`ei_${i}`, {
+            index: i,
+            keys: [],
+            kind: () => 'interval',
+            lines: () => {
+                const g = this.graphs.find(g => g.id === this._intervalMenu(i).el()?._graphId);
+                return g ? BAR_INTERVALS.map(b => ({ id: `ei_${i}_${b.code}`, label: i18n('ui.interval.' + b.label),
+                    marked: g.interval == b.code, final: true,
+                    choose: () => { this.setBarInterval(g, b.code); this.showBarInterval(g); this._menuChosen(this._intervalMenu(i)); } })) : [];
+            },
+            sub: () => [],
+            close: () => this.intervalMenuSetVisibility(this._intervalMenu(i).el()?._graphId, false),
+        });
+    }
+
+    // The interval menu (in toolbar 0's place, as the graph menu) opened under bar graph gid's
+    // interval button, for that graph — or closed (_showButtonMenu, as the others)
+    intervalMenuSetVisibility(gid, show)
+    {
+        const m = this._intervalMenu(0), _button = this._this.querySelector(`#bd-${gid}`);
+        if( m.el() && show ) m.el()._graphId = gid;
+        this._showButtonMenu(m, _button, show);
+    }
+
     menuSetVisibility(idx, show)
     {
         const dropdown = this._this.querySelector(`#eo_${idx}`);
@@ -2059,7 +2097,9 @@ export class CardMenus
         return !!el && el.style.display !== 'none';
     }
 
-    // The menu of toolbar i a button opens — kind: 'options', 'range', 'zoom' (the magnifier's)
+    // The menu of toolbar i a button opens — kind: 'options', 'range', 'zoom' (the magnifier's),
+    // 'interval' (i: a bar graph's id) — open(): whether it's open for this button (a menu
+    // shared by several buttons), else whether it's open
     // → { m: the menu, setOpen(show): how it opens (_showButtonMenu) }
     _buttonMenu(kind, i)
     {
@@ -2067,6 +2107,9 @@ export class CardMenus
             case 'options': return { m: this._optionsMenu(i), setOpen: show => this.menuSetVisibility(i, show) };
             case 'range':   return { m: this._rangeMenu(i), setOpen: show => this.rangeMenuSetVisibility(i, show) };
             case 'zoom':    return { m: this._zoomMenu(i), setOpen: show => this.zoomMenuSetVisibility(i, show) };
+            // (i: the bar graph's id — one menu for every graph, open for this one only)
+            case 'interval': return { m: this._intervalMenu(0), setOpen: show => this.intervalMenuSetVisibility(i, show),
+                                      open: () => this.menuOpen(this._intervalMenu(0)) && this._intervalMenu(0).el()._graphId === i };
         }
     }
 
@@ -2079,7 +2122,7 @@ export class CardMenus
     listenMenuButton(button, kind, i, { double, long } = {})
     {
         if( !button ) return;
-        const { setOpen } = this._buttonMenu(kind, i), isOpen = () => this.menuOpen(this._buttonMenu(kind, i).m);
+        const { setOpen } = this._buttonMenu(kind, i), isOpen = () => { const b = this._buttonMenu(kind, i); return b.open?.() ?? this.menuOpen(b.m); };
         button.addEventListener('pointerdown', () => { button._menuWasOpen = isOpen(); });
         const _toggle = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; setOpen(!_was); };
         if( long ) this.listenLongPress(button, _toggle);
