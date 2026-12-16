@@ -8,6 +8,8 @@ import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierS
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 import { maxOf } from "./history-arrays.js";
+import { saveFile, fileTime } from "./history-csv-exporter.js";
+import { fromYaml } from "./history-yaml.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -522,8 +524,42 @@ export class CardToolbar
         this.menuSetVisibility(0, false);
         this.menuSetVisibility(1, false);
 
+        const _text = this.yamlText(scope, full);
+        this._saveYaml(_text, full);
         const _say = ok => this.showMessage(i18n(ok ? 'ui.menu.yaml_copied' : 'ui.menu.yaml_refused'), at?.clientX, at?.clientY);
-        copyToClipboard(this.yamlText(scope, full), this._this).then(_say);
+        copyToClipboard(_text, this._this).then(_say);
+    }
+
+    // YAML text saved to a file — 'History explorer - Simplified - 2026-12-16 10-30.yaml' (full:
+    // Complete)
+    _saveYaml(text, full)
+    {
+        saveFile([text], 'text/yaml', `History explorer - ${i18n(full ? 'ui.menu.export_yaml_full' : 'ui.menu.export_yaml_simple')} - ${fileTime(Date.now())}.yaml`);
+    }
+
+    // A YAML file chosen (the browser's own file picker) imported (card-config.js importedCurves):
+    // the card's YAML saved first, complete, to a file — what's shown before it —, then its
+    // curves added, shown, never saved until the user says so (askKeepShown); a file the card
+    // can't read, a message at `at` ({ clientX, clientY }) saying why
+    importYaml(at)
+    {
+        this.menuSetVisibility(0, false);
+        this.menuSetVisibility(1, false);
+
+        const _input = Object.assign(document.createElement('input'), { type: 'file', accept: '.yaml,.yml,text/yaml' });
+        _input.addEventListener('change', async () => {
+            const _file = _input.files?.[0];
+            if( !_file ) return;
+            let _config;
+            try { _config = fromYaml(await _file.text()); }
+            catch( e ) { this.showMessage(`${i18n('ui.menu.yaml_unread')} — ${e.message}`, at?.clientX, at?.clientY); return; }
+            const _curves = this.importedCurves(_config);
+            if( !_curves.length ) { this.showMessage(i18n('ui.menu.yaml_no_curve'), at?.clientX, at?.clientY); return; }
+            this._saveYaml(this.yamlText({ kind: 'card' }, true), true);
+            this.importCurves(_curves);
+            this.askKeepShown();
+        });
+        _input.click();
     }
 
     // The statistics of series ids — a curve's, a graph's, every graph's (by default) —

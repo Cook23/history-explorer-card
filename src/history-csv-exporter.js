@@ -11,6 +11,20 @@ var moment = window.HXLocal_moment;
 // Helper functions
 // --------------------------------------------------------------------------------------
 
+// A file saved — parts (strings), its type (an app naming the file by it, HA Companion, gives
+// it its extension), its name: the one way the card saves a file (a CSV, the YAML exported)
+export function saveFile(parts, type, name)
+{
+    saveAs(new Blob(parts, { type: type + ';charset=utf-8' }), name);
+}
+
+// A file's name for a time — 'YYYY-MM-DD HH-mm' (no ':' in a file name: it can't hold one
+// everywhere)
+export function fileTime(t)
+{
+    return moment(t).format('YYYY-MM-DD HH-mm');
+}
+
 function isNumber(n) { return !isNaN(parseFloat(n)) && !isNaN(n-0); }
 
 function localizeNumber(state, nf) 
@@ -86,12 +100,10 @@ class CSVExporter {
     // (a window of one time — the entities' list, as they are now —: that time alone)
     save(data)
     {
-        // (a CSV: its type says so — an app naming the file by it, HA Companion, gives it .csv)
-        const blob = new Blob(data, { type: "text/csv;charset=utf-8" });
         document.body.removeChild(this.overlay);
         const t0 = moment(this.window[0]), t1 = moment(this.window[1]);
-        const _end = +t1 === +t0 ? '' : ' - ' + t1.format(t0.isSame(t1, 'day') ? 'HH-mm' : 'YYYY-MM-DD HH-mm');
-        saveAs(blob, `${this.source} - ${t0.format('YYYY-MM-DD HH-mm')}${_end}.csv`);
+        const _end = +t1 === +t0 ? '' : ' - ' + ( t0.isSame(t1, 'day') ? t1.format('HH-mm') : fileTime(t1) );
+        saveFile(data, 'text/csv', `${this.source} - ${fileTime(t0)}${_end}.csv`);
     }
 
     exportFailed(error)

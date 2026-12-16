@@ -104,7 +104,7 @@ const _INDIRECT_LOOK = ['color', 'fill', 'length'];
 const _OPTIONS_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', reset: 'ui.menu.options_reset', all: 'ui.menu.options_all', tests: 'ui.menu.options_tests' };
 // The Reset submenu's actions — the options menu's on the whole card, a graph's on its group —,
 // each confirmed first in a submenu over it (Confirm / Cancel — Cancel marked, so that Enter
-// changes nothing), then shown, kept only if the user says so (askKeepReset): what's the YAML's
+// changes nothing), then shown, kept only if the user says so (askKeepShown): what's the YAML's
 // back to it, what the user made kept (keepAdditions); everything back to the YAML
 // (initialConfiguration)
 const _RESET_ACTIONS = { additions: { label: 'ui.menu.reset_additions', run: 'keepAdditions' },
@@ -1878,22 +1878,22 @@ export class CardMenus
     // The Reset submenu of menu m — the options menu's (groupId undefined: the whole card), a
     // graph's (its group's): level null, its actions (▸); an action's level, its confirmation
     // (Confirm, Cancel marked). Confirmed: menu m closed (close), the action shown, the user
-    // asked whether it's kept (askKeepReset)
+    // asked whether it's kept (askKeepShown)
     _resetLines(m, level, groupId, close)
     {
         const p = m.prefix;
         if( level === null )
             return Object.keys(_RESET_ACTIONS).map(k => this._submenuLine(m, `${p}_${k}`, i18n(_RESET_ACTIONS[k].label), ['reset', k]));
-        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { close(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepReset(); } },
+        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { close(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepShown(); } },
                 { id: `${p}_${level}_cancel`, label: i18n('ui.menu.confirm_cancel'), marked: true, choose: line => this._backInCascade(line.parentNode) }];
     }
 
-    // A reset shown, never saved yet: a window over the page asks whether to keep it — Confirm:
-    // saved (keepReset); Cancel, selected (in bold, Enter): the card shown again as it is saved
-    // (undoReset) — as a confirmation's Cancel, marked (_resetLines). Unanswered,
+    // A reset or an import shown, never saved yet: a window over the page asks whether to keep it — Confirm:
+    // saved (keepShown); Cancel, selected (in bold, Enter): the card shown again as it is saved
+    // (undoShown) — as a confirmation's Cancel, marked (_resetLines). Unanswered,
     // nothing is saved — a change made meanwhile neither. In the card (gone with it, back
     // with it), fixed over the page, the page under it out of reach
-    askKeepReset()
+    askKeepShown()
     {
         this._this.querySelector('#hec_keep_reset')?.remove();
         const _wrap = document.createElement('div');
@@ -1909,7 +1909,7 @@ export class CardMenus
         _ok.textContent = i18n('ui.menu.confirm_ok');
         _cancel.textContent = i18n('ui.menu.confirm_cancel');
         _cancel.style.fontWeight = 'bold';
-        const _answer = keep => { _box.remove(); if( keep ) this.keepReset(); else this.undoReset(); };
+        const _answer = keep => { _box.remove(); if( keep ) this.keepShown(); else this.undoShown(); };
         _ok.addEventListener('click', () => _answer(true));
         _cancel.addEventListener('click', () => _answer(false));
         this._this.appendChild(_box);
@@ -1942,7 +1942,11 @@ export class CardMenus
                 ...( this.statistics?.enabled ? [{ ...this._submenuLine(m, `${m.prefix}_stats`, _n(i18n('ui.menu.export_stats'), a.statistics), ['export', 'stats']), lead: _FILE_ICON, disabled: !a.statistics }] : [] ),
                 ..._lists.map(([k, l]) => ({ id: `${m.prefix}_${k}`, lead: _FILE_ICON, label: _n(i18n(`ui.menu.${k}`), l.length), disabled: !l.length,
                                              choose: () => { m.close(); this.exportEntities(l); } })),
-                { ...this._submenuLine(m, `${m.prefix}_yaml`, i18n('ui.menu.export_yaml'), ['export', 'yaml']), lead: _CLIPBOARD_ICON }];
+                // (its YAML: to a file and to the clipboard, both)
+                { ...this._submenuLine(m, `${m.prefix}_yaml`, i18n('ui.menu.export_yaml'), ['export', 'yaml']), lead: _FILE_ICON + _CLIPBOARD_ICON },
+                // (the card's: a YAML file imported, last — its curves added to the card's)
+                ...( scope.kind === 'card' ? [{ id: `${m.prefix}_import`, label: i18n('ui.menu.import_yaml'),
+                    choose: line => { const r = line.getBoundingClientRect(); m.close(); this.importYaml({ clientX: r.left, clientY: r.top + r.height / 2 }); } }] : [] )];
     }
 
     // The options menus open, as they are now (the info panel switched on another device)

@@ -252,7 +252,7 @@ export class CardStorage
     }
 
     // Saving held: nothing written — on this device, in Home Assistant — until it's released
-    // (a reset shown, until the user keeps it or not: card-operations.js keepReset, undoReset)
+    // (a reset shown, until the user keeps it or not: card-operations.js keepShown, undoShown)
     holdSaving()
     {
         this._savingHeld = true;
@@ -265,7 +265,7 @@ export class CardStorage
 
     // The state saved on this device — what it last wrote, its images of the YAML and of Home
     // Assistant with it — merged again with the YAML (the last one to speak) and applied, as
-    // at a load: what's shown built from it by the caller (undoReset). Saving released: what
+    // at a load: what's shown built from it by the caller (undoShown). Saving released: what
     // was saved is what's shown
     savedApplied()
     {

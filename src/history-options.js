@@ -623,8 +623,8 @@ export const CARD_LEVEL_KEYS = [...new Set([...CURVE_OPTION_KEYS, ...CURVE_GRAPH
 // (CURVE_FIELD_OF) — every option of an entity, a curve, its graph, the card's for every
 // entity. Those the card can't set (card-storage.js settableFields) are never saved nor read
 // back: the YAML gives them, always
-export const ENTRY_OPTION_FIELDS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_LOOK_KEYS, ...GRAPH_STORED_KEYS, ...CARD_LEVEL_KEYS]
-    .map(k => CURVE_FIELD_OF[k] ?? k))];
+export const ENTRY_OPTION_KEYS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_LOOK_KEYS, ...GRAPH_STORED_KEYS, ...CARD_LEVEL_KEYS])];
+export const ENTRY_OPTION_FIELDS = [...new Set(ENTRY_OPTION_KEYS.map(k => CURVE_FIELD_OF[k] ?? k))];
 
 // A bar graph's intervals, in the order its selector shows them: the code saved for each
 // (weekly, added last, gets the next one: the codes saved before keep their meaning), its

@@ -706,9 +706,9 @@ export class CardOperations
     // --------------------------------------------------------------------------------------
 
     // A reset — Reset ▸ in the options menu (the whole card) or in a graph's menu (its group:
-    // groupId) — is shown, never saved: nothing written, on this device or in Home Assistant,
-    // until the user keeps it (keepReset) or not (undoReset), asked as soon as it's shown (the
-    // menu's askKeepReset). A change made meanwhile is kept or lost with it.
+    // groupId) — or an import is shown, never saved: nothing written, on this device or in Home
+    // Assistant, until the user keeps it (keepShown) or not (undoShown), asked as soon as it's
+    // shown (the menu's askKeepShown). A change made meanwhile is kept or lost with it.
 
     // "Keep my additions" on group groupId (undefined: every group): what's the YAML's back as
     // the YAML declares it, what the user made kept — the YAML's curves of the group in it
@@ -720,7 +720,7 @@ export class CardOperations
     {
         const _yaml = this._pureYamlEntities ?? [];
         const _here = e => groupId === undefined || e.groupId === groupId;
-        this._showReset(() => {
+        this._showUnsaved(() => {
             const _back = _yaml.filter(y => _here(y) && inYamlGroup(this.store.find(keyOf(y)), _yaml) !== false);
             const _keys = new Set(_back.map(keyOf)), _unsettable = this.unsettableFields();
             for( const e of this.store.list.filter(e => _here(e) && !_keys.has(keyOf(e))) ) this.store.withoutFields(e, _unsettable);
@@ -737,7 +737,7 @@ export class CardOperations
     {
         const _yaml = this._pureYamlEntities ?? [];
         const _here = e => groupId === undefined || e.groupId === groupId;
-        this._showReset(() => {
+        this._showUnsaved(() => {
             const _inGroup = new Set(this.store.list.filter(e => e.isStatic && _here(e)).map(keyOf));
             this.store.removeDynamic(groupId);
             this.store.backToYaml(_yamlCopies(_yaml.filter(y => _here(y) || _inGroup.has(keyOf(y)))), _yaml);
@@ -748,24 +748,40 @@ export class CardOperations
         });
     }
 
-    // A reset shown: saving held (holdSaving), every graph built again from the store as
-    // apply leaves it
-    _showReset(apply)
+    // Curves imported (card-config.js importedCurves: a list per graph) added after the groups
+    // shown, each graph a group made from the card; a series already shown, a second curve of
+    // it. Shown, never saved (as a reset)
+    importCurves(lists)
+    {
+        this._showUnsaved(() => {
+            for( const list of lists ) {
+                const _groupId = this.store.newGroupId();
+                for( const e of list ) {
+                    const _copy = this.store.newCopy(e.entity);
+                    this.store.add({ ...e, groupId: _groupId, ...( _copy ? { copy: _copy } : {} ) });
+                }
+            }
+        });
+    }
+
+    // A reset or an import shown: saving held (holdSaving), every graph built again from the
+    // store as apply leaves it
+    _showUnsaved(apply)
     {
         this.holdSaving();
         this._shownAgain(apply);
     }
 
-    // The reset shown kept: saved as any change, the last one to speak — it reaches the other
+    // What's shown kept (a reset, an import): saved as any change, the last one to speak — it reaches the other
     // devices for what they share
-    keepReset()
+    keepShown()
     {
         this.releaseSaving();
         this.writeLocalState();
     }
 
-    // The reset shown not kept: the card shown again as it is saved
-    undoReset()
+    // What's shown not kept (a reset, an import): the card shown again as it is saved
+    undoShown()
     {
         this._shownAgain(() => this.savedApplied());
     }
