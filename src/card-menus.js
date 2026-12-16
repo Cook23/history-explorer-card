@@ -540,6 +540,7 @@ export class CardMenus
         this.openSubmenu(box, line);
         // (its width as opened — its own —, the one the cascade's fit starts from)
         box._base = { minWidth: box.style.minWidth, maxWidth: box.style.maxWidth, width: box.style.width };
+        if( line.dataset.lazy ) this._refitMenu(_root);
         this.fitCascade(box);
         // (where it stands from its line: kept so, its menu scrolled — see followAnchor)
         box._fromLine = box.getBoundingClientRect().top - line.getBoundingClientRect().top;
@@ -581,9 +582,7 @@ export class CardMenus
         for( const b of _chain.slice(1) ) if( b._base ) Object.assign(b.style, b._base);
         if( _chain.length < 2 ) return;
         const R = _chain[0].getBoundingClientRect().right;
-        // (each box's own width, _ownWidth; a box wanting more than its lines: one holding an
-        // Entity ▸'s field, as wide as its list's names whole — the field's _wantWidth)
-        const _natural = _chain.map(b => Math.max(this._ownWidth(b), [...b.querySelectorAll('input')].reduce((w, i) => Math.max(w, i._wantWidth?.() ?? 0), 0)));
+        const _natural = _chain.map(b => this._boxNaturalWidth(b));
         const _strip = _chain.map(b => this._menuStrip(b));
         const L = [_chain[0].getBoundingClientRect().left], n = _chain.length;
         const _readable = _chain.slice(0, -1).map(b => this._readableWidth(b));
@@ -765,6 +764,8 @@ export class CardMenus
             if( _box._line ) _box._line.style.fontWeight = _box._line.dataset.marked ? 'bold' : '';
         }
         if( _focused ) ( root._cascade?.[root._cascade.length - 1] ?? root ).focus({ preventScroll: true });
+        // (a lazy line's submenu closed: the menu back to its width without it, _refitMenu)
+        if( _closed.some(b => b._line?.dataset.lazy) ) this._refitMenu(root);
         // (the boxes left back to the width they take without them)
         if( _closed.length ) this.fitCascade(root);
     }
@@ -797,6 +798,16 @@ export class CardMenus
             Object.assign(b._band.style, { display: 'block', left: ( _r.left - _p.left ) + 'px', right: ( _p.right - _r.right ) + 'px' });
             b._band.style.top = ( _r.top - _p.top - b._band.offsetHeight ) + 'px';
         }
+    }
+
+    // Menu root's width worked out again (_fitMenuToSubmenus), a lazy line's submenu opened or
+    // closed — set by the user: widened to its ideal while it's in use, within the room there
+    // is, then back —, kept within the screen
+    _refitMenu(root)
+    {
+        if( !root?.isConnected || root.style.display === 'none' ) return;
+        this._fitMenuToSubmenus(root);
+        Chart.hecUi.clampToViewport(root, this._this?.querySelector('#maincard'));
     }
 
     // Submenu box closed — the ones over it too —, the keyboard back to the box before (or to
@@ -982,8 +993,10 @@ export class CardMenus
                 else ( _line.querySelector('[data-label]') ?? _line ).textContent = it.label;
                 // (a symbol before its name: lead's markup)
                 if( it.lead ) _line.insertAdjacentHTML('afterbegin', it.lead);
-                // (a line opening a submenu — Enter goes on through it, → opens it: menuKeyDown)
+                // (a line opening a submenu — Enter goes on through it, → opens it: menuKeyDown); one
+                // filled only when opened — counted in its menu's width while open, _cascadeNode)
                 if( it.path || it.opens ) _line.dataset.opens = '1';
+                if( it.lazy ) _line.dataset.lazy = '1';
                 if( it.icon ) _line.title = it.label;
                 if( it.on !== undefined ) setSwitch(_line, it.on);
                 if( it.style ) _line.style.cssText += it.style;
@@ -2430,16 +2443,25 @@ export class CardMenus
         return Math.min(this.cardWidth() || Infinity, document.documentElement.clientWidth || Infinity);
     }
 
-    // The cascade of menuEl, as flatWidths reads it: each box its own width when it holds a line
-    // that opens nothing (a path ends there), and its lines opening a submenu, each with that
-    // submenu's, beside the box's widest line — at any depth
+    // A box's width as it would be on its own (_ownWidth); one holding a field — Add ▸, Entity ▸
+    // —: as wide as its list's names whole, the field's _wantWidth
+    _boxNaturalWidth(box)
+    {
+        return Math.max(this._ownWidth(box), [...box.querySelectorAll('input')].reduce((w, i) => Math.max(w, i._wantWidth?.() ?? 0), 0));
+    }
+
+    // The cascade of menuEl, as flatWidths reads it: each box its width (_boxNaturalWidth) when it
+    // holds a line that opens nothing (a path ends there), and its lines opening a submenu, each
+    // with that submenu's, beside the box's widest line — at any depth. A lazy line's submenu
+    // (data-lazy — Add ▸, Entity ▸: filled when it opens) counted only while it's open — set by
+    // the user: the menu as wide as its other lines, widened while it's in use (_refitMenu)
     _cascadeNode(menuEl)
     {
         return this._laidOut(menuEl, () => {
             const _lines = this._menuLines(menuEl);
-            const _subs = _lines.filter(a => this._submenuOf(a));
+            const _subs = _lines.filter(a => this._submenuOf(a) && ( !a.dataset.lazy || this._submenuOf(a).style.display !== 'none' ));
             const _widest = maxOf(_lines.map(a => this._lineTextWidth(a)));
-            return { own: _subs.length < _lines.length ? this._ownWidth(menuEl) : null,
+            return { own: _subs.length < _lines.filter(a => !a.dataset.lazy || this._submenuOf(a)?.style.display !== 'none').length ? this._boxNaturalWidth(menuEl) : null,
                      lines: _subs.map(a => ({ w: _widest, sub: this._cascadeNode(this._submenuOf(a)) })) };
         });
     }
