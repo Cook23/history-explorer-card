@@ -1875,7 +1875,8 @@ export class CardMenus
     }
 
     // A reset shown, never saved yet: a window over the page asks whether to keep it — Confirm:
-    // saved (keepReset); Cancel: the card shown again as it is saved (undoReset). Unanswered,
+    // saved (keepReset); Cancel, selected (in bold, Enter): the card shown again as it is saved
+    // (undoReset) — as a confirmation's Cancel, marked (_resetLines). Unanswered,
     // nothing is saved — a change made meanwhile neither. In the card (gone with it, back
     // with it), fixed over the page, the page under it out of reach
     askKeepReset()
@@ -1884,8 +1885,8 @@ export class CardMenus
         const _wrap = document.createElement('div');
         _wrap.innerHTML = `<div id="hec_keep_reset" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
             <div role="dialog" aria-modal="true" tabindex="-1" style="${_MENU_BOX_STYLE.replace('display:none;position:absolute;', '')};padding:16px 20px;border-radius:8px;max-width:calc(100vw - 32px)">
-            <div style="margin-bottom:14px;font-weight:600"></div>
-            <div style="display:flex;gap:12px;justify-content:flex-end">
+            <div style="margin-bottom:14px;font-weight:600;text-align:center"></div>
+            <div style="display:flex;gap:12px;justify-content:center">
                 <button type="button"></button><button type="button"></button>
             </div></div></div>`;
         const _box = _wrap.firstElementChild;
@@ -1893,11 +1894,12 @@ export class CardMenus
         _box.querySelector('[role=dialog] > div').textContent = i18n('ui.menu.keep_configuration');
         _ok.textContent = i18n('ui.menu.confirm_ok');
         _cancel.textContent = i18n('ui.menu.confirm_cancel');
+        _cancel.style.fontWeight = 'bold';
         const _answer = keep => { _box.remove(); if( keep ) this.keepReset(); else this.undoReset(); };
         _ok.addEventListener('click', () => _answer(true));
         _cancel.addEventListener('click', () => _answer(false));
         this._this.appendChild(_box);
-        _box.querySelector('[role=dialog]').focus();
+        _cancel.focus();
     }
 
     // The Export submenu of menu m — the options menu's (every curve), a graph's, a curve's: ids,

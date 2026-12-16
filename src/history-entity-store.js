@@ -27,6 +27,16 @@ export function entityIdOf(e)
 
 const isObj = e => typeof e === 'object' && e !== null;
 
+// Is entry e in the group the YAML declares it in (yaml: the YAML's entries, as it declares
+// them)? true: there — within it, in one graph or several, the graphs of a group being only
+// how it's shown; false: moved to another group, an orphan of its YAML; null: not one of the
+// YAML's curves (added from the card)
+export function inYamlGroup(e, yaml)
+{
+    const y = isObj(e) ? yaml.find(y => keyOf(y) === keyOf(e)) : undefined;
+    return y ? y.groupId === e.groupId : null;
+}
+
 // An entry's placement among the graphs: its group, its graph in the group, the graph's place,
 // the YAML graph whose options its graph takes (graphId — see CardConfig.resolveOption)
 export const PLACEMENT_FIELDS = ['groupId', 'graphKey', 'graphIndex', 'graphId'];
@@ -191,7 +201,7 @@ export class EntityStore
     // several graphs or not, they aren't: the graphs of a group are only how it's shown
     awayFromYaml(yaml)
     {
-        return this.list.filter(e => isObj(e) && e.isStatic && yaml.some(y => keyOf(y) === keyOf(e) && y.groupId !== e.groupId));
+        return this.list.filter(e => isObj(e) && e.isStatic && inYamlGroup(e, yaml) === false);
     }
 
     // Entries (the YAML's, as it declares them — yaml: all of them, in its order) put back at

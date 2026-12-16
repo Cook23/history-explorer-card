@@ -29,8 +29,7 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
 - An exception agreed is written here, with the user's reason, and commented in the code
   where it applies, with the same reason. The ones agreed:
   - **A curve's options are copied onto it when it's added, and kept when it's moved to
-    another graph — those the card can set (see Persistence, "Only what the card can set is
-    kept": one it can't set is the YAML's at the curve's place, always) — except the graph's properties: `yAxis`, `showState`, `showStats`,
+    another graph — except the graph's properties: `yAxis`, `showState`, `showStats`,
     `showStateFor`, `showStatsFor`**, resolved from the graph when drawn (`card-config.js`
     `resolveYAxis`, `card-values.js` `_resolveShow`). The user's reason: they are properties
     of the graph, not of the curve — its axes, and what's shown over it (`showStateFor:
@@ -109,12 +108,23 @@ changes to persist (`enablePersistence` / `enableMultidevicePersistence`).
 — not in a discussion with the user, a code comment, a doc, a test or its name. For such a
 value, only `enablePersistence` exists.
 
-**Only what the card can set is kept** (set by the user, after a `siConversionFactor` saved by
-an old version stayed for good on curves): a parameter no menu, gesture or control of this card
-sets is the YAML's (or its default), always — never saved, never read back from what was saved
-(`card-storage.js` `settableFields`, `settableEntry`; `card-graphs.js` `_applyEntityDefaults`). The
-rest follows "the last one to speak wins" and the persistence options, unchanged. What was saved
-of the others heals at the next load: whatever is kept, the user can set again from the card.
+**Words — a group, a graph** (set by the user): a **group** (`groupId`) is a YAML declaration
+(a `type:` with its entities) or a group made from the card; a **graph** is what is drawn. A
+group may be shown as several graphs, even with no action of the user (entities that can't
+share one graph): only a presentation, never another group. Never say "graph" for a group.
+
+**A YAML curve in its YAML group: only what the card can set is kept** (set by the user,
+"le YAML a raison", after a `siConversionFactor` saved by an old version stayed for good on
+curves): for a curve the YAML declares, as long as it is in the group the YAML declares it in
+(`history-entity-store.js` `inYamlGroup` — in one graph of it or several), a parameter no menu,
+gesture or control of this card sets is the YAML's (or its default), always — never saved, never
+read back from what was saved (`card-storage.js` `settableEntry`, `_persistedFieldSets`): only a
+filter on what is saved and read back, nothing else. What was saved of them heals at the next
+load. The rest follows "the last one to speak wins" and the persistence options, unchanged.
+Any other curve keeps every option, as the persistence options say: one added from the card,
+and a YAML curve moved to another group — a copy with all its options, an orphan of its YAML:
+no YAML speaks for it there. Such a curve heals by being deleted (it comes back in its YAML
+group, as the YAML declares it), put back in its YAML group, or by *Reset ▸*.
 The list is worked out per card: the menus' (`card-menus.js` `_MENU_FIELDS`, from their tables —
 none when the card shows no menu: `menusReachable`), the gestures' (`card-gestures.js`
 `GESTURE_FIELDS`), the controls' (`card-toolbar.js` `controlFields`). A line, a gesture or a
