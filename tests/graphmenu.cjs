@@ -316,6 +316,15 @@ module.exports = async function()
     // ── Add ▸: an entity added to a graph from its menu ──
     t = await openCard(card({ graphs: GRAPHS }), { height: 1600, mock: { series: true } });
     await t.wait(800);
+    await t.step('Add ▸ open: the graph\'s menu widened to its ideal width (its field\'s, within the card), as wide as its other lines again once another section is opened', async () => {
+        await graphMenu('rain');
+        const W = () => t.E(`Math.round(el.querySelector('#et_0').getBoundingClientRect().width)`);
+        const r = { opened: await W() };
+        await click('add'); r.add = await W();
+        await click('rep'); r.back = await W();
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
+        return r.add > r.opened + 100 && r.back === r.opened ? true : JSON.stringify(r);
+    });
     await t.step('Add ▸ first: an entity added to this graph — the card\'s field, then its display types over its line, those the graph takes; one it shows already greyed, its symbol struck out, not taken; one in another graph, its display types titled in orange: a second curve, into this graph; a state that isn\'t a number greyed but on a timeline', async () => {
         // (refused: its device opened only — a greyed line can't be clicked)
         const add = async (name, text, eid, refusedHere) => { await graphMenu(name); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
