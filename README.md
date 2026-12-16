@@ -29,7 +29,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
-- **v1.2.103** — The entity selector by type of data, device and entity; the entities' list exported.
+- **v1.2.103** — The entity selector by type of data, device and entity; the entities' list exported; a YAML imported; Reset to the YAML.
 - **v1.2.102** — Tablets in portrait and landscape: the card follows the screen both ways.
 - **v1.2.96** — Groups of linked graphs: in the YAML, linked from the card, aligned.
 - **v1.2.92** — The tooltips of several graphs opened at once, at the cursor line's time.
