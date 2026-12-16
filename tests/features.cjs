@@ -379,9 +379,9 @@ module.exports = async function()
     // ── interval: raw — a bar graph's Raw in the YAML (the bar entities drawn as curves), exported so ──
     t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'bar', interval: 'raw', entities: [{ entity: 'sensor.energy' }] }] }), { mock: { series: true } });
     await t.wait(1500);
-    await t.step('interval: raw — the graph shown in Raw (its selector on it); its YAML exported with interval: raw', async () => {
-        const r = await t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; return { interval: g.interval, selector: el.querySelector('#bd-' + g.id)?.value, yaml: I.yamlText({ kind: 'graph', g }, false) }; })()`);
-        return r.interval === 4 && r.selector === '4' && /^interval: raw$/m.test(r.yaml) ? true : JSON.stringify(r);
+    await t.step('interval: raw — the graph shown in Raw (its button telling it); its YAML exported with interval: raw', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; return { interval: g.interval, selector: el.querySelector('#bd-' + g.id + ' span')?.textContent, yaml: I.yamlText({ kind: 'graph', g }, false) }; })()`);
+        return r.interval === 4 && r.selector === 'Raw' && /^interval: raw$/m.test(r.yaml) ? true : JSON.stringify(r);
     });
     done(await t.close());
 
@@ -785,16 +785,19 @@ module.exports = async function()
     // ── Bars by week: from Monday, each the sum of its week ──
     t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: '30d', graphs: [{ type: 'bar', interval: 'weekly', entities: [{ entity: 'sensor.energy' }] }] }),
         { mock: { series: true } });
-    await t.step('interval: weekly — the selector on Week, a bar each week, from Monday; Day picked: a bar each day, saved', async () => {
+    await t.step('interval: weekly — its button on Week, a bar each week, from Monday; its menu (a click on the button, as the range\'s): Week marked, the intervals listed; Day picked: a bar each day, the button on Day, saved', async () => {
         const bars = () => t.E(`(()=>{ const g=el.instance.graphs[0], x=g.chart.data.datasets[0].data.map(p=>+p.x);
-            return { sel: el.querySelector('#bd-'+g.id).value, label: el.querySelector('#bd-'+g.id).selectedOptions[0].textContent, step: (x[1]-x[0])/864e5,
+            return { label: el.querySelector('#bd-'+g.id+' span').textContent, step: (x[1]-x[0])/864e5,
                      monday: x.every(v=>{ const m=window.HXLocal_moment(v-(x[1]-x[0])/2); return m.isoWeekday()===1 && m.hours()===0 && m.minutes()===0; }), n: x.length,
                      saved: el.instance.pconfig.entities.find(e=>e.entity==='sensor.energy')?.interval }; })()`);
         const week = await bars();
-        await t.E(`(()=>{ const g=el.instance.graphs[0], s=el.querySelector('#bd-'+g.id); s.value='2'; s.dispatchEvent(new Event('change')); })()`); await t.wait(1500);
+        const bd = await t.E(`(()=>{ const r=el.querySelector('#bd-'+el.instance.graphs[0].id).getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
+        await t.page.mouse.click(bd.x, bd.y); await t.wait(500);
+        const menu = await t.E(`(()=>{ const m=el.instance._this.querySelector('#ei_0'); return { shown: m.style.display !== 'none', lines: [...m.querySelectorAll('a')].map(a => a.textContent + (a.dataset.marked ? '*' : '')).join('|') }; })()`);
+        await t.E(`el.instance._this.querySelector('#ei_0_2').click()`); await t.wait(1500);
         const day = await bars();
-        return week.sel === '5' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.sel === '2' && day.step === 1 && day.saved === 2
-            ? true : JSON.stringify({ week, day });
+        return menu.shown && menu.lines === '10 min|Hour|Day|Week*|Month|Raw' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.label === 'Day' && day.step === 1 && day.saved === 2
+            ? true : JSON.stringify({ week, menu, day });
     });
     done(await t.close());
 

@@ -4,7 +4,7 @@
 
 import { i18n } from "./languages.js";
 import { BAR_INTERVALS } from "./history-options.js";
-import { curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { MENU_BOX_STYLE, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 import { maxOf } from "./history-arrays.js";
@@ -95,9 +95,10 @@ export class CardToolbar
 
     // TOOLBAR LAYOUT — CSS Grid, layouts A/B/C/D (its parts shared with the info panel:
     // timeButtonsHtml, rangeControlsHtml)
-    // The menus of an entity and of a graph on a card without any entity selector, where
-    // they otherwise are: their gestures (a long-press on a label, on the ⠿ zone…) open them
-    // the same — #hm_0 is their positioned parent, as #tb_0 is with the selector
+    // The menus of an entity, of a graph and of a bar graph's intervals on a card without an
+    // entity selector in its top toolbar, where they otherwise are: their gestures (a
+    // long-press on a label, on the ⠿ zone…) open them the same — #hm_0 is their positioned
+    // parent, as #tb_0 is with the selector
     menusOnlyHtml()
     {
         return `<div id="hm_0" style="position:relative;height:0;line-height:normal">${curveMenuHtml(0, true)}${intervalMenuHtml(0)}</div>`;
@@ -132,9 +133,9 @@ export class CardToolbar
         if( selector ) html += `
             <div id='sl_${i}' style="display:none;padding-left:10px;padding-right:10px;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
-                <div id="es_${i}" tabindex="0" style="display:none;position:absolute;box-sizing:border-box;text-align:left;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;z-index:1;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
-                <div id="es_${i}_series" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
-                <div id="es_${i}_choice" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
+                <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:1"></div>
+                <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:2"></div>
+                <div id="es_${i}_choice" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:2"></div>
                 ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
                 <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}

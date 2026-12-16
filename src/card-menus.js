@@ -134,7 +134,15 @@ const _CLIPBOARD_ICON = _LEAD('M9 4H6v18h12V4h-3 M9 2h6v4H9z');
 
 // Wide enough for the curve menu's names with a submenu open beside them, over the menu
 const _CURVE_MENU_MIN_WIDTH = 260;
-const _MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
+export const MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;border-radius:4px;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
+
+// A menu line's highlight, as Home Assistant's lists: a veil of the text's color — the line
+// chosen with the keyboard (menuKeyDown), the line under a pointer, lighter (_hoverLine)
+const _LINE_KEYBOARD_TINT = 'color-mix(in srgb, var(--primary-text-color) 12%, transparent)';
+const _LINE_HOVER_TINT = 'linear-gradient(color-mix(in srgb, var(--primary-text-color) 7%, transparent), color-mix(in srgb, var(--primary-text-color) 7%, transparent))';
+// A menu box's opening: unfolded from its top, faded in (none where the device asks for less
+// motion) — clip-path and opacity only, never its place or its size, which the menus measure
+const _UNFOLD_MS = 120;
 // A menu's title line
 const _TITLE_STYLE = 'margin:1px;padding:4px 4px;font-weight:600;background-color:var(--secondary-background-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
 
@@ -143,7 +151,7 @@ const _TITLE_STYLE = 'margin:1px;padding:4px 4px;font-weight:600;background-colo
 // attrs: the menu box's own attributes
 function menuBoxesHtml(id, keys, minWidth, z, attrs = '')
 {
-    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${_MENU_BOX_STYLE};min-width:${width}px;z-index:${zi}"></div>`;
+    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${MENU_BOX_STYLE};min-width:${width}px;z-index:${zi}"></div>`;
     return box(id, minWidth, z, attrs) + keys.map(k => box(`${id}_${k}_sub`, 110, z + 1)).join('');
 }
 
@@ -445,7 +453,7 @@ export class CardMenus
         this._cancelMenuClose(m.prefix);
         this.closeCascade(_el);
         this._fillMenu(m);
-        const _tb = this.menuParent(m.index);
+        const _tb = this._placedAgainst(_el);
         const _p = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
         this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align);
         this.followAnchor(_el, anchorEl, () => m.close());
@@ -1907,7 +1915,7 @@ export class CardMenus
         this._this.querySelector('#hec_keep_shown')?.remove();
         const _wrap = document.createElement('div');
         _wrap.innerHTML = `<div id="hec_keep_shown" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
-            <div role="dialog" aria-modal="true" tabindex="-1" style="${_MENU_BOX_STYLE.replace('display:none;position:absolute;', '')};padding:16px 20px;border-radius:8px;max-width:calc(100vw - 32px)">
+            <div role="dialog" aria-modal="true" tabindex="-1" style="${MENU_BOX_STYLE.replace('display:none;position:absolute;', '')};padding:16px 20px;border-radius:8px;max-width:calc(100vw - 32px)">
             <div style="margin-bottom:14px;font-weight:600;text-align:center"></div>
             <div style="display:flex;gap:12px;justify-content:center">
                 <button type="button"></button><button type="button"></button>
@@ -2229,6 +2237,15 @@ export class CardMenus
     //           no need to measure the menu's rendered width and recompute afterward.
     // The positioned parent of the menus of toolbar i: the toolbar, or on a card without any
     // entity selector, their own (menusOnlyHtml)
+    // What el is placed against (CSS: its nearest positioned ancestor — read whether el is
+    // shown or not, as its offsetParent can't be while it's hidden), null: the page
+    _placedAgainst(el)
+    {
+        for( let p = el?.parentElement; p; p = p.parentElement )
+            if( getComputedStyle(p).position !== 'static' ) return p;
+        return null;
+    }
+
     menuParent(i)
     {
         return this._this.querySelector(`#tb_${i}`) ?? this._this.querySelector(`#hm_${i}`);
@@ -2247,10 +2264,39 @@ export class CardMenus
         if( top  !== undefined ) menuEl.style.top  = top;
         if( left !== undefined ) menuEl.style.left = left;
         menuEl.style.transform = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
-        for( let _a of menuEl.getElementsByTagName('a') ) _a.style.background = '';
+        for( let _a of menuEl.getElementsByTagName('a') ) { _a.style.background = ''; _a.style.backgroundImage = ''; }
+        this._hoverLines(menuEl);
         this._fitMenuToSubmenus(menuEl);
         Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
         this._containScroll(menuEl);
+        this._unfold(menuEl);
+    }
+
+    // Menu box el unfolded as it opens (_UNFOLD_MS): from its top, faded in — its clip-path
+    // reached as it is then (the part past its zone masked: followAnchor), never its place
+    _unfold(el)
+    {
+        if( !el.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ) return;
+        el.animate([{ clipPath: 'inset(0 0 100% 0)', opacity: 0 }, { opacity: 1 }], { duration: _UNFOLD_MS, easing: 'ease-out' });
+    }
+
+    // The lines of menu box el highlighted under a pointer (Chart.hecUi.hover: a mouse, a pen,
+    // a finger), lighter than the keyboard's (_LINE_HOVER_TINT) — its own lines, never a
+    // submenu's over it — once per box
+    _hoverLines(el)
+    {
+        if( el._hoverListened ) return;
+        el._hoverListened = true;
+        const _set = a => {
+            if( el._hovered === a ) return;
+            if( el._hovered ) el._hovered.style.backgroundImage = '';
+            el._hovered = a;
+            if( a ) a.style.backgroundImage = _LINE_HOVER_TINT;
+        };
+        Chart.hecUi.hover(el, () => {}, () => _set(null), e => {
+            const _a = e.target.closest?.('a');
+            _set(_a && _a.closest('[tabindex]') === el ? _a : null);
+        });
     }
 
     // A menu's box (menuEl) never scrolls the page: a wheel or a finger moving over it scrolls its
@@ -2500,7 +2546,7 @@ export class CardMenus
             _cur.style.background = '';
             delete _cur.dataset.selected;
         }
-        _next.style.background = 'var(--primary-color, #03a9f4)';
+        _next.style.background = _LINE_KEYBOARD_TINT;
         _next.dataset.selected = '1';
         return _next;
     }
