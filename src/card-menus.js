@@ -2461,7 +2461,10 @@ export class CardMenus
             const _lines = this._menuLines(menuEl);
             const _subs = _lines.filter(a => this._submenuOf(a) && ( !a.dataset.lazy || this._submenuOf(a).style.display !== 'none' ));
             const _widest = maxOf(_lines.map(a => this._lineTextWidth(a)));
-            return { own: _subs.length < _lines.filter(a => !a.dataset.lazy || this._submenuOf(a)?.style.display !== 'none').length ? this._boxNaturalWidth(menuEl) : null,
+            // (a path ends here: a line opening nothing — or none opening anything, a box of a
+            // field only)
+            const _counted = _lines.filter(a => !a.dataset.lazy || this._submenuOf(a)?.style.display !== 'none');
+            return { own: !_subs.length || _subs.length < _counted.length ? this._boxNaturalWidth(menuEl) : null,
                      lines: _subs.map(a => ({ w: _widest, sub: this._cascadeNode(this._submenuOf(a)) })) };
         });
     }
