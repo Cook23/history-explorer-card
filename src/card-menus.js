@@ -443,6 +443,7 @@ export class CardMenus
         this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align);
         this.followAnchor(_el, anchorEl, () => m.close());
         _el.focus();
+        this._throughOneChoice(_el);
     }
 
     // Menu m listened to: the arrows, Enter or → on a line (its submenu), Escape (closed);
@@ -491,9 +492,15 @@ export class CardMenus
         // (where it stands from its line: kept so, its menu scrolled — see followAnchor)
         box._fromLine = box.getBoundingClientRect().top - line.getBoundingClientRect().top;
         box.focus();
-        // (opened by Ctrl+Enter — see menuKeyDown —: its one choice taken at once, the chain going
-        // on through the submenus it opens; several: the chain stops there)
-        if( this._throughOne ) this._onlyLine(box)?.click();
+        this._throughOneChoice(box);
+    }
+
+    // Menu box el just opened by Ctrl+Enter — see menuKeyDown —, a menu or a submenu: its one
+    // choice taken at once, the last one too, the chain going on through what it opens; several:
+    // the chain stops there
+    _throughOneChoice(el)
+    {
+        if( this._throughOne ) this._onlyLine(el)?.click();
     }
 
     // The cascade box belongs to fitted, the boxes opened one over the other (the menu, its
