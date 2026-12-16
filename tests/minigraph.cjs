@@ -507,7 +507,7 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('bars of several entities: side by side (stacked not set); stacked: true — in one column', async () => {
         const a = await bars(t), b = await t.E(`(()=>{ const c=graphAt(1).chart; return c.data.datasets.map((d,i)=>c.getDatasetMeta(i).data.map(b=>b._model).filter(b=>b&&b.width>0).slice(-1)[0]).map(b=>Math.round(b.x)); })()`);
-        const sel = await t.E(`!!el.querySelector('select[id^="bd-"]')`);
+        const sel = await t.E(`!!el.querySelector('[id^="bd-"]')`);
         return a[0].x !== a[1].x && Math.abs(a[1].x - a[0].x) >= a[0].w - 1 && b[0] === b[1] && sel ? true : JSON.stringify({ a, b, sel });
     });
     done(await t.close());
@@ -515,7 +515,7 @@ module.exports = async function()
         entities: ['sensor.energy'] }, { mock: { series: true }, height: 700 });
     await t.wait(1500);
     await t.step('look: mini — no bar interval selector (uiLayout: interval: hide)', async () => {
-        const sel = await t.E(`!!el.querySelector('select[id^="bd-"]')`);
+        const sel = await t.E(`!!el.querySelector('[id^="bd-"]')`);
         return !sel ? true : 'selector shown';
     });
     done(await t.close());

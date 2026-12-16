@@ -645,10 +645,10 @@ module.exports = async function()
         const e = await openEntries();
         return e.includes('sensor.power') && e.includes('sensor.power_kw') && !e.includes('sensor.rain') ? true : JSON.stringify(e);
     });
-    await t.step('entity selector: Enter on a type, Enter on a device, Enter on its entity, then a type, adds the entity', async () => {
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
+    await t.step('entity selector: ↓ and → on a type, on a device, on its entity (one level each), then a type chosen: the entity added', async () => {
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowRight'); await t.wait(400);
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowRight'); await t.wait(400);
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowRight'); await t.wait(500);
         if( !(await t.E('!!addBox()')) ) return 'display types not open';
         await t.E(`addLine(1).click()`); await t.wait(1200);
         const g = await t.graphs();
@@ -1773,7 +1773,8 @@ module.exports = async function()
                     // (a line's lines: its text's, counted by their tops — never by its height, a symbol from another font, ▸, making a line taller)
                     const lines=[...es.children];
                     return { most: W.most, all: W.all, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
-                        gap: Math.round(dr.left - dl.right - bo.width), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
+                        // (the room between the date and the range, the middle column centered — as the toolbar lays it out)
+                        gap: Math.round(q('#tb_0').getBoundingClientRect().width - 2 * Math.max(dl.width, dr.width) - bo.width), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
                         twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => { const r=document.createRange(); r.selectNodeContents(a); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 2; }).length,
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
                 await t.page.keyboard.press('Escape'); await t.page.mouse.click(2, 2); await t.wait(200);
