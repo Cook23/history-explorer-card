@@ -491,6 +491,9 @@ export class CardMenus
         // (where it stands from its line: kept so, its menu scrolled — see followAnchor)
         box._fromLine = box.getBoundingClientRect().top - line.getBoundingClientRect().top;
         box.focus();
+        // (opened by Ctrl+Enter — see menuKeyDown —: its one choice taken at once, the chain going
+        // on through the submenus it opens; several: the chain stops there)
+        if( this._throughOne ) this._onlyLine(box)?.click();
     }
 
     // The cascade box belongs to fitted, the boxes opened one over the other (the menu, its
@@ -2128,10 +2131,14 @@ export class CardMenus
 
         if( event.key === 'Enter' ) {
             event.preventDefault();
-            const _sel = menuEl.querySelector('a[data-selected]');
+            // (a menu of one choice: Enter takes it, no arrow needed — see _onlyLine)
+            const _sel = menuEl.querySelector('a[data-selected]') ?? this._onlyLine(menuEl);
             if( !_sel ) return;
             if( onEnter?.(_sel) ) return;
-            _sel.click();
+            // (Ctrl+Enter: on through every submenu it opens holding one choice, that choice taken
+            // — down to the last one — see openInCascade)
+            this._throughOne = event.ctrlKey;
+            try { _sel.click(); } finally { this._throughOne = false; }
             return;
         }
 
@@ -2394,6 +2401,14 @@ export class CardMenus
         // followAnchor —, the rest masked below)
         const _above = _menu.getBoundingClientRect().top - subEl.getBoundingClientRect().top;
         if( _above > 0 ) subEl.style.top = ( ( parseFloat(subEl.style.top) || 0 ) + _above ) + 'px';
+    }
+
+    // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,
+    // or several: the arrows choose)
+    _onlyLine(menuEl)
+    {
+        const _lines = Array.from(menuEl.getElementsByTagName('a')).filter(a => a.style.display !== 'none' && a.getAttribute('aria-disabled') !== 'true');
+        return _lines.length === 1 ? _lines[0] : null;
     }
 
     _navigateMenuArrowKey(visible, key)
