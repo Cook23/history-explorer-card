@@ -259,12 +259,12 @@ module.exports = async function()
         // ── Adding an entity already shown: a message, and that graph outlined for a moment ──
     t = await openCard(card([{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.rain' }] }]), { height: 900 });
     const outlines = () => t.E(`el.instance.graphsInDisplayOrder().map(g=>g.canvas.parentNode.style.outline||'-').join(' / ')`);
-    await t.step('adding an entity already shown says so and outlines its graph, cleared soon after', async () => {
-        await t.E(`(()=>{ const f=el.instance.ui.inputField[0]; f.value='sensor.rain'; f.dataset.entityId='sensor.rain'; el.instance.addEntitySelected(0); })()`);
-        await t.wait(300);
+    await t.step('adding an entity already shown says so and outlines its graph in orange, cleared soon after', async () => {
+        await t.page.click('#b7_0'); await t.page.keyboard.type('rain'); await t.wait(400);
+        await t.pickEntity(0, 'sensor.rain'); await t.wait(300);
         const msg = await t.E('tip()'); const o1 = await outlines();
         await t.wait(2200); const o2 = await outlines();
-        return /sensor\.rain/.test(msg || '') && /^- \/ 2px dashed/.test(o1) && o2 === '- / -' ? true : JSON.stringify({ msg, o1, o2 });
+        return /sensor\.rain/.test(msg || '') && /^- \/ 2px solid/.test(o1) && /warning-color/.test(o1) && o2 === '- / -' ? true : JSON.stringify({ msg, o1, o2 });
     });
     done(await t.close());
 

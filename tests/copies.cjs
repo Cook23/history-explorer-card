@@ -1,5 +1,5 @@
-// The same curve in several graphs: in the YAML, or from the entity selector after a choice
-// (cancel, or a second curve) — each its own, saved on its own; twice in one graph only from
+// The same curve in several graphs: in the YAML, or from the entity selector (its line ⊜: a
+// second curve, through its display types) — each its own, saved on its own; twice in one graph only from
 // the YAML (mini-graph-card's way), never by a gesture
 const { openCard } = require('./lib.cjs');
 
@@ -44,28 +44,26 @@ module.exports = async function()
     // ── From the entity selector ──
     t = await openCard(card({ graphs: [], enable_multidevice_persistence: 'entities' }), { mock: { series: true }, height: 1100 });
     await t.wait(800);
-    const choice = () => t.E(`(()=>{ const m=el.querySelector('#es_0_choice'); return m.style.display==='none' ? 'closed' : [...m.querySelectorAll('a')].map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '); })()`);
-    const curveMenuOpen = () => t.E(`el.querySelector('#et_0').style.display !== 'none'`);
     const pick = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400); await t.pickEntity(0, 'sensor.power2'); await t.wait(500); };
     await t.E(`(()=>{ const I=el.instance; I.addCurves(['sensor.power2'], 'line', 'smart'); })()`);
     await t.wait(1500);
-    await t.step('an entity already shown: said so, its graph outlined, then a choice — cancel first, marked', async () => {
+    await t.step('an entity already shown: its display types titled in orange (a second curve), said so, its graph outlined in orange — no Cancel / Second curve, no curve menu', async () => {
         await pick('power two');
-        const r = { c: await choice(), tip: await t.E('tip()'), outl: await t.E(`el.instance.graphs[0].canvas.parentNode.style.outline`), menu: await curveMenuOpen() };
-        return r.c === 'Cancel* | Second curve' && /Already/.test(r.tip || '') && /dashed/.test(r.outl) && !r.menu ? true : JSON.stringify(r);
+        const r = { frame: await t.E(`addBox()?.firstElementChild?.style.border`), tip: await t.E('tip()'), outl: await t.E(`el.instance.graphs[0].canvas.parentNode.style.outline`),
+                    menu: await t.E(`el.querySelector('#et_0').style.display !== 'none'`) };
+        return /warning-color/.test(r.frame || '') && /Already/.test(r.tip || '') && /solid/.test(r.outl) && /warning-color/.test(r.outl) && !r.menu ? true : JSON.stringify(r);
     });
-    await t.step('Enter: cancelled — nothing added, the field emptied', async () => {
-        await t.page.keyboard.press('Enter'); await t.wait(500);
-        const r = { c: await choice(), shown: await shown(t), input: await t.E(`el.querySelector('#b7_0').value`) };
-        return r.c === 'closed' && r.shown === 'power2' && r.input === '' ? true : JSON.stringify(r);
+    await t.step('Escape: nothing added', async () => {
+        for( let i = 0; i < 4; i++ ) await t.page.keyboard.press('Escape');
+        await t.page.mouse.click(5, 1090); await t.wait(500);
+        const r = { box: await t.E('!!addBox()'), shown: await shown(t) };
+        return !r.box && r.shown === 'power2' ? true : JSON.stringify(r);
     });
-    await t.step('↓ Enter: a second curve — through the curve menu, in a graph of its own', async () => {
+    await t.step('its display type chosen (Enter: the one pre-selected): a second curve, in a graph of its own', async () => {
         await pick('power two');
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
-        const menu = await curveMenuOpen();
         await t.page.keyboard.press('Enter'); await t.wait(1500);
-        const r = { menu, shown: await shown(t), keys: await keys(t) };
-        return r.menu && r.shown === 'power2 | power2' && r.keys === 'power2 power2#1' ? true : JSON.stringify(r);
+        const r = { shown: await shown(t), keys: await keys(t) };
+        return r.shown === 'power2 | power2' && r.keys === 'power2 power2#1' ? true : JSON.stringify(r);
     });
     await t.step('cut, the graph showing the other: 📋 struck through', async () => {
         await t.E(`(()=>{ const I=el.instance; const g=I.graphsInDisplayOrder()[1]; I.startCut(g, 0); })()`); await t.wait(400);

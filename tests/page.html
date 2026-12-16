@@ -42,6 +42,11 @@ window.timeRange=()=>[el.instance.startTime,el.instance.endTime];
 window.selGroup=(k,id)=>[...el.querySelectorAll('#es_'+k+' a')].find(a=>a._entities.includes(id));
 window.selDevice=(k,id)=>[...el.querySelectorAll('#es_'+k+'_series a')].find(a=>a._entities?.includes(id));
 window.selShown=(k)=>[...el.querySelectorAll('#es_'+k+' a')].filter(a=>a.style.display!=='none').flatMap(a=>a._matched??a._entities);
+// An Add menu's display submenu shown (the selector's box whose first line is its title), and its
+// lines by what they choose: N (a type's index, as the curve menu numbers them) or 'default'
+window.addBox=()=>[...el.querySelectorAll('[id^="es_"][id$="_title"]')].map(a=>a.parentNode).find(b=>b.style.display!=='none')??null;
+window.addLine=(k)=>addBox()?.querySelector('[id$="_'+k+'"]')??null;
+window.addKey=(a)=>a.id.split('_').pop();
 window.selAll=(k)=>[...el.querySelectorAll('#es_'+k+' a')].flatMap(a=>a._entities);
 // The range hours chosen as a user does: the menu of the ranges opened, its line clicked — one
 // it doesn't list (reached by the magnifiers): chosen through the card, as its line would be

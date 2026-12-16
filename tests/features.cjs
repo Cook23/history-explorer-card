@@ -370,7 +370,7 @@ module.exports = async function()
         const _room = await t.E(`el.style.paddingBottom`);
         await t.page.click('#b7_0'); await t.page.keyboard.type('power'); await t.wait(400);
         await t.pickEntity(0, 'sensor.power'); await t.wait(600);
-        const _open = await t.E(`el.querySelector('#et_0').style.display !== 'none'`);
+        const _open = await t.E(`!!addBox()`);
         if( where === 'editor' ) await t.step('in the card editor\'s window, its preview: room kept under the card — an entity chosen there, its menu opens, the entity can be added', async () => _open && _room !== '' ? true : JSON.stringify({ _open, _room }));
         else await t.step('on the dashboard being edited (preview: true, not in the card editor\'s window — nothing cuts the card there): no room under the card — an entity chosen there, its menu opens', async () => _open && _room === '' ? true : JSON.stringify({ _open, _room }));
         done(await t.close());
@@ -649,25 +649,23 @@ module.exports = async function()
         await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
         await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
         await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
-        const menu = await t.E('menuOpen()');
-        if( !menu ) return 'curve menu not open';
-        await t.E(`el.querySelector('#et_0_1').click()`); await t.wait(1200);
+        if( !(await t.E('!!addBox()')) ) return 'display types not open';
+        await t.E(`addLine(1).click()`); await t.wait(1200);
         const g = await t.graphs();
         return g.length === 1 && /^l:power/.test(g[0]) && (await t.E(`el.instance.store.has('sensor.power')`)) ? true : g.join(' | ');
     });
     await t.step('entity selector: clicking an entry, then a type, adds it', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type('rain'); await t.wait(400);
         await t.pickEntity(0, 'sensor.rain'); await t.wait(500);
-        if( !(await t.E('menuOpen()')) ) return 'curve menu not open';
-        await t.E(`el.querySelector('#et_0_1').click()`); await t.wait(1200);
+        if( !(await t.E('!!addBox()')) ) return 'display types not open';
+        await t.E(`addLine(1).click()`); await t.wait(1200);
         return (await t.E(`el.instance.store.has('sensor.rain')`)) ? true : (await t.graphs()).join(' | ');
     });
     await t.step('entity selector: a pattern adds every match not shown yet', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type('sensor.energy*'); await t.wait(400);
-        // (an entry highlighted, a first Enter selects every match, the second adds them)
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(300);
-        await t.page.keyboard.press('Enter'); await t.wait(500);
-        await t.E(`el.querySelector('#et_0_default').click()`); await t.wait(1200);
+        // (an entry highlighted, Enter: the display types of every match, over the list — Default)
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
+        await t.E(`addLine('default').click()`); await t.wait(1200);
         const has = await t.E(`['sensor.energy','sensor.energy2'].map(id=>el.instance.store.has(id))`);
         return has.every(x => x) ? ((await t.E('storeProblems()')) || true) : JSON.stringify({ has, g: await t.graphs() });
     });

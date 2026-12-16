@@ -361,7 +361,7 @@ module.exports = async function()
             .filter(d => d.style.position === 'absolute' && d.style.borderStyle).filter(d => !d.hasAttribute('tabindex')).map(d => d.id)`);
         return !bad.length ? true : JSON.stringify(bad);
     });
-    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the line chosen — the curve menu opened to add it', async () => {
+    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the line chosen — its display types opened to add it', async () => {
         // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
         await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
         await t3.page.click('#b7_0'); await t3.wait(400);
@@ -374,7 +374,7 @@ module.exports = async function()
         }
         const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
-        const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
+        const chosen = await t3.E(`!!addBox()`);
         return chosen ? true : `${id} not chosen`;
     });
     done(await t3.close());
@@ -412,15 +412,15 @@ module.exports = async function()
     await t5.wait(1500);
     const shown5 = () => t5.E(`el.instance.graphs.flatMap(g=>g.entities.map(e=>e.entity)).join()`);
     const type5 = async id => { await t5.page.click('history-explorer-card >> #b7_0'); await t5.page.keyboard.press('Control+A'); await t5.page.keyboard.type(id); await t5.wait(500); };
-    await t5.step('an entity typed whole: Enter through each list of one line (its type, its device, the entity), the curve menu opened, Enter there its default (Smart): added', async () => {
+    await t5.step('an entity typed whole: Enter through each list of one line (its type, its device, the entity), its display types opened, Enter there its default (Smart): added', async () => {
         await type5('sensor.tank');
         const r = [];
         for( let i = 0; i < 4; i++ ) { await t5.page.keyboard.press('Enter'); await t5.wait(700); r.push(await shown5()); }
         return r.join(' / ') === 'sensor.power / sensor.power / sensor.power / sensor.power,sensor.tank' ? true : r.join(' / ');
     });
-    await t5.step('Ctrl+Enter: through every menu of one choice — down to the curve menu (several types), then its default: added; a binary sensor (one type, Timeline): added at once, once', async () => {
+    await t5.step('Ctrl+Enter: through every menu of one choice — down to its display types (several), then its default: added; a binary sensor (one type, Timeline): added at once, once', async () => {
         await type5('sensor.rain'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(700);
-        const r = { first: await shown5(), menu: await t5.E(`!!el.querySelector('#et_0_rep_sub') && el.querySelector('#et_0_rep_sub').style.display !== 'none'`) };
+        const r = { first: await shown5(), menu: await t5.E(`!!addBox()`) };
         await t5.page.keyboard.press('Control+Enter'); await t5.wait(700); r.second = await shown5();
         await type5('binary_sensor.a'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(900); r.binary = await shown5();
         return r.first === 'sensor.power,sensor.tank' && r.menu && r.second === 'sensor.power,sensor.tank,sensor.rain' && r.binary === 'sensor.power,sensor.tank,sensor.rain,binary_sensor.a' ? true : JSON.stringify(r);
