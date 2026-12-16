@@ -1022,8 +1022,11 @@ export class CardSelector
     // of the window
     _selectorTooltip(ii, text, g = null, at = null)
     {
-        // (at a point — the pointer, a line highlighted: { x, y, el } —, over it)
-        if( at ) return this.showMessage(text, at.x, at.y, 'center', at.el);
+        // (at a point — the pointer, a line highlighted: { x, y, el } —, over it: placed in the
+        // box its list is placed in, as its menus, over all of them — never in a menu's box, under
+        // the submenus opened over it and cut by its scrolling)
+        const _list = this._this.querySelector(`#es_${ii}`);
+        if( at ) return this.showMessage(text, at.x, at.y, 'center', _list?.offsetParent ? _list : at.el);
         const _ir = this.ui.inputField[ii]?.getBoundingClientRect();
         // (over graph g: centered on it by Chart.hecUi — no coordinates)
         if( !_ir && g ) return this.showMessage(text, null, null, 'center', g.canvas);
