@@ -45,8 +45,9 @@ const _MENU_LINE_STYLE = 'display:block;padding:5px 5px;text-decoration:none;col
 // (_scopeOf)
 const _SECTIONS = { rep: 'ui.menu.type_representation', appearance: 'ui.menu.type_appearance', interp: 'ui.menu.type_interpolation',
                     behavior: 'ui.menu.type_behavior' };
-// The curve menu's lines: the sections, and its exports (its curve's, its graph's)
-const _CURVE_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export' };
+// The curve menu's lines: the sections, its exports (its curve's, its graph's), and a graph's
+// resets (its group's — see _RESET_ACTIONS)
+const _CURVE_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', reset: 'ui.menu.options_reset' };
 // The behavior submenu's lines (<prefix>_<key>): the tooltip (▸: its modes, in a submenu over
 // it), the Y axis (▸: its sides, its lock), and the curves' place in the card —
 // for an entity: separate, merge back, cut, delete; for a graph: merge back, cut, delete it
@@ -100,12 +101,13 @@ const _INDIRECT_LOOK = ['color', 'fill', 'length'];
 // within their bounds) — last, for its submenu to be as wide as it —, then, set apart, the
 // tests a user can run to report what their browser or app gives the card (card-tests.js; the
 // card's menu only, not the info panel's)
-const _OPTIONS_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', card: 'ui.menu.options_card', all: 'ui.menu.options_all', tests: 'ui.menu.options_tests' };
-// The card submenu's actions, each confirmed first in the submenu itself (Confirm / Cancel —
-// Cancel marked, so that Enter changes nothing): the graphs added from the card removed
-// (defaultGraphs), everything back to the YAML (defaultDisplay)
-const _CARD_ACTIONS = { defgraphs: { label: 'ui.menu.default_graphs', run: 'defaultGraphs' },
-                        defdisplay: { label: 'ui.menu.default_display', run: 'defaultDisplay' } };
+const _OPTIONS_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', reset: 'ui.menu.options_reset', all: 'ui.menu.options_all', tests: 'ui.menu.options_tests' };
+// The Reset submenu's actions — the options menu's on the whole card, a graph's on its group —,
+// each confirmed first in a submenu over it (Confirm / Cancel — Cancel marked, so that Enter
+// changes nothing), then shown, kept only if the user says so (askKeepReset): the curves
+// added from the card removed (defaultGraphs), everything back to the YAML (defaultDisplay)
+const _RESET_ACTIONS = { defgraphs: { label: 'ui.menu.default_graphs', run: 'defaultGraphs' },
+                         defdisplay: { label: 'ui.menu.default_display', run: 'defaultDisplay' } };
 
 // The parameters the menus set — a curve's entry's fields, section by section (_SECTIONS: the
 // same in every menu acting on curves; the others set none of a curve's): what the display
@@ -1046,6 +1048,8 @@ export class CardMenus
                 : { id: `et_${i}_info`, label: i18n('ui.menu.entity_info'), choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(_e, g); } });
         // (its exports: its curve's, its graph's — as the options menu's, every curve's)
         if( entities.length ) _lines.push(this._submenuLine(m, `et_${i}_export`, i18n(_CURVE_SUBMENUS.export), ['export']));
+        // (a graph's, in the card: Reset ▸ last — its group's)
+        if( _full && _menu._menuForGraph && g ) _lines.push(this._submenuLine(m, `et_${i}_reset`, i18n(_CURVE_SUBMENUS.reset), ['reset']));
         return _lines;
     }
 
@@ -1074,6 +1078,7 @@ export class CardMenus
             return ( this.infoTargets(_e?.entity) ?? [] ).map(x => ({ id: `et_${i}_info_${x.key}`, label: i18n(`ui.menu.entity_info_${x.key}`), marked: x.current,
                 choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(x.current ? _e : { entity: x.entity }, x.current ? g : null); } }));
         }
+        if( path[0] === 'reset' ) return this._resetLines(this._curveMenu(i), path[1] ?? null, this._menuTargets(i).g?.groupId, () => this.hideEntityCurveMenu(i));
         if( path[0] === 'export' ) {
             const { g, entities } = this._menuTargets(i);
             const _scope = this._this.querySelector(`#et_${i}`)._menuForGraph ? { kind: 'graph', g } : { kind: 'curve', g, e: entities[0] };
@@ -1828,7 +1833,7 @@ export class CardMenus
             kind: () => 'options',
             lines: () => {
                 const m = this._optionsMenu(i);
-                return [...this._sectionLines(m), ...['export', 'card', 'all'].map(k => this._submenuLine(m, `eo_${i}_${k}`, i18n(_OPTIONS_SUBMENUS[k]), [k])),
+                return [...this._sectionLines(m), ...['export', 'reset', 'all'].map(k => this._submenuLine(m, `eo_${i}_${k}`, i18n(_OPTIONS_SUBMENUS[k]), [k])),
                         ...( this.infoPanel ? [] : [this._submenuLine(m, `eo_${i}_tests`, i18n(_OPTIONS_SUBMENUS.tests), ['tests'], ';border-top:1px solid #444')] )];
             },
             sub: path => this._optionsSubmenuLines(i, path),
@@ -1848,17 +1853,51 @@ export class CardMenus
         if( key === 'export' ) return this._exportLines(m, level, seriesOfGraphs(this.graphs), { kind: 'card' });
         if( key === 'tests' ) return Object.keys(CARD_TESTS).map(k => ({ id: `eo_${i}_test_${k}`, label: i18n(CARD_TESTS[k].label),
                                                                          choose: () => { this.menuSetVisibility(i, false); openCardTest(k, this); } }));
-        if( key === 'card' ) {
-            if( level === null )
-                return Object.keys(_CARD_ACTIONS).map(k => this._submenuLine(m, `eo_${i}_${k}`, i18n(_CARD_ACTIONS[k].label), ['card', k]));
-            return [{ id: `eo_${i}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { this.menuSetVisibility(i, false); this[_CARD_ACTIONS[level].run](); } },
-                    { id: `eo_${i}_${level}_cancel`, label: i18n('ui.menu.confirm_cancel'), marked: true, choose: line => this._backInCascade(line.parentNode) }];
-        }
+        if( key === 'reset' ) return this._resetLines(m, level, undefined, () => this.menuSetVisibility(i, false));
         const _v = localGestures();
         return [{ id: `ei_${i}`, label: i18n('ui.menu.native_history'), on: infoPanelEnabled, final: true,
                   choose: () => { this.toggleInfoPanel(); this._menuChosen(m); } },
                 ...Object.keys(GESTURE_SETTINGS).map(k => ({ input: GESTURE_SETTINGS[k], id: `eo_${i}_g_${k}`, labelId: `eo_${i}_gl_${k}`,
                     label: i18n(GESTURE_SETTINGS[k].label), value: _v[k], change: v => { this.setGesture(k, v); return localGestures()[k]; } }))];
+    }
+
+    // The Reset submenu of menu m — the options menu's (groupId undefined: the whole card), a
+    // graph's (its group's): level null, its actions (▸); an action's level, its confirmation
+    // (Confirm, Cancel marked). Confirmed: menu m closed (close), the action shown, the user
+    // asked whether it's kept (askKeepReset)
+    _resetLines(m, level, groupId, close)
+    {
+        const p = m.prefix;
+        if( level === null )
+            return Object.keys(_RESET_ACTIONS).map(k => this._submenuLine(m, `${p}_${k}`, i18n(_RESET_ACTIONS[k].label), ['reset', k]));
+        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { close(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepReset(); } },
+                { id: `${p}_${level}_cancel`, label: i18n('ui.menu.confirm_cancel'), marked: true, choose: line => this._backInCascade(line.parentNode) }];
+    }
+
+    // A reset shown, never saved yet: a window over the page asks whether to keep it — Confirm:
+    // saved (keepReset); Cancel: the card shown again as it is saved (undoReset). Unanswered,
+    // nothing is saved — a change made meanwhile neither. In the card (gone with it, back
+    // with it), fixed over the page, the page under it out of reach
+    askKeepReset()
+    {
+        this._this.querySelector('#hec_keep_reset')?.remove();
+        const _wrap = document.createElement('div');
+        _wrap.innerHTML = `<div id="hec_keep_reset" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
+            <div role="dialog" aria-modal="true" tabindex="-1" style="${_MENU_BOX_STYLE.replace('display:none;position:absolute;', '')};padding:16px 20px;border-radius:8px;max-width:calc(100vw - 32px)">
+            <div style="margin-bottom:14px;font-weight:600"></div>
+            <div style="display:flex;gap:12px;justify-content:flex-end">
+                <button type="button"></button><button type="button"></button>
+            </div></div></div>`;
+        const _box = _wrap.firstElementChild;
+        const [_ok, _cancel] = _box.querySelectorAll('button');
+        _box.querySelector('[role=dialog] > div').textContent = i18n('ui.menu.keep_configuration');
+        _ok.textContent = i18n('ui.menu.confirm_ok');
+        _cancel.textContent = i18n('ui.menu.confirm_cancel');
+        const _answer = keep => { _box.remove(); if( keep ) this.keepReset(); else this.undoReset(); };
+        _ok.addEventListener('click', () => _answer(true));
+        _cancel.addEventListener('click', () => _answer(false));
+        this._this.appendChild(_box);
+        _box.querySelector('[role=dialog]').focus();
     }
 
     // The Export submenu of menu m — the options menu's (every curve), a graph's, a curve's: ids,

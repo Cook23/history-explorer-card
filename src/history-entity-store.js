@@ -179,10 +179,49 @@ export class EntityStore
         this.list = [...entries];
     }
 
-    // Removes every entity added from the UI, keeps the YAML ones
-    removeAllDynamic()
+    // Removes the entities added from the UI — those of group groupId only (undefined: every
+    // one) —, keeps the YAML ones
+    removeDynamic(groupId = undefined)
     {
-        this.list = this.statics();
+        this.list = this.list.filter(e => ( isObj(e) && e.isStatic ) || ( groupId !== undefined && e?.groupId !== groupId ));
+    }
+
+    // The YAML's curves away from their YAML group (yaml: the YAML's entries, as it declares
+    // them): moved to another group — orphans of their YAML. Within their group, split into
+    // several graphs or not, they aren't: the graphs of a group are only how it's shown
+    awayFromYaml(yaml)
+    {
+        return this.list.filter(e => isObj(e) && e.isStatic && yaml.some(y => keyOf(y) === keyOf(e) && y.groupId !== e.groupId));
+    }
+
+    // Entries (the YAML's, as it declares them — yaml: all of them, in its order) put back at
+    // their YAML places, each replacing the curve of its key wherever it is: in its group,
+    // right after the nearest curve before it in the YAML still in that group, else first of
+    // its group, else (its group empty) right after the group of the nearest curve before it
+    // in the YAML still in the list, else first
+    backToYaml(entries, yaml)
+    {
+        const keys = new Set(entries.map(keyOf));
+        this.list = this.list.filter(e => !keys.has(keyOf(e)));
+        const order = e => yaml.findIndex(y => keyOf(y) === keyOf(e));
+        for( const entry of [...entries].sort((a, b) => order(a) - order(b)) ) {
+            const before = yaml.slice(0, Math.max(0, order(entry))).map(keyOf).reverse();
+            const after = test => {
+                for( const k of before ) { const i = this.list.findIndex(e => keyOf(e) === k); if( i >= 0 && test(this.list[i]) ) return i; }
+                return -1;
+            };
+            const inGroup = e => isObj(e) && e.groupId === entry.groupId;
+            let i = after(inGroup);
+            if( i >= 0 ) i++;
+            else i = this.list.findIndex(inGroup);
+            if( i < 0 ) {
+                const k = after(() => true);
+                i = k < 0 ? 0 : k + 1;
+                const g = isObj(this.list[k]) ? this.list[k].groupId : undefined;
+                while( k >= 0 && g !== undefined && i < this.list.length && isObj(this.list[i]) && this.list[i].groupId === g ) i++;
+            }
+            this.list.splice(i, 0, entry);
+        }
     }
 
     // A curve's entry, by its key, as an object (a string entry is converted in place)

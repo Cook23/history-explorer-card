@@ -207,7 +207,7 @@ const RULES = [
       files: CARD, re: /(?<!\bthis|\binstance)\.id\s*=(?!=)\s*(?!['"`])/g },
     { id: 'inputs', why: "the gestures, the menus, the selector and the toolbar ask card-operations.js for a change of what's shown: they never change the entity list or the graphs themselves",
       files: ['src/card-gestures.js', 'src/card-menus.js', 'src/card-selector.js', 'src/card-toolbar.js'],
-      re: /this\.store\.(add|remove|reset|removeAllDynamic|moveToGroup|setGraphOrder|syncGroupOrder|moveBefore|regroup|setGraphKey|newGroupId|normalizeGroupIds|setNextGroupId)\(|this\.(addGraph|detachGraph|rebuildGraph|detachAndRebuildRemaining|removeGraphs|placeGraphs|buildGraphsFromStore|clearGraphs|writeLocalState)\(/g },
+      re: /this\.store\.(add|remove|reset|removeDynamic|backToYaml|moveToGroup|setGraphOrder|syncGroupOrder|moveBefore|regroup|setGraphKey|newGroupId|normalizeGroupIds|setNextGroupId)\(|this\.(addGraph|detachGraph|rebuildGraph|detachAndRebuildRemaining|removeGraphs|placeGraphs|buildGraphsFromStore|clearGraphs|writeLocalState|holdSaving|releaseSaving)\(/g },
     // (a list written once, by name — ARCHITECTURE.md rule 3)
     { id: 'lists-once', why: "a list of names is written once, as a named constant: never the same names written again — as an array, an object's keys or a menu's values",
       files: CARD, check: s => nameLists(s).filter(l => LISTS.get(l.key).length > 1).map(l => ({ index: l.index, text: l.key + ' (' + LISTS.get(l.key).length + '×)' })) },

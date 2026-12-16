@@ -61,10 +61,19 @@ module.exports = async function()
         st.moveBefore(new Set(['x', 'a#1']), new Set(['a', 'b']), true);
         return expect(order + ' / ' + show(st), 'a@1 b@1 a@2 x@2 / a@2 x@2 a@1 b@1');
     });
-    step('removeAllDynamic keeps the YAML entries', () => {
-        const st = mk('!a@0', 'b@1001', '!c@1');
-        st.removeAllDynamic();
-        return expect(show(st), 'a@0 c@1');
+    step('removeDynamic keeps the YAML entries — of one group only, given it', () => {
+        const st = mk('!a@0', 'b@1001', '!c@1', 'd@1', 'e@1002');
+        st.removeDynamic(1);
+        const one = show(st);
+        st.removeDynamic();
+        return expect(one + ' / ' + show(st), 'a@0 b@1001 c@1 e@1002 / a@0 c@1');
+    });
+    step('awayFromYaml: a YAML curve out of its YAML group; backToYaml: each back at its YAML place', () => {
+        const yaml = [{ entity: 'a', groupId: 0, isStatic: true }, { entity: 'b', groupId: 0, isStatic: true }, { entity: 'c', groupId: 1, isStatic: true }];
+        const st = mk('!a@0', 'x@1001', '!b@1001', '!c@1');
+        const away = st.awayFromYaml(yaml).map(e => e.entity).join();
+        st.backToYaml([{ ...yaml[1] }], yaml);
+        return expect(away + ' / ' + show(st), 'b / a@0 b@0 x@1001 c@1');
     });
     step('regroup makes each group contiguous, in order of first appearance', () => {
         const st = mk('a@1', 'b@2', 'c@1', 'x', 'd@2');

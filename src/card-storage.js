@@ -254,6 +254,8 @@ export class CardStorage
         // overwrite what another device saved there and this one hasn't seen yet — see
         // readLocalState)
         if( this._haSavedRead ) await this._haSavedRead;
+        // (nothing while saving is held: a reset shown, not kept yet — see holdSaving)
+        if( this._savingHeld ) return;
         // (the graphs' places saved as a load rebuilds them: see renumberGraphs)
         this.renumberGraphs();
         const data = this._keepLocal();
@@ -270,6 +272,30 @@ export class CardStorage
             this._lastHaZoomBox          = data.zoomBox;
             this._keepLocal();
         } catch(e) {}
+    }
+
+    // Saving held: nothing written — on this device, in Home Assistant — until it's released
+    // (a reset shown, until the user keeps it or not: card-operations.js keepReset, undoReset)
+    holdSaving()
+    {
+        this._savingHeld = true;
+    }
+
+    releaseSaving()
+    {
+        this._savingHeld = false;
+    }
+
+    // The state saved on this device — what it last wrote, its images of the YAML and of Home
+    // Assistant with it — merged again with the YAML (the last one to speak) and applied, as
+    // at a load: what's shown built from it by the caller (undoReset). Saving released: what
+    // was saved is what's shown
+    savedApplied()
+    {
+        this.releaseSaving();
+        const _ls = this._readLocalSaved();
+        this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
+        if( this._restoreSaved(_ls, _ls ? this._haAsLastSeen(_ls) : {}) ) this.applyInfoPanelState();
     }
 
     // What this device saves (_savedNow) written on this device (localStorage — the source

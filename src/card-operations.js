@@ -17,6 +17,10 @@ import { fillKept } from "./history-default-colors.js";
 // The Y axes' locked ranges saved this long after they last changed (keepYAxisLock)
 const YAXIS_LOCK_SAVE_MS = 500;
 
+// The YAML's entries given, copied: put back in the store, they live on in the card — the
+// YAML's own stay as it declares them
+const _yamlCopies = entries => JSON.parse(JSON.stringify(entries));
+
 export class CardOperations
 {
     // --------------------------------------------------------------------------------------
@@ -701,27 +705,73 @@ export class CardOperations
     // Back to the YAML
     // --------------------------------------------------------------------------------------
 
-    // "Default graphs": the graphs added from the card removed — the YAML's kept as they
-    // were changed from the card
-    defaultGraphs()
+    // A reset — Reset ▸ in the options menu (the whole card) or in a graph's menu (its group:
+    // groupId) — is shown, never saved: nothing written, on this device or in Home Assistant,
+    // until the user keeps it (keepReset) or not (undoReset), asked as soon as it's shown (the
+    // menu's askKeepReset). A change made meanwhile is kept or lost with it.
+
+    // "Default graphs" on group groupId (undefined: every group): the curves added from the
+    // card removed; a YAML curve there away from its YAML group (awayFromYaml) back in it, as
+    // the YAML declares it; the YAML's curves of the group kept as they were changed
+    defaultGraphs(groupId = undefined)
     {
-        this.removeGraphs(this.graphs.filter(g => !g.isStatic));
-        this.store.removeAllDynamic();
-        this.refreshGraphControls();
+        const _yaml = this._pureYamlEntities ?? [];
+        const _here = e => groupId === undefined || e.groupId === groupId;
+        this._showReset(() => {
+            const _away = new Set(this.store.awayFromYaml(_yaml).filter(_here).map(keyOf));
+            this.store.removeDynamic(groupId);
+            this.store.backToYaml(_yamlCopies(_yaml.filter(y => _away.has(keyOf(y)))), _yaml);
+        });
+    }
+
+    // "Default display" on group groupId (undefined: the whole card): back to the YAML — the
+    // curves added from the card removed, the group as the YAML declares it (every change
+    // made from the card forgotten: their order, types, colors, splits, hidden curves,
+    // points…), its YAML curves away in another group back in it, a YAML curve away from
+    // its own group back there; the whole card's: the YAML's time range and magnifier's mode too
+    defaultDisplay(groupId = undefined)
+    {
+        const _yaml = this._pureYamlEntities ?? [];
+        const _here = e => groupId === undefined || e.groupId === groupId;
+        this._showReset(() => {
+            const _inGroup = new Set(this.store.list.filter(e => e.isStatic && _here(e)).map(keyOf));
+            this.store.removeDynamic(groupId);
+            this.store.backToYaml(_yamlCopies(_yaml.filter(y => _here(y) || _inGroup.has(keyOf(y)))), _yaml);
+            if( groupId !== undefined ) return;
+            this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
+            this.setZoomBoxMode(this.pconfig.defaultMagnifierMode, false);
+            this.setEndWindow();
+        });
+    }
+
+    // A reset shown: saving held (holdSaving), every graph built again from the store as
+    // apply leaves it
+    _showReset(apply)
+    {
+        this.holdSaving();
+        this._shownAgain(apply);
+    }
+
+    // The reset shown kept: saved as any change, the last one to speak — it reaches the other
+    // devices for what they share
+    keepReset()
+    {
+        this.releaseSaving();
         this.writeLocalState();
     }
 
-    // "Default display": back to the YAML — the graphs added from the card removed, every
-    // change made from the card to the YAML's forgotten (their order, their types, colors,
-    // splits, hidden curves, points…), the YAML's time range and magnifier's mode. Saved as any change: the last
-    // one to speak, it reaches the other devices for what they share
-    defaultDisplay()
+    // The reset shown not kept: the card shown again as it is saved
+    undoReset()
+    {
+        this._shownAgain(() => this.savedApplied());
+    }
+
+    // Every graph built again from the store as apply leaves it, their data asked again
+    _shownAgain(apply)
     {
         this.removeGraphs([...this.graphs]);
-        this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
-        this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
-        this.setZoomBoxMode(this.pconfig.defaultMagnifierMode, false);
-        this.setEndWindow();
+        apply();
+        this.refreshOptionsMenus();
         this.buildGraphsFromStore();
         this.refreshGraphControls();
         this.updateHistory();

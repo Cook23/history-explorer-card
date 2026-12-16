@@ -345,7 +345,7 @@ module.exports = async function()
     const visible = sel => t.E(`(()=>{ const e=el.querySelector('${sel}'); return !!e && e.style.display !== 'none'; })()`);
     const cardAction = async k => {
         await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
-        await t.E(`el.querySelector('#eo_0_card').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#eo_0_reset').click()`); await t.wait(300);
         await t.E(`el.querySelector('#eo_0_${k}').click()`); await t.wait(300);
     };
     await add2('sensor.rain'); await t.wait(1200);
@@ -353,11 +353,11 @@ module.exports = async function()
     await t.step('Card ▸ Default graphs: confirmed in a submenu over Card ▸, right-aligned, Cancel marked; Cancel, or Enter: nothing changes', async () => {
         const i0 = await ids();
         await cardAction('defgraphs');
-        const r = await t.E(`(()=>{ const c=el.querySelector('#eo_0_defgraphs_sub'), s=el.querySelector('#eo_0_card_sub');
+        const r = await t.E(`(()=>{ const c=el.querySelector('#eo_0_defgraphs_sub'), s=el.querySelector('#eo_0_reset_sub');
             return { shown: c.style.display !== 'none', right: Math.round(c.getBoundingClientRect().right - s.getBoundingClientRect().right),
                      marked: el.querySelector('#eo_0_defgraphs_cancel').dataset.selected === '1', lines: [...c.children].map(a=>a.textContent).join('|') }; })()`);
         await t.E(`el.querySelector('#eo_0_defgraphs_cancel').click()`); await t.wait(300);
-        const afterCancel = { confirm: await visible('#eo_0_defgraphs_sub'), card: await visible('#eo_0_card_sub'), ids: await ids() };
+        const afterCancel = { confirm: await visible('#eo_0_defgraphs_sub'), card: await visible('#eo_0_reset_sub'), ids: await ids() };
         await t.E(`el.querySelector('#eo_0_defgraphs').click()`); await t.wait(300);
         await t.page.keyboard.press('Enter'); await t.wait(500);
         const afterEnter = await ids();
