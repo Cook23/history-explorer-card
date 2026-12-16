@@ -488,7 +488,7 @@ const lang_de =
             "entity_cut"        : "Ausschneiden",
             "graph_delete"      : "Löschen",
             "options_export"    : "Export",
-            "options_reset"     : "Zurücksetzen",
+            "options_reset"     : "Rücksetzen",
             "options_all"       : "Global",
             "gesture_long_press" : "Langes Drücken, Maus und Stift (ms)",
             "gesture_long_press_touch" : "Langes Drücken, Finger (ms)",

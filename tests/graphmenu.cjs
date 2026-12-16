@@ -41,8 +41,8 @@ module.exports = async function()
     await t.step('a long-press on a graph\'s zone opens its menu: add, display (open), appearance, interpolation, behavior (the tooltip, the cursor, the Y axis — its lock, a switch, in it —, link, cut)', async () => {
         await graphMenu('rain');
         const m = await menu(); await click('behavior'); const l = await menu();
-        return m === 'rain || Add ▸ | Display ▸* | Appearance ▸ | Interpolation ▸ | Behavior ▸ | Export ▸ || Smart | Curve | Straight | Stepped | Bar | Direction | Timeline'
-            && l === 'rain || Add ▸ | Display ▸ | Appearance ▸ | Interpolation ▸ | Behavior ▸* | Export ▸ || Tooltip ▸ | Cursor ▸ | Y axis ▸ | Link to the graph above | Cut' ? true : `${m} / ${l}`;
+        return m === 'rain || Add ▸ | Display ▸* | Appearance ▸ | Interpolation ▸ | Behavior ▸ | Export ▸ | Reset ▸ || Smart | Curve | Straight | Stepped | Bar | Direction | Timeline'
+            && l === 'rain || Add ▸ | Display ▸ | Appearance ▸ | Interpolation ▸ | Behavior ▸* | Export ▸ | Reset ▸ || Tooltip ▸ | Cursor ▸ | Y axis ▸ | Link to the graph above | Cut' ? true : `${m} / ${l}`;
     });
     await t.step('reopened within 10 s of being closed, a menu opens the submenu it had open; later, its default one', async () => {
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
