@@ -6,7 +6,7 @@
 import { i18n } from "./languages.js";
 import { keyOf, repairedGroupIds, inYamlGroup, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
-import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, listOf } from "./history-options.js";
+import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf } from "./history-options.js";
 import { Version } from "./version.js";
 
 // --------------------------------------------------------------------------------------
@@ -116,12 +116,17 @@ export function takeInfoLook(entityId)
 }
 
 // --------------------------------------------------------------------------------------
-// Where each field of an entity that can be saved goes — the one place to change it:
-//   'devices' — the user finds it on every device (Home Assistant's user data: one user,
-//               so the last one to speak wins, with no conflict between people);
-//   'local'   — on this device only: a viewing comfort that suits one screen and clutters
-//               another (every point of a curve, a verbose curve hidden — fine on a large
-//               screen, unreadable or needed on a small one).
+// Where each field of an entity that can be saved goes — the one place to change it. Three
+// cases only:
+//   an option of the curve — its entity's, intrinsic (ENTRY_OPTION_FIELDS: every option a curve
+//               holds, its graph's and the card's copied onto it when it's added), and its group
+//               (groupId): 'devices' — the user finds it on every device (Home Assistant's user
+//               data: one user, so the last one to speak wins, with no conflict between people);
+//   what isn't an entity's (the time range, the order, the magnifier…): not here, saved on its own;
+//   the exception, documented (CLAUDE.md, Persistence — set by the user): the comfort of viewing,
+//               on this device, at this moment — a curve hidden, its points, its tooltips, its
+//               graph's Y axes locked (their ranges: the padlock, a gesture on a Y axis): 'local',
+//               on this device only (it suits one screen and clutters another).
 // Whether a field is saved at all is set by the persistence options; this only says how far
 // it goes once saved. The two options never mean the same thing:
 //   enable_persistence             — kept on this device (localStorage);
@@ -131,36 +136,8 @@ export function takeInfoLook(entityId)
 // A 'local' field, never synced, is kept on this device by enable_persistence ONLY, never
 // taken from another device.
 // --------------------------------------------------------------------------------------
-const ENTITY_FIELD_SCOPE = {
-    type          : 'devices',
-    color         : 'devices',
-    fill          : 'devices',
-    hidden        : 'local',
-    interval      : 'devices',
-    name          : 'devices',
-    scale         : 'devices',
-    dashMode      : 'devices',
-    lineMode      : 'devices',
-    interpolation : 'devices',
-    width         : 'devices',
-    yAxis         : 'devices',
-    sizePoints    : 'devices',
-    showPoints    : 'local',
-    largeScreenTooltip : 'local',
-    smallScreenTooltip : 'local',
-    largeChartTooltip  : 'local',
-    smallChartTooltip  : 'local',
-    showMinMax    : 'devices',
-    unit          : 'devices',
-    process       : 'devices',
-    netBars       : 'devices',
-    circular      : 'devices',
-    arrowLength   : 'devices',
-    colorTransition : 'devices',
-    groupId       : 'devices',
-    // (its graph's Y axes locked — the padlock, a gesture on a Y axis —: their ranges)
-    yAxisLock     : 'local',
-};
+const _VIEWING_COMFORT = ['hidden', 'showPoints', ...CURVE_TOOLTIP_FIELDS, 'yAxisLock'];
+const ENTITY_FIELD_SCOPE = Object.fromEntries([...ENTRY_OPTION_FIELDS, 'groupId', 'yAxisLock'].map(f => [f, _VIEWING_COMFORT.includes(f) ? 'local' : 'devices']));
 export const LOCAL_ONLY_FIELDS = Object.keys(ENTITY_FIELD_SCOPE).filter(f => ENTITY_FIELD_SCOPE[f] === 'local');
 
 // Two saved entries of one entity the same — what they say, not how it's written: whatever
@@ -701,8 +678,11 @@ export class CardStorage
         // enabled, then further layer in the HA value for the multidevice-enabled subset
         // if it actually changed. A dynamic entity has no YAML value; its base is the
         // local/HA snapshot instead — it only exists here at all because persistence was
-        // enabled for it (see _resolveEntities), so there's always something to base on.
-        const _result = _yamlE ? { ..._yamlE } : { ..._localE };
+        // enabled for it (see _resolveEntities), so there's always something to base on. A
+        // YAML entity moved to another group — an orphan of its YAML, a copy with all its
+        // options: no YAML speaks for it there —, the same: its base, its saved entry where its
+        // placement comes from
+        const _result = _atYamlHome || !_yamlE ? { ...( _yamlE ?? _localE ) } : { ..._keySrc };
         // A field missing from a stored entry is a field that was cleared (e.g. hidden
         // back to visible drops 'hidden' from the saved JSON) — taken over as cleared
         // too, not skipped: skipping it would silently lose that source's change.
@@ -738,8 +718,9 @@ export class CardStorage
         }
         // The options the YAML changed: its own — the entity's line's, else none, its levels
         // applied when it's built (see yamlEntryOf) —; its placement changed, the whole
-        // placement its (the fields of PLACEMENT_FIELDS go together)
-        for( const _f of new Set([..._yamlSpoke, ...( _placed ? PLACEMENT_FIELDS : [] )]) ) {
+        // placement its (the fields of PLACEMENT_FIELDS go together) — an orphan's: none, no YAML
+        // speaks for it
+        for( const _f of _atYamlHome ? new Set([..._yamlSpoke, ...( _placed ? PLACEMENT_FIELDS : [] )]) : [] ) {
             if( _yamlE[_f] !== undefined ) _result[_f] = _yamlE[_f];
             else delete _result[_f];
         }
