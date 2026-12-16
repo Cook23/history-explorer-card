@@ -496,11 +496,14 @@ export class CardMenus
     }
 
     // Menu box el just opened by Ctrl+Enter — see menuKeyDown —, a menu or a submenu: its one
-    // choice taken at once, the last one too, the chain going on through what it opens; several:
-    // the chain stops there
+    // choice taken at once, the last one too, the chain going on through what it opens (within
+    // that click); several: the chain stops there. Once taken, the chain is over: a box opened
+    // after it — a submenu its menu opens again, as remembered — takes nothing
     _throughOneChoice(el)
     {
-        if( this._throughOne ) this._onlyLine(el)?.click();
+        const _line = this._throughOne ? this._onlyLine(el) : null;
+        if( !_line ) return;
+        try { _line.click(); } finally { this._throughOne = false; }
     }
 
     // The cascade box belongs to fitted, the boxes opened one over the other (the menu, its
