@@ -349,7 +349,7 @@ module.exports = async function()
         r.before = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
         await t.E(`el.querySelectorAll('#hec_keep_shown button')[0].click()`); await t.wait(1000);
         r.after = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
-        const ok = /^History explorer - Complete - .*\.yaml$/.test(r.file) && r.lines.endsWith('|YAML ▸[2]|Import YAML[0]') && /^History explorer - Complete - .*\.yaml$/.test(r.backup)
+        const ok = /^History explorer - Complete - .*\.yaml$/.test(r.file) && r.lines.endsWith('|YAML ▸[2]|Import YAML[1]') && /^History explorer - Complete - .*\.yaml$/.test(r.backup)
             && r.window && r.graphs === 'line:power+power2 / bar:energy / line:power#1(stepped,#ff0000)+power2#1(stepped,#f9a825) / bar:energy#1(lines,#fb8c00)' && r.before === 3 && r.after === 6;
         return ok && !t.errors.length ? true : JSON.stringify(r);
     });
