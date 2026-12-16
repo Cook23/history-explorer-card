@@ -919,7 +919,7 @@ export class CardGraphs
 
     // Builds every graph (static and dynamic) from the entity list (pconfig.entities), in
     // its order, then saves the result — at first display, and when the card goes back to
-    // the YAML (defaultDisplay)
+    // the YAML (initialConfiguration)
     buildGraphsFromStore()
     {
         // (the default colors given from the palette's start)

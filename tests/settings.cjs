@@ -155,7 +155,7 @@ module.exports = async function()
     await t.step('the options menu and its submenus, a bar graph\'s intervals: in every language, no wider than in French (5 % more at most)', async () => {
         const src = require('fs').readFileSync(require('path').join(__dirname, '../src/languages.js'), 'utf8');
         const MENUS = { options: ['options_export', 'options_reset', 'options_all'], export: ['export_csv', 'export_stats'],
-                        card: ['default_graphs', 'default_display'], confirm: ['confirm_ok', 'confirm_cancel'],
+                        reset: ['reset_additions', 'reset_initial'], confirm: ['confirm_ok', 'confirm_cancel'],
                         interval: ['_10m', 'hourly', 'daily', 'weekly', 'monthly', 'rawline'] };
         const langs = {};
         for( const m of src.matchAll(/const lang_(\w+) =([\s\S]*?)\n};?\n/g) ) {

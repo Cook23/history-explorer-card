@@ -552,7 +552,7 @@ export class CardStorage
         const _lsEntities   = _read(_ls?.entities);
         const _haEntities   = _read(_haCard?.entities);
         // The YAML's entries as they are (pure, pre-merge, a copy: the entries themselves go
-        // on living in the card) — what the card goes back to, see defaultDisplay
+        // on living in the card) — what the card goes back to, see initialConfiguration
         this._pureYamlEntities = JSON.parse(JSON.stringify(_yamlEntities));
         // The YAML's image saved by writeLocalState: what each entity gets from every level of
         // the YAML (yamlEntryOf) — a change at any level is the YAML speaking —, only what the

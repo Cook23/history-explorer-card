@@ -196,6 +196,12 @@ export class EntityStore
         this.list = this.list.filter(e => ( isObj(e) && e.isStatic ) || ( groupId !== undefined && e?.groupId !== groupId ));
     }
 
+    // Fields taken off an entry (what the levels then give it again, at its place)
+    withoutFields(entry, fields)
+    {
+        if( isObj(entry) ) for( const f of fields ) delete entry[f];
+    }
+
     // The YAML's curves away from their YAML group (yaml: the YAML's entries, as it declares
     // them): moved to another group — orphans of their YAML. Within their group, split into
     // several graphs or not, they aren't: the graphs of a group are only how it's shown

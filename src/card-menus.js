@@ -104,10 +104,11 @@ const _INDIRECT_LOOK = ['color', 'fill', 'length'];
 const _OPTIONS_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', reset: 'ui.menu.options_reset', all: 'ui.menu.options_all', tests: 'ui.menu.options_tests' };
 // The Reset submenu's actions — the options menu's on the whole card, a graph's on its group —,
 // each confirmed first in a submenu over it (Confirm / Cancel — Cancel marked, so that Enter
-// changes nothing), then shown, kept only if the user says so (askKeepReset): the curves
-// added from the card removed (defaultGraphs), everything back to the YAML (defaultDisplay)
-const _RESET_ACTIONS = { defgraphs: { label: 'ui.menu.default_graphs', run: 'defaultGraphs' },
-                         defdisplay: { label: 'ui.menu.default_display', run: 'defaultDisplay' } };
+// changes nothing), then shown, kept only if the user says so (askKeepReset): what's the YAML's
+// back to it, what the user made kept (keepAdditions); everything back to the YAML
+// (initialConfiguration)
+const _RESET_ACTIONS = { additions: { label: 'ui.menu.reset_additions', run: 'keepAdditions' },
+                         initial: { label: 'ui.menu.reset_initial', run: 'initialConfiguration' } };
 
 // The parameters the menus set — a curve's entry's fields, section by section (_SECTIONS: the
 // same in every menu acting on curves; the others set none of a curve's): what the display

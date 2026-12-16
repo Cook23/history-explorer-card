@@ -10,7 +10,7 @@
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf } from "./history-entity-store.js";
+import { keyOf, inYamlGroup } from "./history-entity-store.js";
 import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown } from "./history-options.js";
 import { fillKept } from "./history-default-colors.js";
 
@@ -710,26 +710,30 @@ export class CardOperations
     // until the user keeps it (keepReset) or not (undoReset), asked as soon as it's shown (the
     // menu's askKeepReset). A change made meanwhile is kept or lost with it.
 
-    // "Default graphs" on group groupId (undefined: every group): the curves added from the
-    // card removed; a YAML curve there away from its YAML group (awayFromYaml) back in it, as
-    // the YAML declares it; the YAML's curves of the group kept as they were changed
-    defaultGraphs(groupId = undefined)
+    // "Keep my additions" on group groupId (undefined: every group): what's the YAML's back as
+    // the YAML declares it, what the user made kept — the YAML's curves of the group in it
+    // (inYamlGroup), and those deleted from it, as the YAML declares them, at their YAML places;
+    // every other curve there — added from the card, or a YAML one moved to another group — as
+    // it is, but for what the card can't set (unsettableFields): let go, the levels give it
+    // again at its place. The groups made from the card, the time range, the magnifier: as they are
+    keepAdditions(groupId = undefined)
     {
         const _yaml = this._pureYamlEntities ?? [];
         const _here = e => groupId === undefined || e.groupId === groupId;
         this._showReset(() => {
-            const _away = new Set(this.store.awayFromYaml(_yaml).filter(_here).map(keyOf));
-            this.store.removeDynamic(groupId);
-            this.store.backToYaml(_yamlCopies(_yaml.filter(y => _away.has(keyOf(y)))), _yaml);
+            const _back = _yaml.filter(y => _here(y) && inYamlGroup(this.store.find(keyOf(y)), _yaml) !== false);
+            const _keys = new Set(_back.map(keyOf)), _unsettable = this.unsettableFields();
+            for( const e of this.store.list.filter(e => _here(e) && !_keys.has(keyOf(e))) ) this.store.withoutFields(e, _unsettable);
+            this.store.backToYaml(_yamlCopies(_back), _yaml);
         });
     }
 
-    // "Default display" on group groupId (undefined: the whole card): back to the YAML — the
-    // curves added from the card removed, the group as the YAML declares it (every change
+    // "Initial configuration" on group groupId (undefined: the whole card): back to the YAML —
+    // the curves added from the card removed, the group as the YAML declares it (every change
     // made from the card forgotten: their order, types, colors, splits, hidden curves,
     // points…), its YAML curves away in another group back in it, a YAML curve away from
     // its own group back there; the whole card's: the YAML's time range and magnifier's mode too
-    defaultDisplay(groupId = undefined)
+    initialConfiguration(groupId = undefined)
     {
         const _yaml = this._pureYamlEntities ?? [];
         const _here = e => groupId === undefined || e.groupId === groupId;
@@ -781,7 +785,7 @@ export class CardOperations
     // Home Assistant's user data read after the card was shown (see readLocalState): its
     // graphs, its time window, its history loaded again (whatever was loading). apply: what
     // was decided applied (its time range…) once the graphs shown are gone, before they're
-    // built again — never to graphs of the list as it was (as defaultDisplay)
+    // built again — never to graphs of the list as it was (as initialConfiguration)
     showSaved(apply)
     {
         this.removeGraphs([...this.graphs]);
