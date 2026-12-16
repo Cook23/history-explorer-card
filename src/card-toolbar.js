@@ -537,8 +537,15 @@ export class CardToolbar
         saveFile([text], 'text/yaml', `History explorer - ${i18n(full ? 'ui.menu.export_yaml_full' : 'ui.menu.export_yaml_simple')} - ${fileTime(Date.now())}.yaml`);
     }
 
+    // The card's YAML saved to a file, complete — what's shown now —, before a change of it
+    // the user may want undone: an import, a reset (set by the user: a backup, automatically)
+    backupYaml()
+    {
+        this._saveYaml(this.yamlText({ kind: 'card' }, true), true);
+    }
+
     // A YAML file chosen (the browser's own file picker) imported (card-config.js importedCurves):
-    // the card's YAML saved first, complete, to a file — what's shown before it —, then its
+    // the card's YAML saved first (backupYaml), then its
     // curves added, shown, never saved until the user says so (askKeepShown); a file the card
     // can't read, a message at `at` ({ clientX, clientY }) saying why
     importYaml(at)
@@ -555,7 +562,7 @@ export class CardToolbar
             catch( e ) { this.showMessage(`${i18n('ui.menu.yaml_unread')} — ${e.message}`, at?.clientX, at?.clientY); return; }
             const _curves = this.importedCurves(_config);
             if( !_curves.length ) { this.showMessage(i18n('ui.menu.yaml_no_curve'), at?.clientX, at?.clientY); return; }
-            this._saveYaml(this.yamlText({ kind: 'card' }, true), true);
+            this.backupYaml();
             this.importCurves(_curves);
             this.askKeepShown();
         });

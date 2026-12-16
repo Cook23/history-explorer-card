@@ -58,14 +58,18 @@ export class CardCharts
                  hecLegendHidden: !!d.legendHidden };
     }
 
-    // Curve d's entity's value now, as the legend shows it after its name: '(400 W)', written
-    // for a person (humanText) — with a stateMap, its state's label; '' when it isn't a number
+    // Curve d's entity's value now, as the legend shows it after its name: '(400 W)' — with a
+    // stateMap, its state's label; '' when it isn't a number. In its Y axis' unit when that's its
+    // unit's multiple (axisUnit: siHarmonizeMultiple's, a siConversionFactor's — set by the user:
+    // the values beside the labels homogeneous, their multiples never mixed), else written for a
+    // person (humanText)
     _legendValue(d)
     {
         if( d.stateMap?.length ) { const _l = stateLabel(d.stateMap, this.stateOf(d.entity_id)?.state); return _l === undefined ? '' : '(' + _l + ')'; }
         const v = Number(this.stateOf(d.entity_id)?.state) * ( d.shownScale ?? 1 );
         if( isNaN(v) ) return '';
-        const h = this.humanText(d, v);
+        const _own = siUnitOf(d.unit), _axis = siUnitOf(d.axisUnit);
+        const h = _own && _axis && _own.base === _axis.base ? this.humanText(d, v * _own.factor / _axis.factor, d.axisUnit) : this.humanText(d, v);
         return '(' + withUnit(h.text, h.unit) + ')';
     }
 

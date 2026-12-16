@@ -1877,14 +1877,14 @@ export class CardMenus
 
     // The Reset submenu of menu m — the options menu's (groupId undefined: the whole card), a
     // graph's (its group's): level null, its actions (▸); an action's level, its confirmation
-    // (Confirm, Cancel marked). Confirmed: menu m closed (close), the action shown, the user
-    // asked whether it's kept (askKeepShown)
+    // (Confirm, Cancel marked). Confirmed: menu m closed (close), the card's YAML saved to a file
+    // (backupYaml), the action shown, the user asked whether it's kept (askKeepShown)
     _resetLines(m, level, groupId, close)
     {
         const p = m.prefix;
         if( level === null )
             return Object.keys(_RESET_ACTIONS).map(k => this._submenuLine(m, `${p}_${k}`, i18n(_RESET_ACTIONS[k].label), ['reset', k]));
-        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { close(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepShown(); } },
+        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { close(); this.backupYaml(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepShown(); } },
                 { id: `${p}_${level}_cancel`, label: i18n('ui.menu.confirm_cancel'), marked: true, choose: line => this._backInCascade(line.parentNode) }];
     }
 
@@ -1945,7 +1945,7 @@ export class CardMenus
                 // (its YAML: to a file and to the clipboard, both)
                 { ...this._submenuLine(m, `${m.prefix}_yaml`, i18n('ui.menu.export_yaml'), ['export', 'yaml']), lead: _FILE_ICON + _CLIPBOARD_ICON },
                 // (the card's: a YAML file imported, last — its curves added to the card's)
-                ...( scope.kind === 'card' ? [{ id: `${m.prefix}_import`, label: i18n('ui.menu.import_yaml'),
+                ...( scope.kind === 'card' ? [{ id: `${m.prefix}_import`, lead: _FILE_ICON, label: i18n('ui.menu.import_yaml'),
                     choose: line => { const r = line.getBoundingClientRect(); m.close(); this.importYaml({ clientX: r.left, clientY: r.top + r.height / 2 }); } }] : [] )];
     }
 
