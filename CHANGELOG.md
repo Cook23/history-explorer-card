@@ -9,7 +9,7 @@ Changelog for the HA History Explorer Card.
 ### Added
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
 - *Export ▸ Entities list* in every Export menu, *All entities list* in the options menu's: a CSV file of the entities — device, friendly name, entity id, integration, device class, state class, unit, state —, raw, with the type the selector lists each under
-- *Reset ▸* (the options menu's *Card ▸* before), also in a graph's menu, for its group: *Keep my additions* — what's the YAML's back as the YAML declares it, what was made from the card kept, without what the card can't set —, *Initial configuration* (*Default display* before); shown, saved nowhere until a window, *Keep this configuration?*, says so — *Cancel* shows the card again as it is saved
+- *Reset ▸* (the options menu's *Card ▸* before), also in a graph's menu, for its group: *Keep my additions* — what's the YAML's back as the YAML declares it, what was made from the card kept, without what the card can't set —, *Initial configuration* (*Default display* before); the card's YAML saved to a file first; shown, saved nowhere until a window, *Keep this configuration?*, says so — *Cancel* shows the card again as it is saved
 - *Export ▸ Import YAML* (the options menu's): a YAML file's graphs added to the card as graphs added from it, the card's YAML saved to a file first; saved only once the window says so
 - `siHarmonizeMultiple`: `graph` (the default), one multiple of an SI unit for the curves set so in a graph and its linked graphs, the best for the largest of their values; `none`, each curve its own, on its own Y axis; a `siConversionFactor` wins over it; *Appearance ▸ SI multiples* in a graph's menu and the card's
 
@@ -32,6 +32,8 @@ Changelog for the HA History Explorer Card.
 - The menus' keyboard: a menu of one choice, Enter takes it; Ctrl+Enter through every menu of one choice, the last one too
 - A graph built again for a change of its structure only: a look chosen in a menu given in place (Extremes ▸ History: 1 s → 0.2 s)
 - The entity selector: an entity's value shown in the cascade's last menu only
+- A curve's value in the legend written in its Y axis' multiple
+- *Export ▸ Import YAML*: a floppy disk icon before it
 
 ### Fixed
 - A submenu cut ('…') with room to spare: measured where it opened, against the edge it's right-aligned on, rather than whole; its width rounded down; once fitted, its right edge not put back on its menu's — every menu
@@ -50,6 +52,7 @@ Changelog for the HA History Explorer Card.
 - A submenu closed by its menu's scroll closing the menu too
 - A text's width measured with the font shorthand, which Firefox may give empty: each font property now
 - A Y axis titled in one multiple and graduated in another: a curve's `siConversionFactor` applied to its values, never to its axis' unit (16 640 W read as 16 640 000 kW)
+- A menu's line opening a submenu, bold while it's open, measured not bold: the submenu could hide it
 
 ### Tests
 - `nameMode: device`; the selector's devices, an entity without one under Other
@@ -64,9 +67,9 @@ Changelog for the HA History Explorer Card.
 - The speed of a menu's opening and of its choices while the loading in the background is under way
 - The mock's series holding their value from the page's opening (a test no longer depending on the clock)
 - A point's value the same in its data, its tooltip and read on its Y axis: W and kW automatically, a `siConversionFactor` absurd, three multiples imposed (the graph split)
-- `siHarmonizeMultiple`: `graph` across linked graphs, `none` on two axes, a `siConversionFactor` winning, *Appearance ▸ SI multiples* in a graph's menu only
+- `siHarmonizeMultiple`: `graph` across linked graphs, `none` on two axes, a `siConversionFactor` winning, *Appearance ▸ SI multiples* in a graph's menu only; a legend's value in its axis' multiple
 - On a YAML curve in its YAML group, only what the card can set is kept: a `siConversionFactor`, a `unit`, a `scale` saved let go at the next load; a card without menus; a curve added from the card, or moved to another group, keeps them; *Alignment* set from a menu kept
-- *Reset ▸*: its window — nothing saved until *Confirm*, *Cancel* back to what is saved —; a graph's on its group only; a YAML curve moved to another group (*Keep my additions*, *Initial configuration*)
+- *Reset ▸*: the YAML saved first; its window — nothing saved until *Confirm*, *Cancel* back to what is saved —; a graph's on its group only; a YAML curve moved to another group (*Keep my additions*, *Initial configuration*)
 - *Export ▸ YAML* to a file and the clipboard; *Import YAML* (the backup, the curves added, the window)
 - The menus' keyboard: Enter on a menu of one choice, Ctrl+Enter through them
 - The options menu's Export: its entities' lists

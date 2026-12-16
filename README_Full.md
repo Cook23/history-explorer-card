@@ -873,13 +873,15 @@ showCurrentValues: false
 
 Not set, a curve's values are written for a person:
 - **4 significant digits** (`21.35`, `1234`), 3 decimals at most (`0.0004 W` is `0 W`);
-- **an SI prefix** for an SI unit (W, Wh, V, A, g, m, L…), one for the curve wherever its values show — legend, tooltip, over the graph (its Y axis: see below): the smallest keeping the values it usually takes (all the card has loaded of it) at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW`. Never a prefix below the unit Home Assistant gives: no mW nor mWh, but a rain in mm stays in mm. Other units (°C, %, hPa…) are left as they are;
+- **an SI prefix** for an SI unit (W, Wh, V, A, g, m, L…), one for the curve wherever its values show — tooltip, over the graph (in the legend and on its Y axis, its axis': see below): the smallest keeping the values it usually takes (all the card has loaded of it) at most 9999.99 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW`. Never a prefix below the unit Home Assistant gives: no mW nor mWh, but a rain in mm stays in mm. Other units (°C, %, hPa…) are left as they are;
 - **a meter** (state class `total`, `total_increasing`) in Home Assistant's unit, with 7 significant digits — an index read in kWh;
 - a curve whose `unit` is set, or whose values `scale` (with `unit`) or `valueFactor` change, in that unit.
 
 **On a Y axis** — an axis is graduated in one unit, the one its title shows; never two multiples of one SI unit on it. The curves of an SI unit take their multiple there by `siHarmonizeMultiple` (on the card, in `entityOptions`, on an item or on an entity — or *Appearance ▸ SI multiples* in a graph's menu or the card's):
 - **`graph`** — the default: one multiple for the curves set so in the graph and its linked graphs, the best for the largest of their values (300 W beside 16 640 W: both in kW);
 - **`none`** — each curve its own best multiple: two on a graph, each on its own Y axis.
+
+A curve's value in the legend, beside its label, is written in its axis' multiple — the curves of an axis read alike.
 
 `siConversionFactor`, on an entity, imposes its multiple and wins over both: its values are multiplied by it on its Y axis (`1000`: W into mW, `0.001`: W into kW), however unusual the result — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs. A meter's curve, or one whose `unit` or `scale` is set, keeps its unit.
 
@@ -1043,11 +1045,11 @@ The ▾ button beside the entity selector opens the options menu, in submenus:
   - *Statistics ▸* — their statistics, with long-term statistics on, for the period chosen in its submenu: *5 min*, *Hour*, *Day*, *Week*, *Month* (see [Exporting data as CSV](#exporting-data-as-csv)), as a CSV file (a floppy disk icon before each);
   - *Entities list*, *All entities list* — the entities shown, or every entity the selector lists, as a CSV file (a floppy disk icon before each — see [Exporting data as CSV](#exporting-data-as-csv));
   - *YAML ▸* — *Simplified*, *Complete*: the card's YAML, saved to a file and copied to the clipboard (a floppy disk and a clipboard icon before it — see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
-  - *Import YAML* — a YAML file's graphs added to the card (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
+  - *Import YAML* — a YAML file's graphs added to the card (a floppy disk icon before it — see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
 - **Reset ▸** — on the whole card (a graph's menu: on its group only):
   - *Keep my additions ▸* — what's the YAML's back as the YAML declares it, what was made from the card kept: a YAML curve in its YAML group, and one deleted, as the YAML declares it, at its YAML place; a curve added from the card, or a YAML curve moved to another group, where it is, what the card can set kept, the rest as the levels give it there; the groups added from the card, the time range and the magnifier as they are;
   - *Initial configuration ▸* — back to the YAML: the curves added from the card removed, every change made from the card forgotten (their order, display, interpolation, colors, splits, hidden curves, points), a YAML curve moved to another group back in its own; on the whole card, the YAML's time range and magnifier too;
-  - each confirmed in a submenu over *Reset ▸*, right-aligned on it (*Confirm* / *Cancel*, Cancel marked: Enter changes nothing; Cancel, ← or Escape close it); then shown, saved nowhere — on this device nor in Home Assistant — until a window over the page, *Keep this configuration?*, says so: *Confirm* saves it as any change (it reaches the user's other devices for what they share); *Cancel*, selected (Enter), shows the card again as it is saved. Unanswered, nothing is saved — a change made meanwhile neither;
+  - each confirmed in a submenu over *Reset ▸*, right-aligned on it (*Confirm* / *Cancel*, Cancel marked: Enter changes nothing; Cancel, ← or Escape close it); confirmed, the card's YAML saved to a file first, complete (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)); then shown, saved nowhere — on this device nor in Home Assistant — until a window over the page, *Keep this configuration?*, says so: *Confirm* saves it as any change (it reaches the user's other devices for what they share); *Cancel*, selected (Enter), shows the card again as it is saved. Unanswered, nothing is saved — a change made meanwhile neither;
 - **Global ▸** — what applies to every card of every dashboard, on every device: *Enhanced native history*, a switch turning the info panel on (green) or off (red) — see `defaultInfoPanel` —, and the [gesture settings](#gesture-settings), entered right in the submenu.
 - **Tests (beta) ▸** — diagnostics run where the card is shown (browser, Home Assistant app), to report what that system gives the card; a report can be copied or sent as a GitHub issue, with the device, the system and the browser or app used:
   - *Pen events* — what the browser reports of a pen (hover, its button, a long press), on three test zones;
