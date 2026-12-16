@@ -123,6 +123,23 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The entity list open while it's made again (the card shown again: back in the app) ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+    await t.wait(1500);
+    await t.step('the entity list open, made again (the card shown again): shown as when it opens — its blocks titled, the types used first, filtered —, a submenu open over its former lines closed', async () => {
+        const look = () => t.E(`(()=>{ const d=el.querySelector('#es_0'); return { shown: d.style.display, titles: [...d.children].filter(a=>a.dataset.title!==undefined).length,
+            first: [...d.children].find(a=>a.tagName==='A' && a.style.display!=='none')?.textContent, n: [...d.children].filter(a=>a.tagName==='A' && a.style.display!=='none').length,
+            sub: el.querySelector('#es_0_series')?.style.display ?? 'none' }; })()`);
+        await t.page.click('#b7_0'); await t.page.keyboard.type('pow'); await t.wait(400);
+        await t.openDevice(0, 'sensor.power'); await t.wait(300);
+        const before = await look();
+        await t.E(`el.instance.refreshEntityList()`); await t.wait(1200);
+        const after = await look();
+        return before.titles > 0 && after.shown === 'block' && after.titles === before.titles && after.first === before.first && after.n === before.n && after.sub === 'none'
+            ? true : JSON.stringify({ before, after });
+    });
+    done(await t.close());
+
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
     // (40 devices of a type, each one entity: the type's list of devices long enough to scroll)
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true, clones: 40,
