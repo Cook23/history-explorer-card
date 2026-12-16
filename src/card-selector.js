@@ -671,6 +671,13 @@ export class CardSelector
         const _w = this.entityLineWidths();
         if( _w.all ) this.keepSelectorWidths(_w);
         this.resizeSelector();
+        // (a list open while it was made again — the card shown again: shown as when it opens,
+        // the one way — ordered, its lines fitted, filtered, its blocks titled —, the submenus
+        // open over its former lines closed)
+        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) if( this._this.querySelector(`#es_${i}`)?.style.display === 'block' ) {
+            this.hideSeriesMenu(i);
+            this.setDropdownVisibility(i, true);
+        }
         this._prepareEntityForms();
     }
 
