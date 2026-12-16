@@ -303,7 +303,7 @@ export class CardSelector
     {
         if( !this._adds(idx) ) return { label, series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) };
         const _status = this.addStatus(idx, id);
-        return { label: label + _SUB_MARK, lead: this.addLead(_status), series: id, disabled: _status === 'refused',
+        return { label: label + _SUB_MARK, lead: this.addLead(_status), series: id, disabled: _status === 'refused', opens: true,
                  choose: line => this._openSeriesDisplay(idx, box, line, id, _status) };
     }
 
@@ -359,7 +359,7 @@ export class CardSelector
         _dropdown._whenLeft = () => this._closeSelectorIfLeft(idx);
         this.listenCascadeBox(_dropdown, _sub);
         const _devices = this.selectorGroups(typeLine._matched ?? typeLine._entities);
-        const _items = _devices.map(d => ({ label: d.name + _SUB_MARK, choose: line => {
+        const _items = _devices.map(d => ({ label: d.name + _SUB_MARK, opens: true, choose: line => {
             const _next = this._this.querySelector(`#${_sub.id}_more`) ?? this.cascadeBox(_sub, `${_sub.id}_more`);
             this.listenCascadeBox(_dropdown, _next);
             this._openEntities(idx, _sub, line, _next, d.entities);
@@ -377,7 +377,7 @@ export class CardSelector
     {
         const _dropdown = this._this.querySelector(`#es_${idx}`);
         const _items = ids.map(id => this._hasAttributes(id)
-            ? { label: this._entityLabel(id), series: id, choose: l => {
+            ? { label: this._entityLabel(id), series: id, opens: true, choose: l => {
                 const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
                 this.listenCascadeBox(_dropdown, _next);
                 this._openSeries(idx, box, l, _next, id, null);
@@ -417,7 +417,7 @@ export class CardSelector
     {
         const _state = this._hass.states[entity_id];
         const _item = (id, name) => this._seriesItem(idx, box, id, this._withValue(name, this.stateOf(id)));
-        const _group = (k, name) => ({ label: name + _SUB_MARK,
+        const _group = (k, name) => ({ label: name + _SUB_MARK, opens: true,
             choose: groupLine => {
                 const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
                 this.listenCascadeBox(parent._root ?? parent, _next);
@@ -737,6 +737,7 @@ export class CardSelector
             // after it, always shown)
             o.dataset.name = g.name;
             o.dataset.tail = _SUB_MARK;
+            o.dataset.opens = '1';
             o.textContent = g.name + o.dataset.tail;
             // (its kind, its place in the list — the lines ordered as it opens: _orderSelectorLines)
             o._rank = g.rank;

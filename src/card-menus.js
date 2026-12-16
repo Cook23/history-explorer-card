@@ -507,11 +507,7 @@ export class CardMenus
     {
         const _el = m.el();
         if( !_el ) return;
-        _el.addEventListener('keydown', (e) => {
-            const _sel = _el.querySelector('a[data-selected]');
-            if( e.key === 'ArrowRight' && _sel?.style.background ) { e.preventDefault(); _sel.click(); return; }
-            this.menuKeyDown(e, _el, { onClose: () => m.close() });
-        });
+        _el.addEventListener('keydown', (e) => this.menuKeyDown(e, _el, { onClose: () => m.close() }));
         // (its entity selector's lists — Entity ▸ — are its own too)
         _el._whenLeft = this.whenFocusLeaves(() => [...( _el._cascade ?? [_el] ), ...this._menuSelectorBoxes(m.index)], () => m.close());
         _el.addEventListener('focusout', _el._whenLeft);
@@ -550,14 +546,16 @@ export class CardMenus
         this._throughOneChoice(box);
     }
 
-    // Menu box el just opened by Ctrl+Enter — see menuKeyDown —, a menu or a submenu: its one
-    // choice taken at once, the last one too, the chain going on through what it opens (within
-    // that click); several: the chain stops there. Once taken, the chain is over: a box opened
-    // after it — a submenu its menu opens again, as remembered — takes nothing
+    // Menu box el just opened by Enter — see menuKeyDown —, a menu or a submenu: its one line,
+    // when it opens a submenu (data-opens), opened at once, the chain going on through what it
+    // opens (within that click); several lines, or one that acts: the chain stops there — set by
+    // the user: an action is never taken unseen, only by an Enter (a click) on it. Once a line
+    // opened, the chain is over: a box opened after it — a submenu its menu opens again, as
+    // remembered — opens nothing
     _throughOneChoice(el)
     {
         const _line = this._throughOne ? this._onlyLine(el) : null;
-        if( !_line ) return;
+        if( !_line?.dataset.opens ) return;
         try { _line.click(); } finally { this._throughOne = false; }
     }
 
@@ -937,7 +935,8 @@ export class CardMenus
     }
 
     // A menu's lines written in menuEl — { id, label, lead, style, title, marked, markedItalic,
-    // strong, disabled, on, final, input, choose(line) }: a title (a line of its own, not picked); an input (a number entered
+    // strong, disabled, on, final, input, opens, choose(line) } (opens, or a path: a line opening a
+    // submenu — data-opens): a title (a line of its own, not picked); an input (a number entered
     // there: its GESTURE_SETTINGS bounds, value, labelId, change(value) → the value kept); a
     // line — the marked one in bold (in italic: markedItalic) and pre-selected (Enter takes
     // it, the first arrow highlights it), a strong one in bold, a disabled one greyed (nothing
@@ -980,6 +979,8 @@ export class CardMenus
                 else ( _line.querySelector('[data-label]') ?? _line ).textContent = it.label;
                 // (a symbol before its name: lead's markup)
                 if( it.lead ) _line.insertAdjacentHTML('afterbegin', it.lead);
+                // (a line opening a submenu — Enter goes on through it, → opens it: menuKeyDown)
+                if( it.path || it.opens ) _line.dataset.opens = '1';
                 if( it.icon ) _line.title = it.label;
                 if( it.on !== undefined ) setSwitch(_line, it.on);
                 if( it.style ) _line.style.cssText += it.style;
@@ -2236,7 +2237,7 @@ export class CardMenus
     //                   what an ambiguous friendly name actually resolves to before the user
     //                   commits, but nothing here is specific to that use.
     menuKeyDown(event, menuEl, { onClose, onEnter, onHighlight } = {}) {
-        if( !['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key) ) return;
+        if( !['ArrowDown', 'ArrowUp', 'ArrowRight', 'Enter', 'Escape'].includes(event.key) ) return;
         if( !menuEl || menuEl.style.display === 'none' ) return;
 
         if( event.key === 'Escape' ) {
@@ -2263,11 +2264,19 @@ export class CardMenus
             const _sel = menuEl.querySelector('a[data-selected]') ?? this._onlyLine(menuEl);
             if( !_sel ) return;
             if( onEnter?.(_sel) ) return;
-            // (on through every submenu it opens holding one choice, that choice taken — down to
-            // the last one — see openInCascade: set by the user, what's wanted nearly always, the
-            // arrows going back; Ctrl+Enter alike)
+            // (on through every submenu it opens holding one line that opens another, down to
+            // one that acts or offers several — _throughOneChoice: set by the user, what's wanted
+            // nearly always, ← going back)
             this._throughOne = true;
             try { _sel.click(); } finally { this._throughOne = false; }
+            return;
+        }
+
+        // → : the submenu of the line highlighted opened, one level — never an action (set by
+        // the user: the arrows move in the cascade, only Enter acts)
+        if( event.key === 'ArrowRight' ) {
+            const _sel = menuEl.querySelector('a[data-selected]');
+            if( _sel?.dataset.opens && _sel.style.background ) { event.preventDefault(); _sel.click(); }
             return;
         }
 
