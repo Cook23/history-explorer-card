@@ -107,6 +107,22 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── Every element's id once in the card, every menu filled — a bar graph's interval menu, the options menu, a graph's ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false },
+        graphs: [{ type: 'bar', entities: [{ entity: 'sensor.energy' }] }, { type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+    await t.wait(1500);
+    await t.step('every id once in the card, its menus filled: the interval menu, the options menu, a graph\'s menu', async () => {
+        const dup = () => t.E(`(()=>{ const n={}; for( const e of el.instance._this.querySelectorAll('[id]') ) n[e.id]=(n[e.id]||0)+1; return Object.keys(n).filter(k=>n[k]>1).join(); })()`);
+        await t.E(`el.instance._this.querySelector('#bd-'+el.instance.graphs[0].id).click()`); await t.wait(300);
+        const a = await dup(); await t.page.keyboard.press('Escape'); await t.wait(300);
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
+        const b = await dup(); await t.page.keyboard.press('Escape'); await t.wait(300);
+        await t.longPress(await t.E(`moPt(1)`)); await t.wait(400);
+        const c = await dup();
+        return !a && !b && !c ? true : JSON.stringify({ interval: a, options: b, graph: c });
+    });
+    done(await t.close());
+
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
     // (40 devices of a type, each one entity: the type's list of devices long enough to scroll)
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true, clones: 40,

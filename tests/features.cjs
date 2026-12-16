@@ -793,8 +793,8 @@ module.exports = async function()
         const week = await bars();
         const bd = await t.E(`(()=>{ const r=el.querySelector('#bd-'+el.instance.graphs[0].id).getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
         await t.page.mouse.click(bd.x, bd.y); await t.wait(500);
-        const menu = await t.E(`(()=>{ const m=el.instance._this.querySelector('#ei_0'); return { shown: m.style.display !== 'none', lines: [...m.querySelectorAll('a')].map(a => a.textContent + (a.dataset.marked ? '*' : '')).join('|') }; })()`);
-        await t.E(`el.instance._this.querySelector('#ei_0_2').click()`); await t.wait(1500);
+        const menu = await t.E(`(()=>{ const m=el.instance._this.querySelector('#eb_0'); return { shown: m.style.display !== 'none', lines: [...m.querySelectorAll('a')].map(a => a.textContent + (a.dataset.marked ? '*' : '')).join('|') }; })()`);
+        await t.E(`el.instance._this.querySelector('#eb_0_2').click()`); await t.wait(1500);
         const day = await bars();
         return menu.shown && menu.lines === '10 min|Hour|Day|Week*|Month|Raw' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.label === 'Day' && day.step === 1 && day.saved === 2
             ? true : JSON.stringify({ week, menu, day });

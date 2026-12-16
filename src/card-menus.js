@@ -273,11 +273,11 @@ export function rangeMenuHtml(i)
     return menuBoxesHtml(`ey_${i}`, [], 0, 2);
 }
 
-// The menu of a bar graph's intervals (ei_N), under the graph's interval button (bd-<graph id>)
+// The menu of a bar graph's intervals (eb_N), under the graph's interval button (bd-<graph id>)
 // — beside the curve menu, as the graph menu
 export function intervalMenuHtml(i)
 {
-    return menuBoxesHtml(`ei_${i}`, [], 0, 2);
+    return menuBoxesHtml(`eb_${i}`, [], 0, 2);
 }
 
 // A menu line with a switch — a choice on or off: its name, then the switch on its right, in
@@ -2045,18 +2045,18 @@ export class CardMenus
         this._listenMenu(this._rangeMenu(i));
     }
 
-    // The menu of a bar graph's intervals (ei_N, the graph it was opened for: its box's
+    // The menu of a bar graph's intervals (eb_N, the graph it was opened for: its box's
     // _graphId): BAR_INTERVALS, the graph's marked; one chosen: the graph shown by it
     // (setBarInterval), its button telling it (showBarInterval)
     _intervalMenu(i)
     {
-        return this._menuOf(`ei_${i}`, {
+        return this._menuOf(`eb_${i}`, {
             index: i,
             keys: [],
             kind: () => 'interval',
             lines: () => {
                 const g = this.graphs.find(g => g.id === this._intervalMenu(i).el()?._graphId);
-                return g ? BAR_INTERVALS.map(b => ({ id: `ei_${i}_${b.code}`, label: i18n('ui.interval.' + b.label),
+                return g ? BAR_INTERVALS.map(b => ({ id: `eb_${i}_${b.code}`, label: i18n('ui.interval.' + b.label),
                     marked: g.interval == b.code, final: true,
                     choose: () => { this.setBarInterval(g, b.code); this.showBarInterval(g); this._menuChosen(this._intervalMenu(i)); } })) : [];
             },
