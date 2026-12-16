@@ -188,11 +188,11 @@ module.exports = async function()
         const v = await shown(t);
         return m === 'climate.salon.hvac_action' && /timeline:climate\.salon\.hvac_action#\d+/.test(v) ? true : JSON.stringify({ m, v });
     });
-    await t.step('the same attribute again: already shown, said so', async () => {
+    await t.step('the same attribute again: already shown — its display types\' band in orange', async () => {
         await search('salon'); await t.pickEntity(0, 'climate.salon'); await t.wait(400);
         await t.page.click('#es_0_series_more_more a[data-series="climate.salon.current_temperature"]'); await t.wait(500);
-        const tip = await t.E('tip()'); await closeAll();
-        return /already|existe/i.test(tip || '') && /current_temperature/.test(tip || '') ? true : tip;
+        const r = { band: await t.E(`addBand()?.textContent`), frame: await t.E(`addBand()?.style.border`) }; await closeAll();
+        return r.band === 'climate.salon.current_temperature' && /warning-color/.test(r.frame || '') ? true : JSON.stringify(r);
     });
     await t.step('an entity without attributes to show: straight to its display types, over its line', async () => {
         await search('power two'); await t.pickEntity(0, 'sensor.power2'); await t.wait(500);

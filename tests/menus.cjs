@@ -423,24 +423,36 @@ module.exports = async function()
     });
     done(await t4.close());
 
-    // ── The keyboard: a menu of one choice, Enter takes it — no arrow; Ctrl+Enter: on through
-    // every menu of one choice, the last one too ──
+    // ── The keyboard: Enter on through every menu of one line that opens a submenu, stopping
+    // before any action — the display types always shown —; → one level, never an action ──
     const t5 = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true }, height: 900 });
     await t5.wait(1500);
     const shown5 = () => t5.E(`el.instance.graphs.flatMap(g=>g.entities.map(e=>e.entity)).join()`);
     const type5 = async id => { await t5.page.click('history-explorer-card >> #b7_0'); await t5.page.keyboard.press('Control+A'); await t5.page.keyboard.type(id); await t5.wait(500); };
-    await t5.step('an entity typed whole: Enter through each list of one line (its type, its device, the entity), its display types opened, Enter there its default (Smart): added', async () => {
+    await t5.step('an entity typed whole: one Enter through each list of one line (its type, its device, the entity), down to its display types, shown, nothing added; a second Enter: its default (Smart), added', async () => {
         await type5('sensor.tank');
-        const r = [];
-        for( let i = 0; i < 4; i++ ) { await t5.page.keyboard.press('Enter'); await t5.wait(700); r.push(await shown5()); }
-        return r.join(' / ') === 'sensor.power / sensor.power / sensor.power / sensor.power,sensor.tank' ? true : r.join(' / ');
+        await t5.page.keyboard.press('Enter'); await t5.wait(700);
+        const r = { first: await shown5(), menu: await t5.E(`!!addBox()`), band: await t5.E(`addBand()?.textContent`) };
+        await t5.page.keyboard.press('Enter'); await t5.wait(900); r.second = await shown5();
+        return r.first === 'sensor.power' && r.menu && r.band === 'sensor.tank' && r.second === 'sensor.power,sensor.tank' ? true : JSON.stringify(r);
     });
-    await t5.step('Ctrl+Enter: through every menu of one choice — down to its display types (several), then its default: added; a binary sensor (one type, Timeline): added at once, once', async () => {
-        await type5('sensor.rain'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(700);
-        const r = { first: await shown5(), menu: await t5.E(`!!addBox()`) };
-        await t5.page.keyboard.press('Control+Enter'); await t5.wait(700); r.second = await shown5();
-        await type5('binary_sensor.a'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(900); r.binary = await shown5();
-        return r.first === 'sensor.power,sensor.tank' && r.menu && r.second === 'sensor.power,sensor.tank,sensor.rain' && r.binary === 'sensor.power,sensor.tank,sensor.rain,binary_sensor.a' ? true : JSON.stringify(r);
+    await t5.step('a binary sensor (one display type, Timeline): Enter stops at its display types all the same — the action never taken unseen —, a second Enter adds it, once', async () => {
+        await type5('binary_sensor.a'); await t5.page.keyboard.press('Enter'); await t5.wait(700);
+        const r = { first: await shown5(), types: await t5.E(`[...addBox().querySelectorAll('a')].map(a=>a.textContent).join()`) };
+        await t5.page.keyboard.press('Enter'); await t5.wait(900); r.second = await shown5();
+        return r.first === 'sensor.power,sensor.tank' && r.types === 'Timeline' && r.second === 'sensor.power,sensor.tank,binary_sensor.a' ? true : JSON.stringify(r);
+    });
+    await t5.step('→ on a line that opens a submenu: opened, one level; on a line that acts: nothing', async () => {
+        await type5('sensor.rain');
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(400);
+        const r = { device: await t5.E(`el.querySelector('#es_0_series').style.display`), entities: await t5.E(`el.querySelector('#es_0_series_more')?.style.display ?? 'none'`) };
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(400);
+        r.entitiesAfter = await t5.E(`el.querySelector('#es_0_series_more')?.style.display ?? 'none'`);
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(400);
+        r.display = await t5.E(`!!addBox()`);
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(600);
+        r.after = await shown5();
+        return r.device !== 'none' && r.entities === 'none' && r.entitiesAfter !== 'none' && r.display && r.after === 'sensor.power,sensor.tank,binary_sensor.a' ? true : JSON.stringify(r);
     });
     done(await t5.close());
 
