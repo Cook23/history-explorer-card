@@ -142,6 +142,24 @@ const _ADD_LEADS = {
     second:  _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8'),
     refused: _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6'),
 };
+// The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
+// the entity selector's too): each path through it, its lines one after the other — those it
+// opens submenus from, then the box it ends in, whole — node: a box, { own: its width as a path's
+// end (null: none ends there), lines: [{ w: a line opening a submenu, sub: that submenu's node }] }
+// → { most: what 90 % of its paths need, all: what every one needs } (px)
+export function flatWidths(node)
+{
+    const _paths = [];
+    const walk = (n, before) => {
+        if( n.own !== null && n.own !== undefined ) _paths.push(before + n.own);
+        for( const l of n.lines ) walk(l.sub, before + l.w);
+    };
+    walk(node, 0);
+    if( !_paths.length ) return { most: 0, all: 0 };
+    _paths.sort((a, b) => a - b);
+    return { most: _paths[Math.min(_paths.length - 1, Math.ceil(0.9 * _paths.length) - 1)], all: _paths[_paths.length - 1] };
+}
+
 // The frame of an Add menu's display submenu's title: a new curve, a second one
 const _ADD_FRAMES = { add: 'border:2px solid var(--primary-color,#03a9f4)', second: 'border:2px solid var(--warning-color,#ffa600)' };
 
@@ -2331,11 +2349,9 @@ export class CardMenus
         }, { passive: false });
     }
 
-    // A menu stays readable under its submenus (each opened over it, right-aligned on it,
-    // level with its line, see openSubmenu): wider than each of them by its widest line's
-    // text, so that its lines show beside the submenu open and another one can be picked —
-    // the last line's submenu too; only with no room for that, as wide as the menu at most
-    // (it hides no line below it). Set when the menu opens (with what it shows then), so it keeps its width. With
+    // A menu's width: its ideal one — what its cascade flattened needs for every path through
+    // it (flatWidths, _cascadeNode: the lines it opens submenus from, then the box a path ends
+    // in) —, within the room there is. Set when the menu opens (with what it shows then), so it keeps its width. With
     // no room for that (a small card or screen: menuEl.dataset.cramped), the menu takes
     // the room there is, opens with no submenu (its lines read first), and a submenu opened
     // leaves a strip of its lines (_menuStrip). A menu's lines open the submenus
@@ -2349,7 +2365,7 @@ export class CardMenus
         // (its widths with its border: never wider than the room, border included)
         menuEl.style.boxSizing = 'border-box';
         const _room = Math.min(this._menuRoom(), +menuEl.dataset.room || Infinity);
-        const _need = Math.max(+menuEl.dataset.minWidth, _hasSubs ? this._menuNeed(menuEl, _room) : 0);
+        const _need = Math.max(+menuEl.dataset.minWidth, _hasSubs ? flatWidths(this._cascadeNode(menuEl)).all : 0);
         // (never rounded down: a line cut by a part of a px)
         menuEl.style.maxWidth = _room + 'px';
         menuEl.style.minWidth = Math.min(_need, _room) + 'px';
@@ -2362,22 +2378,16 @@ export class CardMenus
         return Math.min(this.cardWidth() || Infinity, document.documentElement.clientWidth || Infinity);
     }
 
-    // The width menuEl needs to stay readable under its submenus (its own, without any): each
-    // submenu fitting within it beside its lines, the last line's too — only when there's no
-    // room for that (room: what the menu may take), the last line's submenu as wide as the
-    // menu (it hides no other line)
-    _menuNeed(menuEl, room = this._menuRoom())
+    // The cascade of menuEl, as flatWidths reads it: each box its own width when it holds a line
+    // that opens nothing (a path ends there), and its lines opening a submenu, each with that
+    // submenu's — at any depth
+    _cascadeNode(menuEl)
     {
         return this._laidOut(menuEl, () => {
             const _lines = this._menuLines(menuEl);
-            const _withSub = _lines.filter(a => this._submenuOf(a));
-            if( !_withSub.length ) return this._ownWidth(menuEl);
-            const _readable = maxOf(_lines.map(a => this._lineTextWidth(a)));
-            const _last = _lines[_lines.length - 1];
-            return Math.max(this._ownWidth(menuEl), maxOf(_withSub.map(a => {
-                const _sub = this._menuNeed(this._submenuOf(a), room);
-                return a === _last && _sub + _readable > room ? _sub : _sub + _readable;
-            })));
+            const _subs = _lines.filter(a => this._submenuOf(a));
+            return { own: _subs.length < _lines.length ? this._ownWidth(menuEl) : null,
+                     lines: _subs.map(a => ({ w: this._lineTextWidth(a), sub: this._cascadeNode(this._submenuOf(a)) })) };
         });
     }
 

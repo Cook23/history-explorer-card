@@ -9,7 +9,7 @@ import { configWarning, BINARY_DOMAINS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 import { maxOf } from "./history-arrays.js";
-import { LEAD_WIDTH } from "./card-menus.js";
+import { LEAD_WIDTH, flatWidths } from "./card-menus.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
 // visual confirmation the add was taken — nothing to read, they were shown before
@@ -807,38 +807,50 @@ export class CardSelector
         return L.widths[adds ? 'add' : 'pick'] ??= this._cascadeWidths(adds);
     }
 
-    // The widths the selector's cascade needs, as a flat list (set by the user: an estimate, the
-    // cascade's levels side by side): for each series it offers — an entity, or one of its
-    // attributes, its value first —, its path's lines one after the other — its type's, its
-    // device's, its entity's, its attribute's, as the cascade writes them (▸ when they open a
-    // submenu), then, adds: its symbol (LEAD_WIDTH) and ▸, and the longest display type it may
-    // take (its display submenu: addTypeLabels) — sub-attributes left at their first level →
-    // { most: what 90 % of them need, all: what every one needs } (px)
+    // The widths the selector's cascade needs, flattened as every menu's (flatWidths): its
+    // lines as the cascade writes them — the types', the devices', the entities', their
+    // attributes' (▸ when they open a submenu) —, adds: each series its symbol (LEAD_WIDTH) and
+    // ▸, and its display types (addTypeLabels) the box its path ends in; else the box of its
+    // series. Sub-attributes left at their first level (their line, opening nothing more) →
+    // { most, all } (px, the list's border and scrollbar included)
     _cascadeWidths(adds)
     {
-        const _paths = [];
-        for( const t of this._listedGroups ?? [] ) for( const d of this.selectorGroups(t.entities) ) for( const id of d.entities ) {
-            const _head = [t.name + _SUB_MARK, d.name + _SUB_MARK];
-            const _st = this._hass?.states?.[id];
-            // (a series: its line's text, and whether it's one — a group of sub-attributes opens
-            // its own, ▸ already)
-            const _series = this._hasAttributes(id)
-                ? [[id, this._withValue(this._valueName(), this.stateOf(id)), true],
-                   ...seriesAttributes(_st).map(k => isAttributeGroup(_st, k) ? [null, attributeLabel(k) + _SUB_MARK, false]
-                                                                              : [seriesId(id, k), this._withValue(attributeLabel(k), this.stateOf(seriesId(id, k))), true])]
-                    .map(([sid, text, one]) => [sid, [this._entityLabel(id), text], one])
-                : [[id, [this._entityLabel(id)], true]];
-            for( const [sid, parts, one] of _series )
-                _paths.push(adds && one ? { texts: [..._head, ...parts.slice(0, -1), parts[parts.length - 1] + _SUB_MARK], types: this.addTypeLabels(this.isNumericEntity(sid)) }
-                                        : { texts: [..._head, ...parts], types: [] });
-        }
-        if( !_paths.length ) return { most: 0, all: 0 };
-        const _texts = [...new Set(_paths.flatMap(p => [...p.texts, ...p.types]))];
-        const _w = new Map(this.textWidths(_texts).map((w, k) => [_texts[k], w]));
+        const _texts = new Set(), _types = [true, false].map(n => this.addTypeLabels(n));
+        _types.flat().forEach(t => _texts.add(t));
+        // (the cascade, its texts first: measured at once)
+        const _tree = ( this._listedGroups ?? [] ).map(t => ({ text: t.name + _SUB_MARK, devices: this.selectorGroups(t.entities).map(d => ({ text: d.name + _SUB_MARK,
+            entities: d.entities.map(id => {
+                const _st = this._hass?.states?.[id];
+                const series = this._hasAttributes(id)
+                    ? [{ sid: id, text: this._withValue(this._valueName(), this.stateOf(id)) },
+                       ...seriesAttributes(_st).map(k => isAttributeGroup(_st, k) ? { sid: null, text: attributeLabel(k) + _SUB_MARK }
+                                                                                  : { sid: seriesId(id, k), text: this._withValue(attributeLabel(k), this.stateOf(seriesId(id, k))) })]
+                    : null;
+                return { id, text: this._entityLabel(id), series };
+            }) })) }));
+        // (a series' text with its ▸ too: an Add menu's)
+        const _both = text => { _texts.add(text); _texts.add(text + _SUB_MARK); };
+        for( const t of _tree ) { _texts.add(t.text); for( const d of t.devices ) { _texts.add(d.text); for( const e of d.entities ) { _both(e.text); for( const x of e.series ?? [] ) _both(x.text); } } }
+        const _list = [..._texts], _w = new Map(this.textWidths(_list).map((w, k) => [_list[k], w]));
         if( !maxOf([..._w.values()]) ) return { most: 0, all: 0 };
-        const _box = 2 * LINE_PAD_X + 2 + this._scrollbarWidth() + ( adds ? LEAD_WIDTH : 0 );
-        const _need = _paths.map(p => p.texts.reduce((n, t) => n + _w.get(t), 0) + ( p.types.length ? maxOf(p.types.map(t => _w.get(t))) : 0 ) + _box).sort((a, b) => a - b);
-        return { most: _need[Math.min(_need.length - 1, Math.ceil(0.9 * _need.length) - 1)], all: _need[_need.length - 1] };
+        // (a line: its padding, its text, a gap after it — as a menu's line is measured; a box's
+        // own width: its widest line)
+        const line = (text, lead = 0) => LINE_PAD_X + lead + _w.get(text) + 8;
+        const box = lines => ({ own: lines.length ? maxOf(lines) + LINE_PAD_X : null, lines: [] });
+        const _display = sid => box(_types[this.isNumericEntity(sid) ? 0 : 1].map(t => line(t)));
+        // (a series: in an Add menu, its symbol, ▸ and its display types; else a line its box ends with)
+        const _seriesBox = items => adds
+            ? { own: null, lines: items.map(x => ({ w: line(x.sid ? x.text + _SUB_MARK : x.text, x.sid ? LEAD_WIDTH : 0), sub: x.sid ? _display(x.sid) : box([]) })) }
+            : { ...box(items.filter(x => x.sid).map(x => line(x.text))), lines: items.filter(x => !x.sid).map(x => ({ w: line(x.text), sub: box([]) })) };
+        const _entityBox = entities => {
+            const _plain = entities.filter(e => !e.series).map(e => ({ sid: e.id, text: e.text }));
+            const _withAttrs = entities.filter(e => e.series).map(e => ({ w: line(e.text), sub: _seriesBox(e.series) }));
+            const _own = _seriesBox(_plain);
+            return { own: _own.own, lines: [..._own.lines, ..._withAttrs] };
+        };
+        const _root = { own: null, lines: _tree.map(t => ({ w: line(t.text), sub: { own: null, lines: t.devices.map(d => ({ w: line(d.text), sub: _entityBox(d.entities) })) } })) };
+        const r = flatWidths(_root), _border = 2 + this._scrollbarWidth();
+        return { most: r.most + _border, all: r.all + _border };
     }
 
     // The lines of selector i fitted to its field, width px: each line too long shortened — its
