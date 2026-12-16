@@ -145,17 +145,25 @@ const _ADD_LEADS = {
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
 // the entity selector's too): each path through it, its boxes one after the other — in each box
 // it opens a submenu from, its widest line (all of them show beside the submenu), then the box
-// it ends in, whole — node: a box, { own: its width as a path's end (null: none ends there),
-// lines: [{ w: its widest line, sub: the submenu a line of it opens }] }
+// it ends in, whole — its title shown as a band over the cascade's first submenu (_showBand)
+// counted in that submenu's width — node: a box, { own: its width as a path's end (null: none
+// ends there), band: its title's width (none: no band), lines: [{ w: its widest line, sub: the
+// submenu a line of it opens }] }
 // → { most: what 90 % of its paths need, all: what every one needs } (px)
 export function flatWidths(node)
 {
     const _paths = [];
-    const walk = (n, before) => {
-        if( n.own !== null && n.own !== undefined ) _paths.push(before + n.own);
-        for( const l of n.lines ) walk(l.sub, before + l.w);
+    const walk = (n, ws) => {
+        if( n.own !== null && n.own !== undefined ) {
+            // (its band over the first submenu: that one's width at least — the box itself when
+            // it's the first submenu)
+            const w = [...ws, n.own];
+            if( n.band ) w[Math.min(1, w.length - 1)] = Math.max(w[Math.min(1, w.length - 1)], n.band);
+            _paths.push(w.reduce((a, b) => a + b, 0));
+        }
+        for( const l of n.lines ) walk(l.sub, [...ws, l.w]);
     };
-    walk(node, 0);
+    walk(node, []);
     if( !_paths.length ) return { most: 0, all: 0 };
     _paths.sort((a, b) => a - b);
     return { most: _paths[Math.min(_paths.length - 1, Math.ceil(0.9 * _paths.length) - 1)], all: _paths[_paths.length - 1] };
@@ -687,6 +695,7 @@ export class CardMenus
                 _box.style.clipPath = _cutTop || _cutBottom ? `inset(${_cutTop}px 0 ${_cutBottom}px 0)` : '';
                 _box._maskBelow = Chart.hecUi.shownRect().bottom - _page.bottom;
             });
+            this._placeBands(_open);
             menuEl._followRaf = requestAnimationFrame(_watch);
         };
         menuEl._followRaf = requestAnimationFrame(_watch);
@@ -752,12 +761,41 @@ export class CardMenus
         const _focused = _closed.some(b => b.contains(b.getRootNode().activeElement));
         for( const _box of _closed ) {
             _box.style.display = 'none';
+            if( _box._band ) _box._band.style.display = 'none';
             // (a line marked — the value in use — stays in bold)
             if( _box._line ) _box._line.style.fontWeight = _box._line.dataset.marked ? 'bold' : '';
         }
         if( _focused ) ( root._cascade?.[root._cascade.length - 1] ?? root ).focus({ preventScroll: true });
         // (the boxes left back to the width they take without them)
         if( _closed.length ) this.fitCascade(root);
+    }
+
+    // Box's title shown as a band over the first submenu of its cascade — set by the user: a
+    // display submenu's (the series added), its width that submenu's, never added at the
+    // cascade's end —, in a menu title's look, framed (frame: its border); closed with box
+    // (closeCascade), kept on its submenu (_placeBands)
+    _showBand(box, title, frame)
+    {
+        const _root = box._root ?? box, _first = _root._cascade?.[1] ?? box;
+        const _band = this._this.querySelector(`#${_first.id}_band`) ?? _first.parentNode.appendChild(this.menuTitle('', `${_first.id}_band`));
+        _band.textContent = title;
+        _band.style.cssText = `${_TITLE_STYLE};position:absolute;margin:0;box-sizing:border-box;${frame};z-index:${_first.style.zIndex}`;
+        box._band = _band;
+        this._placeBands(_root._cascade ?? [box]);
+    }
+
+    // The bands of boxes (_showBand) on the first submenu of their cascade: its edges theirs, just
+    // over it
+    _placeBands(boxes)
+    {
+        const _first = boxes[1] ?? boxes[0];
+        for( const b of boxes ) {
+            if( !b._band || b.style.display === 'none' ) continue;
+            // (its edges on the submenu's: no width of its own)
+            const _r = _first.getBoundingClientRect(), _p = this._placedAgainst(b._band)?.getBoundingClientRect() ?? { left: 0, top: 0, right: 0 };
+            Object.assign(b._band.style, { display: 'block', left: ( _r.left - _p.left ) + 'px', right: ( _p.right - _r.right ) + 'px' });
+            b._band.style.top = ( _r.top - _p.top - b._band.offsetHeight ) + 'px';
+        }
     }
 
     // Submenu box closed — the ones over it too —, the keyboard back to the box before (or to
@@ -1605,16 +1643,15 @@ export class CardMenus
     }
 
     // The display types of series ids being added from selector idx (status: their addStatus),
-    // in box, opened over parent from line: its title first — title, framed as status says —,
-    // then the types (those its graph takes, from a graph's Add ▸); one chosen: added so, the
+    // in box, opened over parent from line, its title — title, framed as status says — a band
+    // (_showBand); the types (those its graph takes, from a graph's Add ▸); one chosen: added so, the
     // menu closed, their names shown a moment in the card's field (showAdded)
     openAddDisplay(idx, parent, line, box, ids, title, status)
     {
         const g = this._addingGraph(idx);
-        const _items = [{ title: true, id: `${box.id}_title`, style: _ADD_FRAMES[status], label: title },
-                        ...this._addTypeLines(box.id, ids, g, (type, lineMode) => this._addChosen(idx, ids, type, lineMode))];
-        this.fillMenuItems(box, _items);
+        this.fillMenuItems(box, this._addTypeLines(box.id, ids, g, (type, lineMode) => this._addChosen(idx, ids, type, lineMode)));
         this.openInCascade(parent, line, box);
+        this._showBand(box, title, _ADD_FRAMES[status]);
     }
 
     // Series ids added from selector idx as type (lineMode): to its graph (a graph's Add ▸, its

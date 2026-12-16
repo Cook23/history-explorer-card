@@ -817,8 +817,8 @@ export class CardSelector
     // The widths the selector's cascade needs, flattened as every menu's (flatWidths): its
     // lines as the cascade writes them — the types', the devices', the entities', their
     // attributes' (▸ when they open a submenu) —, adds: each series its symbol (LEAD_WIDTH) and
-    // ▸, and its display submenu (its title, the series, and its types: addTypeLabels) the box
-    // its path ends in; else the box of its
+    // ▸, and its display submenu (its types: addTypeLabels) the box its path ends in, its title
+    // (the series) a band over the first submenu; else the box of its
     // series. Sub-attributes left at their first level (their line, opening nothing more) →
     // { most, all } (px, the list's border and scrollbar included)
     _cascadeWidths(adds)
@@ -852,8 +852,8 @@ export class CardSelector
             const _widest = maxOf(lines.map(([w]) => w));
             return { own: lines.some(([, sub]) => !sub) ? _widest + LINE_PAD_X : null, lines: lines.filter(([, sub]) => sub).map(([, sub]) => ({ w: _widest, sub })) };
         };
-        // (a display submenu, whole: its title — the series — and its types)
-        const _display = sid => box([line(sid), ..._types[this.isNumericEntity(sid) ? 0 : 1].map(t => line(t))]);
+        // (a display submenu: its types; its title — the series — a band over the first submenu)
+        const _display = sid => ({ ...box(_types[this.isNumericEntity(sid) ? 0 : 1].map(t => line(t))), band: line(sid) });
         // (a series: in an Add menu, its symbol, ▸ and its display types; else a line its box
         // ends with — a group of sub-attributes ▸, opening nothing more here)
         const _seriesLine = x => adds && x.sid ? [line(x.text + _SUB_MARK, LEAD_WIDTH), _display(x.sid)] : [line(x.text), x.sid ? null : box([])];
