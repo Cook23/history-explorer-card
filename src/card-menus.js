@@ -145,8 +145,8 @@ const _ADD_LEADS = {
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
 // the entity selector's too): each path through it, its boxes one after the other — in each box
 // it opens a submenu from, its widest line (all of them show beside the submenu), then the box
-// it ends in, whole — its title shown as a band over the cascade's first submenu (_showBand)
-// counted in that submenu's width — node: a box, { own: its width as a path's end (null: none
+// it ends in, whole — its title shown as a band over the cascade's first submenu (_showBand):
+// that submenu, holding the boxes opened over it, at least as wide — node: a box, { own: its width as a path's end (null: none
 // ends there), band: its title's width (none: no band), lines: [{ w: its widest line, sub: the
 // submenu a line of it opens }] }
 // → { most: what 90 % of its paths need, all: what every one needs } (px)
@@ -155,11 +155,11 @@ export function flatWidths(node)
     const _paths = [];
     const walk = (n, ws) => {
         if( n.own !== null && n.own !== undefined ) {
-            // (its band over the first submenu: that one's width at least — the box itself when
-            // it's the first submenu)
-            const w = [...ws, n.own];
-            if( n.band ) w[Math.min(1, w.length - 1)] = Math.max(w[Math.min(1, w.length - 1)], n.band);
-            _paths.push(w.reduce((a, b) => a + b, 0));
+            // (its band over the first submenu: as wide as that one, which holds the boxes
+            // opened over it — the menu's lines beside it, then the wider of them and the band)
+            const [first = 0, ...rest] = ws.length ? ws : [0];
+            const _after = rest.reduce((a, b) => a + b, 0) + n.own;
+            _paths.push(first + Math.max(_after, n.band ?? 0));
         }
         for( const l of n.lines ) walk(l.sub, [...ws, l.w]);
     };

@@ -104,8 +104,8 @@ module.exports = async function()
     await t.wait(800);
     // (the last series submenu open over the dropdown — the cascade —, else 'closed')
     const sub = () => t.E(`(()=>{ const s=(el.querySelector('#es_0')._cascade||[]).slice(1).pop(); return !s || s.style.display==='none' ? 'closed' : [...s.querySelectorAll('a')].map(a=>a.textContent+(a.style.fontWeight==='bold'?'*':'')).join(' | '); })()`);
-    // (the series whose display types are open: its display submenu's title — null: none)
-    const curveMenuFor = () => t.E(`addBox()?.firstElementChild?.textContent ?? null`);
+    // (the series whose display types are open: their title, the band over the first submenu — null: none)
+    const curveMenuFor = () => t.E(`addBox() ? addBand()?.textContent ?? null : null`);
     // (an entity's line, in its device's submenu)
     const entryBold = id => t.E(`el.querySelector('#es_0_series_more a[data-entity="${id}"]').style.fontWeight`);
     const search = async text => { await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(text); await t.wait(400); };

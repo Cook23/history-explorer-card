@@ -49,7 +49,7 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('an entity already shown: its display types titled in orange (a second curve), said so, its graph outlined in orange — no Cancel / Second curve, no curve menu', async () => {
         await pick('power two');
-        const r = { frame: await t.E(`addBox()?.firstElementChild?.style.border`), tip: await t.E('tip()'), outl: await t.E(`el.instance.graphs[0].canvas.parentNode.style.outline`),
+        const r = { frame: await t.E(`addBand()?.style.border`), tip: await t.E('tip()'), outl: await t.E(`el.instance.graphs[0].canvas.parentNode.style.outline`),
                     menu: await t.E(`el.querySelector('#et_0').style.display !== 'none'`) };
         return /warning-color/.test(r.frame || '') && /Already/.test(r.tip || '') && /solid/.test(r.outl) && /warning-color/.test(r.outl) && !r.menu ? true : JSON.stringify(r);
     });
