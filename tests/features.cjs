@@ -321,6 +321,39 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── Export ▸ YAML to a file and to the clipboard, both; Export ▸ Import YAML: a file chosen,
+    // the card's YAML saved first, its curves added as made from the card — shown, saved only
+    // once the window says so ──
+    t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', lineMode: 'stepped', entities: [{ entity: 'sensor.power', color: '#ff0000' }, { entity: 'sensor.power2' }] },
+                                                                        { type: 'bar', entities: [{ entity: 'sensor.energy' }] }] }), { mock: { series: true }, height: 1200 });
+    await t.wait(1500);
+    await t.step('Export ▸ YAML ▸ Complete: a file (.yaml) and the clipboard; Import YAML, the Export submenu\'s last line: the backup saved, the curves added after the others — a series shown, a second curve of it, its graph\'s options and its color with it —, the window; Confirm: saved', async () => {
+        const fs = require('fs'), path = require('path'), os = require('os');
+        const dl = t.page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+        await t.E(`el.instance.exportYaml({ kind: 'card' }, true, null)`);
+        const d = await dl, r = { file: d?.suggestedFilename() ?? null };
+        const yaml = d ? fs.readFileSync(await d.path(), 'utf8') : '';
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#eo_0_export').click()`); await t.wait(300);
+        r.lines = await t.E(`[...el.querySelector('#eo_0_export_sub').children].map(a=>a.textContent + '[' + a.querySelectorAll('svg').length + ']').join('|')`);
+        const chooser = t.page.waitForEvent('filechooser', { timeout: 5000 }), backup = t.page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+        await t.E(`el.querySelector('#eo_0_import').click()`);
+        const f = path.join(os.tmpdir(), `hec-import-${Date.now()}.yaml`); fs.writeFileSync(f, yaml);
+        await ( await chooser ).setFiles(f); fs.unlinkSync(f);
+        r.backup = ( await backup )?.suggestedFilename() ?? null;
+        await t.wait(1500);
+        r.window = await t.E(`!!el.querySelector('#hec_keep_reset')`);
+        r.graphs = await t.E(`el.instance.graphsInDisplayOrder().map(g=>g.type+':'+g.entities.map(e=>e.entity.split('.')[1]+(e.copy?'#'+e.copy:'')+(e.isStatic?'':'('+(e.lineMode??'')+(e.colorSet?','+e.color:'')+')')).join('+')).join(' / ')`);
+        const key = `'history-explorer_card_' + el.instance.id`;
+        r.before = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
+        await t.E(`el.querySelectorAll('#hec_keep_reset button')[0].click()`); await t.wait(1000);
+        r.after = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
+        const ok = /^History explorer - Complete - .*\.yaml$/.test(r.file) && r.lines.endsWith('|YAML ▸[2]|Import YAML[0]') && /^History explorer - Complete - .*\.yaml$/.test(r.backup)
+            && r.window && r.graphs === 'line:power+power2 / bar:energy / line:power#1(stepped,#ff0000)+power2#1(stepped,#f9a825) / bar:energy#1(lines,#fb8c00)' && r.before === 3 && r.after === 6;
+        return ok && !t.errors.length ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     // ── Home Assistant's card editor: the card in its preview, a box that scrolls as high as
     // what it holds — what goes past it cut —, in its window (hui-dialog-edit-card, the box in
     // its shadow root): room kept under the card for its menus. On the dashboard being edited
