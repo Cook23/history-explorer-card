@@ -627,17 +627,23 @@ module.exports = async function()
             const r = await live('sensor.tank');
             return r.si === 1000 && !t.errors.length ? true : JSON.stringify(r);
         });
-        await t.step('a YAML curve moved to another group — an orphan of its YAML: a unit saved on it kept after a reload; put back in its YAML group, the YAML\'s (none)', async () => {
+        await t.step('a YAML curve moved to another group — an orphan of its YAML: a unit and a siConversionFactor saved on it kept after a reload; put back in its YAML group, the YAML\'s (none)', async () => {
             const cur = id => `el.instance.graphs.find(g=>g.entities.some(e=>e.entity==='${id}'))`;
             const move = (id, to) => t.E(`(()=>{ const a=${cur(id)}, b=${cur(to)}; el.instance.moveCurve(a, a.entities.findIndex(e=>e.entity==='${id}'), b, -1); })()`);
             await move('sensor.power2', 'sensor.energy'); await t.wait(1500);
-            await corrupt('sensor.power2', `e => { e.unit = 'kW'; }`);
+            await corrupt('sensor.power2', `e => { e.unit = 'kW'; e.siConversionFactor = 1000; }`);
             await t.page.reload(); await t.wait(2500);
             const away = await live('sensor.power2');
             await move('sensor.power2', 'sensor.power'); await t.wait(1500);
             await t.page.reload(); await t.wait(2500);
             const home = await live('sensor.power2');
-            return away.unit === 'kW' && home.unit === null && !t.errors.length ? true : JSON.stringify({ away, home });
+            return away.unit === 'kW' && away.si === 1000 && home.unit === null && home.si === null && !t.errors.length ? true : JSON.stringify({ away, home });
+        });
+        await t.step('a YAML curve in its YAML group: what a menu sets kept after a reload, whichever it is — Alignment (Justified)', async () => {
+            await t.E("el.instance.setCurvesLook([{ g: el.instance.graphs[0], curves: el.instance.graphs[0].entities }], 'alignment', 'justified')"); await t.wait(800);
+            await t.page.reload(); await t.wait(2500);
+            const r = await t.E(`el.instance.graphs[0].entities.map(e => e.alignment).join()`);
+            return /^justified(,justified)*$/.test(r) && !t.errors.length ? true : r;
         });
         done(await t.close());
 
