@@ -338,7 +338,8 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── Card ▸ Default graphs / Default display, each confirmed in a submenu ──
+    // ── Reset ▸ Default graphs / Default display, each confirmed in a submenu, then kept or
+    // not in a window over the page ──
     t = await openCard(YAML({ enable_multidevice_persistence: 'all' }), { mock: { series: true }, height: 1400 });
     const add2 = id => t.E(`(()=>{ const I=el.instance; I.addCurves(['${id}'], 'default'); })()`);
     const ids = () => t.E(`el.instance.graphs.flatMap(g=>g.entities.map(e=>e.entity.split('.')[1])).sort().join(',')`);
@@ -348,9 +349,13 @@ module.exports = async function()
         await t.E(`el.querySelector('#eo_0_reset').click()`); await t.wait(300);
         await t.E(`el.querySelector('#eo_0_${k}').click()`); await t.wait(300);
     };
+    // (the window asking whether the reset shown is kept: Confirm, Cancel)
+    const keep = async yes => { await t.E(`el.querySelectorAll('#hec_keep_reset button')[${yes ? 0 : 1}].click()`); await t.wait(1200); };
+    const savedIds = () => t.E(`(async()=>{ const k='history-explorer_card_' + el.instance.id, l=JSON.parse(localStorage.getItem(k)), ha=(await el.instance._hass.callWS({ type: 'frontend/get_user_data', key: k })).value;
+        const s = x => ( x?.entities ?? [] ).map(e => ( e.entity ?? e ).split('.')[1]).sort().join(); return { local: s(l), ha: s(ha) }; })()`);
     await add2('sensor.rain'); await t.wait(1200);
     await setInterp('sensor.power', 'makima');
-    await t.step('Card ▸ Default graphs: confirmed in a submenu over Card ▸, right-aligned, Cancel marked; Cancel, or Enter: nothing changes', async () => {
+    await t.step('Reset ▸ Default graphs: confirmed in a submenu over Card ▸, right-aligned, Cancel marked; Cancel, or Enter: nothing changes', async () => {
         const i0 = await ids();
         await cardAction('defgraphs');
         const r = await t.E(`(()=>{ const c=el.querySelector('#eo_0_defgraphs_sub'), s=el.querySelector('#eo_0_reset_sub');
@@ -365,8 +370,20 @@ module.exports = async function()
         return r.shown && r.right === 0 && r.marked && r.lines === 'Confirm|Cancel' && !afterCancel.confirm && afterCancel.card && afterCancel.ids === i0 && afterEnter === i0
             ? true : JSON.stringify({ i0, r, afterCancel, afterEnter });
     });
-    await t.step('Default graphs confirmed: the graphs added from the card removed, the YAML\'s kept as changed — on another device too', async () => {
+    await t.step('Default graphs confirmed: shown, nothing saved, a window asks — Cancel: the card shown again as it is saved', async () => {
+        const before = { ids: await ids(), saved: await savedIds() };
         await cardAction('defgraphs'); await t.E(`el.querySelector('#eo_0_defgraphs_ok').click()`); await t.wait(1200);
+        const shownReset = { ids: await ids(), saved: await savedIds(), window: await t.E(`!!el.querySelector('#hec_keep_reset')`) };
+        await t.E('el.instance.writeLocalState()'); await t.wait(800);
+        const meanwhile = await savedIds();
+        await keep(false);
+        const after = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, window: await t.E(`!!el.querySelector('#hec_keep_reset')`) };
+        return /rain/.test(before.ids) && !/rain/.test(shownReset.ids) && shownReset.window && JSON.stringify(shownReset.saved) === JSON.stringify(before.saved)
+            && JSON.stringify(meanwhile) === JSON.stringify(before.saved) && after.ids === before.ids && after.interp === 'makima' && !after.window
+            ? true : JSON.stringify({ before, shownReset, meanwhile, after });
+    });
+    await t.step('Default graphs confirmed, then kept: the graphs added from the card removed, the YAML\'s kept as changed — on another device too', async () => {
+        await cardAction('defgraphs'); await t.E(`el.querySelector('#eo_0_defgraphs_ok').click()`); await t.wait(1200); await keep(true);
         const here = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, menu: await visible('#eo_0') };
         await newDevice(); const other = { ids: await ids(), interp: (await entry('sensor.power')).interpolation };
         return !/rain/.test(here.ids) && here.interp === 'makima' && !here.menu && !/rain/.test(other.ids) && other.interp === 'makima'
@@ -377,7 +394,7 @@ module.exports = async function()
         await setType('sensor.power2', 'line', 'stepped'); await toggleHidden('sensor.power');
         await t.E(`(()=>{ el.instance.applyTimeRange(48, true); el.instance.writeLocalState(); })()`); await t.wait(800);
         const before = { ids: await ids(), mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.timeRangeHours') };
-        await cardAction('defdisplay'); await t.E(`el.querySelector('#eo_0_defdisplay_ok').click()`); await t.wait(1500);
+        await cardAction('defdisplay'); await t.E(`el.querySelector('#eo_0_defdisplay_ok').click()`); await t.wait(1500); await keep(true);
         const here = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, mode: (await entry('sensor.power2')).lineMode,
                        hidden: (await shown('sensor.power')).hidden, range: await t.E('el.instance.activeRange.timeRangeHours') };
         await reload(); const reloaded = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, range: await t.E('el.instance.activeRange.timeRangeHours') };
@@ -385,6 +402,33 @@ module.exports = async function()
         const yaml = x => x.ids === 'energy,power,power2' && x.interp === 'monotone' && x.range === 24;
         return /tank/.test(before.ids) && before.mode === 'stepped' && before.range === 48 && yaml(here) && here.mode === 'curves' && !here.hidden
             && yaml(reloaded) && yaml(other) && other.mode === 'curves' ? true : JSON.stringify({ before, here, reloaded, other });
+    });
+    // (Reset ▸ in the menu of the graph showing id: its group's)
+    const groupAction = async (id, k) => {
+        await t.E(`(()=>{ const I=el.instance, g=I.graphs.find(g=>g.entities.some(e=>e.entity==='${id}')); I.showGraphMenu(0, g, 100, 100); })()`); await t.wait(300);
+        await t.E(`el.querySelector('#et_0_reset').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#et_0_${k}').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#et_0_${k}_ok').click()`); await t.wait(1200);
+    };
+    const groupOf = id => t.E(`el.instance.pconfig.entities.find(e=>e.entity==='${id}')?.groupId ?? null`);
+    await t.step('a graph\'s Reset ▸ Default display: its group only, as the YAML declares it — another group, and a curve added from the card, as they are', async () => {
+        await add2('sensor.tank'); await t.wait(1200);
+        await setInterp('sensor.power', 'makima'); await setType('sensor.energy', 'line', 'stepped');
+        await groupAction('sensor.power', 'defdisplay'); await keep(true);
+        const r = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, energy: (await entry('sensor.energy')).type };
+        return r.ids === 'energy,power,power2,tank' && r.interp === 'monotone' && r.energy === 'line' ? true : JSON.stringify(r);
+    });
+    await t.step('a YAML curve moved to a group added from the card — away from its YAML: that group\'s Reset ▸ Default graphs removes it, the curve back in its YAML group as the YAML declares it', async () => {
+        const home = await groupOf('sensor.power2');
+        await setType('sensor.power2', 'line', 'stepped');
+        await t.E(`(()=>{ const I=el.instance, a=I.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.power2')), b=I.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.tank'));
+            I.moveCurve(a, a.entities.findIndex(e=>e.entity==='sensor.power2'), b, -1); })()`); await t.wait(1200);
+        const moved = { group: await groupOf('sensor.power2'), tank: await groupOf('sensor.tank') };
+        await groupAction('sensor.tank', 'defgraphs'); await keep(true);
+        const r = { ids: await ids(), group: await groupOf('sensor.power2'), mode: (await entry('sensor.power2')).lineMode, with: await t.E(`el.instance.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.power2')).entities.map(e=>e.entity.split('.')[1]).join()`) };
+        await reload(); const reloaded = { ids: await ids(), group: await groupOf('sensor.power2') };
+        return moved.group === moved.tank && moved.group !== home && r.ids === 'energy,power,power2' && r.group === home && r.mode === 'curves' && r.with === 'power,power2'
+            && reloaded.ids === r.ids && reloaded.group === home ? true : JSON.stringify({ home, moved, r, reloaded });
     });
     done(await t.close());
 

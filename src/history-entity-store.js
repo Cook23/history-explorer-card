@@ -221,6 +221,11 @@ export class EntityStore
                 while( k >= 0 && g !== undefined && i < this.list.length && isObj(this.list[i]) && this.list[i].groupId === g ) i++;
             }
             this.list.splice(i, 0, entry);
+            // (in the graph of its group the YAML puts it in, at that graph's place — graphIndex —
+            // as the curves already there have it: the one before it, else the one after it)
+            const same = e => e !== entry && isObj(e) && e.groupId === entry.groupId && e.graphId === entry.graphId;
+            const near = this.list.slice(0, i).reverse().find(same) ?? this.list.slice(i + 1).find(same);
+            if( near?.graphIndex !== undefined ) entry.graphIndex = near.graphIndex;
         }
     }
 
