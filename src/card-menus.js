@@ -128,7 +128,10 @@ const _MENU_FIELDS = {
 // The symbols before the Export lines' names: what is saved to a file (a floppy disk: its
 // shutter at the top, its label at the bottom), what goes to the clipboard (a clipboard) —
 // in the text's color
-const _LEAD = d => `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const _LEAD_SIZE = 14, _LEAD_GAP = 6;
+// The room a symbol (lead) takes before a line's name (px)
+export const LEAD_WIDTH = _LEAD_SIZE + _LEAD_GAP;
+const _LEAD = d => `<svg viewBox="0 0 24 24" width="${_LEAD_SIZE}" height="${_LEAD_SIZE}" aria-hidden="true" style="vertical-align:-2px;margin-right:${_LEAD_GAP}px"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
 const _FILE_ICON = _LEAD('M4 3h13l4 4v14H4z M8 3v5h8V3 M7 21v-7h10v7');
 const _CLIPBOARD_ICON = _LEAD('M9 4H6v18h12V4h-3 M9 2h6v4H9z');
 // The symbols before a series an Add menu offers (addStatus): added as a new curve (a plus in a
@@ -1501,7 +1504,7 @@ export class CardMenus
                           this.bindEntitySelector(k, el);
                           // (its box as wide as the list under it needs, its names whole — the list as
                           // wide as the box, see setDropdownVisibility and fitCascade)
-                          el._wantWidth = () => Math.ceil(this.entityLineWidths().all);
+                          el._wantWidth = () => Math.ceil(this.entityLineWidths(false).all);
                       } }];
         }
         // (its lines' ids the card's own names, never the series': one series chosen at a time)
@@ -1541,7 +1544,7 @@ export class CardMenus
         return [{ id: `b7_${k}`, lineId: `${m.prefix}_add_field`, label: '', input: { text: true, placeholder: i18n('ui.label.type_to_search') }, value: '',
                   bind: el => {
                       this.bindEntitySelector(k, el);
-                      el._wantWidth = () => Math.ceil(this.entityLineWidths().all);
+                      el._wantWidth = () => Math.ceil(this.entityLineWidths(true).all);
                   } }];
     }
 
@@ -1573,6 +1576,13 @@ export class CardMenus
     addLead(status)
     {
         return _ADD_LEADS[status];
+    }
+
+    // The names of the display types a series being added may take (numeric: all of them, else
+    // Timeline only) — as its display submenu lists them (_displayTypeLines)
+    addTypeLabels(numeric)
+    {
+        return _CURVE_MENU_DEFS.filter(d => numeric || d.type === 'timeline').map(d => i18n(d.label));
     }
 
     // The display types of series ids being added from selector idx (status: their addStatus),
