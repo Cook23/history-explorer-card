@@ -593,9 +593,10 @@ module.exports = async function()
         done(await t.close());
     }
 
-    // ── Only what the card can set is kept (card-storage.js settableFields): a parameter no menu,
-    // gesture or control of the card sets is the YAML's — what was saved of it (an older
-    // version's, a bug's) let go at the next load, never written again ──
+    // ── A YAML curve in its YAML group: only what the card can set is kept (card-storage.js
+    // settableEntry): a parameter no menu, gesture or control of the card sets is the YAML's —
+    // what was saved of it (an older version's, a bug's) let go at the next load, never written
+    // again; any other curve keeps every option ──
     {
         const _key = `'history-explorer_card_' + el.instance.id`;
         // (the saved entry of entity id, on this device and in Home Assistant, changed by fn)
@@ -618,13 +619,25 @@ module.exports = async function()
             r.saved = [s.siConversionFactor, s.unit, s.scale].filter(v => v !== undefined);
             return r.si === null && r.unit === null && r.scale === null && r.color === '#123456' && !r.saved.length && !t.errors.length ? true : JSON.stringify(r);
         });
-        await t.step('a curve added from the card: a siConversionFactor saved on it, not the YAML\'s — after a reload, the YAML\'s (entityOptions: 0.001)', async () => {
-            await t.E("el.instance.addCurves(['sensor.energy'], 'line', 'curves')"); await t.wait(1500);
+        await t.step('a curve added from the card: a siConversionFactor saved on it — after a reload, kept: no YAML speaks for it', async () => {
+            await t.E("el.instance.addCurves(['sensor.tank'], 'line', 'curves')"); await t.wait(1500);
             await t.E("el.instance.writeLocalState()"); await t.wait(500);
-            await corrupt('sensor.energy', `e => { e.siConversionFactor = 1000; }`);
+            await corrupt('sensor.tank', `e => { e.siConversionFactor = 1000; }`);
             await t.page.reload(); await t.wait(2500);
-            const r = await live('sensor.energy');
-            return r.si === 0.001 && !t.errors.length ? true : JSON.stringify(r);
+            const r = await live('sensor.tank');
+            return r.si === 1000 && !t.errors.length ? true : JSON.stringify(r);
+        });
+        await t.step('a YAML curve moved to another group — an orphan of its YAML: a unit saved on it kept after a reload; put back in its YAML group, the YAML\'s (none)', async () => {
+            const cur = id => `el.instance.graphs.find(g=>g.entities.some(e=>e.entity==='${id}'))`;
+            const move = (id, to) => t.E(`(()=>{ const a=${cur(id)}, b=${cur(to)}; el.instance.moveCurve(a, a.entities.findIndex(e=>e.entity==='${id}'), b, -1); })()`);
+            await move('sensor.power2', 'sensor.energy'); await t.wait(1500);
+            await corrupt('sensor.power2', `e => { e.unit = 'kW'; }`);
+            await t.page.reload(); await t.wait(2500);
+            const away = await live('sensor.power2');
+            await move('sensor.power2', 'sensor.power'); await t.wait(1500);
+            await t.page.reload(); await t.wait(2500);
+            const home = await live('sensor.power2');
+            return away.unit === 'kW' && home.unit === null && !t.errors.length ? true : JSON.stringify({ away, home });
         });
         done(await t.close());
 
