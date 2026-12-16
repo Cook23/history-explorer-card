@@ -29,13 +29,13 @@ module.exports = async function()
         await select('sensor.power'); const v = await visible(); await close();
         return v === ORDER ? true : v;
     });
-    await t.step('an entity being added: its display types in a submenu over its line, in the cascade — their title, the entity, framed blue, a band just over the cascade\'s first submenu, as wide; its line marked ⊕ and ▸, in bold while it\'s open; no curve menu', async () => {
+    await t.step('an entity being added: its display types in a submenu over its line, in the cascade — their title, the entity, framed blue, a band just over the cascade\'s first submenu, as wide, as high as a section\'s title; its line marked ⊕ and ▸, in bold while it\'s open; no curve menu', async () => {
         await select('sensor.power');
         const band = await t.E(`(()=>{ const a=addBand()?.getBoundingClientRect(), f=el.querySelector('#es_0_series').getBoundingClientRect(); return a ? Math.abs(a.left-f.left)<1 && Math.abs(a.right-f.right)<1 && Math.abs(a.bottom-f.top)<1 : false; })()`);
         const r = await t.E(`(()=>{ const b=addBox(), ti=addBand(), l=el.querySelector('#es_0_series_more a[data-entity="sensor.power"]');
-            return { title: ti?.textContent, frame: ti?.style.border, line: l?.textContent, lead: !!l?.querySelector('svg'), bold: l?.style.fontWeight, curveMenu: el.querySelector('#et_0').style.display }; })()`);
+            return { title: ti?.textContent, frame: ti?.style.outline, high: Math.round(ti?.offsetHeight) === Math.round(el.querySelector("#es_0 [data-title]")?.offsetHeight), line: l?.textContent, lead: !!l?.querySelector('svg'), bold: l?.style.fontWeight, curveMenu: el.querySelector('#et_0').style.display }; })()`);
         await close();
-        return band && r.title === 'sensor.power' && /2px solid/.test(r.frame) && /primary-color/.test(r.frame) && / ▸$/.test(r.line) && r.lead && r.bold === 'bold' && r.curveMenu === 'none' ? true : JSON.stringify(r);
+        return band && r.high && r.title === 'sensor.power' && /2px solid/.test(r.frame) && /primary-color/.test(r.frame) && / ▸$/.test(r.line) && r.lead && r.bold === 'bold' && r.curveMenu === 'none' ? true : JSON.stringify(r);
     });
     const PRESELECT = [
         ['sensor.power', 'et_0_0', 'a measurement: a line, smart'],

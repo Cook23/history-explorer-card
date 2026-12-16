@@ -329,7 +329,7 @@ module.exports = async function()
         await graphMenu('rain'); r.first = ( await menu() ).split(' || ')[1].split(' | ')[0]; await close();
         await add('rain', 'gas', 'sensor.gas'); r.types = await types(); await choose('Curve'); r.added = await layout(); await close();
         await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
-        await add('rain', 'tank', 'sensor.tank'); r.dup = await t.E(`addBand()?.style.border`); await choose('Curve'); r.second = await layout(); await close();
+        await add('rain', 'tank', 'sensor.tank'); r.dup = await t.E(`addBand()?.style.outline`); await choose('Curve'); r.second = await layout(); await close();
         await add('rain', 'binary_sensor.b', 'binary_sensor.b', true); r.cant = await refused('binary_sensor.b'); r.cantLayout = await layout(); await close();
         await add('a', 'binary_sensor.b', 'binary_sensor.b'); r.timeline = await types(); await close();
         const L = 'power+power_kw | a | rain+gas | tank';

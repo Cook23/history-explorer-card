@@ -169,8 +169,9 @@ export function flatWidths(node)
     return { most: _paths[Math.min(_paths.length - 1, Math.ceil(0.9 * _paths.length) - 1)], all: _paths[_paths.length - 1] };
 }
 
-// The frame of an Add menu's display submenu's title: a new curve, a second one
-const _ADD_FRAMES = { add: 'border:2px solid var(--primary-color,#03a9f4)', second: 'border:2px solid var(--warning-color,#ffa600)' };
+// The frame of an Add menu's display submenu's title (its band — _showBand): a new curve, a
+// second one — drawn inside it (an outline within its padding: its size and its text untouched)
+const _ADD_FRAMES = { add: 'outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px', second: 'outline:2px solid var(--warning-color,#ffa600);outline-offset:-2px' };
 
 // Wide enough for the curve menu's names with a submenu open beside them, over the menu
 const _CURVE_MENU_MIN_WIDTH = 260;
@@ -777,7 +778,9 @@ export class CardMenus
         const _root = box._root ?? box, _first = _root._cascade?.[1] ?? box;
         const _band = this._this.querySelector(`#${_first.id}_band`) ?? _first.parentNode.appendChild(this.menuTitle('', `${_first.id}_band`));
         _band.textContent = title;
-        _band.style.cssText = `${_TITLE_STYLE};position:absolute;margin:0;box-sizing:border-box;${frame};z-index:${_first.style.zIndex}`;
+        // (a section title's look and height — set by the user: it fits where a title stands, over
+        // a section's first line —, its frame inside it)
+        _band.style.cssText = `${_TITLE_STYLE};position:absolute;margin:0;${frame};z-index:${_first.style.zIndex}`;
         box._band = _band;
         this._placeBands(_root._cascade ?? [box]);
     }
