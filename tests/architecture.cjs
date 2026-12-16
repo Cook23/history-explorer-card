@@ -207,7 +207,7 @@ const RULES = [
       files: CARD, re: /(?<!\bthis|\binstance)\.id\s*=(?!=)\s*(?!['"`])/g },
     { id: 'inputs', why: "the gestures, the menus, the selector and the toolbar ask card-operations.js for a change of what's shown: they never change the entity list or the graphs themselves",
       files: ['src/card-gestures.js', 'src/card-menus.js', 'src/card-selector.js', 'src/card-toolbar.js'],
-      re: /this\.store\.(add|remove|reset|removeAllDynamic|moveToGroup|setGraphOrder|syncGroupOrder|moveBefore|regroup|setGraphKey|newGroupId|normalizeGroupIds|setNextGroupId)\(|this\.(addGraph|detachGraph|rebuildGraph|detachAndRebuildRemaining|removeGraphs|placeGraphs|buildGraphsFromStore|clearGraphs|writeLocalState)\(/g },
+      re: /this\.store\.(add|remove|reset|removeDynamic|backToYaml|withoutFields|moveToGroup|setGraphOrder|syncGroupOrder|moveBefore|regroup|setGraphKey|newGroupId|normalizeGroupIds|setNextGroupId)\(|this\.(addGraph|detachGraph|rebuildGraph|detachAndRebuildRemaining|removeGraphs|placeGraphs|buildGraphsFromStore|clearGraphs|writeLocalState|holdSaving|releaseSaving)\(/g },
     // (a list written once, by name — ARCHITECTURE.md rule 3)
     { id: 'lists-once', why: "a list of names is written once, as a named constant: never the same names written again — as an array, an object's keys or a menu's values",
       files: CARD, check: s => nameLists(s).filter(l => LISTS.get(l.key).length > 1).map(l => ({ index: l.index, text: l.key + ' (' + LISTS.get(l.key).length + '×)' })) },
@@ -220,6 +220,36 @@ const RULES = [
     { id: 'option-lists', why: "a list of options is written in history-options.js, named, with the others: the rest of the card uses it, never writes its own",
       files: CARD.filter(f => f !== 'src/history-options.js'),
       check: (s, f) => stringLists(s, f).filter(l => l.names.length >= 3 && l.names.every(n => OPTION_NAMES.has(n))).map(l => ({ index: l.index, text: l.key })) },
+    // (a result kept, never reused once what it was worked out from changed — CLAUDE.md, the
+    // user: "ne pas recalculer alors que justement ça a changé")
+    { id: 'rows-revision', why: "every change of a track's rows in the cache gives it a new revision (tr.rev = ++_rowsRevision), on its line or the next: what's kept from them (knownRange) is worked out again then, and only then",
+      files: ['src/card-history.js'],
+      check: s => { const L = s.split('\n'); return [...s.matchAll(/\b\w+\.rows\s*=(?!=)|\.rows\.(?:splice|push|unshift|pop|shift|length\s*=(?!=))/g)].filter(m => {
+          const i = s.slice(0, m.index).split('\n').length - 1;
+          return !/\+\+_rowsRevision/.test(L[i] + L[i + 1]);
+      }).map(m => ({ index: m.index, text: m[0] })); } },
+    { id: 'font-key', why: "a text's width kept is keyed on its font through fontKey (card-menus.js: every property of the font, and the fonts loaded) — never a few properties of its own",
+      files: CARD, re: /\.font(?:Family|Size|Weight|Style)\s*\+|\+\s*[\w.]+\.font(?:Family|Size|Weight|Style)\b/g },
+    { id: 'no-sentinel-color', why: "the absence of a color is the absence of a value (null, undefined), never a color compared to: a color written there is one a user may choose (a black)",
+      files: CARD, re: /[!=]==?\s*['"`]#[0-9a-fA-F]{3,8}['"`]|['"`]#[0-9a-fA-F]{3,8}['"`]\s*[!=]==?/g },
+    { id: 'numeric-entity', why: "whether an entity is a number is decided by one rule, its type's (card-config.js isTimelineState, isNumericEntity: a state class, a unit, or a number) — never by its state now alone",
+      files: CARD, re: /(?:stateOf\([^)]*\)|states\[[^\]]*\])\??\.state[^;\n]*isNaN|isNaN\(Number\(_?state\)\)/g },
+    { id: 'graph-id-key', why: "what is kept for a graph or a curve is keyed on what it shows (its curves, keyOf) — never on the graph's id (g.id: its canvas' number), which a graph built again changes",
+      files: CARD, re: /\b_?g\.id\s*\+\s*['"`]|_?key\w*\s*=\s*[^;\n]*\b_?g\.id\b/g },
+    { id: 'menu-width-set', why: "a menu's width is set in one place, for every menu: when it opens (openMenu: its own, or the one given — a field's list, as wide as its field), fitted to its submenus (_fitMenuToSubmenus), fitted in its cascade (fitCascade); a box built (cascadeBox, menuSelector) starts without one, a measure lays it out a moment (_laidOut, _ownWidth, textWidths) — never anywhere else",
+      files: ['src/card-menus.js', 'src/card-selector.js'], check: s => {
+        const ALLOWED = ['openMenu', '_fitMenuToSubmenus', 'fitCascade', 'cascadeBox', 'menuSelector', '_laidOut', '_ownWidth', 'textWidths'];
+        const out = [];
+        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+            if( n.type !== 'MethodDefinition' || ALLOWED.includes(n.key.name) ) return;
+            const body = s.slice(n.start, n.end);
+            for( const m of body.matchAll(/\.style\.(?:width|minWidth|maxWidth)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:width|minWidth|maxWidth)\s*:/g) )
+                out.push({ index: n.start + m.index, text: n.key.name + ': ' + m[0] });
+        });
+        return out;
+      } },
+    { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
+      files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];
 
 // The answers the card gives during a gesture of Chart.js (deps/Chart Custom.js.md §0)

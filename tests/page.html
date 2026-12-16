@@ -37,6 +37,16 @@ window.yRange=(gi)=>{ const s=graphAt(gi).chart.scales['y-axis-0']; return [+s.m
 window.yaRightPt=(gi,frac)=>{ const g=graphAt(gi); const r=g.canvas.getBoundingClientRect(); const a=g.chart.chartArea; return {x:r.left+(a.right+g.chart.width)/2,y:r.top+a.top+(a.bottom-a.top)*(frac??0.5)}; };
 window.yRangeRight=(gi)=>{ const s=graphAt(gi).chart.scales['y-axis-1']; return [+s.min.toFixed(2),+s.max.toFixed(2)]; };
 window.timeRange=()=>[el.instance.startTime,el.instance.endTime];
+// The entity selector k's lists, by device: the group line holding entity id; the entities its
+// visible group lines hold (the filter's), all of them; the point of a line (scrolled into view)
+window.selGroup=(k,id)=>[...el.querySelectorAll('#es_'+k+' a')].find(a=>a._entities.includes(id));
+window.selDevice=(k,id)=>[...el.querySelectorAll('#es_'+k+'_series a')].find(a=>a._entities?.includes(id));
+window.selShown=(k)=>[...el.querySelectorAll('#es_'+k+' a')].filter(a=>a.style.display!=='none').flatMap(a=>a._matched??a._entities);
+window.selAll=(k)=>[...el.querySelectorAll('#es_'+k+' a')].flatMap(a=>a._entities);
+// The range hours chosen as a user does: the menu of the ranges opened, its line clicked — one
+// it doesn't list (reached by the magnifiers): chosen through the card, as its line would be
+window.chooseRange=(h)=>{ el.instance.rangeMenuSetVisibility(0, true); const a=el.querySelector('#ey_0_'+h); if(a) a.click(); else { el.instance.rangeChosen(h); el.instance._closeMenu?.(el.instance._rangeMenu(0)); } };
+window.linePt=(a)=>{ a.scrollIntoView({block:'nearest'}); const r=a.getBoundingClientRect(); return {x:r.left+Math.min(20,r.width/3),y:r.top+r.height/2}; };
 window.chainShown=()=>el.instance.graphsInDisplayOrder().map(g=>g.chart.options.linkMarkerVisible?1:0).join('');
 // The persisted list agrees with the screen: each group's entries contiguous, groups in
 // the order their graphs are shown, every shown entity persisted once — '' when so, else

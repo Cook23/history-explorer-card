@@ -4,9 +4,9 @@
 // history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf, repairedGroupIds, PLACEMENT_FIELDS } from "./history-entity-store.js";
+import { keyOf, repairedGroupIds, inYamlGroup, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
-import { PERSISTENCE_CATEGORIES, listOf } from "./history-options.js";
+import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf } from "./history-options.js";
 import { Version } from "./version.js";
 
 // --------------------------------------------------------------------------------------
@@ -116,12 +116,17 @@ export function takeInfoLook(entityId)
 }
 
 // --------------------------------------------------------------------------------------
-// Where each field of an entity that can be saved goes — the one place to change it:
-//   'devices' — the user finds it on every device (Home Assistant's user data: one user,
-//               so the last one to speak wins, with no conflict between people);
-//   'local'   — on this device only: a viewing comfort that suits one screen and clutters
-//               another (every point of a curve, a verbose curve hidden — fine on a large
-//               screen, unreadable or needed on a small one).
+// Where each field of an entity that can be saved goes — the one place to change it. Three
+// cases only:
+//   an option of the curve — its entity's, intrinsic (ENTRY_OPTION_FIELDS: every option a curve
+//               holds, its graph's and the card's copied onto it when it's added), and its group
+//               (groupId): 'devices' — the user finds it on every device (Home Assistant's user
+//               data: one user, so the last one to speak wins, with no conflict between people);
+//   what isn't an entity's (the time range, the order, the magnifier…): not here, saved on its own;
+//   the exception, documented (CLAUDE.md, Persistence — set by the user): the comfort of viewing,
+//               on this device, at this moment — a curve hidden, its points, its tooltips, its
+//               graph's Y axes locked (their ranges: the padlock, a gesture on a Y axis): 'local',
+//               on this device only (it suits one screen and clutters another).
 // Whether a field is saved at all is set by the persistence options; this only says how far
 // it goes once saved. The two options never mean the same thing:
 //   enable_persistence             — kept on this device (localStorage);
@@ -131,37 +136,8 @@ export function takeInfoLook(entityId)
 // A 'local' field, never synced, is kept on this device by enable_persistence ONLY, never
 // taken from another device.
 // --------------------------------------------------------------------------------------
-const ENTITY_FIELD_SCOPE = {
-    type          : 'devices',
-    color         : 'devices',
-    fill          : 'devices',
-    hidden        : 'local',
-    interval      : 'devices',
-    name          : 'devices',
-    scale         : 'devices',
-    siConversionFactor : 'devices',
-    dashMode      : 'devices',
-    lineMode      : 'devices',
-    interpolation : 'devices',
-    width         : 'devices',
-    yAxis         : 'devices',
-    sizePoints    : 'devices',
-    showPoints    : 'local',
-    largeScreenTooltip : 'local',
-    smallScreenTooltip : 'local',
-    largeChartTooltip  : 'local',
-    smallChartTooltip  : 'local',
-    showMinMax    : 'devices',
-    unit          : 'devices',
-    process       : 'devices',
-    netBars       : 'devices',
-    circular      : 'devices',
-    arrowLength   : 'devices',
-    colorTransition : 'devices',
-    groupId       : 'devices',
-    // (its graph's Y axes locked — the padlock, a gesture on a Y axis —: their ranges)
-    yAxisLock     : 'local',
-};
+const _VIEWING_COMFORT = ['hidden', 'showPoints', ...CURVE_TOOLTIP_FIELDS, 'yAxisLock'];
+const ENTITY_FIELD_SCOPE = Object.fromEntries([...ENTRY_OPTION_FIELDS, 'groupId', 'yAxisLock'].map(f => [f, _VIEWING_COMFORT.includes(f) ? 'local' : 'devices']));
 export const LOCAL_ONLY_FIELDS = Object.keys(ENTITY_FIELD_SCOPE).filter(f => ENTITY_FIELD_SCOPE[f] === 'local');
 
 // Two saved entries of one entity the same — what they say, not how it's written: whatever
@@ -255,6 +231,8 @@ export class CardStorage
         // overwrite what another device saved there and this one hasn't seen yet — see
         // readLocalState)
         if( this._haSavedRead ) await this._haSavedRead;
+        // (nothing while saving is held: a reset or an import shown, not kept yet — see holdSaving)
+        if( this._savingHeld ) return;
         // (the graphs' places saved as a load rebuilds them: see renumberGraphs)
         this.renumberGraphs();
         const data = this._keepLocal();
@@ -271,6 +249,31 @@ export class CardStorage
             this._lastHaZoomBox          = data.zoomBox;
             this._keepLocal();
         } catch(e) {}
+    }
+
+    // Saving held: nothing written — on this device, in Home Assistant — until it's released
+    // (a reset or an import shown, until the user keeps it or not: card-operations.js keepShown,
+    // undoShown)
+    holdSaving()
+    {
+        this._savingHeld = true;
+    }
+
+    releaseSaving()
+    {
+        this._savingHeld = false;
+    }
+
+    // The state saved on this device — what it last wrote, its images of the YAML and of Home
+    // Assistant with it — merged again with the YAML (the last one to speak) and applied, as
+    // at a load: what's shown built from it by the caller (undoShown). Saving released: what
+    // was saved is what's shown
+    savedApplied()
+    {
+        this.releaseSaving();
+        const _ls = this._readLocalSaved();
+        this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
+        if( this._restoreSaved(_ls, _ls ? this._haAsLastSeen(_ls) : {}) ) this.applyInfoPanelState();
     }
 
     // What this device saves (_savedNow) written on this device (localStorage — the source
@@ -290,7 +293,7 @@ export class CardStorage
             // Active values
             // (an entity dropped where its placement isn't saved: saved where it was — see
             // moveCurve)
-            entities            : this.store.savedList(),
+            entities            : this.store.savedList().map(e => this.settableEntry(e, this._pureYamlEntities ?? [])),
             timeRangeHours      : this.activeRange.timeRangeHours,
             timeRangeMinutes    : this.activeRange.timeRangeMinutes,
             // (the magnifier's mode: kept as the time range is — _resolveZoomBox)
@@ -313,6 +316,38 @@ export class CardStorage
             ha_infoPanelEnabled : this._lastHaInfoEnabled,
             ha_gestures         : this._lastHaGestures,
         };
+    }
+
+    // --- A YAML curve in its YAML group: only what the card can set is kept ---
+    // A curve the YAML declares, in the group it declares it in (inYamlGroup — split into
+    // several graphs of that group or not): a parameter the card can set — a menu's, a
+    // gesture's, a control's, those this card shows — follows the persistence options (the
+    // last one to speak wins); one it can't set is the YAML's, always: never saved, never read
+    // back from what was saved. What was saved of it (an older version's, a bug's, a menu since
+    // gone) is let go at the next load and never written again. Any other curve — added from
+    // the card, or a YAML one moved to another group (an orphan of its YAML: no YAML speaks for
+    // it there) — keeps every option, as the persistence options say
+    settableFields()
+    {
+        return new Set([...this.menuFields(), ...this.gestureFields(), ...this.controlFields()]);
+    }
+
+    // The fields of an entry the card can't set (ENTRY_OPTION_FIELDS, settableFields)
+    unsettableFields()
+    {
+        const _settable = this.settableFields();
+        return ENTRY_OPTION_FIELDS.filter(f => !_settable.has(f));
+    }
+
+    // Entry e as it's saved, or read back from what was saved (yaml: the YAML's entries, as it
+    // declares them): a YAML curve in its YAML group without the parameters the card can't set
+    // (unsettableFields); any other, as it is
+    settableEntry(e, yaml, unsettable = this.unsettableFields())
+    {
+        if( typeof e !== 'object' || e === null || inYamlGroup(e, yaml) !== true ) return e;
+        const _out = { ...e };
+        for( const f of unsettable ) delete _out[f];
+        return _out;
     }
 
     // The saved state merged with the YAML, by the "last one to speak wins" rules: the
@@ -510,12 +545,15 @@ export class CardStorage
         // (each saved list repaired as it was read — group ids left wrong by older versions —,
         // before they're merged: see repairedGroupIds)
         const _typeOf = e => e.type ?? this.detectDefaultType(e.entity).type;
-        const _read = list => repairedGroupIds((list ?? []).map(e => typeof e === 'string' ? { entity: e } : e), _typeOf);
+        // (a YAML curve in its YAML group: only what the card can set — settableEntry: the rest
+        // is the YAML's, whatever was saved)
+        const _yamlEntities = this.store.statics();
+        const _unsettable = this.unsettableFields();
+        const _read = list => repairedGroupIds((list ?? []).map(e => this.settableEntry(typeof e === 'string' ? { entity: e } : e, _yamlEntities, _unsettable)), _typeOf);
         const _lsEntities   = _read(_ls?.entities);
         const _haEntities   = _read(_haCard?.entities);
-        const _yamlEntities = this.store.statics();
         // The YAML's entries as they are (pure, pre-merge, a copy: the entries themselves go
-        // on living in the card) — what the card goes back to, see defaultDisplay
+        // on living in the card) — what the card goes back to, see initialConfiguration
         this._pureYamlEntities = JSON.parse(JSON.stringify(_yamlEntities));
         // The YAML's image saved by writeLocalState: what each entity gets from every level of
         // the YAML (yamlEntryOf) — a change at any level is the YAML speaking —, only what the
@@ -622,20 +660,30 @@ export class CardStorage
         // enable_persistence keeps a field on this device only (_localFields). A 'local'
         // field (ENTITY_FIELD_SCOPE), never synced, is never in _multiFields: it's kept on
         // this device by enable_persistence only.
-        const { multi: _multiFields, local: _localFields } = this._persistedFieldSets(_yamlE);
-        const _enabledFields = new Set([..._multiFields, ..._localFields]);
-
         // (Home Assistant's front: option by option too — the fields another device changed)
         const _haSpoke = _haE ? spokenFields(_haE, _haImageE, true) : [];
         const _localE = _lsE ?? _yamlE ?? _haE;
+        // (its placement — PLACEMENT_FIELDS, a whole: any of them another device changed, all
+        // of its —; the YAML changed it: the YAML's, below. In its YAML group, a YAML curve keeps
+        // only what the card can set — see settableEntry)
+        const _placement = this._persistedFieldSets(_yamlE, false);
+        const _keySrc = ( _placement.multi.has('groupId') && _haSpoke.some(f => PLACEMENT_FIELDS.includes(f)) ) ? _haE :
+                        ( _placement.multi.has('groupId') || _placement.local.has('groupId') ? _localE : null );
+        const _placed = _yamlSpoke.some(f => PLACEMENT_FIELDS.includes(f));
+        const _atYamlHome = !!_yamlE && ( _placed || !_keySrc || inYamlGroup(_keySrc, [_yamlE]) === true );
+        const { multi: _multiFields, local: _localFields } = this._persistedFieldSets(_yamlE, _atYamlHome);
+        const _enabledFields = new Set([..._multiFields, ..._localFields]);
 
         // Base: the YAML value for every field — nothing persists unless explicitly
         // enabled. Then layer in the local value for fields with some persistence
         // enabled, then further layer in the HA value for the multidevice-enabled subset
         // if it actually changed. A dynamic entity has no YAML value; its base is the
         // local/HA snapshot instead — it only exists here at all because persistence was
-        // enabled for it (see _resolveEntities), so there's always something to base on.
-        const _result = _yamlE ? { ..._yamlE } : { ..._localE };
+        // enabled for it (see _resolveEntities), so there's always something to base on. A
+        // YAML entity moved to another group — an orphan of its YAML, a copy with all its
+        // options: no YAML speaks for it there —, the same: its base, its saved entry where its
+        // placement comes from
+        const _result = _atYamlHome || !_yamlE ? { ...( _yamlE ?? _localE ) } : { ..._keySrc };
         // A field missing from a stored entry is a field that was cleared (e.g. hidden
         // back to visible drops 'hidden' from the saved JSON) — taken over as cleared
         // too, not skipped: skipping it would silently lose that source's change.
@@ -663,9 +711,6 @@ export class CardStorage
             if( _yamlE?.[_f] !== undefined ) _result[_f] = _yamlE[_f];
             else delete _result[_f];
         }
-        // (its placement a whole — PLACEMENT_FIELDS: any of them another device changed, all of its)
-        const _keySrc = ( _multiFields.has('groupId') && _haSpoke.some(f => PLACEMENT_FIELDS.includes(f)) ) ? _haE :
-                        ( _enabledFields.has('groupId') ? _localE : null );
         if( _keySrc ) {
             for( const _f of PLACEMENT_FIELDS ) {
                 if( _keySrc[_f] !== undefined ) _result[_f] = _keySrc[_f];
@@ -674,9 +719,9 @@ export class CardStorage
         }
         // The options the YAML changed: its own — the entity's line's, else none, its levels
         // applied when it's built (see yamlEntryOf) —; its placement changed, the whole
-        // placement its (the fields of PLACEMENT_FIELDS go together)
-        const _placed = _yamlSpoke.some(f => PLACEMENT_FIELDS.includes(f));
-        for( const _f of new Set([..._yamlSpoke, ...( _placed ? PLACEMENT_FIELDS : [] )]) ) {
+        // placement its (the fields of PLACEMENT_FIELDS go together) — an orphan's: none, no YAML
+        // speaks for it
+        for( const _f of _atYamlHome ? new Set([..._yamlSpoke, ...( _placed ? PLACEMENT_FIELDS : [] )]) : [] ) {
             if( _yamlE[_f] !== undefined ) _result[_f] = _yamlE[_f];
             else delete _result[_f];
         }
@@ -806,8 +851,10 @@ export class CardStorage
     // the YAML entity's own enable_* options (staticEntry), else the card's 'entities'
     // switch, which defaults to every field for an entity added from the card (no YAML
     // value to fall back to) and to none for a YAML one. A 'local' field (never synced) is
-    // never in multi: kept on this device by enable_persistence only
-    _persistedFieldSets(staticEntry)
+    // never in multi: kept on this device by enable_persistence only. atYamlHome: a YAML curve
+    // in its YAML group — a parameter the card can't set (unsettableFields) in neither (see
+    // settableEntry)
+    _persistedFieldSets(staticEntry, atYamlHome)
     {
         const _resolve = (_entityFields, _cardRaw) => {
             if( _entityFields !== undefined ) return _entityFields;
@@ -818,7 +865,10 @@ export class CardStorage
         // this device by enable_persistence only)
         const _multi = new Set(_resolve(staticEntry?.enableMultidevicePersistence, this.pconfig.enableMultidevicePersistence));
         for( const _f of LOCAL_ONLY_FIELDS ) _multi.delete(_f);
-        return { multi: _multi, local: _resolve(staticEntry?.enablePersistence, this.pconfig.enablePersistence) };
+        const _local = new Set(_resolve(staticEntry?.enablePersistence, this.pconfig.enablePersistence));
+        // (a YAML curve in its YAML group: never a parameter the card can't set — the YAML's)
+        if( atYamlHome ) for( const _f of this.unsettableFields() ) { _multi.delete(_f); _local.delete(_f); }
+        return { multi: _multi, local: _local };
     }
 
     // Is what graph g holds — its entities' group — saved? A YAML graph's (one holding a

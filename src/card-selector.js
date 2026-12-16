@@ -3,9 +3,10 @@
 // menu — or removes. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { formatNumber, unitOfState, isMissingState } from "./history-units.js";
-import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel } from "./history-series.js";
-import { configWarning } from "./history-options.js";
+import { formatNumber, unitOfState, isMissingState, withUnit } from "./history-units.js";
+import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, seriesOfGraphs, seriesOf } from "./history-series.js";
+import { configWarning, BINARY_DOMAINS } from "./history-options.js";
+import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
@@ -13,7 +14,12 @@ import { foldText } from "./legend-names.js";
 const ADDED_CONFIRM_MS = 500;
 
 // The domains never offered by the entity selector (nothing to draw)
-const UNLISTED_DOMAINS = ['automation', 'script', 'zone', 'camera', 'persistent_notification', 'timer'];
+const UNLISTED_DOMAINS = ['automation', 'script', 'zone', 'camera', 'persistent_notification', 'timer', 'update'];
+// Two names in natural order — 2 before 10, case and accents aside
+const _natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+// A name of Home Assistant's (a device class, an integration) when it has none in the user's
+// language: its words apart, the first one capitalized
+const _prettyName = id => { const _w = id.replace(/_/g, ' '); return _w.charAt(0).toUpperCase() + _w.slice(1); };
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -24,6 +30,11 @@ export const LINE_PAD_X = 5;
 // MENU_SELECTOR on, a menu's (Entity ▸ — the curve menu of toolbar i: MENU_SELECTOR + i), the
 // same in every way but what a choice does (a series chosen, not added: see _selectSeries)
 export const MENU_SELECTOR = 2;
+
+// The titles of the blocks of a selector's list (_orderSelectorLines: its line's _block) —
+// set by the user: the types of the card's curves, the other measures', the other binary
+// sensors', the rest
+const _BLOCK_TITLES = ['selector_used', 'selector_measures', 'selector_binaries', 'selector_misc'];
 const _isMenuSelector = idx => idx >= MENU_SELECTOR;
 
 export class CardSelector
@@ -44,24 +55,25 @@ export class CardSelector
         input.addEventListener('focusout', this.entitySelectorFocusOut.bind(this), true);
         input.addEventListener('input', this.entitySelectorEntered.bind(this), true);
         input.addEventListener('keydown', this.entitySelectorKeyDown.bind(this), true);
-        if( _isMenuSelector(i) ) return;
-        // Pointer hover preview — mouse/pen only (touch has no hover event; it
-        // stays on pointerdown/pointerup, see the dropdown entry's own handling).
-        // Delegated on the dropdown container so it survives entries being
-        // recreated on every re-filter, instead of re-attaching per entry.
-        // (the entry a pointer is over previewed — once per entry —, on a sign that a pointer
-        // is there: a move — a mouse's or a pen's hover, a finger dragged along the list —, or
-        // a contact; never on an entry the list's scrolling brings under a pointer still or
-        // gone. Choosing still happens on the entry's own click)
-        // (its hover through Chart.hecUi.hover, as every hover of the card: a pen silent for a
-        // while, gone, ends it as a leaving does)
-        const _list = this._this.querySelector(`#es_${i}`);
+    }
+
+    // The entities' box of selector i (a device's submenu — the types', the devices' preview
+    // nothing) listened to once: the entry a pointer is over previewed — once per entry —, on a
+    // sign that a pointer is there: a move — a mouse's or a pen's hover, a finger dragged along
+    // the list —, or a contact; never on an entry the list's scrolling brings under a pointer
+    // still or gone. Choosing still happens on the entry's own click. Delegated on the box, so
+    // it survives its entries made again. (Its hover through Chart.hecUi.hover, as every hover
+    // of the card: a pen silent for a while, gone, ends it as a leaving does)
+    _listenPreview(i, box)
+    {
+        if( _isMenuSelector(i) || box._previewListened ) return;
+        box._previewListened = true;
         let _previewed = null;
         const _preview = (e) => {
             const _a = e.target.closest('a[data-entity]');
             if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i); }
         };
-        if( _list ) Chart.hecUi.hover(_list, () => {}, () => { _previewed = null; }, _preview);
+        Chart.hecUi.hover(box, () => {}, () => { _previewed = null; }, _preview);
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
@@ -82,12 +94,15 @@ export class CardSelector
                 _t.innerHTML = `<div id="es_${k}${part}"></div>`;
                 const d = _t.content.firstChild;
                 d.style.cssText = ref?.style.cssText ?? 'display:none;position:absolute;';
+                // (its look as the toolbar's, never the widths that one was fitted to: its own
+                // from what it shows — its least width the toolbar's as built, see _fitMenuToSubmenus)
+                Object.assign(d.style, { width: '', maxWidth: '', minWidth: ref?.dataset.minWidth !== undefined ? ref.dataset.minWidth + 'px' : d.style.minWidth });
                 d.style.display = 'none';
                 d.style.zIndex = '4';
                 if( ref?.hasAttribute('tabindex') ) d.tabIndex = 0;
                 _bar?.appendChild(d);
             }
-            if( this._listedEntities ) this._fillSelectorLines(k, this._listedEntities);
+            if( this._listedGroups ) this._fillSelectorLines(k, this._listedGroups);
         }
         return k;
     }
@@ -98,12 +113,11 @@ export class CardSelector
         let dropdown = this._this.querySelector(`#es_${input_idx}`);
         if( !input || !dropdown ) return;
         if( show ) {
-            // (a toolbar's: as wide as the field — its lines fitted to it, fitEntityLines; a
-            // menu's: see below)
-            if( !_isMenuSelector(input_idx) ) {
-                dropdown.style.width = input.getBoundingClientRect().width + 'px';
-                this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
-            }
+            // (a toolbar's: as wide as the field — the room its submenus open in, over it (the
+            // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
+            // fitEntityLines; a menu's: see below)
+            this._orderSelectorLines(input_idx);
+            if( !_isMenuSelector(input_idx) ) this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
             // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
             const inputRect = input.getBoundingClientRect();
             // #tb_N directly, not dropdown.offsetParent — offsetParent of a display:none
@@ -132,27 +146,29 @@ export class CardSelector
             // both right-aligned, so left-aligned too —, its lines fitted again only when that
             // width changes)
             if( _isMenuSelector(input_idx) ) {
-                const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = Math.floor(_box.width);
-                dropdown.style.boxSizing = 'border-box';
-                dropdown.style.width = _w + 'px';
+                const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
                 if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
                 dropdown.style.maxHeight = Math.max(0, Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - _box.bottom)) + 'px';
-                this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right');
-            } else this.openMenu(dropdown, topPos, leftPos);
+                this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w);
+            } else this.openMenu(dropdown, topPos, leftPos, 'left', input.getBoundingClientRect().width);
             this.alignFieldText(input_idx);
             // (kept on its field — see followAnchor)
             this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.setDropdownVisibility(input_idx, false); });
             const filter = input.value;
             const isWildcard = filter.indexOf('*') >= 0;
             const _matches = this.entityMatcher(filter);
+            // (a group's line — a device, or an integration's entities without one — shown when
+            // one of its entities matches, as an entity's line did before: its label and its
+            // entity folded once, at its first search — the list is built anew when they change:
+            // each keystroke compares only; the entities matching kept for its submenu)
             for( let i of dropdown.getElementsByTagName('a') ) {
-                // (a line's label and entity folded once, at its first search — a line is built
-                // anew when its label changes: each keystroke compares only)
-                i._folded ??= [foldText(i.dataset.label), foldText(i.dataset.entity)];
-                const match = _matches(i._folded[0], i._folded[1]);
+                i._folded ??= i._entities.map(id => [id, foldText(this._selectorLabel(id)), foldText(id)]);
+                i._matched = i._folded.filter(([, l, e]) => _matches(l, e)).map(([id]) => id);
+                const match = i._matched.length > 0;
                 i.style.display = match ? 'block' : 'none';
                 i.style.fontWeight = (match && isWildcard) ? 'bold' : 'normal';
             }
+            this._lineSeparators(dropdown);
             // Filtering means user is searching again — reset selection flag
             if( !this._entitySelected ) this._entitySelected = [false, false];
             this._entitySelected[input_idx] = false;
@@ -246,9 +262,8 @@ export class CardSelector
                 // visible entity at once, instead of activating a single item (a menu's
                 // selector chooses one series: never)
                 if( ( !_isMenuSelector(idx) || this.addsToGraph(idx) ) && input.value.indexOf('*') >= 0 ) {
-                    const visible = Array.from(dropdown.getElementsByTagName('a')).filter(a => a.style.display !== 'none');
-                    const ids   = visible.map(a => a.dataset.entity);
-                    const names = visible.map(a => a.dataset.label);
+                    const ids   = Array.from(dropdown.getElementsByTagName('a')).filter(a => a.style.display !== 'none').flatMap(a => a._matched ?? []);
+                    const names = ids.map(id => this.nameByMode(id, 'full'));
                     input.value = names.join('; ');
                     input.dataset.entityId = ids.join(';');
                     this._entitySelected[idx] = true;
@@ -258,7 +273,7 @@ export class CardSelector
                 return false; // let the default click on _sel happen
             },
             onHighlight: (_el) => {
-                if( !_isMenuSelector(idx) ) this.previewEntityTooltip(_el.dataset.entity, idx);
+                if( !_isMenuSelector(idx) && _el.dataset.entity ) this.previewEntityTooltip(_el.dataset.entity, idx);
             },
         });
     }
@@ -268,12 +283,8 @@ export class CardSelector
         // (a link's navigation not followed: Home Assistant takes a click on a link not
         // prevented for a navigation, and closes its open dialogs first — its card editor's)
         event.preventDefault();
-        const idx = event.target.href.slice(-1) * 1;
-        const entity_id = event.target.dataset.entity;
-        // (an entity with attributes that can be shown: which one — its value or one of
-        // them — chosen first)
-        if( seriesAttributes(this._hass.states[entity_id]).length ) return this.showSeriesMenu(idx, event.target);
-        this._selectSeries(idx, entity_id, event.target.dataset.label);
+        const _line = event.target.closest('a');
+        this.showGroupMenu(_line.href.slice(-1) * 1, _line);
     }
 
     // Series id chosen in selector idx (an entity, or one of its attributes), shown as
@@ -298,11 +309,13 @@ export class CardSelector
         this.addEntitySelected(idx);
     }
 
-    // The series submenu of selector idx, for the entity of dropdown entry entryEl: its
-    // value first — marked and pre-selected, Enter takes it — then its attributes, each with
-    // its current value. As every submenu: over the dropdown, level with the entry (the
-    // cascade, see openInCascade); ← or Escape back to the dropdown's field
-    showSeriesMenu(idx, entryEl)
+    // The submenu of selector idx for the type of dropdown line typeLine — the devices of its
+    // entities the filter keeps (selectorGroups), each ▸ opening its entities in a submenu over
+    // this one (_openEntities) — one only too: set by the user, an entity is never added
+    // without its name seen in the menu. As every submenu: over the
+    // dropdown, level with its line (the cascade, see openInCascade); ← or Escape back to the
+    // dropdown's field
+    showGroupMenu(idx, typeLine)
     {
         const _dropdown = this._this.querySelector(`#es_${idx}`);
         const _sub = this._this.querySelector(`#es_${idx}_series`);
@@ -312,7 +325,42 @@ export class CardSelector
         _dropdown._focusTarget = this._this.querySelector(`#b7_${idx}`);
         _dropdown._whenLeft = () => this._closeSelectorIfLeft(idx);
         this.listenCascadeBox(_dropdown, _sub);
-        this._openSeries(idx, _dropdown, entryEl, _sub, entryEl.dataset.entity, null);
+        const _devices = this.selectorGroups(typeLine._matched ?? typeLine._entities);
+        const _items = _devices.map(d => ({ label: d.name + ' ▸', choose: line => {
+            const _next = this._this.querySelector(`#${_sub.id}_more`) ?? this.cascadeBox(_sub, `${_sub.id}_more`);
+            this.listenCascadeBox(_dropdown, _next);
+            this._openEntities(idx, _sub, line, _next, d.entities);
+        } }));
+        // (each device's line its entities, as a type's line holds its own)
+        this.fillMenuItems(_sub, _items).forEach((a, i) => { a._entities = _devices[i].entities; });
+        this.openInCascade(_dropdown, typeLine, _sub);
+    }
+
+    // The entities ids of a device, in box opened over parent from line: each by its own name;
+    // one with attributes that can be shown marked ▸, opening them in a submenu over this one
+    // (its value first, then them — see _openSeries), the other ones chosen at once, with their
+    // value — set by the user: a value shown in the cascade's last menu only, the one it's chosen in
+    _openEntities(idx, parent, line, box, ids)
+    {
+        const _dropdown = this._this.querySelector(`#es_${idx}`);
+        const _items = ids.map(id => seriesAttributes(this.stateOf(id)).length
+            ? { label: this.nameByMode(id, 'entity') + ' ▸', series: id, choose: l => {
+                const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
+                this.listenCascadeBox(_dropdown, _next);
+                this._openSeries(idx, box, l, _next, id, null);
+            } }
+            : { label: this._withValue(this.nameByMode(id, 'entity'), this.stateOf(id)), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
+        this.fillMenuItems(box, _items).forEach((a, i) => { a.dataset.entity = _items[i].series; });
+        this._listenPreview(idx, box);
+        this.openInCascade(parent, line, box);
+    }
+
+    // A name as the selector writes it with its state's value after it (_valueText): 'name
+    // (value)', none: the name alone
+    _withValue(name, state)
+    {
+        const v = this._valueText(state);
+        return v ? `${name} (${v})` : name;
     }
 
     // The series of entity_id at path (null: its value and its attributes; else the
@@ -322,9 +370,8 @@ export class CardSelector
     _openSeries(idx, parent, line, box, entity_id, path)
     {
         const _state = this._hass.states[entity_id];
-        const _label = (name, state) => { const v = this._valueText(state); return v ? `${name} (${v})` : name; };
-        const _item = (id, name) => ({ label: _label(name, this.stateOf(id)), series: id,
-            choose: () => this._selectSeries(idx, id, this.nameOf(id, { entity: id }, this.selectorNameMode())) });
+        const _item = (id, name) => ({ label: this._withValue(name, this.stateOf(id)), series: id,
+            choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) });
         const _group = (k, name) => ({ label: name + ' ▸',
             choose: groupLine => {
                 const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
@@ -441,32 +488,137 @@ export class CardSelector
 
     entityCollectAll()
     {
-        this._fillEntitySelectors(Object.keys(this._hass.states).filter(e => !UNLISTED_DOMAINS.includes(this.getDomainForEntity(e))));
+        this._fillEntitySelectors(Object.keys(this._hass.states));
     }
 
-    // Fills the entity selectors' dropdowns with the candidate entities the card's
-    // filterEntities / excludeFilterEntities keep, sorted by domain, friendly name and
-    // entity id, each shown with its current value.
-    // Entity ids sorted as the entity selector lists them: by domain, name (names: by id, the
-    // selectors' — selectorNames), entity_id
-    sortEntities(ids, names = this.selectorNames(ids))
+    // The types of data the entity selector lists entities by, its first level — set by the
+    // user: what an entity is (_selectorType), each named in the user's language, Home
+    // Assistant's → [{ key, name, entities }]: the measures' first, then the on / off ones',
+    // the others' (their domains'), Other (by its unit) last — set by the user —, each in
+    // natural order by name; under each, its devices (selectorGroups)
+    selectorTypes(ids)
     {
-        return ids.sort((a, b) => {
-            const da = a.split('.')[0], db = b.split('.')[0];
-            if( da !== db ) return da.localeCompare(db);
-            const fa = names.get(a), fb = names.get(b);
-            if( fa !== fb ) return fa.localeCompare(fb);
-            return a.localeCompare(b);
+        this._typeAliases = this._typeAliasesOf(ids);
+        return this._selectorLines(ids, id => this._selectorType(id));
+    }
+
+    // Two types of ids of the same name (Home Assistant's: a binary sensor's class named as a
+    // domain or another class — Opening, Plug…), set by the user: one of binary sensors only
+    // told apart — its name followed by the binary sensors' domain's ('Opening (Binary
+    // sensor)') —; the others of a name still the same, one type → Map(key → { key, name })
+    _typeAliasesOf(ids)
+    {
+        const _types = new Map();
+        for( const id of ids ) {
+            const t = this._typeOfEntity(id), _e = _types.get(t.key) ?? _types.set(t.key, { ...t, binary: true }).get(t.key);
+            _e.binary &&= this.getDomainForEntity(id) === 'binary_sensor';
+        }
+        const _byName = list => { const m = new Map(); for( const t of list ) m.set(t.name, [...( m.get(t.name) ?? [] ), t]); return [...m.values()]; };
+        const _aliases = new Map();
+        for( const same of _byName([..._types.values()]) ) if( same.length > 1 )
+            for( const t of same ) if( t.binary ) _aliases.set(t.key, { key: t.key, name: `${t.name} (${this.integrationName('binary_sensor')})` });
+        const _named = [..._types.values()].map(t => ({ ...t, ..._aliases.get(t.key) }));
+        for( const same of _byName(_named) ) if( same.length > 1 )
+            for( const t of same ) _aliases.set(t.key, { key: same[0].key, name: same[0].name });
+        return _aliases;
+    }
+
+    // The type entity id is listed under: its own (_typeOfEntity), as told apart from another
+    // of the same name, or one with it (_typeAliasesOf)
+    _selectorType(id)
+    {
+        const t = this._typeOfEntity(id);
+        return { ...t, ...this._typeAliases?.get(t.key) };
+    }
+
+    // Entities ids grouped as the selector lists them — groupOf(id): { key, name, rank } →
+    // [{ key, name, rank, entities }] in order of rank, then natural order by name (2 before 10),
+    // each its entities in the order given (a group's rank: its entities' lowest)
+    _selectorLines(ids, groupOf)
+    {
+        const _groups = new Map();
+        for( const id of ids ) {
+            const g = groupOf(id), _g = _groups.get(g.key) ?? _groups.set(g.key, { ...g, entities: [] }).get(g.key);
+            _g.rank = Math.min(_g.rank, g.rank);
+            _g.entities.push(id);
+        }
+        return [..._groups.values()].sort((a, b) => a.rank - b.rank || _natural(a.name, b.name) || _natural(a.key, b.key));
+    }
+
+    // The type of data entity id is, alone (selectorTypes: _selectorType) → { key, name, rank } — by
+    // what it is, never by its state now (set by the user): an entity on / off only (its domain:
+    // BINARY_DOMAINS), its device class's, else its domain's (Home Assistant's name: Switch,
+    // Light…); a number (the card's one rule, isNumericEntity — a list of choices never is one),
+    // its device class's, else its unit's (UNIT_CLASSES), else without a unit: Number — a unit of
+    // no class, or of several: Other, by its unit ('Other (%)'); anything else (a list of
+    // choices, a text, a cover…): its domain's
+    _typeOfEntity(id)
+    {
+        const st = this.stateOf(id), _domain = this.getDomainForEntity(id);
+        const _dc = st?.attributes?.device_class;
+        // (a domain's type, its key a class's: a class of its name — a switch's — the same type)
+        const _ofDomain = rank => ({ key: 't:' + _domain, name: this.integrationName(_domain), rank });
+        if( BINARY_DOMAINS.includes(_domain) ) return _dc ? { key: 't:' + _dc, name: this._className(_dc, _domain), rank: 1 } : _ofDomain(1);
+        if( !this.isNumericEntity(id) ) return _ofDomain(2);
+        const _unit = unitOfState(st), cls = _dc ?? UNIT_CLASSES[_unit];
+        if( cls ) return { key: 't:' + cls, name: this._className(cls, _domain), rank: 0 };
+        if( !_unit ) return { key: 't:number', name: i18n('ui.menu.selector_number'), rank: 0 };
+        return { key: 't:u:' + _unit, name: `${i18n('ui.menu.selector_other')} (${_unit})`, rank: 3 };
+    }
+
+    // A device class's name (cls, of an entity of domain): Home Assistant's, in the user's
+    // language, else the class, words apart, the first one capitalized
+    _className(cls, domain)
+    {
+        return this._hass?.localize?.(`component.${domain}.entity_component.${cls}.name`) || this._hass?.localize?.(`component.sensor.entity_component.${cls}.name`) || _prettyName(cls);
+    }
+
+    // The groups the entity selector lists entities in: a device's (its name), or, an entity
+    // without one, its integration's (Home Assistant's name for it — else its own —, none
+    // known: Other) → [{ key, name, entities }]: the devices first, then the integrations,
+    // Other last, each in natural order (2 before 10) by name, its entities by their own names
+    selectorGroups(ids)
+    {
+        const _list = this._selectorLines(ids, id => {
+            const _dev = this.deviceNameOf(id), _p = this._hass?.entities?.[id]?.platform;
+            return _dev ? { key: 'd:' + this._hass.entities[id].device_id, name: _dev, rank: 0 }
+                : _p ? { key: 'p:' + _p, name: this.integrationName(_p), rank: 1 } : { key: 'p:', name: i18n('ui.menu.selector_other'), rank: 2 };
+        });
+        for( const g of _list ) g.entities.sort((a, b) => _natural(this.nameByMode(a, 'entity'), this.nameByMode(b, 'entity')) || _natural(a, b));
+        return _list;
+    }
+
+    // The entities ids as the entity list exports them (exportEntities): a line each, as Home
+    // Assistant gives it — set by the user: every export raw — its device's name, its friendly
+    // name, its entity_id, its integration (its domain), its device class, its state class, its
+    // unit, its state now; then the type the selector lists it under (_selectorType), as the
+    // menu shows it: a term of the card's own
+    entityRows(ids)
+    {
+        return ids.map(id => {
+            const st = this.stateOf(id), a = st?.attributes ?? {};
+            return [this.deviceNameOf(id) ?? '', a.friendly_name ?? '', id, this._hass?.entities?.[id]?.platform ?? '',
+                    a.device_class ?? '', a.state_class ?? '', unitOfState(st) ?? '', st?.state ?? '', this._selectorType(id).name];
         });
     }
 
-    // The names series ids are listed with in the entity selectors: by the card's nameMode only
-    // (selectorNameMode), each told apart from the others of ids whatever the mode (set by the
-    // user: a list to choose from — a device's entities, by device, alike otherwise) → Map(id → name)
-    selectorNames(ids)
+    // Every entity the selector lists (its types' entities)
+    listedEntities()
     {
-        const mode = this.selectorNameMode(), counts = this.nameCounts(ids, mode);
-        return new Map(ids.map(id => [id, this.apartName(id, mode, counts)]));
+        return ( this._listedGroups ?? [] ).flatMap(g => g.entities);
+    }
+
+    // An integration's name (platform: its domain): Home Assistant's, in the user's language,
+    // when the frontend has it, else its domain, words apart, the first one capitalized
+    integrationName(platform)
+    {
+        return ( this._titles ?? this._hass?.localize )?.(`component.${platform}.title`) || _prettyName(platform);
+    }
+
+    // An entity as the filter reads it: its full name and its value — what its line showed
+    _selectorLabel(id)
+    {
+        return this._withValue(this.nameByMode(id, 'full'), this.stateOf(id));
     }
 
     // What a search text (filter) matches, as the entity selector filters its list: a line's
@@ -485,14 +637,21 @@ export class CardSelector
 
     _fillEntitySelectors(candidates)
     {
+        // (the names of the integrations and the domains — Home Assistant's, in the user's
+        // language: loaded on demand (the translations' 'title') — asked once, the list built
+        // again with them)
+        if( this._titles === undefined && this._hass?.loadBackendTranslation ) {
+            this._titles = null;
+            this._hass.loadBackendTranslation('title').then(l => { this._titles = l; }, () => {}).finally(() => this._fillEntitySelectors(candidates));
+        }
         const regex = this.buildFilterRegexList(this.pconfig.filterEntities);
         const excludeRegex = this.buildFilterRegexList(this.pconfig.excludeFilterEntities);
-        const entities = candidates.filter(e => this.matchRegexList(regex, e) && !this.matchExcludeRegexList(excludeRegex, e));
+        // (never a domain with nothing to draw — UNLISTED_DOMAINS —, the recorder's list as Home
+        // Assistant's states)
+        const entities = candidates.filter(e => !UNLISTED_DOMAINS.includes(this.getDomainForEntity(e)) && this.matchRegexList(regex, e) && !this.matchExcludeRegexList(excludeRegex, e));
 
-        this._selectorNames = this.selectorNames(entities);
-        this.sortEntities(entities, this._selectorNames);
-        this._listedEntities = entities;
-        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, entities);
+        this._listedGroups = this.selectorTypes(entities);
+        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, this._listedGroups);
 
         for( let i of this.ui.inputField )
             if( i ) i.placeholder = i18n("ui.label.type_to_search");
@@ -505,39 +664,65 @@ export class CardSelector
         this._prepareEntityForms();
     }
 
-    // Selector i's list (#es_i): a line for each of entities — its name, its value, ▸ when it
-    // has attributes that can be shown —, chosen by a click
-    _fillSelectorLines(i, entities)
+    // Selector i's list ordered as it opens — set by the user: the types of the card's curves
+    // first, then the others as listed (the measures', the on / off ones', the others') —
+    // each line's block kept (_block, see _lineSeparators). Its lines moved, never made again nor
+    // measured
+    _orderSelectorLines(i)
     {
-        {
-            const datalist = this._this.querySelector(`#es_${i}`);
-            if( !datalist ) return;
-            // (its lines new: fitted again — see setDropdownVisibility)
-            datalist._fitted = undefined;
+        const datalist = this._this.querySelector(`#es_${i}`);
+        if( !datalist?.childElementCount ) return;
+        const _shown = new Set(seriesOfGraphs(this.graphs).map(id => this._selectorType(seriesOf(id).entity).key));
+        for( const a of this._listLines(datalist) ) a._block = _shown.has(a.dataset.group) ? 0 : 1 + Math.min(a._rank, 2);
+        const _lines = this._listLines(datalist).sort((a, b) => a._block - b._block || a._order - b._order);
+        for( const a of _lines ) datalist.appendChild(a);
+    }
 
-            while( datalist.firstChild ) datalist.removeChild(datalist.firstChild);
+    // Each block of selector i's list (_orderSelectorLines) under its title (_BLOCK_TITLES, a
+    // menu's title line, menuTitle), of the lines shown only — a block the filter hid: none
+    _lineSeparators(datalist)
+    {
+        for( const t of [...datalist.children].filter(a => a.dataset.title !== undefined) ) t.remove();
+        let _prev = null;
+        for( const a of this._listLines(datalist) ) {
+            if( a.style.display === 'none' ) continue;
+            if( !_prev || _prev._block !== a._block ) datalist.insertBefore(this.menuTitle(i18n('ui.menu.' + _BLOCK_TITLES[a._block])), a);
+            _prev = a;
+        }
+    }
 
-            for( let entity of entities ) {
-                const friendly = this._selectorNames?.get(entity) ?? this.nameOf(entity, { entity }, this.selectorNameMode());
-                const _valStr = this._valueText(this.stateOf(entity));
-                const _label = _valStr ? `${friendly} (${_valStr})` : friendly;
-                const o = document.createElement('a');
-                o.href = `#s_${i}`;
-                // (its entity in dataset, never as its id: an id is the card's own name — an
-                // entity_id isn't a valid CSS identifier when a part starts with a digit)
-                o.dataset.entity = entity;
-                o.style = `display:block;padding:2px ${LINE_PAD_X}px;text-decoration:none;color:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden`;
-                // (an entity with attributes that can be shown opens their submenu: marked ▸,
-                // as every menu line opening a submenu)
-                // (its name, the part shortened when the line is too long for the field, and
-                // what follows it — its value, ▸ — always shown; the search is on the full label)
-                o.dataset.label = _label;
-                o.dataset.name = friendly;
-                o.dataset.tail = ( _valStr ? ` (${_valStr})` : '' ) + ( seriesAttributes(this.stateOf(entity)).length ? ' ▸' : '' );
-                o.textContent = friendly + o.dataset.tail;
-                o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
-                datalist.appendChild(o);
-            }
+    // A selector list's lines (its types), its blocks' titles left out (_lineSeparators)
+    _listLines(datalist)
+    {
+        return [...datalist.children].filter(a => a.tagName === 'A');
+    }
+
+    // Selector i's list (#es_i): a line for each of groups — its name, ▸: its entities in a
+    // submenu (showGroupMenu) —, chosen by a click
+    _fillSelectorLines(i, groups)
+    {
+        const datalist = this._this.querySelector(`#es_${i}`);
+        if( !datalist ) return;
+        // (its lines new: fitted again — see setDropdownVisibility)
+        datalist._fitted = undefined;
+        while( datalist.firstChild ) datalist.removeChild(datalist.firstChild);
+        for( const g of groups ) {
+            const o = document.createElement('a');
+            o.href = `#s_${i}`;
+            // (its group in dataset, never as its id: an id is the card's own name)
+            o.dataset.group = g.key;
+            o._entities = g.entities;
+            o.style = `display:block;padding:2px ${LINE_PAD_X}px;text-decoration:none;color:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden`;
+            // (its name, the part shortened when the line is too long for the field, and ▸
+            // after it, always shown)
+            o.dataset.name = g.name;
+            o.dataset.tail = ' ▸';
+            o.textContent = g.name + o.dataset.tail;
+            // (its kind, its place in the list — the lines ordered as it opens: _orderSelectorLines)
+            o._rank = g.rank;
+            o._order = datalist.childElementCount;
+            o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
+            datalist.appendChild(o);
         }
     }
 
@@ -547,7 +732,7 @@ export class CardSelector
     // lines fitted again if it's open and they changed
     _prepareEntityForms()
     {
-        const L = this._entityList, _lines = [...( this._this.querySelector('#es_0')?.children ?? [] )];
+        const L = this._entityList, _es = this._this.querySelector('#es_0'), _lines = _es ? this._listLines(_es) : [];
         if( !_lines.length ) return;
         const _later = f => setTimeout(() => { if( L === this._entityList ) f(); }, 0);
         const _refit = () => {
@@ -557,7 +742,7 @@ export class CardSelector
             }
         };
         const _saved = this.savedEntityForms() ?? {};
-        const _restored = _lines.map(a => _saved[a.dataset.entity]?.name === a.dataset.name ? _saved[a.dataset.entity].forms : null);
+        const _restored = _lines.map(a => _saved[a.dataset.group]?.name === a.dataset.name ? _saved[a.dataset.group].forms : null);
         const _now = () => _later(() => {
             const _forms = this._computeEntityForms(_lines);
             if( !L.forms || JSON.stringify(_forms) !== JSON.stringify(_restored) ) { L.forms = null; if( this._setEntityForms(_lines, _forms) ) _refit(); }
@@ -570,21 +755,22 @@ export class CardSelector
     // (keepEntityForms) with the names they're for
     _computeEntityForms(_lines)
     {
-        const _forms = this.shortNameForms(_lines.map(a => ({ name: a.dataset.name, entity_id: a.dataset.entity })));
-        this.keepEntityForms(Object.fromEntries(_lines.map((a, k) => [a.dataset.entity, { name: a.dataset.name, forms: _forms[k] }])));
+        const _forms = this.shortNameForms(_lines.map(a => ({ name: a.dataset.name, entity_id: null })));
+        this.keepEntityForms(Object.fromEntries(_lines.map((a, k) => [a.dataset.group, { name: a.dataset.name, forms: _forms[k] }])));
         return _forms;
     }
 
     // Each line's forms — its name, then its shorter forms, each with what follows it (its
-    // value, ▸) — and their widths (px): the list's forms; false when nothing can be
-    // measured yet (not shown)
+    // value, ▸) — and their widths (px): the list's forms, by line's group (the lists' lines
+    // ordered each as it opens, _orderSelectorLines); false when nothing can be measured yet
+    // (not shown)
     _setEntityForms(_lines, forms)
     {
         const _all = _lines.map((a, k) => [a.dataset.name, ...forms[k]].map(n => n + a.dataset.tail));
-        const _w = this._textWidths(_all.flat());
+        const _w = this.textWidths(_all.flat());
         if( !_w.some(x => x > 0) ) return false;
         let _n = 0;
-        this._entityList.forms = _all.map(f => f.map(text => ({ text, width: _w[_n++] })));
+        this._entityList.forms = new Map(_all.map((f, k) => [_lines[k].dataset.group, f.map(text => ({ text, width: _w[_n++] }))]));
         return true;
     }
 
@@ -595,18 +781,27 @@ export class CardSelector
     }
 
     // The widths the selector's lines need (px, the list's border and scrollbar included):
-    // { most: 90 % of them, all: every one } — measured once, on the whole list; until it's
-    // built, as measured the last time on this device (savedSelectorWidths)
+    // { most: 90 % of them, all: every one } — measured once, on the whole list, again once the
+    // fonts change (fontKey); until it's built, as measured the last time on this device
+    // (savedSelectorWidths)
     entityLineWidths()
     {
         const L = this._entityList;
         if( !L?.ready ) return this.savedSelectorWidths() ?? { most: 0, all: 0 };
-        if( !L.widths ) {
-            const _lines = [...( this._this.querySelector('#es_0')?.children ?? [] )];
-            const _w = this._textWidths(_lines.map(a => a.dataset.name + a.dataset.tail)).sort((a, b) => a - b);
+        const _main = this._this.querySelector('#maincard');
+        if( !_main ) return { most: 0, all: 0 };
+        // (measured in the card's font — textWidths' without an element)
+        const _font = this.fontKey(_main);
+        if( !L.widths || L.widthsFont !== _font ) {
+            // (the entities' lines, as the list showed them before its levels — each one's full
+            // name, its value, ▸ with attributes —, set by the user: the field and its menus as
+            // wide as they were, never the types' short names)
+            const _ids = ( this._listedGroups ?? [] ).flatMap(g => g.entities);
+            const _w = this.textWidths(_ids.map(id => this._selectorLabel(id) + ( seriesAttributes(this.stateOf(id)).length ? ' ▸' : '' ))).sort((a, b) => a - b);
             if( !_w.length || !_w[_w.length - 1] ) return { most: 0, all: 0 };
             const _box = 2 * LINE_PAD_X + 2 + this._scrollbarWidth();
             L.widths = { most: _w[Math.min(_w.length - 1, Math.ceil(0.9 * _w.length) - 1)] + _box, all: _w[_w.length - 1] + _box };
+            L.widthsFont = _font;
         }
         return L.widths;
     }
@@ -620,7 +815,7 @@ export class CardSelector
         if( !L?.ready ) return;
         const _room = width - 2 * LINE_PAD_X - 2 - this._scrollbarWidth();
         {
-            const _lines = [...( this._this.querySelector(`#es_${i}`)?.children ?? [] )];
+            const _es = this._this.querySelector(`#es_${i}`), _lines = _es ? this._listLines(_es) : [];
             if( !_lines.length ) return;
             // (each line's forms, and their widths, measured once — the two lists hold the same
             // lines; prepared out of the way once the list is built, see _prepareEntityForms;
@@ -628,35 +823,18 @@ export class CardSelector
             if( !L.forms && !this._setEntityForms(_lines, this._computeEntityForms(_lines)) ) return;
             // (the first form that fits; then, two lines the same, the more shortened one back
             // a step, until none are)
-            const _step = L.forms.map(f => { const k = f.findIndex(x => x.width <= _room); return k < 0 ? f.length - 1 : k; });
+            const F = _lines.map(a => L.forms.get(a.dataset.group));
+            if( F.some(f => !f) ) return;
+            const _step = F.map(f => { const k = f.findIndex(x => x.width <= _room); return k < 0 ? f.length - 1 : k; });
             for( let _changed = true; _changed; ) {
                 _changed = false;
                 const _seen = new Map();
-                L.forms.forEach((f, k) => { const t = f[_step[k]].text; _seen.set(t, [...( _seen.get(t) ?? [] ), k]); });
+                F.forEach((f, k) => { const t = f[_step[k]].text; _seen.set(t, [...( _seen.get(t) ?? [] ), k]); });
                 for( const ks of _seen.values() ) if( ks.length > 1 )
                     for( const k of ks ) if( _step[k] > 0 ) { _step[k]--; _changed = true; }
             }
-            _lines.forEach((a, k) => { a.textContent = L.forms[k][_step[k]].text; });
+            _lines.forEach((a, k) => { a.textContent = F[k][_step[k]].text; });
         }
-    }
-
-    // The widths of texts as the selector's lines show them (px), in one layout
-    _textWidths(texts)
-    {
-        const _host = this._this.querySelector('#maincard');
-        if( !_host ) return texts.map(() => 0);
-        // (in a box of no size that hides what goes past it: the lines — every entity's, as
-        // wide as the widest, as tall as all of them — never make the card nor the page larger,
-        // even for the time of the measure: Safari on iOS kept the page that large after it)
-        const _box = document.createElement('div'), m = document.createElement('div');
-        _box.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:0;height:0;overflow:hidden';
-        m.style.cssText = 'position:absolute;left:0;top:0;width:max-content;white-space:nowrap';
-        for( const t of texts ) { const d = document.createElement('div'); d.style.width = 'max-content'; d.textContent = t; m.appendChild(d); }
-        _box.appendChild(m);
-        _host.appendChild(_box);
-        const _w = [...m.children].map(d => Math.ceil(d.getBoundingClientRect().width));
-        _box.remove();
-        return _w;
     }
 
     // The width of a scrollbar on this device (0 where it's drawn over the content)
@@ -672,15 +850,16 @@ export class CardSelector
         return this._sbw;
     }
 
-    // The value of a state as the selector shows it: like the legend's labels, rounded to
-    // the card's decimals (rounding), with its unit; a date as HH:MM; '' when there's none
+    // The value of a state as the selector shows it — as Home Assistant gives it, its unit's:
+    // nothing known of the values it usually takes, no prefix chosen —, rounded to the card's
+    // decimals (rounding); a date as HH:MM; '' when there's none
     _valueText(state)
     {
         const _stateVal = state?.state;
         const _unit = unitOfState(state);
         if( _stateVal === undefined || isMissingState(_stateVal) ) return '';
         const _numVal = Number(_stateVal);
-        if( !isNaN(_numVal) ) return formatNumber(_numVal, this.resolveOption(null, 'rounding')) + (_unit ? ' ' + _unit : '');
+        if( !isNaN(_numVal) ) return withUnit(formatNumber(_numVal, this.resolveOption(null, 'rounding'), this.numberLocale()), _unit);
         // Try to parse as date and show HH:MM
         const _d = new Date(_stateVal);
         return isNaN(_d.getTime()) ? _stateVal : (_d.getHours().toString().padStart(2,'0') + ':' + _d.getMinutes().toString().padStart(2,'0'));
@@ -869,7 +1048,7 @@ export class CardSelector
 
             // Collect matching, non-duplicate entity ids first — nothing created yet
             const _matchedIds = [];
-            for( let e of Array.from(datalist.children) ) {
+            for( let e of this._listLines(datalist) ) {
                 const _eid = e.dataset.entity;
                 if( !regex.test(_eid) ) continue;
                 if( this.stateOf(_eid) == undefined ) continue;

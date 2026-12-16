@@ -338,53 +338,103 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── Card ▸ Default graphs / Default display, each confirmed in a submenu ──
+    // ── Reset ▸ Keep my additions / Initial configuration, each confirmed in a submenu, then
+    // kept or not in a window over the page ──
     t = await openCard(YAML({ enable_multidevice_persistence: 'all' }), { mock: { series: true }, height: 1400 });
     const add2 = id => t.E(`(()=>{ const I=el.instance; I.addCurves(['${id}'], 'default'); })()`);
     const ids = () => t.E(`el.instance.graphs.flatMap(g=>g.entities.map(e=>e.entity.split('.')[1])).sort().join(',')`);
     const visible = sel => t.E(`(()=>{ const e=el.querySelector('${sel}'); return !!e && e.style.display !== 'none'; })()`);
     const cardAction = async k => {
         await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
-        await t.E(`el.querySelector('#eo_0_card').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#eo_0_reset').click()`); await t.wait(300);
         await t.E(`el.querySelector('#eo_0_${k}').click()`); await t.wait(300);
     };
+    // (the window asking whether the reset shown is kept: Confirm, Cancel)
+    const keep = async yes => { await t.E(`el.querySelectorAll('#hec_keep_shown button')[${yes ? 0 : 1}].click()`); await t.wait(1200); };
+    const savedIds = () => t.E(`(async()=>{ const k='history-explorer_card_' + el.instance.id, l=JSON.parse(localStorage.getItem(k)), ha=(await el.instance._hass.callWS({ type: 'frontend/get_user_data', key: k })).value;
+        const s = x => ( x?.entities ?? [] ).map(e => ( e.entity ?? e ).split('.')[1]).sort().join(); return { local: s(l), ha: s(ha) }; })()`);
     await add2('sensor.rain'); await t.wait(1200);
     await setInterp('sensor.power', 'makima');
-    await t.step('Card ▸ Default graphs: confirmed in a submenu over Card ▸, right-aligned, Cancel marked; Cancel, or Enter: nothing changes', async () => {
+    await t.step('Reset ▸ Keep my additions: confirmed in a submenu over Reset ▸, right-aligned, Cancel marked; Cancel, or Enter: nothing changes', async () => {
         const i0 = await ids();
-        await cardAction('defgraphs');
-        const r = await t.E(`(()=>{ const c=el.querySelector('#eo_0_defgraphs_sub'), s=el.querySelector('#eo_0_card_sub');
+        await cardAction('additions');
+        const r = await t.E(`(()=>{ const c=el.querySelector('#eo_0_additions_sub'), s=el.querySelector('#eo_0_reset_sub');
             return { shown: c.style.display !== 'none', right: Math.round(c.getBoundingClientRect().right - s.getBoundingClientRect().right),
-                     marked: el.querySelector('#eo_0_defgraphs_cancel').dataset.selected === '1', lines: [...c.children].map(a=>a.textContent).join('|') }; })()`);
-        await t.E(`el.querySelector('#eo_0_defgraphs_cancel').click()`); await t.wait(300);
-        const afterCancel = { confirm: await visible('#eo_0_defgraphs_sub'), card: await visible('#eo_0_card_sub'), ids: await ids() };
-        await t.E(`el.querySelector('#eo_0_defgraphs').click()`); await t.wait(300);
+                     marked: el.querySelector('#eo_0_additions_cancel').dataset.selected === '1', lines: [...c.children].map(a=>a.textContent).join('|') }; })()`);
+        await t.E(`el.querySelector('#eo_0_additions_cancel').click()`); await t.wait(300);
+        const afterCancel = { confirm: await visible('#eo_0_additions_sub'), card: await visible('#eo_0_reset_sub'), ids: await ids() };
+        await t.E(`el.querySelector('#eo_0_additions').click()`); await t.wait(300);
         await t.page.keyboard.press('Enter'); await t.wait(500);
         const afterEnter = await ids();
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 5); await t.wait(300);
         return r.shown && r.right === 0 && r.marked && r.lines === 'Confirm|Cancel' && !afterCancel.confirm && afterCancel.card && afterCancel.ids === i0 && afterEnter === i0
             ? true : JSON.stringify({ i0, r, afterCancel, afterEnter });
     });
-    await t.step('Default graphs confirmed: the graphs added from the card removed, the YAML\'s kept as changed — on another device too', async () => {
-        await cardAction('defgraphs'); await t.E(`el.querySelector('#eo_0_defgraphs_ok').click()`); await t.wait(1200);
+    await t.step('Keep my additions confirmed: the card\'s YAML saved to a file first, then shown, nothing saved, a window asks — Cancel: the card shown again as it is saved', async () => {
+        const before = { ids: await ids(), saved: await savedIds() };
+        await cardAction('additions');
+        const backup = t.page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+        await t.E(`el.querySelector('#eo_0_additions_ok').click()`); await t.wait(1200);
+        before.backup = ( await backup )?.suggestedFilename() ?? null;
+        const shownReset = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, saved: await savedIds(), window: await t.E(`!!el.querySelector('#hec_keep_shown')`) };
+        await t.E('el.instance.writeLocalState()'); await t.wait(800);
+        const meanwhile = await savedIds();
+        await keep(false);
+        const after = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, window: await t.E(`!!el.querySelector('#hec_keep_shown')`) };
+        return /^History explorer - Complete - .*\.yaml$/.test(before.backup) && /rain/.test(before.ids) && shownReset.ids === before.ids && shownReset.interp === 'monotone' && shownReset.window && JSON.stringify(shownReset.saved) === JSON.stringify(before.saved)
+            && JSON.stringify(meanwhile) === JSON.stringify(before.saved) && after.ids === before.ids && after.interp === 'makima' && !after.window
+            ? true : JSON.stringify({ before, shownReset, meanwhile, after });
+    });
+    await t.step('Keep my additions confirmed, then kept: the YAML\'s curves as the YAML declares them, a curve added from the card kept — on another device too', async () => {
+        await cardAction('additions'); await t.E(`el.querySelector('#eo_0_additions_ok').click()`); await t.wait(1200); await keep(true);
         const here = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, menu: await visible('#eo_0') };
         await newDevice(); const other = { ids: await ids(), interp: (await entry('sensor.power')).interpolation };
-        return !/rain/.test(here.ids) && here.interp === 'makima' && !here.menu && !/rain/.test(other.ids) && other.interp === 'makima'
+        return /rain/.test(here.ids) && here.interp === 'monotone' && !here.menu && /rain/.test(other.ids) && other.interp === 'monotone'
             ? true : JSON.stringify({ here, other });
     });
-    await t.step('Default display confirmed: back to the YAML — added graphs, changes, hidden curves, time range — on another device too (hidden: this device\'s own)', async () => {
+    await t.step('Initial configuration confirmed: back to the YAML — added graphs, changes, hidden curves, time range — on another device too (hidden: this device\'s own)', async () => {
         await add2('sensor.tank'); await t.wait(1200);
         await setType('sensor.power2', 'line', 'stepped'); await toggleHidden('sensor.power');
         await t.E(`(()=>{ el.instance.applyTimeRange(48, true); el.instance.writeLocalState(); })()`); await t.wait(800);
         const before = { ids: await ids(), mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.timeRangeHours') };
-        await cardAction('defdisplay'); await t.E(`el.querySelector('#eo_0_defdisplay_ok').click()`); await t.wait(1500);
+        await cardAction('initial'); await t.E(`el.querySelector('#eo_0_initial_ok').click()`); await t.wait(1500); await keep(true);
         const here = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, mode: (await entry('sensor.power2')).lineMode,
                        hidden: (await shown('sensor.power')).hidden, range: await t.E('el.instance.activeRange.timeRangeHours') };
         await reload(); const reloaded = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, range: await t.E('el.instance.activeRange.timeRangeHours') };
         await newDevice(); const other = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.timeRangeHours') };
         const yaml = x => x.ids === 'energy,power,power2' && x.interp === 'monotone' && x.range === 24;
-        return /tank/.test(before.ids) && before.mode === 'stepped' && before.range === 48 && yaml(here) && here.mode === 'curves' && !here.hidden
+        return /tank/.test(before.ids) && /rain/.test(before.ids) && before.mode === 'stepped' && before.range === 48 && yaml(here) && here.mode === 'curves' && !here.hidden
             && yaml(reloaded) && yaml(other) && other.mode === 'curves' ? true : JSON.stringify({ before, here, reloaded, other });
+    });
+    // (Reset ▸ in the menu of the graph showing id: its group's)
+    const groupAction = async (id, k) => {
+        await t.E(`(()=>{ const I=el.instance, g=I.graphs.find(g=>g.entities.some(e=>e.entity==='${id}')); I.showGraphMenu(0, g, 100, 100); })()`); await t.wait(300);
+        await t.E(`el.querySelector('#et_0_reset').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#et_0_${k}').click()`); await t.wait(300);
+        await t.E(`el.querySelector('#et_0_${k}_ok').click()`); await t.wait(1200);
+    };
+    const groupOf = id => t.E(`el.instance.pconfig.entities.find(e=>e.entity==='${id}')?.groupId ?? null`);
+    await t.step('a graph\'s Reset ▸ Initial configuration: its group only, as the YAML declares it — another group, and a curve added from the card, as they are', async () => {
+        await add2('sensor.tank'); await t.wait(1200);
+        await setInterp('sensor.power', 'makima'); await setType('sensor.energy', 'line', 'stepped');
+        await groupAction('sensor.power', 'initial'); await keep(true);
+        const r = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, energy: (await entry('sensor.energy')).type };
+        return r.ids === 'energy,power,power2,tank' && r.interp === 'monotone' && r.energy === 'line' ? true : JSON.stringify(r);
+    });
+    await t.step('a YAML curve moved to a group added from the card — away from its YAML: that group\'s Reset ▸ Keep my additions keeps it there, what the card can set kept, the rest let go (a unit); Initial configuration removes the group, the curve back in its YAML group as the YAML declares it', async () => {
+        const home = await groupOf('sensor.power2');
+        await setType('sensor.power2', 'line', 'stepped');
+        await t.E(`(()=>{ const I=el.instance, a=I.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.power2')), b=I.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.tank'));
+            I.moveCurve(a, a.entities.findIndex(e=>e.entity==='sensor.power2'), b, -1); })()`); await t.wait(1200);
+        const moved = { group: await groupOf('sensor.power2'), tank: await groupOf('sensor.tank') };
+        await t.E(`el.instance.pconfig.entities.find(e=>e.entity==='sensor.power2').unit = 'kW'`);
+        await groupAction('sensor.tank', 'additions'); await keep(true);
+        const kept = { group: await groupOf('sensor.power2'), mode: (await entry('sensor.power2')).lineMode, unit: await t.E(`el.instance.pconfig.entities.find(e=>e.entity==='sensor.power2').unit ?? null`) };
+        await groupAction('sensor.tank', 'initial'); await keep(true);
+        const r = { ids: await ids(), group: await groupOf('sensor.power2'), mode: (await entry('sensor.power2')).lineMode, with: await t.E(`el.instance.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.power2')).entities.map(e=>e.entity.split('.')[1]).join()`) };
+        await reload(); const reloaded = { ids: await ids(), group: await groupOf('sensor.power2') };
+        return moved.group === moved.tank && moved.group !== home && kept.group === moved.group && kept.mode === 'stepped' && kept.unit !== 'kW' && r.ids === 'energy,power,power2' && r.group === home && r.mode === 'curves' && r.with === 'power,power2'
+            && reloaded.ids === r.ids && reloaded.group === home ? true : JSON.stringify({ home, moved, kept, r, reloaded });
     });
     done(await t.close());
 
@@ -545,6 +595,76 @@ module.exports = async function()
             await t.page.reload(); await t.wait(2500);
             const r = await t.E(`(()=>{ const e = el.instance.pconfig.entities[0]; return { color: e.color, lm: e.lineMode }; })()`);
             return r.color === '#ff0000' && r.lm === 'stepped' && !t.errors.length ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
+    // ── A YAML curve in its YAML group: only what the card can set is kept (card-storage.js
+    // settableEntry): a parameter no menu, gesture or control of the card sets is the YAML's —
+    // what was saved of it (an older version's, a bug's) let go at the next load, never written
+    // again; any other curve keeps every option ──
+    {
+        const _key = `'history-explorer_card_' + el.instance.id`;
+        // (the saved entry of entity id, on this device and in Home Assistant, changed by fn)
+        const corrupt = (id, fn) => t.E(`(async()=>{ const key = ${_key}, hs = el.instance._hass, f = ${fn};
+            const ls = JSON.parse(localStorage.getItem(key)); f(ls.entities.find(e => e.entity === '${id}')); localStorage.setItem(key, JSON.stringify(ls));
+            const v = (await hs.callWS({ type: 'frontend/get_user_data', key })).value; if( v ) { f(v.entities.find(e => e.entity === '${id}')); await hs.callWS({ type: 'frontend/set_user_data', key, value: v }); } })()`);
+        const saved = id => t.E(`(()=>{ const e = JSON.parse(localStorage.getItem(${_key})).entities.find(e => e.entity === '${id}'); return e; })()`);
+        const live = id => t.E(`(()=>{ const e = el.instance.pconfig.entities.find(e => e.entity === '${id}'); return { si: e.siConversionFactor ?? null, unit: e.unit ?? null, scale: e.scale ?? null, color: e.color, hidden: !!e.hidden }; })()`);
+        const all = { enable_persistence: 'all', enable_multidevice_persistence: 'all' };
+
+        t = await openCard({ ...YAML(all), entityOptions: [{ match: 'sensor.energy', siConversionFactor: 0.001 }] }, { mock: { series: true } });
+        await t.wait(1500);
+        await t.step('a YAML curve: a siConversionFactor, a unit and a scale saved on it (no menu sets them) — after a reload, the YAML\'s (none); a color chosen from the menu kept; neither saved again', async () => {
+            await t.E("el.instance.setCurvesLook([{ g: el.instance.graphs[0], curves: [el.instance.graphs[0].entities[0]] }], 'color', '#123456')"); await t.wait(800);
+            await corrupt('sensor.power', `e => { e.siConversionFactor = 1000; e.unit = 'kW'; e.scale = 5; }`);
+            await t.page.reload(); await t.wait(2500);
+            const r = await live('sensor.power');
+            await t.E("el.instance.writeLocalState()"); await t.wait(500);
+            const s = await saved('sensor.power');
+            r.saved = [s.siConversionFactor, s.unit, s.scale].filter(v => v !== undefined);
+            return r.si === null && r.unit === null && r.scale === null && r.color === '#123456' && !r.saved.length && !t.errors.length ? true : JSON.stringify(r);
+        });
+        await t.step('a curve added from the card: a siConversionFactor saved on it — after a reload, kept: no YAML speaks for it', async () => {
+            await t.E("el.instance.addCurves(['sensor.tank'], 'line', 'curves')"); await t.wait(1500);
+            await t.E("el.instance.writeLocalState()"); await t.wait(500);
+            await corrupt('sensor.tank', `e => { e.siConversionFactor = 1000; }`);
+            await t.page.reload(); await t.wait(2500);
+            const r = await live('sensor.tank');
+            return r.si === 1000 && !t.errors.length ? true : JSON.stringify(r);
+        });
+        await t.step('a YAML curve moved to another group — an orphan of its YAML: a unit and a siConversionFactor saved on it kept after a reload; put back in its YAML group, the YAML\'s (none)', async () => {
+            const cur = id => `el.instance.graphs.find(g=>g.entities.some(e=>e.entity==='${id}'))`;
+            const move = (id, to) => t.E(`(()=>{ const a=${cur(id)}, b=${cur(to)}; el.instance.moveCurve(a, a.entities.findIndex(e=>e.entity==='${id}'), b, -1); })()`);
+            await move('sensor.power2', 'sensor.energy'); await t.wait(1500);
+            await corrupt('sensor.power2', `e => { e.unit = 'kW'; e.siConversionFactor = 1000; }`);
+            await t.page.reload(); await t.wait(2500);
+            const away = await live('sensor.power2');
+            await move('sensor.power2', 'sensor.power'); await t.wait(1500);
+            await t.page.reload(); await t.wait(2500);
+            const home = await live('sensor.power2');
+            return away.unit === 'kW' && away.si === 1000 && home.unit === null && home.si === null && !t.errors.length ? true : JSON.stringify({ away, home });
+        });
+        await t.step('a YAML curve in its YAML group: what a menu sets kept after a reload, whichever it is — Alignment (Justified)', async () => {
+            await t.E("el.instance.setCurvesLook([{ g: el.instance.graphs[0], curves: el.instance.graphs[0].entities }], 'alignment', 'justified')"); await t.wait(800);
+            await t.page.reload(); await t.wait(2500);
+            const r = await t.E(`el.instance.graphs[0].entities.map(e => e.alignment).join()`);
+            return /^justified(,justified)*$/.test(r) && !t.errors.length ? true : r;
+        });
+        done(await t.close());
+
+        // (no menu on the card: no selector — no options menu —, one graph — no handle —, no legend —
+        // no curve menu)
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, ...all,
+                             uiLayout: { selector: 'hide' }, legendVisible: false, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+        await t.wait(1500);
+        await t.step('a card without any menu: a color saved — set from a menu, none here — is the YAML\'s after a reload; a curve hidden (a gesture) kept', async () => {
+            const before = (await live('sensor.power')).color;
+            await t.E("el.instance.writeLocalState()"); await t.wait(500);
+            await corrupt('sensor.power', `e => { e.color = '#123456'; e.hidden = true; }`);
+            await t.page.reload(); await t.wait(2500);
+            const r = { before, ...await live('sensor.power'), reachable: await t.E('el.instance.menusReachable()') };
+            return r.color === before && r.color !== '#123456' && r.hidden && r.reachable === false && !t.errors.length ? true : JSON.stringify(r);
         });
         done(await t.close());
     }

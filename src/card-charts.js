@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
-import { getSIFactor, areSICompatible, chooseSIUnit, formatNumber, yAxisSides, unitGroups, unitsLabel } from "./history-units.js";
+import { siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, withUnit } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
@@ -54,21 +54,33 @@ export class CardCharts
     // by Chart.js' legend (hecMark)
     _legendParts(d)
     {
-        return { label: d.name, hecLegendValue: d.showCurrentValue !== false ? this._legendValue(d.entity_id, d.unit, d.shownScale, d.rounding, d.stateMap) : '',
+        return { label: d.name, hecLegendValue: d.showCurrentValue !== false ? this._legendValue(d) : '',
                  hecLegendHidden: !!d.legendHidden };
     }
 
-    // An entity's value now, in its unit, as the legend shows it after its name: '(400 W)' —
-    // with a stateMap, its state's label; '' when it isn't a number
-    _legendValue(entity, unit, shownScale = 1, rounding, stateMap)
+    // Curve d's entity's value now, as the legend shows it after its name: '(400 W)' — with a
+    // stateMap, its state's label; '' when it isn't a number. In its Y axis' unit when that's its
+    // unit's multiple (axisUnit: siHarmonizeMultiple's, a siConversionFactor's — set by the user:
+    // the values beside the labels homogeneous, their multiples never mixed), else written for a
+    // person (humanText)
+    _legendValue(d)
     {
-        if( stateMap?.length ) { const _l = stateLabel(stateMap, this.stateOf(entity)?.state); return _l === undefined ? '' : '(' + _l + ')'; }
-        const v = Number(this.stateOf(entity)?.state) * shownScale;
-        return isNaN(v) ? '' : '(' + formatNumber(v, rounding) + (unit ? ' ' + unit : '') + ')';
+        if( d.stateMap?.length ) { const _l = stateLabel(d.stateMap, this.stateOf(d.entity_id)?.state); return _l === undefined ? '' : '(' + _l + ')'; }
+        const v = Number(this.stateOf(d.entity_id)?.state) * ( d.shownScale ?? 1 );
+        if( isNaN(v) ) return '';
+        const _own = siUnitOf(d.unit), _axis = siUnitOf(d.axisUnit);
+        const h = _own && _axis && _own.base === _axis.base ? this.humanText(d, v * _own.factor / _axis.factor, d.axisUnit) : this.humanText(d, v);
+        return '(' + withUnit(h.text, h.unit) + ')';
     }
 
-    newGraph(canvas, graphtype, datasets, config, first)
+    // Graph g's whole Chart.js configuration, from its curves (datasets: _graphDatasets) and
+    // what the card says of it now — its data's datasets, its scales, its legend, its floating
+    // icons (close button, move handle, chain, top control) — → { type, data, options, auto: its
+    // Y axes' automatic sides }. The one way a chart is configured: built (buildChart) or
+    // given its curves' new look in place (restyleGraph)
+    _chartConfig(g, datasets)
     {
+        const { type: graphtype, canvas, isStatic, graphConfig: config } = g, first = g.entities[0];
         // Any dataset drawn as a curve / as bars (a bar graph can hold both)
         const _hasCurves = ( graphtype == 'line' ) || ( graphtype == 'bar' && datasets.some(d => d.kind === 'line') );
         const _hasBars   = graphtype == 'bar' && datasets.some(d => d.kind === 'bar');
@@ -77,13 +89,26 @@ export class CardCharts
         const _auto = new Map();
         const _yAxis = id => this._chartYAxis(id, graphtype, datasets, config, _hasCurves && !_hasBars, _auto);
 
-        var chart = new Chart(canvas, {
+        return {
 
             type: graphtype,
+
+            auto: _auto,
 
             data: this._chartData(graphtype, datasets, config),
 
             options: {
+                // (a graph added from the card: its close button, Chart.js' floating icon — a
+                // click on it removes the graph, _onGraphClick)
+                closeButtonVisible: !isStatic,
+                closeButtonTitle: i18n('ui.menu.graph_delete'),
+                // (its move handle shown when the card has other graphs — see _updateMoVisibility)
+                moveHandleVisible: this.graphs.length > 1,
+                // (its top control — Chart.js hecTopControl: its bar interval selector, placed by
+                // its chart in its top row, between the handle and the close button; none: null)
+                hecTopControl: this._this.querySelector(`#bd-${g.id}`) ?? null,
+                // (the chain icon, and what is shown above it — linkOptions)
+                ...this.linkOptions(g),
                 // Static (YAML) graphs have draggable legend/timeline labels too: their
                 // curves can be split (double-click) and dropped onto another graph — see
                 // curveMoveRefusal.
@@ -183,10 +208,7 @@ export class CardCharts
                 }
             }
 
-        });
-
-        ( this._yAxesAuto ??= new WeakMap() ).set(chart, _auto);
-        return chart;
+        };
     }
 
     // Graph g drawn again (Chart.js' update, duration: its own), its Y axes' automatic sides
@@ -194,8 +216,15 @@ export class CardCharts
     // what it shows: every drawing the card asks goes through here
     redrawChart(g, duration)
     {
-        // (its curves' Y axes decided once its values are drawn: built again with them)
-        if( g.yAxesPending && this._decideYAxes(g) ) return;
+        // (its curves' Y axes decided from the values in a window the user set: given them
+        // when they changed — restyleGraphs)
+        if( ( g.type === 'line' || g.type === 'bar' ) && this._decideYAxes(g) ) return;
+        // (its legend's values written again once the cache changed: their prefix from what the
+        // curves usually take — card-values.js humanText, card-history.js knownRange)
+        if( g.legendCache !== this.cacheVersion() ) {
+            g.legendCache = this.cacheVersion();
+            for( const d of g.chart.data.datasets ) if( 'label' in d ) Object.assign(d, this._legendParts(d));
+        }
         const _auto = this._yAxesAuto?.get(g.chart);
         if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) { const a = _auto.get(ax.id); if( a ) this._autoYAxis(g.chart, ax, a); }
         g.chart.update(duration);
@@ -215,6 +244,8 @@ export class CardCharts
                 device_class: d.device_class,
                 entity_id: d.entity_id,
                 unit: d.unit,
+                asGiven: d.asGiven,
+                total: d.total,
                 rounding: d.rounding,
                 name: d.name,
                 arrowColor: d.bColor,
@@ -400,6 +431,8 @@ export class CardCharts
             domain: d.domain,
             entity_id: d.entity_id,
             unit: d.unit,
+            asGiven: d.asGiven,
+            total: d.total,
             rounding: d.rounding,
             shownScale: d.shownScale,
             textFactor: d.shownScale / d.drawScale,
@@ -410,6 +443,8 @@ export class CardCharts
             legendHidden: d.legendHidden,
             showMinMax: !!minMaxBand(d.showMinMax),
             siConversionFactor: d.siConversionFactor,
+            // (the unit its Y axis shows: see _applySIConversion)
+            axisUnit: d.axisUnit,
             borderJoinStyle: 'round',
             borderCapStyle: 'round',
             data: { }
@@ -523,14 +558,14 @@ export class CardCharts
             const r = _index(t0, t1);
             return r && _keep.length ? { lo: Math.min(r.lo, minOf(_keep)), hi: Math.max(r.hi, maxOf(_keep)) } : r;
         };
-        // (the axes chosen, by graph — its id and its curves, each with what changes its values
-        // drawn (scale, valueFactor, SI conversion, process, stateMap): the same graph built
-        // again, the page loaded again, keeps them; two graphs — of two cards of the same name —
-        // whose curves are drawn otherwise, each its own —, kept on this device: see
-        // card-storage.js keptYAxes)
+        // (the axes chosen, by graph — its curves, each with what changes its values drawn
+        // (scale, valueFactor, SI conversion, process, stateMap) —, never its id, which a graph
+        // built again changes: the same graph built again, the page loaded again, keeps them;
+        // two graphs — of two cards of the same name — whose curves are drawn otherwise, each
+        // its own —, kept on this device: see card-storage.js keptYAxes)
         this._yAxesKept ??= this.keptYAxes();
         const _g = this.graphs.find(g => g.chart === chart);
-        const _key = _g ? _g.id + ':' + _g.entities.map(e => [e.entity, this.drawScaleOf(e), e.siConversionFactor ?? 1, e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
+        const _key = _g ? _g.entities.map(e => [e.entity, this.drawScaleOf(e), this.siFactorOf(e), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
         const _kept = this._yAxesKept[_key] ?? {};
         const a = chooseYAxis(_kept[id], rangeOf, msOf(this.startTime), msOf(this.endTime),
                               { steady: ( steady ?? OPTION_DEFAULTS.yScaleSteadiness ) / 100, moving: !!this.state.drag, zero: !log });
@@ -576,7 +611,7 @@ export class CardCharts
         for( const { e, j, x0, x1 } of _curves ) {
             const a = [];
             entries.set(j, a);
-            const proc = this.processOf(e), scale = this.drawScaleOf(e) * ( e.siConversionFactor ?? 1 );
+            const proc = this.processOf(e), scale = this.drawScaleOf(e) * this.siFactorOf(e);
             const _num = s => { const x = Number(this.process(s, proc)); return Number.isFinite(x) ? v(x * scale) : NaN; };
             for( const row of this.cachedHistory(e.entity, ...R) ) {
                 const t = msOf(row.last_changed);
@@ -660,6 +695,8 @@ export class CardCharts
                 // state_map's 1 is its own)
                 ...( _map ? {} : { hecTicksApplied: ({ step }) => this._stepApplied(config, step) } ),
                 period: _period,
+                // (its numbers as the user writes them: 12 345,6 — history-units.js localNumber)
+                hecFormat: (v, decimals) => localNumber(v, this.numberLocale(), decimals, true),
                 // (a state_map's labels, at their places; nothing between them)
                 ...( _map ? { callback: v => Number.isInteger(v) ? ( _map[v]?.label ?? '' ) : '' } : {} ),
                 ...this._yLabelTicks(_inside),
@@ -914,28 +951,33 @@ export class CardCharts
             const _m = shown(mean), _lo = shown(min), _hi = shown(max);
             return _lo === _m && _hi === _m ? _m : `${_lo} / ${_m} / ${_hi}`;
         };
+        // (a curve's or a bar's values, written for a person in one unit: the curve's, see humanText)
+        const _human = (vs, at, unit = ds.unit) => {
+            const h = this.humanText(ds, vs.map(at), unit);
+            const [_m, _lo = _m, _hi = _m] = h.texts;
+            return withUnit(_lo === _m && _hi === _m ? _m : `${_lo} / ${_m} / ${_hi}`, h.unit);
+        };
         if( graphtype == 'arrowline' ) {
             // (a circular entity: its values in [0, period))
             const r = ds.data[item.index], x = r[4], P = ds.circularPeriod;
-            const _dir = _span(r[2] + x.lo, r[2], r[2] + x.hi, v => formatNumber(P ? Chart.hecCircular.wrap(v, P) : v, ds.rounding)) + _unit;
+            const _dir = _human([r[2], r[2] + x.lo, r[2] + x.hi], v => P ? Chart.hecCircular.wrap(v, P) : v);
             // (its arrows' length: in its unit, signed)
             if( ds.arrowLength?.unit === undefined || r[3] === undefined ) return _dir;
-            return _dir + ' · ' + _span(x.lenMin, r[3], x.lenMax, v => formatNumber(v, ds.rounding)) + ( ds.arrowLength.unit ? ' ' + ds.arrowLength.unit : '' );
+            return _dir + ' · ' + _human([r[3], x.lenMin, x.lenMax], v => v, ds.arrowLength.unit);
         }
         if( graphtype == 'timeline' ) return this._stateText(ds.data[item.index][2], ds, this.pconfig.tooltipStateTextMode);
         const _siFactor = ds.siConversionFactor ?? 1;
         // (from the value drawn back to the value shown: see shownScale)
         const _tf = ds.textFactor ?? 1;
         const _circQ = ds.circularPeriod;
-        const _shown = y => {
-            if( ds.stateMap?.length ) return stateLabel(ds.stateMap, Math.round(y)) ?? '';
-            const v = y / _siFactor * _tf;
-            // (a circular curve shows its real value, in [0, period))
-            return formatNumber(_circQ ? Chart.hecCircular.wrap(v, _circQ * Math.abs(_tf)) : v, ds.rounding);
-        };
+        // (from the value drawn to the value shown — a circular curve's real value, in [0, period))
+        const _real = y => { const v = y / _siFactor * _tf; return _circQ ? Chart.hecCircular.wrap(v, _circQ * Math.abs(_tf)) : v; };
         const _p = ds.data[item.index];
-        if( _p?.columnMin == null ) return _shown(item.yLabel) + _unit;
-        return _span(_p.columnMin, item.yLabel, _p.columnMax, _shown) + _unit;
+        if( ds.stateMap?.length ) {
+            const _label = y => stateLabel(ds.stateMap, Math.round(y)) ?? '';
+            return _p?.columnMin == null ? _label(item.yLabel) + _unit : _span(_p.columnMin, item.yLabel, _p.columnMax, _label) + _unit;
+        }
+        return _human(_p?.columnMin == null ? [item.yLabel] : [item.yLabel, _p.columnMin, _p.columnMax], _real);
     }
 
     // A timeline's state as it is shown (its segment, its tooltip): named as Home Assistant
@@ -994,14 +1036,6 @@ export class CardCharts
         return _days ? `${_days > 1 ? i18n('ui.ranges.n_days', _days) : i18n('ui.ranges.day')}, ${_rest}` : _rest;
     }
 
-    // Graph g's top control (Chart.js hecTopControl): its bar interval selector, placed by
-    // its chart in its top row, between the handle and the close button — none: null. Set as
-    // the graph is built: placed as it's drawn with its data, never drawn again for it
-    setTopControl(g, el)
-    {
-        g.chart.options.hecTopControl = el ?? null;
-    }
-
     // How many points graph g draws, all its datasets together (the performance test)
     pointsShown(g)
     {
@@ -1010,19 +1044,20 @@ export class CardCharts
 
     // Each curve's Y axis (line and bar graphs): its own side (yAxis: left, right — its entry's,
     // the menu's —, else its graph's, entityOptions', the card's: see resolveYAxis), else the
-    // one decided by yAxisSides — two groups of compatible units: one per axis; more: split by
-    // the size of their values, decided once the graph's values are drawn (_decideYAxes), on
-    // the left meanwhile — the sides decided kept for the session (_yAxisSides, by curve: a
-    // zoom, a move, the cache filling never change them) → whether some are still to decide
+    // one decided by yAxisSides from what the curves usually take (_decideYAxes) — the sides decided
+    // kept for the session (_yAxisSides, by curve), the side it was on until then
     _assignYAxes(datasets, entities)
     {
         const _decided = this._yAxisSides ??= new Map();
-        const _own = entities.map(e => { const s = this.resolveYAxis(e); return s === 'left' || s === 'right' ? s : undefined; });
-        const _pending = unitGroups(datasets.map(d => d.unit)).length > 2 && entities.some((e, i) => !_own[i] && !_decided.has(keyOf(e)));
-        const _sides = _pending ? datasets.map(() => 'left')
-            : yAxisSides(datasets.map((d, i) => ({ unit: d.unit, side: _decided.get(keyOf(entities[i])) })));
-        datasets.forEach((d, i) => { d.yAxisID = ( _own[i] ?? _sides[i] ) === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
-        return _pending;
+        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
+    }
+
+    // Curve e's own Y axis side (resolveYAxis: left, right) — auto, none: undefined
+    _ownYAxis(e)
+    {
+        const s = this.resolveYAxis(e);
+        return s === 'left' || s === 'right' ? s : undefined;
     }
 
     // The side of the Y axis curve e of graph g is drawn on: 'left' or 'right'
@@ -1031,42 +1066,159 @@ export class CardCharts
         return g.chart.data.datasets[g.entities.indexOf(e)]?.yAxisID === RIGHT_Y_AXIS ? 'right' : 'left';
     }
 
-    // The sides of graph g's curves still to decide (_assignYAxes) decided from the values it
-    // draws in the window — once they're there: every curve drawn from the cache (its data a
-    // list: see card-datasets.js), each with a value, or the window loaded since the graph was
-    // built (windowLoads) —, kept for the session, the graph built again in its place with
-    // them → whether it is
+    // Graph g's Y axes decided again from what its curves usually take (_usualRange; yAxisSides,
+    // its sides; axisUnit, each axis' unit) — set by the user: only once a window the user sets
+    // (windowSets) is shown, its values loaded, no drag under way: never while the window
+    // follows the present, nor during a gesture, nor while its Y axes are locked —, kept for the session (_yAxisSides,
+    // _axisPrefixes), the graph given them when they changed (restyleGraphs: in place, or built
+    // again for a side added or gone) → whether it is
     _decideYAxes(g)
     {
+        if( g.axesWindow === this.windowSets() || this.state.loading || this.state.drag ) return false;
         const _sets = g.chart.data.datasets;
         if( !_sets.every(ds => Array.isArray(ds.data)) ) return false;
-        const t0 = msOf(this.startTime), t1 = msOf(this.endTime);
-        const _sizes = _sets.map(ds => maxOf(ds.data.filter(p => p && p.y !== null && p.y !== undefined && msOf(p.x) >= t0 && msOf(p.x) <= t1).map(p => Math.abs(p.y))));
-        if( !_sizes.every(x => isFinite(x)) && this.windowLoads() <= g.windowLoadsAtBuild ) return false;
+        g.axesWindow = this.windowSets();
+        // (its Y axes locked — the padlock —: nothing changed, neither a side nor a unit — set by
+        // the user: the ranges locked are the user's, in the axes' units)
+        if( g.chart.hecYAxisLocked() ) return false;
+        // (each curve's usual values: all the card knows of it, whatever the window — a value near
+        // 0 in it splits no axis)
+        const _ranges = g.entities.map(e => this._usualRange(e));
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ unit: this.getUnitOfMeasure(e.entity, e.unit), magnitude: isFinite(_sizes[i]) ? _sizes[i] : undefined,
-                                                               side: _decided.get(keyOf(e)) })));
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
+                                                              lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
-        g.yAxesPending = false;
-        setTimeout(() => { if( this.graphs.includes(g) ) this.rebuildInPlace(g); });
-        return true;
+        // (changed: a curve's side, or the unit a curve is drawn in — _axisUnits, as the graph
+        // restyled would)
+        const _on = side => _sides.map((s, i) => s === side ? i : -1).filter(i => i >= 0);
+        const _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e))
+            || ['left', 'right'].some(side => { const _idx = _on(side);
+                return this._axisUnits(_idx.map(i => _sets[i]), _idx.map(i => g.entities[i])).some((u, k) => u.unit !== ( _sets[_idx[k]].axisUnit ?? _sets[_idx[k]].unit )); });
+        if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.restyleGraphs([g]); });
+        return !!_changed;
     }
 
-    // The curves of one Y axis converted to one SI unit (W and kW: kW, from their values
-    // now), when they all share one base unit and not all the same unit: each one's
-    // siConversionFactor, and the axis' unit (axisUnit)
+    // What curve d (a dataset; e: its entity) usually takes, as drawn on its axis, in its unit's SI
+    // base (its scale kept): its least and most (card-history.js knownRange: all the card knows
+    // of it) → { lo, hi }, none known: undefined
+    _usualRange(e)
+    {
+        const r = this.knownRange(e.entity);
+        if( !r ) return undefined;
+        const f = ( siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.factor ?? 1 ) * this.drawScaleOf(e);
+        return { lo: Math.min(r.lo * f, r.hi * f), hi: Math.max(r.lo * f, r.hi * f) };
+    }
+
+    // The largest value (absolute) the curves of an axis usually take — ranges: theirs
+    // (_usualRange) —, none known: undefined
+    _axisUsual(ranges)
+    {
+        const l = ranges.filter(Boolean);
+        return l.length ? maxOf(l.flatMap(r => [Math.abs(r.lo), Math.abs(r.hi)])) : undefined;
+    }
+
+    // The factor curve e's values are drawn with, into its Y axis' unit: its own (its YAML's
+    // siConversionFactor — the YAML wins), else the one the card worked out for its axis
+    // (_applySIConversion: never kept on the curve, never saved nor exported), else 1
+    siFactorOf(e)
+    {
+        return e.siConversionFactor ?? this._siFactors?.get(e) ?? 1;
+    }
+
+    // Curve e as a Y axis takes it (axisCompatible): the unit its values are in — the one its
+    // siConversionFactor imposes (imposedUnit: its own unit converted, however absurd — set by
+    // the user: ugly, but right); else, siHarmonizeMultiple none, its own best multiple for
+    // what it usually takes (_usualOf: an automatic siConversionFactor — set by the user); else
+    // its own, harmonized on its axis (_axisUnits) — whether it's imposed, and the factor from
+    // its own unit to the one imposed
+    axisCurveOf(e)
+    {
+        const u = this.getUnitOfMeasure(e.entity, e.unit), f = e.siConversionFactor, si = siUnitOf(u);
+        if( f !== undefined && f !== null ) return { unit: imposedUnit(u, f), factor: f, imposed: true };
+        if( si && !this.keepsUnit(e) && this.resolveOption(e, 'siHarmonizeMultiple') === 'none' ) {
+            const a = axisUnit([u], this._usualOf([e]));
+            return { unit: a.unit, factor: si.factor / a.factor, imposed: true };
+        }
+        return { unit: u, imposed: false };
+    }
+
+    // Is curve e shown in the unit its options give (unitAsGiven), or a meter's (isMeter) —
+    // never another multiple of it
+    keepsUnit(e)
+    {
+        return this.unitAsGiven(e) || this.isMeter(e);
+    }
+
+    // Does curve e's unit come from its options (unit, a factor shown — scale)
+    unitAsGiven(e)
+    {
+        return e.unit !== undefined || this.shownScaleOf(e) !== 1;
+    }
+
+    // Is curve e a meter's (a total: its state class)
+    isMeter(e)
+    {
+        return /^total/.test(this.getStateClass(e.entity) ?? '');
+    }
+
+    // The largest value (absolute) curves (entities) usually take, in their SI base (_usualRange),
+    // nothing known yet: their values now
+    _usualOf(entities)
+    {
+        return this._axisUsual(entities.map(e => this._usualRange(e)))
+            ?? maxOf(entities.map(e => Math.abs(parseFloat(this.stateOf(e.entity)?.state) || 0) * ( siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.factor ?? 1 )));
+    }
+
+    // The unit each curve of one Y axis (list: their datasets; entities: theirs) is drawn in, and
+    // the factor from its own unit to it → [{ unit, factor }] — set by the user: the axis
+    // graduated in these units, its title showing them (one source, unitsLabel); never two
+    // multiples of one SI unit on it:
+    // - a curve whose unit is imposed (axisCurveOf: its siConversionFactor, its own best multiple
+    //   — siHarmonizeMultiple none): that unit, that factor;
+    // - each other curve of an SI unit: its base's unit on the axis — one imposed there; else the
+    //   unit a curve's options give or a meter's (keepsUnit); else the one written for a person
+    //   from what they usually take — the curves of that base harmonized in its graph and its
+    //   linked graphs (_harmonizedWith; _usualOf, axisUnit: one multiple for them all) —, its
+    //   factor from its own unit to it;
+    // - a curve of another unit: as it is.
+    // The one rule — the graph built (_applySIConversion), its axes decided again (_decideYAxes)
+    _axisUnits(list, entities)
+    {
+        const _c = entities.map(e => this.axisCurveOf(e));
+        const out = list.map((d, i) => _c[i].imposed ? { unit: _c[i].unit, factor: _c[i].factor } : null);
+        const _baseOf = u => siUnitOf(u)?.base;
+        for( const b of new Set(list.map(d => _baseOf(d.unit)).filter(Boolean)) ) {
+            const _idx = list.map((d, i) => !out[i] && _baseOf(d.unit) === b ? i : -1).filter(i => i >= 0);
+            if( !_idx.length ) continue;
+            const _imposed = out.find(o => o && _baseOf(o.unit) === b)?.unit, _given = _idx.find(i => this.keepsUnit(entities[i]));
+            const u = _imposed ?? ( _given !== undefined ? list[_given].unit
+                : axisUnit(_idx.map(i => list[i].unit), this._usualOf(this._harmonizedWith(_idx.map(i => entities[i]), b))).unit );
+            for( const i of _idx ) out[i] = { unit: u, factor: siUnitOf(list[i].unit).factor / siUnitOf(u).factor };
+        }
+        return list.map((d, i) => out[i] ?? { unit: d.unit, factor: 1 });
+    }
+
+    // The curves of SI base b harmonized with curves (entities, of one Y axis): them, and those
+    // of their graph and its linked graphs (linkedBlock) of that base given a multiple with
+    // them — neither imposed (axisCurveOf) nor keeping their unit (keepsUnit)
+    _harmonizedWith(entities, b)
+    {
+        const g = this.graphs.find(x => x.entities.includes(entities[0]));
+        const _peers = ( g ? this.linkedBlock(g).flatMap(x => x.entities) : [] ).filter(e => !entities.includes(e)
+            && siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.base === b && !this.keepsUnit(e) && !this.axisCurveOf(e).imposed);
+        return [...entities, ..._peers];
+    }
+
+    // The curves of one Y axis (list, their entities) shown in its units (_axisUnits): each one
+    // its unit there (axisUnit — its title's), and its factor (siFactorOf: a curve's own, else
+    // the one worked out here — never kept on the curve)
     _applySIConversion(list, entities)
     {
-        const _units = list.map(d => d.unit);
-        if( !_units.length || !_units.every(u => areSICompatible(u, _units[0])) || _units.every(u => u === _units[0]) ) return;
-        const { unit: _refUnit, targetFactor: _targetFactor } = chooseSIUnit(list.map(d => ({
-            unit: d.unit,
-            maxVal: Math.abs(parseFloat(this.stateOf(d.entity_id)?.state) || 0)
-        })));
-        list.forEach((d, i) => {
-            d.siConversionFactor = getSIFactor(d.unit).factor / _targetFactor;
-            entities[i].siConversionFactor = d.siConversionFactor;
-            d.axisUnit = _refUnit;
+        const _factors = this._siFactors ??= new WeakMap();
+        this._axisUnits(list, entities).forEach((u, i) => {
+            if( u.factor === 1 ) _factors.delete(entities[i]);
+            else _factors.set(entities[i], u.factor);
+            list[i].axisUnit = u.unit;
         });
     }
 
@@ -1077,20 +1229,17 @@ export class CardCharts
     {
         const canvas = this._this.querySelector(`#graph${gid}`);
         const h = config?._mixed ? this.calcGraphHeight('line', entities.length, config?.height) + 24 : this.calcGraphHeight(type, entities.length, config?.height);
-        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId, "yAxesPending": false,
-                    "windowLoadsAtBuild": this.windowLoads(), "_config": config };
+        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId,
+                    "graphConfig": config };
         this.graphs.push(g);
         return g;
     }
 
-    // Graph g's chart built (see addGraphToCanvas): its datasets from its curves, its Y axes
-    buildChart(g)
+    // Graph g's curves as its chart draws them (_chartConfig): each one's look and values'
+    // options from its entity, on its Y axis, converted to that axis' SI unit
+    _graphDatasets(g)
     {
-        const { type, entities, canvas, isStatic, _config: config } = g;
-        delete g._config;
-
-        // Needed before building the datasets: it decides how each bar entity is drawn
-        const interval = config._graphInterval;
+        const { type, entities, interval } = g;
 
         let datasets = [];
         for( let d of entities ) {
@@ -1125,6 +1274,11 @@ export class CardCharts
                 // period, else the default one)
                 "arrowPeriod": ( _kind === 'arrowline' ) ? ( this.circularPeriodOf(d) ?? OPTION_DEFAULTS.arrowlinePeriod ) : undefined,
                 "unit": this.getUnitOfMeasure(d.entity, d.unit),
+                // (a value shown as the curve's options give it — their unit, or a factor shown
+                // (scale with a unit, valueFactor) —: as it is, never another prefix — see humanText)
+                "asGiven": this.unitAsGiven(d),
+                // (a total — a meter —: more significant digits, see humanText)
+                "total": this.isMeter(d),
                 "rounding": this.roundingOf(d),
                 // (the factor between the entity's value and the value shown in the legend and
                 // tooltip: with its own `unit`, `scale` is a conversion and the converted value
@@ -1151,27 +1305,50 @@ export class CardCharts
         }
 
         // The Y axes, and on each one, its curves converted to one SI unit
-        let _yAxesPending = false;
         if( type === 'line' || type === 'bar' ) {
-            _yAxesPending = this._assignYAxes(datasets, entities);
+            this._assignYAxes(datasets, entities);
             for( const id of [LEFT_Y_AXIS, RIGHT_Y_AXIS] ) {
                 const _idx = datasets.map((d, i) => d.yAxisID === id ? i : -1).filter(i => i >= 0);
                 this._applySIConversion(_idx.map(i => datasets[i]), _idx.map(i => entities[i]));
             }
+            datasets.forEach((d, i) => { d.siConversionFactor = this.siFactorOf(entities[i]); });
         }
 
-        const chart = this.newGraph(canvas, type, datasets, config, entities[0]);
-        // (a graph added from the card: its close button, Chart.js' floating icon — a click on
-        // it removes the graph, _onGraphClick)
-        chart.options.closeButtonVisible = !isStatic;
-        // (its move handle shown when the card has other graphs — set here, not drawn again for
-        // it: see _updateMoVisibility)
-        chart.options.moveHandleVisible = this.graphs.length > 1;
-        chart.options.closeButtonTitle = i18n('ui.menu.graph_delete');
+        return datasets;
+    }
 
-        g.chart = chart;
-        g.yAxesPending = _yAxesPending;
+    // Graph g's chart built (see addGraphToCanvas), configured from its curves (_chartConfig);
+    // whether it's on the screen known at once (_watchShown)
+    buildChart(g)
+    {
+        const c = this._chartConfig(g, this._graphDatasets(g));
+        g.chart = new Chart(g.canvas, { type: c.type, data: c.data, options: c.options });
+        ( this._yAxesAuto ??= new WeakMap() ).set(g.chart, c.auto);
         this._watchShown(g);
+    }
+
+    // Graph g's chart given its curves as they are now (their look, their Y axes, their units),
+    // in place — its datasets' options and the chart's, as building it gives them
+    // (_chartConfig), its data, its Y axes' lock kept: what it shows worked out after (its
+    // caller). The same chart only for the same structure — the same datasets, of the same
+    // kinds, on the same Y axes —: false otherwise, the graph to be built again
+    restyleGraph(g)
+    {
+        const ch = g.chart, c = this._chartConfig(g, this._graphDatasets(g));
+        // (its scales by their ids — those Chart.js gives a scale without one, as when it builds
+        // the chart (ensureScalesHaveIDs): the same scales, each given its new options)
+        const _opts = Chart.helpers.configMerge(Chart.defaults.global, Chart.defaults[c.type], c.options);
+        const _scales = o => [...( o.scales?.xAxes ?? [] ).map((a, k) => a.id || 'x-axis-' + k), ...( o.scales?.yAxes ?? [] ).map((a, k) => a.id || 'y-axis-' + k)].sort().join();
+        const _was = ch.data.datasets, _now = c.data.datasets;
+        if( c.type !== ch.config.type || _now.length !== _was.length || _scales(_opts) !== Object.keys(ch.scales ?? {}).sort().join()
+            || _now.some((d, i) => d.type !== _was[i].type || d.yAxisID !== _was[i].yAxisID) ) return false;
+        _now.forEach((d, i) => { const { data, ...look } = d; Object.assign(_was[i], look); });
+        if( c.data.labels ) ch.data.labels = c.data.labels;
+        ch.options = ch.config.options = _opts;
+        ch.ensureScalesHaveIDs();
+        this._yAxesAuto.set(ch, c.auto);
+        this.restoreYAxisLock(g);
+        return true;
     }
 
     // Whether graph g is on the screen — its plot area, the curves', at least in part in the
@@ -1192,9 +1369,12 @@ export class CardCharts
 
     // Graph g watched (IntersectionObserver, its canvas — told again each fiftieth of it that
     // comes or goes): on the screen when its plot area (Chart.js hecPlotRect) is, at least in
-    // part, in what the page shows of its canvas; one that isn't, drawn after those that are —
-    // marked to be drawn (_staleGraphs), one at a time when the page is free (card-history.js
-    // _drawStaleSoon) —, at once if it comes on the screen first
+    // part, in what the page shows of its canvas (_plotShown); one that isn't, drawn after those
+    // that are — marked to be drawn (_staleGraphs), one at a time when the page is free
+    // (card-history.js _drawStaleSoon) —, at once if it comes on the screen first. Known at once,
+    // its chart just built (the screen's rectangle: the observer's, the viewport) — never taken
+    // for on the screen until the observer tells, a graph built again off it drawn at once for
+    // nothing; the observer then tells what its ancestors hide of it
     _watchShown(g)
     {
         if( typeof IntersectionObserver === 'undefined' ) return;
@@ -1202,14 +1382,23 @@ export class CardCharts
             for( const en of entries ) {
                 const x = this.graphs.find(y => y.canvas === en.target);
                 if( !x ) continue;
-                const p = x.chart.hecPlotRect(), b = en.boundingClientRect, r = en.intersectionRect;
-                const _on = en.isIntersecting && r.bottom > b.top + p.top && r.top < b.top + p.bottom && r.right > b.left + p.left && r.left < b.left + p.right;
-                if( !_on ) { ( this._offscreen ??= new Set() ).add(x); continue; }
+                if( !( en.isIntersecting && this._plotShown(x, en.boundingClientRect, en.intersectionRect) ) ) { ( this._offscreen ??= new Set() ).add(x); continue; }
                 this._offscreen?.delete(x);
                 if( this._staleGraphs?.delete(x) ) this.generateGraphDataFromCache(REDRAW_CAUSES.shown, new Set(x.entities.map(e => e.entity)));
             }
         }, { threshold: SHOWN_THRESHOLDS });
         this._shownObserver.observe(g.canvas);
+        const b = g.canvas.getBoundingClientRect();
+        const r = { left: Math.max(b.left, 0), top: Math.max(b.top, 0), right: Math.min(b.right, window.innerWidth), bottom: Math.min(b.bottom, window.innerHeight) };
+        if( !this._plotShown(g, b, r) ) ( this._offscreen ??= new Set() ).add(g);
+    }
+
+    // Graph g's plot area in what is shown of its canvas (b: its canvas' rectangle; r: the part of
+    // it shown — both in the viewport's coordinates)
+    _plotShown(g, b, r)
+    {
+        const p = g.chart.hecPlotRect();
+        return r.right > r.left && r.bottom > r.top && r.bottom > b.top + p.top && r.top < b.top + p.bottom && r.right > b.left + p.left && r.left < b.left + p.right;
     }
 
     // No graph watched any more (see _watchShown): the card let go

@@ -25,9 +25,9 @@ module.exports = async function()
     await t.wait(800);
     const g = await graphs(t);
 
-    await t.step('two groups of units: the first on the left (W and kW: in kW), the second on the right', async () => {
+    await t.step('two groups of units: the first on the left (W and kW: written for a person, 1.2 kW is 1,200 W in English), the second on the right', async () => {
         const x = g[0];
-        return x.axes === 'y-axis-0:kW,y-axis-1:mm' && x.curves.join() === 'y-axis-0|power (400 W) ◀,y-axis-0|power kw (1.2 kW) ◀,y-axis-1|rain (4 mm) ▶' ? true : JSON.stringify(x);
+        return x.axes === 'y-axis-0:W,y-axis-1:mm' && x.curves.join() === 'y-axis-0|power (400 W) ◀,y-axis-0|power kw (1,200 W) ◀,y-axis-1|rain (4 mm) ▶' ? true : JSON.stringify(x);
     });
     await t.step('three groups of units: two axes once the values are drawn, each group whole on one of them, each axis\' units listed', async () => {
         await t.wait(1500);
@@ -328,7 +328,7 @@ module.exports = async function()
         return r.hi - r.lo <= 360 && r.jumps >= 2 && r.jumps === r.steps ? true : JSON.stringify(r);
     });
     await t.step('zoomed to the last 4 h, where it crosses 0 (more than a turn before them): continuous there — 320, 340, 360, 380 …', async () => {
-        await t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='4'; s.dispatchEvent(new Event('change')); })()`); await t.wait(1500);
+        await t.E(`chooseRange(4)`); await t.wait(1500);
         const r = await shownCurve();
         return r.n >= 8 && r.hi - r.lo <= 360 && !r.jumps && !r.steps ? true : JSON.stringify(r);
     });
@@ -344,7 +344,7 @@ module.exports = async function()
         return r.lo < 360 && r.hi - r.lo <= 360 && !r.jumps && !r.steps ? true : JSON.stringify(r);
     });
     await t.step('back to 24 h, the Y axis moved by hand: every value in the turn around the range\'s middle, its jumps dashed there', async () => {
-        await t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='24'; s.dispatchEvent(new Event('change')); })()`); await t.wait(1500);
+        await t.E(`chooseRange(24)`); await t.wait(1500);
         await t.E(`graphAt(0).chart._hecSetYRanges([[500, 860]])`); await t.wait(300);
         const r = await shownCurve();
         return r.lo >= 500 && r.hi < 860 && r.jumps >= 2 && r.jumps === r.steps ? true : JSON.stringify(r);
@@ -402,6 +402,136 @@ module.exports = async function()
             await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1190); await t.wait(400); return l; };
         const two = await lock(0), one = await lock(1);
         return marks === 'left,right | -' && two === 'Verrouillé' && one === 'Verrouillé' ? true : JSON.stringify({ marks, two, one });
+    });
+    done(await t.close());
+
+    // ── One group of units, yAxis auto by amplitude — the values each curve usually takes, all the
+    // card knows of it, never the window's: a curve taking less than a tenth of the axis goes on
+    // the right; a zoom changes nothing; the padlock closed, nothing changes ──
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
+        { height: 800, mock: { states: { 'sensor.p1': { state: 120, unit: 'W', state_class: 'measurement' }, 'sensor.p2': { state: 95, unit: 'W', state_class: 'measurement' } },
+                               rows: { 'sensor.p1': [[20 * 3600, '0'], [12 * 3600, '2000'], [5 * 3600, '100'], [2 * 3600, '120']],
+                                       'sensor.p2': [[20 * 3600, '5'], [12 * 3600, '20'], [5 * 3600, '105'], [2 * 3600, '95']] } } });
+    await t.wait(2500);
+    const sides = () => t.E(`graphAt(0).chart.data.datasets.map(d => d.yAxisID).join()`);
+    await t.step('24 h: the small one (5 to 105 W, the axis 0 to 2000 W) on the right', async () => {
+        const s = await sides();
+        return s === 'y-axis-0,y-axis-1' ? true : s;
+    });
+    await t.step('the padlock closed, 3 h (both near 100 W): nothing changes', async () => {
+        await t.E(`(()=>{ const c=graphAt(0).chart; c.hecSetYAxisLocked(true); c.update(); })()`); await t.wait(300);
+        await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1500);
+        const s = await sides();
+        return s === 'y-axis-0,y-axis-1' ? true : s;
+    });
+    await t.step('the padlock open, 3 h again (both near 100 W in the window): the sides kept — the values the curves usually take, not the window\'s', async () => {
+        await t.E(`(()=>{ const c=graphAt(0).chart; c.hecSetYAxisLocked(false); c.update(); })()`); await t.wait(300);
+        await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1500);
+        const s = await sides();
+        return s === 'y-axis-0,y-axis-1' ? true : s;
+    });
+    done(await t.close());
+
+    // ── A point's value, the same everywhere (set by the user: "c'est moche mais c'est juste"):
+    // its data's, its tooltip's, its place read on its Y axis in the unit the axis shows for it —
+    // the figures and the multiple may change, the physical value never; never two multiples of
+    // one SI unit on one axis; a siConversionFactor however absurd (saved by older versions:
+    // 1000, 0.001) honoured — more than two multiples imposed: the graph split ──
+    // (each curve's values constant — rows —, in W: power 16 640 W, power2 300 W; power_kw 1.2 kW)
+    const _rows = { 'sensor.power': [[7200, '16640']], 'sensor.power2': [[7200, '300']], 'sensor.power_kw': [[7200, '1.2']] };
+    const _raw = { 'sensor.power': 16640, 'sensor.power2': 300, 'sensor.power_kw': 1200 };   // (in W)
+    // (every curve of every graph: its points' physical value (W) from its data, its tooltip and
+    // its axis; its unit in its axis' title; the units of each axis — a fault: its text)
+    const physical = t => t.E(`(()=>{ const I = el.instance, P = { m: 1e-3, '': 1, k: 1e3, M: 1e6 }, BASES = ['W', 'Wh', 'VA', 'var'];
+        const si = u => { for( const p of ['', 'k', 'M', 'm'] ) { const b = u.slice(p.length); if( u.startsWith(p) && BASES.includes(b) ) return { base: b, f: P[p] }; } return null; };
+        const out = [];
+        for( const g of I.graphsInDisplayOrder() ) {
+            const titles = Object.fromEntries(g.chart.options.scales.yAxes.map(a => [a.id, ( a.scaleLabel.labelString ?? '' ).split(' / ')]));
+            for( const [id, units] of Object.entries(titles) ) { const b = units.map(u => si(u)?.base).filter(Boolean); if( new Set(b).size < b.length ) out.push(id + ': two multiples of one unit: ' + units.join(' / ')); }
+            g.chart.data.datasets.forEach((ds, di) => {
+                const k = ds.data.findIndex(p => p && isFinite(p.y)); if( k < 0 ) { out.push(ds.entity_id + ': no point'); return; }
+                const y = ds.data[k].y, axisU = ds.axisUnit ?? ds.unit;
+                if( !titles[ds.yAxisID]?.includes(axisU) ) out.push(ds.entity_id + ': drawn in ' + axisU + ', its axis titled ' + titles[ds.yAxisID]?.join(' / '));
+                const tip = String(I._tooltipValue(g.type, ds, { datasetIndex: di, index: k, yLabel: y, xLabel: '' })).replace(/[\u00a0\u202f,]/g, '').trim();
+                const m = tip.match(/^(-?[0-9.]+)[ ]*([^ ]+)/), tw = m ? +m[1] * ( si(m[2])?.f ?? NaN ) : NaN, aw = y * ( si(axisU)?.f ?? NaN );
+                out.push({ id: ds.entity_id, axis: aw, tooltip: tw, unit: axisU, graph: I.graphsInDisplayOrder().indexOf(g) });
+            });
+        }
+        return out; })()`);
+    const _check = (r, graphs) => {
+        const faults = r.filter(x => typeof x === 'string');
+        for( const x of r.filter(x => typeof x === 'object') ) {
+            const near = v => Math.abs(v - _raw[x.id]) <= 1e-6 * _raw[x.id];
+            if( !near(x.axis) || !near(x.tooltip) ) faults.push(`${x.id}: ${_raw[x.id]} W, its tooltip ${x.tooltip} W, read on its axis (${x.unit}) ${x.axis} W`);
+        }
+        const n = new Set(r.filter(x => typeof x === 'object').map(x => x.graph)).size;
+        if( graphs !== undefined && n !== graphs ) faults.push(`${n} graphs, ${graphs} expected`);
+        return faults.length ? faults.join(' / ') : true;
+    };
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power_kw' }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('W and kW, automatically: on each axis one multiple — each point the same value in its data, its tooltip and read on its axis', async () => _check(await physical(t), 1));
+    done(await t.close());
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', siConversionFactor: 1000 }, { entity: 'sensor.power2', siConversionFactor: 0.001 }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siConversionFactor imposing mW on a curve and kW on another (absurd, as older versions saved them): one axis each — ugly, but each point the same value in its data, its tooltip and read on its axis', async () => {
+        const r = await physical(t), _units = r.filter(x => typeof x === 'object').map(x => x.unit).join();
+        return _units === 'mW,kW' ? _check(r, 1) : `drawn in ${_units} — ${_check(r, 1)}`;
+    });
+    done(await t.close());
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', siConversionFactor: 1000 }, { entity: 'sensor.power2', siConversionFactor: 0.001 }, { entity: 'sensor.power_kw', siConversionFactor: 1000 }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('three multiples of W imposed (mW, kW, W): never two on one axis — the graph split in two —, each point the same value everywhere', async () => _check(await physical(t), 2));
+    done(await t.close());
+
+    // ── siHarmonizeMultiple (set by the user): graph — the curves of one SI unit in a graph and its
+    // linked graphs in one multiple, the best for the largest of their values; none — each its
+    // own (an automatic siConversionFactor: two on a graph, two Y axes); a siConversionFactor
+    // wins over it ──
+    const units = r => r.filter(x => typeof x === 'object').map(x => x.unit).join();
+    t = await openCard(card({ graphs: [{ group: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siHarmonizeMultiple graph (the default): 16 640 W and 300 W in two linked graphs — both in kW, the best for the largest; each point the same value everywhere', async () => {
+        const r = await physical(t);
+        return units(r) === 'kW,kW' ? _check(r, 2) : `drawn in ${units(r)} — ${_check(r, 2)}`;
+    });
+    await t.step('siHarmonizeMultiple graph: the legend\'s values in that multiple too (kW) — homogeneous, never mixed', async () => {
+        const v = await t.E(`el.instance.graphsInDisplayOrder().map(g => g.chart.data.datasets.map(d => el.instance._legendValue(d)).join()).join(' / ')`);
+        return /^\([\d.,\s]+ kW\) \/ \([\d.,\s]+ kW\)$/.test(v) ? true : v;
+    });
+    done(await t.close());
+    t = await openCard(card({ siHarmonizeMultiple: 'none', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siHarmonizeMultiple none: 16 640 W and 300 W in one graph — each its own, kW and W, on two Y axes; each point the same value everywhere', async () => {
+        const r = await physical(t);
+        return units(r) === 'kW,W' ? _check(r, 1) : `drawn in ${units(r)} — ${_check(r, 1)}`;
+    });
+    done(await t.close());
+    t = await openCard(card({ siHarmonizeMultiple: 'none', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2', siConversionFactor: 1000 }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('siHarmonizeMultiple none, a siConversionFactor on a curve: it wins — kW (its own best) and mW (imposed: × 1000)', async () => {
+        const r = await physical(t);
+        return units(r) === 'kW,mW' ? _check(r, 1) : `drawn in ${units(r)} — ${_check(r, 1)}`;
+    });
+    done(await t.close());
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { mock: { series: true, rows: _rows } });
+    await t.wait(1500);
+    await t.step('Appearance ▸ SI multiples: in a graph\'s menu, not a curve\'s; Per curve chosen there — kW, W on two axes; Common (graph) back — kW, kW', async () => {
+        // (a menu opened — graph: its handle's; entity: a curve's label's —, its Appearance submenu: its SI multiples line)
+        const open = how => t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; ${how}; el.querySelector('#et_0_appearance').click(); })()`).then(() => t.wait(400));
+        const line = () => t.E(`!!el.querySelector('#et_0_appearance_harmonize')?.offsetParent`);
+        const choose = async label => {
+            await open('I.showGraphMenu(0, g, 100, 100)');
+            await t.E(`el.querySelector('#et_0_appearance_harmonize').click()`); await t.wait(400);
+            await t.E(`[...el.querySelectorAll('[id^="et_0_"] a')].find(a => a.textContent === '${label}' && a.offsetParent).click()`); await t.wait(1500);
+            const r = await physical(t); return { units: units(r), ok: _check(r, 1) };
+        };
+        await open(`I.showEntityCurveMenu(0, 'sensor.power', g, { from: 'label', clientX: 100, clientY: 100 })`);
+        const r = { curveMenu: await line() };
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(300);
+        r.none = await choose('Per curve');
+        r.graph = await choose('Common (graph)');
+        return !r.curveMenu && r.none.units === 'kW,W' && r.none.ok === true && r.graph.units === 'kW,kW' && r.graph.ok === true && !t.errors.length ? true : JSON.stringify(r);
     });
     done(await t.close());
 

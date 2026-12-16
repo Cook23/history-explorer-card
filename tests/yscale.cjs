@@ -279,9 +279,12 @@ module.exports = async function()
         return a.min === b.min && a.max === b.max ? true : JSON.stringify({ a, b });
     });
     await t.step('while a gesture moves the window far, the axis narrows a step at a time — still holding what is shown —; at its end, at once to the tightest', async () => {
-        // (a big swing until 12 hours ago, small values since: the window moved from one to the other)
-        const a = await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, t < now - 12 * 3600e3 ? ( Math.floor(t / 300e3) % 2 ? 1000 : 0 ) : 500 + ( Math.floor(t / 300e3) % 2 ) * 20)); return r; }`)
+        // (a big swing until 12 hours ago, small values since: the window moved from one to the other;
+        // the values replaced, the axis' unit becomes W: the graph built again for it — measured then)
+        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, t < now - 12 * 3600e3 ? ( Math.floor(t / 300e3) % 2 ? 1000 : 0 ) : 500 + ( Math.floor(t / 300e3) % 2 ) * 20)); return r; }`)
             .replace('I.generateGraphDataFromCache();', `I.state.drag = false; I._setWindow(window.HXLocal_moment(now).subtract(16, 'hour'), window.HXLocal_moment(now).subtract(13, 'hour')); I.generateGraphDataFromCache();`));
+        await t.wait(500);
+        const a = await t.E('axis()');
         const b = await t.E(`(()=>{ const I = el.instance, now = Date.now(); I.state.drag = true; I._setWindow(window.HXLocal_moment(now).subtract(4, 'hour'), window.HXLocal_moment(now).subtract(1, 'hour')); I.generateGraphDataFromCache(); return axis(); })()`);
         const c = await t.E(`(()=>{ const I = el.instance; I.state.drag = false; I.generateGraphDataFromCache(); return axis(); })()`);
         return a.max >= 1000 && a.min <= 0 && b.max - b.min < a.max - a.min && b.max - b.min >= ( a.max - a.min ) / 2.5 - 1e-9 && b.min <= 500 && b.max >= 520
@@ -294,7 +297,7 @@ module.exports = async function()
     await t.step('values -3 to 42.4: the card gives them as they are; Chart.js makes the ticks — round bounds holding them, one step from 1, 2, 5 × 10ⁿ between all of them, the bounds within a step of the values', async () => {
         const a = await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, [-3, 20, 42.4][Math.floor(t / 300e3) % 3])); return r; }`));
         const r = await t.E(`(()=>{ const I = el.instance, sc = I.graphs[0].chart.scales['y-axis-0'], v = sc.ticksAsNumbers.slice().sort((x, y) => x - y);
-            const kept = Object.values(I._yAxesKept)[0]['y-axis-0'];
+            const kept = Object.values(I._yAxesKept).at(-1)['y-axis-0'];   // (the graph's: drawn last)
             return { kept: [kept.min, kept.max], steps: [...new Set(v.slice(1).map((x, k) => +( x - v[k] ).toPrecision(12)))] }; })()`);
         const s = r.steps[0], e = s && Math.floor(Math.log10(s)), round = r.steps.length === 1 && [1, 2, 5].includes(+( s / Math.pow(10, e) ).toPrecision(12));
         return r.kept[0] === -3 && r.kept[1] === 42.4 && round && a.min <= -3 && a.max >= 42.4 && a.min > -3 - s && a.max < 42.4 + s ? true : JSON.stringify({ a, r });
@@ -325,7 +328,9 @@ module.exports = async function()
     });
     done(await t.close());
 
-    t = await openCard(card('3h', { yScaleSteadinessLeft: 100 }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
+    // (its unit set: the axis in W whatever the spike — 10843 W would show it in kW, the graph
+    // built again: see card-charts.js _decideYAxes)
+    t = await openCard(card('3h', { yScaleSteadinessLeft: 100 }, { entities: [{ entity: 'sensor.power', unit: 'W' }] }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
     await t.step('yScaleSteadiness: 100 on the card (as yScaleSteadinessLeft, its synonym) — a steady scale first: the axis grown towards the spike six hours ago before it shows; once shown, kept after it — never narrowed', async () => {
         const a = await t.E(draw(SPIKE));

@@ -59,15 +59,6 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     or a pen — there the pan's alias, a tap then a press and a drag (`touch-action: none` from
     the tap, everywhere, on every browser), must not have its first tap open a tooltip. WebKit is
     told by `GestureEvent` (an iPad's user agent says a Mac).
-  - **`nameMode` has two defaults: `full` for the entity selectors' lists, `auto` everywhere
-    else** (`history-options.js` `OPTION_DEFAULTS`, both there). A `nameMode` set on the card
-    is the selectors' too, and goes down to every level below; the selectors never read a
-    graph's or an entity's. The user's reasons: a selector's list must be the same wherever it
-    is opened from (the card's field or a graph's *Add ▸*); a device's name may have nothing
-    to do with its entities' (a device hosting entities of other functions), so the list,
-    covering every entity, keeps Home Assistant's composed names unless the card says
-    otherwise, while the curves drawn take their entity's own name — the device's added only
-    to tell two curves of the same name apart (`auto`).
   - **`alignment` lines up the elements of one level only — never inherited from a group by
     its graphs** (`card-timerange.js` `_axisRoom`, `history-options.js` `GROUP_ALIGNMENT`).
     The graphs of a block of linked graphs are `justified` with each other unless a graph of a
@@ -116,6 +107,28 @@ changes to persist (`enablePersistence` / `enableMultidevicePersistence`).
 **Never mention `enableMultidevicePersistence` about a value that isn't synced across devices**
 — not in a discussion with the user, a code comment, a doc, a test or its name. For such a
 value, only `enablePersistence` exists.
+
+**Words — a group, a graph** (set by the user): a **group** (`groupId`) is a YAML declaration
+(a `type:` with its entities) or a group made from the card; a **graph** is what is drawn. A
+group may be shown as several graphs, even with no action of the user (entities that can't
+share one graph): only a presentation, never another group. Never say "graph" for a group.
+
+**A YAML curve in its YAML group: only what the card can set is kept** (set by the user,
+"le YAML a raison", after a `siConversionFactor` saved by an old version stayed for good on
+curves): for a curve the YAML declares, as long as it is in the group the YAML declares it in
+(`history-entity-store.js` `inYamlGroup` — in one graph of it or several), a parameter no menu,
+gesture or control of this card sets is the YAML's (or its default), always — never saved, never
+read back from what was saved (`card-storage.js` `settableEntry`, `_persistedFieldSets`): only a
+filter on what is saved and read back, nothing else. What was saved of them heals at the next
+load. The rest follows "the last one to speak wins" and the persistence options, unchanged.
+Any other curve keeps every option, as the persistence options say: one added from the card,
+and a YAML curve moved to another group — a copy with all its options, an orphan of its YAML:
+no YAML speaks for it there. Such a curve heals by being deleted (it comes back in its YAML
+group, as the YAML declares it), put back in its YAML group, or by *Reset ▸*.
+The list is worked out per card: the menus' (`card-menus.js` `_MENU_FIELDS`, from their tables —
+none when the card shows no menu: `menusReachable`), the gestures' (`card-gestures.js`
+`GESTURE_FIELDS`), the controls' (`card-toolbar.js` `controlFields`). A line, a gesture or a
+control added that sets a parameter declares it there, or the YAML takes it back at each load.
 
 **What the card works out and keeps on this device so as not to work it out again — never a
 user's choice** (the probes' verdicts, the automatic Y axes, the entity selector's widths and
@@ -485,6 +498,30 @@ around it. Search globally for the general cause it shows — which rule, in whi
 produces it for every case — explain that cause to the user, and propose the general rule
 that fixes it. The example then only checks that the rule holds.
 
+## A bad configuration met by chance is a gift — set by the user, not negotiable
+
+A bad configuration that appears by chance (a stale saved value, an absurd YAML, a strange
+entity) and makes a bug show is a gift: never fix the problem by making the bad configuration
+go away. Thank chance; fix the bug; test that the bug is gone — "ugly, but right": the bad
+configuration still there, the result right —; only then is the bad configuration corrected.
+The rule above says it already, for an example and for a failed test (each a symptom of a
+general fault, never a special case to silence — else the test is useless).
+
+The episode (1.2.103): `siConversionFactor` values saved on the user's curves by older versions
+(`1000`, `0.001` — never set in the YAML) made a graph's Y axis graduated in mW titled "kW"
+(15 kW drawn as 15 000 000 "kW"), the tooltip right. Claude proposed to ignore the saved values
+(the bad configuration gone, the bug hidden) — refused. The bug was the axis: its graduations
+and its title worked out by two pieces of code (the factor applied to the values, the unit
+worked out without it). The rules set then by the user:
+- an axis is graduated in one unit, and that unit is the one its title shows — one source;
+- a curve's `siConversionFactor` imposes its unit (its own converted by the factor): honoured,
+  however absurd — ugly, but right;
+- never two multiples of one SI unit (mW, kW) on one axis — worse than two units: the curves of
+  one quantity compared on one scale, their places false. Different units on one axis: as they
+  are (their titles listed). Automatically: all in the best multiple (9999.99), else on the
+  two axes, else squashed curves — right; imposed multiples of one unit: each its own axis,
+  more than two: the graph split into several.
+
 ## The logic is the cake, the tests the cherry — set by the user, not negotiable
 
 A test is built on one example or a few — that is normal —, so a test never validates a logic:
@@ -703,6 +740,11 @@ and any one to come):
   (`sensor.consigne_*` stepped, `sensor.*_daily_precipitation` bars of 10 min,
   `sensor.sun_azimuth` an arrowline). Two instances in a report are the same card made again
   by Home Assistant — never ask whether there are two cards.
+- Home Assistant's two places to edit a card, never mixed up: **the dashboard being edited**
+  (its cards in place, `hui-card-edit-mode`) cuts nothing — a card's menus open in full; **the
+  card editor's window** (the YAML on one side, the preview on the other, `hui-dialog-edit-card`)
+  shows the card in a preview that scrolls and cuts what goes past it — the card keeps room
+  under itself for its menus there only (`_keepEditorRoom`). Both give the card `preview: true`.
 - Observed (open): back on the page after the app was in the background (HA Companion, Android),
   the page stays blank for a moment — the whole page in the app, the card's graphs only in
   Chrome (Home Assistant's frame and the card's title shown) —, then appears all at once; the

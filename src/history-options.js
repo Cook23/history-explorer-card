@@ -7,6 +7,12 @@ import { normalizeColor, normalizeFill, normalizeIndirect, isColorSeries } from 
 // line modes), each as the Interpolation submenu names it (not translated) — the first one is
 // the default; see hecSplineTangents in deps/chart-hec.js, and helpers.canvas.lineTo in
 // deps/Chart.js for bspline
+// The domains whose entities are on / off only — the entity selector's binary types — and those
+// of a list of choices — never a number, an option a digit or not (isTimelineState) — set by
+// the user
+export const BINARY_DOMAINS = ['binary_sensor', 'switch', 'input_boolean', 'light', 'fan', 'remote', 'siren'];
+export const CHOICE_DOMAINS = ['select', 'input_select'];
+
 export const INTERPOLATION_LABELS = { monotone: 'Monotone', steffen: 'Steffen', makima: 'Makima', catmullrom: 'Catmull-Rom', bspline: 'B-spline' };
 export const INTERPOLATIONS = Object.keys(INTERPOLATION_LABELS);
 
@@ -165,11 +171,13 @@ const BLOCK_KEY_SYNONYMS = { uiColors: { cursorLine: ['cursorline'], gridLines: 
 // of it)
 const CURVE_TOOLTIP_KEYS = { largeScreen: 'largeScreenTooltip', smallScreen: 'smallScreenTooltip', largeChart: 'largeChartTooltip',
                              smallChart: 'smallChartTooltip', behavior: 'tooltipBehavior' };
+// (the ones saved: tooltipBehavior is folded into them — see normalizeOptions)
+export const CURVE_TOOLTIP_FIELDS = Object.values(CURVE_TOOLTIP_KEYS).filter(k => k !== 'tooltipBehavior');
 // A graph's cursor line and tooltips across graphs (cursor.mode, cursor.types, tooltip.mode —
 // at every level, a graph's options as alignment: see card-charts.js cursorLineOf): the names
 // the card keeps them under, read through the one chain (CardConfig.resolveOption)
 export const GRAPH_BLOCK_KEYS = { cursor: { mode: 'cursorMode', types: 'cursorTypes' }, tooltip: { mode: 'tooltipMode' } };
-const _GRAPH_BLOCK_NAMES = Object.values(GRAPH_BLOCK_KEYS).flatMap(b => Object.values(b));
+export const GRAPH_BLOCK_FIELDS = Object.values(GRAPH_BLOCK_KEYS).flatMap(b => Object.values(b));
 const _isBlock = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // How a group of values gives its point (aggregateFunc, see card-datasets.js _aggregate),
@@ -189,10 +197,6 @@ const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
 // name and its entity's); entity, its entity's alone; device, its device's; auto, its entity's
 // alone unless another series has the same — then the full one (see card-config.js nameOf)
 const NAME_MODES = ['full', 'entity', 'device', 'auto'];
-// A name alike with another, whose full name is alike too (the full names don't tell them
-// apart): the name it falls back to, by nameMode — its own mode's but these (set by the user: a
-// device's name alone tells less than the full one); see card-config.js apartName
-export const APART_FALLBACK = { device: 'full' };
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // (a density's level: the steps it allows between two time labels, the most first — see
 // card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
@@ -303,6 +307,11 @@ const _dashName = oneOf('dashMode', Object.keys(DASH_MODES), { expected: `${Obje
 // The alignments of a graph's plot (alignment): auto — left, none on a narrow card (the curves'
 // room first) —, none, its left side, both
 export const ALIGNMENTS = ['auto', 'none', 'left', 'justified'];
+// How the curves of one SI unit choose their multiple on a Y axis (siHarmonizeMultiple — see
+// card-charts.js axisCurveOf): graph — the curves of a graph and of its linked graphs set so, a
+// common one, the best for the largest of their values; none — each its own best one (an
+// automatic siConversionFactor)
+export const SI_HARMONIZE_VALUES = ['graph', 'none'];
 
 // Each option's value in its one form, whatever the user wrote — the rest of the card only
 // ever sees that form
@@ -341,6 +350,7 @@ const OPTION_VALUES = {
     // side with theirs; justified, both sides; auto, left — none on a narrow card —
     // card-timerange.js _axisRoom)
     alignment     : oneOf('alignment', ALIGNMENTS, { synonyms: { justified: ['justify'] } }),
+    siHarmonizeMultiple : oneOf('siHarmonizeMultiple', SI_HARMONIZE_VALUES),
     // (auto: the legend only when the graph has several labels in it)
     legendVisible : oneOf('legendVisible', [true, false, 'auto']),
     // (top: the legend over the plot; left: in a column, in the room left of the left Y
@@ -499,7 +509,7 @@ export const OPTION_DEFAULTS = {
     showLine: true, showGraph: true, fixedValue: false, stateAdaptiveColor: true, showIndicator: false, valueFactor: 0,
     // (a graph's — card-graphs.js _optionsInGraph)
     legendVisible: true, showGrid: true, showTimeLabels: true, stacked: false, logarithmic: false, ylock: false, labelsLeft: true, labelsRight: true, yScaleSteadiness: 50,
-    alignment: 'auto', legendPosition: 'top', yLabels: 'auto',
+    alignment: 'auto', legendPosition: 'top', yLabels: 'auto', siHarmonizeMultiple: 'graph',
     // (a graph's header — CardConfig.graphOption)
     showIcon: false, alignHeader: 'center',
     // (a bar graph's interval — CardConfig.applyConfig, defaultInterval)
@@ -507,10 +517,7 @@ export const OPTION_DEFAULTS = {
     // (the card's — CardConfig.applyConfig; the info panel gives some its own, see
     // history-info-panel.js)
     labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'auto',
-    // (nameMode's default in the entity selectors' lists — every level's but theirs: auto. An
-    // exception agreed by the user (CLAUDE.md, STANDARD): a list the same wherever it's opened
-    // from, the card's nameMode only; Home Assistant's names unless the card says otherwise)
-    selectorNameMode: 'full', interpolation: 'monotone', lineWidth: 2.0,
+    interpolation: 'monotone', lineWidth: 2.0,
     lineGraphHeight: 250, barGraphHeight: 150, timelineBarHeight: 24, timelineBarSpacing: 40,
     showUnavailable: false, showMissingState: false, showCurrentValues: true, axisAddMarginMin: false, axisAddMarginMax: false, recordedEntitiesOnly: false,
     defaultTimeRange: '24h', defaultMagnifierMode: 'xy',
@@ -544,12 +551,13 @@ export const ENTITY_OPTION_KEYS = ['color', 'hidden', 'name', 'scale', 'siConver
 // STANDARD), each for its reason: `type` on the card is Home Assistant's (the card's type), on a
 // graph the graph's own (written apart: `type:` beside its `entities:`); `name` on the card is
 // mini-graph-card's (its graph's title), on a graph it would name every curve alike (its `title`
-// names the graph); siConversionFactor isn't an option: the card works it out from the units
+// names the graph); siConversionFactor is an entity's own factor (rarely set: the card works one
+// out for its Y axis, never kept on the curve — card-charts.js siFactorOf)
 export const ENTITY_ONLY_KEYS = ['type', 'name', 'siConversionFactor'];
 // The options of every curve the card can set (CardConfig.resolveOption: the entity's, else
 // its graph's, else entityOptions', else the card's, else OPTION_DEFAULTS)
 export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 'showLine', 'showIndicator', 'showGraph', 'fixedValue', 'stateAdaptiveColor', 'nameMode',
-    'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'sizePoints',
+    'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'sizePoints', 'siHarmonizeMultiple',
     // (its aggregation — mini-graph-card's: a property of the curve, it follows it — see resolveAggregation)
     'pointsPerHour', 'aggregateFunc', 'groupBy'];
 // A curve's options resolved from its graph when it's drawn, never copied onto it (an
@@ -581,9 +589,9 @@ export const PERSISTENCE_CATEGORIES = ['range', 'entities', 'order'];
 const _GRAPH_OPTIONS = [...ENTITY_OPTION_KEYS.filter(k => !ENTITY_ONLY_KEYS.includes(k)), 'fill', 'arrowLength', 'arrowMax', 'arrowWeighting', 'showMinMax', 'showState', 'showStats', 'dashMode', 'lineMode', 'interpolation', 'lineWidth',
     'showPoints', 'sizePoints', 'netBars', 'interval', 'exclude', 'height', 'stacked', 'ylock',
     'ymin', 'ymax', 'ystepSize', 'showTimeLabels', 'showGrid', 'yLabels', 'yAxis', 'tapAction', 'rounding', 'pointsPerHour', 'aggregateFunc', 'groupBy',
-    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ..._GRAPH_BLOCK_NAMES, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
+    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
     'showName', 'showIcon', 'icon', 'iconImage', 'alignHeader', 'alignIcon', 'alignState', 'fontSize', 'fontSizeHeader', 'nameAdaptiveColor', 'iconAdaptiveColor',
-    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor',
+    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor', 'siHarmonizeMultiple',
     'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'tooltipBehavior'];
 
 // A graph's header and values options (see card-graphs.js updateGraphHeader): the graph's,
@@ -599,7 +607,7 @@ export const GRAPH_STORED_KEYS = _GRAPH_OPTIONS.filter(k => !['interval', 'exclu
 // Options of the graph an entity is shown in (its Y axis, its size...) that can also be set
 // on the card (for every graph), in entityOptions or on an entity (for the graph it's in)
 export const GRAPH_SCOPE_KEYS = ['ymin', 'ymax', 'ystepSize', 'ylock', 'stacked', 'height', 'showTimeLabels', 'showGrid', 'yLabels',
-    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ..._GRAPH_BLOCK_NAMES, 'barSpacing'];
+    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'barSpacing'];
 
 // The options the card sets for its curves and its graphs — every curve's (CURVE_OPTION_KEYS,
 // and those copied onto a curve with them: card-graphs.js _levelFields), every graph's
@@ -609,6 +617,13 @@ export const GRAPH_SCOPE_KEYS = ['ymin', 'ymax', 'ystepSize', 'ylock', 'stacked'
 // (CardConfig.resolveOption)
 export const CARD_LEVEL_KEYS = [...new Set([...CURVE_OPTION_KEYS, ...CURVE_GRAPH_KEYS, ...GRAPH_HEADER_KEYS, ...CARD_ENTITY_KEYS,
     ...GRAPH_SCOPE_KEYS.filter(k => k !== 'height'), ...CURVE_LEVEL_KEYS, 'interval', 'lineColor'])].filter(k => !ENTITY_ONLY_KEYS.includes(k));
+
+// The options an entry of the card's entity list may hold, under its fields' names
+// (CURVE_FIELD_OF) — every option of an entity, a curve, its graph, the card's for every
+// entity. On a YAML curve in its YAML group, those the card can't set (card-storage.js
+// settableEntry) are never saved nor read back: the YAML gives them, always
+export const ENTRY_OPTION_KEYS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_LOOK_KEYS, ...GRAPH_STORED_KEYS, ...CARD_LEVEL_KEYS])];
+export const ENTRY_OPTION_FIELDS = [...new Set(ENTRY_OPTION_KEYS.map(k => CURVE_FIELD_OF[k] ?? k))];
 
 // A bar graph's intervals, in the order its selector shows them: the code saved for each
 // (weekly, added last, gets the next one: the codes saved before keep their meaning), its

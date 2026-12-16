@@ -6,7 +6,7 @@ import "../deps/timeline.js";
 import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
-import { HistoryCSVExporter, StatisticsCSVExporter } from "./history-csv-exporter.js";
+import { HistoryCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "./history-csv-exporter.js";
 import { stateColors, stateColorsDark, parseColor, buttonsColor, UI_COLOR_DEFAULTS } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import { EntityStore } from "./history-entity-store.js";
@@ -47,6 +47,7 @@ export class HistoryCardState {
 
         this.csvExporter = new HistoryCSVExporter();
         this.statsExporter = new StatisticsCSVExporter();
+        this.entitiesExporter = new EntitiesCSVExporter();
 
         this.stateColors = stateColors;
         this.stateColorsDark = stateColorsDark;
@@ -190,12 +191,12 @@ export class HistoryCardState {
 
     // Home Assistant's theme switched (dark ↔ light) once the graphs are shown — the card's
     // (darkBackground: its background dark), the info panel's: their colors — labels, grid,
-    // cursor line, states — those of the new one, every graph built again in them, in its place
+    // cursor line, states — those of the new one, every graph given them in place (restyleGraphs)
     followTheme(darkBackground = false)
     {
         if( this.themeIsDark(darkBackground) === this.ui.darkMode ) return;
         this.applyTheme(darkBackground);
-        this.rebuildGraphsInPlace();
+        this.restyleGraphs(this.graphs);
     }
 
     // --------------------------------------------------------------------------------------
@@ -294,6 +295,7 @@ export class HistoryCardState {
         this._densityWatch?.(); this._densityWatch = null;
         this.clearGraphs();
         this.stopWatchingShown();
+        this.stopClosingPointedOut();
         this.contentValid = false;
     }
 
@@ -558,7 +560,8 @@ class HistoryExplorerCard extends HTMLElement
     // hui-panel-view.ts) — so not used for the room. In the card editor's window only, room
     // kept under the card for its menus and the entity selector's lists to open in: its
     // preview scrolls, and is no higher than the card when its YAML is short — a menu that
-    // doesn't fit in it closes at once (card-menus.js followAnchor); on the dashboard, none
+    // doesn't fit in it closes at once (card-menus.js followAnchor); on the dashboard being
+    // edited, none: nothing cuts the card there (hui-card-edit-mode)
     set preview(on)
     {
         this._preview = !!on;

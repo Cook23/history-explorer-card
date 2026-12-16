@@ -79,19 +79,46 @@ export const CLASS_COLORS = {
     data_size                   : _DATA,
 };
 
-// A unit's class, for a series without a device class (an attribute, a template): the units
-// only one class takes
+// A unit's class, for a series without a device class (an attribute, a template): a unit of
+// one class only among Home Assistant's sensor device classes (its integrations/sensor page)
+// — a unit several classes take, its usual one (hPa: pressure, km/h: wind speed, mm:
+// precipitation, L: water, ppm: carbon dioxide…); ° (a wind direction, the sun's azimuth or
+// elevation…), J (energy or stored energy): none
 export const UNIT_CLASSES = {
     '°C': 'temperature', '°F': 'temperature', 'K': 'temperature',
-    'W': 'power', 'kW': 'power', 'MW': 'power',
+    'mW': 'power', 'W': 'power', 'kW': 'power', 'MW': 'power', 'GW': 'power', 'TW': 'power',
+    'mVA': 'apparent_power', 'VA': 'apparent_power', 'kVA': 'apparent_power',
+    'mvar': 'reactive_power', 'var': 'reactive_power', 'kvar': 'reactive_power',
     'Wh': 'energy', 'kWh': 'energy', 'MWh': 'energy',
-    'V': 'voltage', 'mV': 'voltage', 'A': 'current', 'mA': 'current',
+    'varh': 'reactive_energy', 'kvarh': 'reactive_energy',
+    'kWh/100km': 'energy_distance', 'Wh/km': 'energy_distance', 'mi/kWh': 'energy_distance', 'km/kWh': 'energy_distance',
+    'V': 'voltage', 'mV': 'voltage', 'μV': 'voltage', 'kV': 'voltage', 'MV': 'voltage',
+    'A': 'current', 'mA': 'current', 'μA': 'current',
     'hPa': 'pressure', 'mbar': 'pressure', 'bar': 'pressure', 'Pa': 'pressure', 'kPa': 'pressure', 'inHg': 'pressure', 'psi': 'pressure',
-    'lx': 'illuminance', 'W/m²': 'irradiance', 'ppm': 'carbon_dioxide', 'µg/m³': 'pm25',
+    'lx': 'illuminance', 'W/m²': 'irradiance', 'BTU/(h⋅ft²)': 'irradiance', 'ppm': 'carbon_dioxide', 'µg/m³': 'pm25',
+    'Bq/m³': 'radon', 'pCi/L': 'radon',
     'km/h': 'wind_speed', 'm/s': 'wind_speed', 'mph': 'wind_speed', 'kn': 'wind_speed',
     'mm': 'precipitation', 'mm/h': 'precipitation_intensity', 'in': 'precipitation',
     'L': 'water', 'm³': 'water', 'gal': 'water',
-    'dBm': 'signal_strength', 'dB': 'sound_pressure', 'Hz': 'frequency', 'kHz': 'frequency',
+    'm³/h': 'volume_flow_rate', 'm³/min': 'volume_flow_rate', 'm³/s': 'volume_flow_rate', 'ft³/min': 'volume_flow_rate', 'L/h': 'volume_flow_rate',
+    'L/min': 'volume_flow_rate', 'L/s': 'volume_flow_rate', 'gal/d': 'volume_flow_rate', 'gal/h': 'volume_flow_rate', 'gal/min': 'volume_flow_rate', 'mL/s': 'volume_flow_rate',
+    'dBm': 'signal_strength', 'dB': 'sound_pressure', 'dBA': 'sound_pressure',
+    'mHz': 'frequency', 'Hz': 'frequency', 'kHz': 'frequency', 'MHz': 'frequency', 'GHz': 'frequency',
+    // (a unit written as one sign — ㎡: m², as some integrations write it —: its own)
+    '㎡': 'area', '㎠': 'area', '㎢': 'area', '㎟': 'area', '㎥': 'water',
+    'm²': 'area', 'cm²': 'area', 'km²': 'area', 'mm²': 'area', 'in²': 'area', 'ft²': 'area', 'yd²': 'area', 'mi²': 'area', 'ac': 'area', 'ha': 'area',
+    'km': 'distance', 'm': 'distance', 'mi': 'distance', 'nmi': 'distance', 'yd': 'distance', 'ft': 'distance',
+    'd': 'duration', 'h': 'duration', 'min': 'duration', 's': 'duration', 'ms': 'duration', 'μs': 'duration',
+    // (a duration written in words, as some integrations write it — set by the user: no confusion)
+    'hour': 'duration', 'hours': 'duration', 'day': 'duration', 'days': 'duration',
+    'month': 'duration', 'months': 'duration', 'year': 'duration', 'years': 'duration',
+    'kg': 'weight', 'g': 'weight', 'mg': 'weight', 'μg': 'weight', 'oz': 'weight', 'lb': 'weight', 'st': 'weight',
+    'mg/dL': 'blood_glucose_concentration', 'mmol/L': 'blood_glucose_concentration',
+    'S/cm': 'conductivity', 'mS/cm': 'conductivity', 'μS/cm': 'conductivity',
+    'bit/s': 'data_rate', 'kbit/s': 'data_rate', 'Mbit/s': 'data_rate', 'Gbit/s': 'data_rate', 'B/s': 'data_rate', 'kB/s': 'data_rate', 'MB/s': 'data_rate', 'GB/s': 'data_rate',
+    'KiB/s': 'data_rate', 'MiB/s': 'data_rate', 'GiB/s': 'data_rate',
+    'bit': 'data_size', 'kbit': 'data_size', 'Mbit': 'data_size', 'Gbit': 'data_size', 'B': 'data_size', 'kB': 'data_size', 'MB': 'data_size', 'GB': 'data_size', 'TB': 'data_size',
+    'PB': 'data_size', 'KiB': 'data_size', 'MiB': 'data_size', 'GiB': 'data_size', 'TiB': 'data_size', 'PiB': 'data_size',
 };
 
 // --------------------------------------------------------------------------------------

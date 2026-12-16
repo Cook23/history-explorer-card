@@ -27,6 +27,16 @@ export function entityIdOf(e)
 
 const isObj = e => typeof e === 'object' && e !== null;
 
+// Is entry e in the group the YAML declares it in (yaml: the YAML's entries, as it declares
+// them)? true: there — within it, in one graph or several, the graphs of a group being only
+// how it's shown; false: moved to another group, an orphan of its YAML; null: not one of the
+// YAML's curves (added from the card)
+export function inYamlGroup(e, yaml)
+{
+    const y = isObj(e) ? yaml.find(y => keyOf(y) === keyOf(e)) : undefined;
+    return y ? y.groupId === e.groupId : null;
+}
+
 // An entry's placement among the graphs: its group, its graph in the group, the graph's place,
 // the YAML graph whose options its graph takes (graphId — see CardConfig.resolveOption)
 export const PLACEMENT_FIELDS = ['groupId', 'graphKey', 'graphIndex', 'graphId'];
@@ -179,10 +189,52 @@ export class EntityStore
         this.list = [...entries];
     }
 
-    // Removes every entity added from the UI, keeps the YAML ones
-    removeAllDynamic()
+    // Removes the entities added from the UI — those of group groupId only (undefined: every
+    // one) —, keeps the YAML ones
+    removeDynamic(groupId = undefined)
     {
-        this.list = this.statics();
+        this.list = this.list.filter(e => ( isObj(e) && e.isStatic ) || ( groupId !== undefined && e?.groupId !== groupId ));
+    }
+
+    // Fields taken off an entry (what the levels then give it again, at its place)
+    withoutFields(entry, fields)
+    {
+        if( isObj(entry) ) for( const f of fields ) delete entry[f];
+    }
+
+    // Entries (the YAML's, as it declares them — yaml: all of them, in its order) put back at
+    // their YAML places, each replacing the curve of its key wherever it is: in its group,
+    // right after the nearest curve before it in the YAML still in that group, else first of
+    // its group, else (its group empty) right after the group of the nearest curve before it
+    // in the YAML still in the list, else first
+    backToYaml(entries, yaml)
+    {
+        const keys = new Set(entries.map(keyOf));
+        this.list = this.list.filter(e => !keys.has(keyOf(e)));
+        const order = e => yaml.findIndex(y => keyOf(y) === keyOf(e));
+        for( const entry of [...entries].sort((a, b) => order(a) - order(b)) ) {
+            const before = yaml.slice(0, Math.max(0, order(entry))).map(keyOf).reverse();
+            const after = test => {
+                for( const k of before ) { const i = this.list.findIndex(e => keyOf(e) === k); if( i >= 0 && test(this.list[i]) ) return i; }
+                return -1;
+            };
+            const inGroup = e => isObj(e) && e.groupId === entry.groupId;
+            let i = after(inGroup);
+            if( i >= 0 ) i++;
+            else i = this.list.findIndex(inGroup);
+            if( i < 0 ) {
+                const k = after(() => true);
+                i = k < 0 ? 0 : k + 1;
+                const g = isObj(this.list[k]) ? this.list[k].groupId : undefined;
+                while( k >= 0 && g !== undefined && i < this.list.length && isObj(this.list[i]) && this.list[i].groupId === g ) i++;
+            }
+            this.list.splice(i, 0, entry);
+            // (in the graph of its group the YAML puts it in, at that graph's place — graphIndex —
+            // as the curves already there have it: the one before it, else the one after it)
+            const same = e => e !== entry && isObj(e) && e.groupId === entry.groupId && e.graphId === entry.graphId;
+            const near = this.list.slice(0, i).reverse().find(same) ?? this.list.slice(i + 1).find(same);
+            if( near?.graphIndex !== undefined ) entry.graphIndex = near.graphIndex;
+        }
     }
 
     // A curve's entry, by its key, as an object (a string entry is converted in place)

@@ -108,21 +108,26 @@ module.exports = async function()
     done(await t.close());
 
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
-    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true }, height: 500 });
+    // (40 devices of a type, each one entity: the type's list of devices long enough to scroll)
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true, clones: 40,
+        entities: Object.fromEntries(Array.from({ length: 40 }, (_, k) => ['sensor.s' + (k + 1), { entity_id: 'sensor.s' + (k + 1), device_id: 'dev' + (k + 1) }])),
+        devices: Object.fromEntries(Array.from({ length: 40 }, (_, k) => ['dev' + (k + 1), { name: 'Device ' + (k + 1) }])) }, height: 500 });
     await t.wait(800);
-    await t.step('the selector\'s list scrolled: an attribute submenu open follows its entity\'s line, then closes once its first line is wholly out of the list', async () => {
+    await t.step('the type\'s list of devices scrolled: a device\'s submenu open follows its line, then closes once its first line is wholly out of the list — the list still open', async () => {
         await t.page.click('#b7_0'); await t.wait(400);
-        const id = await t.E(`(()=>{ const d=el.querySelector('#es_0'), dr=d.getBoundingClientRect(); const a=[...d.querySelectorAll('a[data-entity]')].find(a=>a.textContent.endsWith(' ▸') && a.getBoundingClientRect().top > dr.top + 60 && a.getBoundingClientRect().bottom < dr.bottom); return a ? a.dataset.entity : null; })()`);
-        if( !id ) return 'no entity with attributes in view: ' + await t.E(`el.querySelector('#es_0').scrollHeight+'/'+el.querySelector('#es_0').clientHeight`);
-        await t.page.click(`#es_0 a[data-entity="${id}"]`); await t.wait(400);
-        const level = () => t.E(`(()=>{ const s=el.querySelector('#es_0_series'), l=el.querySelector('#es_0 a[data-entity="${id}"]'); return { shown: s.style.display!=='none', dy: Math.round(s.getBoundingClientRect().top - l.getBoundingClientRect().top) }; })()`);
+        const g = await t.E(`linePt(selGroup(0, 'sensor.s1'))`); await t.page.mouse.click(g.x, g.y); await t.wait(400);
+        const k = await t.E(`(()=>{ const d=el.querySelector('#es_0_series'), dr=d.getBoundingClientRect(); return [...d.children].findIndex(a=>a.getBoundingClientRect().top > dr.top + 60 && a.getBoundingClientRect().bottom < dr.bottom); })()`);
+        if( k < 0 ) return 'no device line in view: ' + await t.E(`el.querySelector('#es_0_series').scrollHeight+'/'+el.querySelector('#es_0_series').clientHeight`);
+        const p = await t.E(`linePt(el.querySelector('#es_0_series').children[${k}])`); await t.page.mouse.click(p.x, p.y); await t.wait(400);
+        const id = k;
+        const level = () => t.E(`(()=>{ const s=el.querySelector('#es_0_series_more'), l=el.querySelector('#es_0_series').children[${k}]; return { shown: s.style.display!=='none', dy: Math.round(s.getBoundingClientRect().top - l.getBoundingClientRect().top), list: el.querySelector('#es_0_series').style.display!=='none' }; })()`);
         const before = await level();
-        await t.E(`el.querySelector('#es_0').scrollTop += 30`); await t.wait(200);
+        await t.E(`el.querySelector('#es_0_series').scrollTop += 30`); await t.wait(200);
         const scrolled = await level();
-        await t.E(`el.querySelector('#es_0').scrollTop += 400`); await t.wait(200);
+        await t.E(`el.querySelector('#es_0_series').scrollTop += 400`); await t.wait(200);
         const gone = await level();
         await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 490); await t.wait(300);
-        return before.shown && Math.abs(before.dy) <= 1 && scrolled.shown && Math.abs(scrolled.dy) <= 1 && !gone.shown ? true : JSON.stringify({ id, before, scrolled, gone });
+        return before.shown && Math.abs(before.dy) <= 1 && scrolled.shown && Math.abs(scrolled.dy) <= 1 && !gone.shown && gone.list ? true : JSON.stringify({ id, before, scrolled, gone });
     });
     done(await t.close());
 
@@ -196,9 +201,34 @@ module.exports = async function()
         const right=a=>{ const n=document.createTreeWalker(a, NodeFilter.SHOW_TEXT).nextNode(); if( !n ) return 0; const r=document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect().right; };
         return { hidden: lines.filter(a=>{ const q=a.getBoundingClientRect(); return q.bottom>sq.top+1 && q.top<sq.bottom-1 && right(a)>sq.left+1; }).map(a=>a.textContent.trim()),
                  shows: Math.round(sq.left-bq.left), last: lines[lines.length-1]===l, full: sq.width>=bq.width-2 }; })()`);
-    // (menu box of root walked: each line opening a submenu clicked, the submenu checked, then
-    // walked; a fault: the path, what it hides)
-    const walk = async (t, R, root, box, path, narrow, faults) => {
+    // The cascade open from menu box menu of root, as every menu's (CLAUDE.md, "Menus"): room
+    // to spare (the menu wider than what each box needs — each box over another, its lines'
+    // text; the last one, its own width) — no line cut nor wrapped, the room shared equally
+    // (what each box shows past its need: the same, 1 px apart at most); no room — a line of
+    // the last box cut only once each box over it shows no more than its strip. A fault, or ''
+    const cascadeFault = (t, root, menu) => t.E(`(()=>{ const R=${root}, I=${root === 'el' ? 'el.instance' : 'inst()'}, m=R.querySelector('#${menu}');
+        const chain=( m?._cascade ?? [m] ).filter(b=>b && b.style.display!=='none'), n=chain.length;
+        if( n < 2 ) return '';
+        const lines=b=>[...b.children].filter(a=>( a.tagName==='A' || a.tagName==='LABEL' ) && a.style.display!=='none');
+        const wrapped=a=>{ const x=document.createTreeWalker(a, NodeFilter.SHOW_TEXT).nextNode(); if( !x ) return false; const r=document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map(q=>Math.round(q.top))).size > 1; };
+        const cut=b=>lines(b).filter(a=>a.scrollWidth > a.clientWidth + 0.5 || wrapped(a)).map(a=>a.textContent.trim());
+        const L=chain.map(b=>b.getBoundingClientRect()), last=chain[n-1];
+        const readable=chain.slice(0, -1).map(b=>I._readableWidth(b)), own=I._ownWidth(last);
+        const free=L[0].right - L[0].left - readable.reduce((a, b)=>a + b, 0) - own;
+        const where=chain.map(b=>b.id).join(' ▸ ');
+        if( free >= 0 ) {
+            const cuts=chain.flatMap(cut);
+            if( cuts.length ) return where + ': room to spare (' + Math.round(free) + ' px), cut: ' + cuts.join(', ');
+            if( last.querySelector('input') ) return '';
+            const shares=[...readable.map((w, j)=>L[j+1].left - L[j].left - w), L[n-1].width - own];
+            return Math.max(...shares) - Math.min(...shares) <= 1 ? '' : where + ': room not shared equally: ' + shares.map(Math.round).join(', ');
+        }
+        const lastCut=cut(last);
+        const wide=chain.slice(0, -1).filter((b, j)=>L[j+1].left - L[j].left > I._menuStrip(b) + 1).map(b=>b.id);
+        return lastCut.length && wide.length ? where + ': ' + lastCut.join(', ') + ' cut while ' + wide.join(', ') + ' show more than their strip' : ''; })()`);
+    // (menu box of root walked: each line opening a submenu clicked, the submenu checked — and
+    // the cascade open, cascadeFault —, then walked; a fault: the path, what it hides)
+    const walk = async (t, R, root, box, path, narrow, faults, menu = box) => {
         for( const id of await subLines(t, root, box) ) {
             const name = await t.E(`${root}.querySelector('#${id}').textContent.trim().replace(/ ▸$/,'')`);
             await R.click(`#${id}`); await t.wait(300);
@@ -206,7 +236,9 @@ module.exports = async function()
             if( c.closed ) { faults.push(where + ': not opened'); continue; }
             const ok = !c.hidden.length || ( narrow && ( c.shows >= 40 || ( c.last && c.full ) ) );
             if( !ok ) faults.push(`${where}: hides ${c.hidden.join(', ')} (${c.shows} px of its menu show)`);
-            await walk(t, R, root, `${id}_sub`, [...path, name], narrow, faults);
+            const f = await cascadeFault(t, root, menu);
+            if( f ) faults.push(`${where}: ${f}`);
+            await walk(t, R, root, `${id}_sub`, [...path, name], narrow, faults, menu);
         }
     };
     const close = async t => { for( let i = 0; i < 4; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(3, 3); await t.wait(300); };
@@ -216,7 +248,7 @@ module.exports = async function()
         t = await openCard(STATS(), { height: 900 });
         await t.E(`(()=>{ document.body.style.width='${width}px'; document.getElementById('host').style.width='${width}px'; })()`); await t.wait(1500);
         const R = run(t, 'el');
-        await t.step(`${width} px: every submenu of the options menu, a curve's, a graph's and a timeline row's menu — ${narrow ? 'without room: 2 or 3 characters of each line it covers show, the last line\'s as wide as the menu when it needs it' : 'each within the menu calling it, hiding no line\'s text, the last line\'s too'}`, async () => {
+        await t.step(`${width} px: every submenu of the options menu, a curve's, a graph's and a timeline row's menu — ${narrow ? 'without room: 2 or 3 characters of each line it covers show, the last line\'s as wide as the menu when it needs it' : 'each within the menu calling it, hiding no line\'s text, the last line\'s too'}; the cascade open, as every menu's: room to spare shared equally, no line cut — without room, a line cut only once the menus over it show their strip alone`, async () => {
             const faults = [];
             await R.click('#bo_0'); await t.wait(400); await walk(t, R, 'el', 'eo_0', ['Options'], narrow, faults); await close(t);
             await t.longPress(await t.E('legendPt(0,0)')); await t.wait(400); await walk(t, R, 'el', 'et_0', ['curve'], narrow, faults); await close(t);
@@ -232,6 +264,25 @@ module.exports = async function()
             const faults = [];
             await Q.click('#tf_0'); await t.wait(400); await walk(t, Q, 'inst()._this', 'et_0', ['panel'], narrow, faults);
             return faults.length ? faults.join(' / ') : true;
+        });
+        done(await t.close());
+        // (the entity selector: devices of long names, one of their entities a long name and a
+        // value — a line of one name longer still: the field as wide as the room)
+        const lc = new Date().toISOString(), st = (id, name, v) => ({ entity_id: id, state: String(v), last_changed: lc, last_updated: lc,
+            attributes: { friendly_name: name, unit_of_measurement: '%', device_class: 'battery', state_class: 'measurement' } });
+        const _devs = ['Calypso SPLIT VS 270L', 'Fumée Bureau Thierry', 'Robot Aspirateur Mezzanine', 'Robot Aspirateur Montpellier', 'Switch mobile'];
+        const _mock = { series: true, language: 'fr', extraStates: {}, entities: {}, devices: {} };
+        _devs.forEach((d, k) => { const id = 'sensor.bat_' + k; _mock.devices['dv' + k] = { id: 'dv' + k, name: d }; _mock.entities[id] = { entity_id: id, device_id: 'dv' + k };
+            _mock.extraStates[id] = st(id, d + ' Batterie Haptic Array', 40 + k); });
+        _mock.extraStates['sensor.bat_long'] = st('sensor.bat_long', 'Batterie du capteur de la cabane au fond du jardin près de la piscine, côté nord', 80);
+        t = await openCard(card(), { height: 900, mock: _mock });
+        await t.E(`(()=>{ document.body.style.width='${width}px'; document.getElementById('host').style.width='${width}px'; })()`); await t.wait(1500);
+        await t.step(`${width} px: the entity selector's type, device and entity open, as every menu's cascade — ${narrow ? 'a line cut only once the menus over it show their strip alone' : 'room to spare shared equally, no line cut'}`, async () => {
+            await t.page.click('history-explorer-card >> #b7_0'); await t.wait(600);
+            await t.openDevice(0, 'sensor.bat_3'); await t.wait(300);
+            const n = await t.E(`( el.querySelector('#es_0')._cascade ?? [] ).filter(b => b.style.display !== 'none').length`);
+            const f = await cascadeFault(t, 'el', 'es_0');
+            return n === 3 && !f ? true : f || `${n} boxes open`;
         });
         done(await t.close());
     }
@@ -298,14 +349,67 @@ module.exports = async function()
         // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
         await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
         await t3.page.click('#b7_0'); await t3.wait(400);
-        const id = await t3.E(`[...el.querySelectorAll('#es_0 a[data-entity]')].find(a => !a.textContent.endsWith(' ▸') && !el.instance.graphs.some(g => g.entities.some(e => e.entity === a.dataset.entity)) && a.getBoundingClientRect().height)?.dataset.entity`);
+        // (an entity without attributes, not on the card: its type's line pressed, its device's, then its own)
+        const id = await t3.E(`selAll(0).find(id => !el.instance.graphs.some(g => g.entities.some(e => e.entity === id)) && !/^(climate|weather|sun)\\./.test(id))`);
         if( !id ) return 'no entity to add in the list';
-        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0 a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
+        for( const line of [`selGroup(0, '${id}')`, `selDevice(0, '${id}')`] ) {
+            const g = await t3.E(`linePt(${line})`);
+            await t3.page.mouse.move(g.x, g.y); await t3.page.mouse.down(); await t3.wait(100); await t3.page.mouse.up(); await t3.wait(400);
+        }
+        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
         const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
         return chosen ? true : `${id} not chosen`;
     });
     done(await t3.close());
+
+    // ── A menu open, its focus lost without it being told (back in the app, the focus not given
+    // back): a pointer put down out of it closes it, a click in it doesn't — every menu ──
+    const t4 = await openCard(card(), { height: 900, mock: { series: true } });
+    await t4.wait(1200);
+    const _shown = id => t4.E(`(()=>{ const m=el.querySelector('#${id}'); return !!m && m.style.display!=='none'; })()`);
+    // (its boxes deaf to the focus leaving them)
+    const _deaf = id => t4.E(`(()=>{ const m=el.querySelector('#${id}'); m.addEventListener('focusout', e => e.stopImmediatePropagation(), true); for( const b of el.querySelectorAll('[id^="${id}"]') ) b.addEventListener('focusout', e => e.stopImmediatePropagation(), true); })()`);
+    await t4.step('a menu whose focus was lost without it knowing (back in the app): a click in it leaves it open, a click out of it closes it at once — the options menu, a curve\'s, the entity selector', async () => {
+        const out = [], away = { x: 500, y: 880 };
+        const check = async (name, open, id, inside) => {
+            await open(); await t4.wait(400); await _deaf(id);
+            if( !await _shown(id) ) { out.push(name + ': not opened'); return; }
+            const p = await t4.E(inside); await t4.page.mouse.click(p.x, p.y); await t4.wait(400);
+            const stays = await _shown(id);
+            await t4.page.mouse.click(away.x, away.y); await t4.wait(400);
+            const closed = !await _shown(id);
+            if( !stays || !closed ) out.push(`${name}: after a click in it open ${stays}, after a click out of it closed ${closed}`);
+            for( let i = 0; i < 3; i++ ) await t4.page.keyboard.press('Escape'); await t4.wait(300);
+        };
+        const mid = sel => `(()=>{ const r=el.querySelector('${sel}').getBoundingClientRect(); return { x: r.left + 8, y: r.top + 4 }; })()`;
+        await check('options', () => t4.E(`el.querySelector('#bo_0').click()`), 'eo_0', mid('#eo_0'));
+        await check('curve', async () => t4.longPress(await t4.E('legendPt(0,0)')), 'et_0', mid('#et_0'));
+        await check('entity selector', () => t4.page.click('history-explorer-card >> #b7_0'), 'es_0', mid('#es_0'));
+        return out.length ? out.join(' / ') : true;
+    });
+    done(await t4.close());
+
+    // ── The keyboard: a menu of one choice, Enter takes it — no arrow; Ctrl+Enter: on through
+    // every menu of one choice, the last one too ──
+    const t5 = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true }, height: 900 });
+    await t5.wait(1500);
+    const shown5 = () => t5.E(`el.instance.graphs.flatMap(g=>g.entities.map(e=>e.entity)).join()`);
+    const type5 = async id => { await t5.page.click('history-explorer-card >> #b7_0'); await t5.page.keyboard.press('Control+A'); await t5.page.keyboard.type(id); await t5.wait(500); };
+    await t5.step('an entity typed whole: Enter through each list of one line (its type, its device, the entity), the curve menu opened, Enter there its default (Smart): added', async () => {
+        await type5('sensor.tank');
+        const r = [];
+        for( let i = 0; i < 4; i++ ) { await t5.page.keyboard.press('Enter'); await t5.wait(700); r.push(await shown5()); }
+        return r.join(' / ') === 'sensor.power / sensor.power / sensor.power / sensor.power,sensor.tank' ? true : r.join(' / ');
+    });
+    await t5.step('Ctrl+Enter: through every menu of one choice — down to the curve menu (several types), then its default: added; a binary sensor (one type, Timeline): added at once, once', async () => {
+        await type5('sensor.rain'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(700);
+        const r = { first: await shown5(), menu: await t5.E(`!!el.querySelector('#et_0_rep_sub') && el.querySelector('#et_0_rep_sub').style.display !== 'none'`) };
+        await t5.page.keyboard.press('Control+Enter'); await t5.wait(700); r.second = await shown5();
+        await type5('binary_sensor.a'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(900); r.binary = await shown5();
+        return r.first === 'sensor.power,sensor.tank' && r.menu && r.second === 'sensor.power,sensor.tank,sensor.rain' && r.binary === 'sensor.power,sensor.tank,sensor.rain,binary_sensor.a' ? true : JSON.stringify(r);
+    });
+    done(await t5.close());
 
     return { passed, failed };
 };

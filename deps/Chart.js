@@ -13276,6 +13276,15 @@
                 return (_v === _top && me.ticks.length > 1) ? parseFloat(_P.toFixed(_dec)).toFixed(_dec) : '0';
               });
             }
+            // options.ticks.hecFormat (fork addition): each number label written by it, given
+            // its value and its decimals (the user's way of writing numbers: 12 345,6)
+            var _fmt = me.options.ticks.hecFormat;
+            if (_fmt) {
+              me.ticks = me.ticks.map(function (label) {
+                var _s = String(label);
+                return /^-?\d+(\.\d+)?$/.test(_s) ? _fmt(Number(_s), (_s.split('.')[1] || '').length) : label;
+              });
+            }
           } });
 
       };

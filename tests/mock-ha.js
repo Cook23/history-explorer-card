@@ -147,9 +147,11 @@ function seriesState(id){
 }
 // (each series through the entity's state when the page opened, at the last step then (T0):
 // a list of values or two states every 2 h from it, a sine around it; a total grows, its state
-// its value now — see seriesState)
-const _cycle=(t,n)=>((Math.floor((t-T0)/7200)%n)+n)%n;
+// its value now — see seriesState); from T0 on, its value at T0: a state never changes by itself
+// while a test runs — the clock crossing a step would change the value it reads — only by setState)
+const _cycle=(t,n)=>((Math.floor((Math.min(t,T0)-T0)/7200)%n)+n)%n;
 function valueAt(id,t){
+  t=Math.min(t,T0);
   const v=STATES[id].attributes.values; if(v) return v[(_cycle(t,v.length)+Math.max(0,v.indexOf(INIT[id])))%v.length];
   if(!isNum(id)){ const s=INIT[id] ?? 'on'; return _cycle(t,2) ? ( s==='on' ? 'off' : s==='off' ? 'on' : 'off' ) : s; }
   if(STATES[id].attributes.state_class==='total_increasing') return (base(id)+t/36000%1000).toFixed(2);
@@ -160,8 +162,9 @@ function valueAt(id,t){
 function attributesAt(id,t){
   // (the attributes set at t — setState —, or before the first one, those before it)
   const set=(SET[id]||[]).filter(x=>x.lu<=t).pop(), a={...(set ? set.a : SET[id]?.[0]?.wasA ?? STATES[id].attributes)};
-  if('current_temperature' in a) a.current_temperature=Number((a.current_temperature*(1+0.1*Math.sin((t-T0)/3600))).toFixed(2));
-  if('humidity' in a){ const h=(parseFloat(a.humidity)*(1+0.1*Math.sin((t-T0)/3600))).toFixed(1); a.humidity=typeof a.humidity==='string' ? h+' %' : Number(h); }
+  const ts=Math.min(t,T0);   // (from T0 on, its value at T0 — see valueAt)
+  if('current_temperature' in a) a.current_temperature=Number((a.current_temperature*(1+0.1*Math.sin((ts-T0)/3600))).toFixed(2));
+  if('humidity' in a){ const h=(parseFloat(a.humidity)*(1+0.1*Math.sin((ts-T0)/3600))).toFixed(1); a.humidity=typeof a.humidity==='string' ? h+' %' : Number(h); }
   if('hvac_action' in a) a.hvac_action=_cycle(t,2) ? 'idle' : 'heating';
   return a;
 }

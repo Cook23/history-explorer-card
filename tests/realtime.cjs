@@ -18,7 +18,7 @@ module.exports = async function()
     // A point of the plot area of graph 0, at factor f along it
     const plotPt = (t, f) => t.E(`(()=>{ const c=graphAt(0).chart, r=c.canvas.getBoundingClientRect(), A=c.chartArea;
         return { x: r.left + A.left + (A.right - A.left) * ${f}, y: r.top + (A.top + A.bottom) / 2 }; })()`);
-    const select = (t, v) => t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='${v}'; s.dispatchEvent(new Event('change')); })()`);
+    const select = (t, v) => t.E(`chooseRange(${v})`);
     const toHistory = async t => { const p = await plotPt(t, 0.5); await t.drag(p, { x: p.x + 300, y: p.y }); await t.wait(1200); };
     const near = (a, b) => Math.abs(a - b) < 2000;
 

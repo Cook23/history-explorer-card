@@ -94,7 +94,7 @@ module.exports = async function()
     t = await openCard(card({ combineSameUnits: true, entityOptions: [{ match: 'sensor.power*', color: '#ff0000' }] }), { height: 900 });
     const select = async (id) => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type(id); await t.wait(400);
-        await t.page.click(`#es_0 a[data-entity="${id}"]`); await t.wait(500);
+        await t.pickEntity(0, id); await t.wait(500);
         await t.page.keyboard.press('Enter'); await t.wait(1200);
     };
     await t.step('two curves of one graph set to the same color: both keep it', async () => {

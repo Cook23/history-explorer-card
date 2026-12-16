@@ -13,7 +13,7 @@
 ---
 
 > [!IMPORTANT]
-> **The history explorer part of the card is stable; the mini-graph-card part is in beta** — its YAML, `look: mini`, the values over a graph, the aggregation. Feedback is welcome in the [discussions](https://github.com/Cook23/history-explorer-card/discussions) or in an [issue](https://github.com/Cook23/history-explorer-card/issues).
+> **Performance — your help is welcome for its final debugging.** Working everything out again from the data each time is the safest, but the slowest; keeping the results of computations carries the risk of reusing results that are out of date. If you notice an abnormal lag after a command, or an abnormal behavior that seems due to something out of date being reused, please report it in the [discussions](https://github.com/Cook23/history-explorer-card/discussions) or in an [issue](https://github.com/Cook23/history-explorer-card/issues). A lag that seems unjustified after a command may come from the need to tell a click, a double click and a click and drag on the same object apart; it may also be the sign of a needless computation. Thank you for your help.
 
 *Developed with Claude Code, which modifies, reviews and tests the card, and runs its automated tests in a real browser against a simulated Home Assistant, with mouse and touch input.*
 
@@ -29,6 +29,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
+- **v1.2.103** — The entity selector by type of data, device and entity; the entities' list exported; a YAML imported; Reset to the YAML.
 - **v1.2.102** — Tablets in portrait and landscape: the card follows the screen both ways.
 - **v1.2.96** — Groups of linked graphs: in the YAML, linked from the card, aligned.
 - **v1.2.92** — The tooltips of several graphs opened at once, at the cursor line's time.
@@ -194,7 +195,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: the field, the matching entities" width="924">
 
 - **1** — type a name or an id in the entity selector (`*` as a wildcard: `*door*`, `sensor.*`).
-- **2** — click an entry, or press Enter; for an entity with attributes, its value or one of its attributes.
+- **2** — choose its type, its device, then the entity (or press Enter); for an entity with attributes, its value or one of its attributes.
 - **3** — the curve menu opens, the best type pre-selected: pick one to add the curve.
 
 ```yaml
@@ -206,7 +207,7 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 
 ### Navigation
 
-- **Pan and zoom** — drag left or right to pan. Zoom with the magnifiers − and +, Ctrl + the wheel, or a box drawn on the graph (drag up or down with a mouse, or turn the magnifying glass on). A long press on the glass chooses what its box zooms — the time, the Y axis or both; a double-click gets the default range back.
+- **Pan and zoom** — drag left or right to pan. Zoom with the magnifiers − and +, Ctrl + the wheel, or a box drawn on the graph (drag up or down with a mouse, or turn the magnifying glass on). A long press on the glass chooses what its box zooms — the time, the Y axis or both; a double-click on the range gets the default range back.
 - **Date and real time** — `<` `>` move the window; a click on the date opens a calendar, a double-click goes back to the present. A window reaching the present follows it: the curves grow and slide.
 - **Tooltip and points** — click near a curve to put it in the tooltip: it follows the pointer from value to value. Hover a curve to see its nearest point; a long press (or a right click) shows or hides all its points; **Alt** shows every curve's.
 - **Touch screen and pen** — a swipe up or down scrolls the page; a swipe left or right pans, as a tap then a drag does, then drags for a second after it; two fingers zoom (horizontally the time, vertically the Y axis) and pan. To drag a label, the ⠿ handle or the Y axis labels: tap, then press again right away and drag. A pen's tip works as a finger, its button (where the browser passes it on) as a right click.
@@ -245,7 +246,7 @@ combineSameUnits: true   # entities with compatible units (W and kW) added to th
 
 - **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red).
 - **Pan and zoom** — drag its labels to pan it; hold **Shift** to drag and zoom it on the graph.
-- **Two axes** — a second group of units goes on the right; *Behavior ▸ Y axis* moves a curve to the other axis.
+- **Two axes** — a second group of units, or a curve of small amplitude, goes on the right; *Behavior ▸ Y axis* moves a curve to the other axis.
 
 ```yaml
 graphs:
@@ -264,7 +265,7 @@ graphs:
 
 - **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate — linked or not —, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
 - **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs'), *Behavior ▸* also *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete the graph*.
-- **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML), *Card ▸* (back to the YAML's graphs or display), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
+- **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML, the import of a YAML), *Reset ▸* (keep my additions, the initial configuration), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
 
 A choice made in a menu applies to every curve it concerns: the last one made wins, whatever its level.
 
@@ -285,7 +286,7 @@ gestures:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="385">
 
-*Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities:
+*Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities; *Entities list* their list (device, name, id, integration, classes, unit, state, type), *All entities list* every entity the selector lists:
 
 ```yaml
 csv:
@@ -505,7 +506,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entity`** | **Default** none: required<br>The entity's id — `*` as a wildcard (`sensor.*`) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes instead of its state (`forecast.0.temperature`: a sub-attribute) — *an entity's only* |
 | **`name`** | **Default** the entity's name<br>The curve's name — *an entity's only* |
-| **`nameMode`** | **Default** `auto` — `full` in the entity selectors, which take the card's only (the same list wherever opened)<br>The names shown: `full`, the device's and the entity's; `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown are alike |
+| **`nameMode`** | **Default** `auto`<br>The names shown: `full`, the device's and the entity's; `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown are alike |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:`; an item's and an entity's combine — see *1 — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given by entity id, device class, domain or pattern — see *2 — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the selector lists (`*` as a wildcard) — see *1 — *the card's only* |
@@ -579,7 +580,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`stateAdaptiveColor`**<br>*`state_adaptive_color`* | **Default** `true`<br>`false`: the values over the graph in the text's color, not their curve's |
 | **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center`, `right` — *the card and an item only* |
 | **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % — *the card and an item only* |
-| **`rounding`**<br>*`decimals`* | **Default** not set: 2 decimals at most<br>The number of decimals shown |
+| **`rounding`**<br>*`decimals`* | **Default** not set: 4 significant digits, an SI prefix<br>The number of decimals shown |
 | **`stateTextMode`** | **Default** `auto`<br>The states' names in the timelines: `auto` (by device class), `raw`, `hide` — *the card's only* |
 | **`showName`**<br>*`show_name`* | **Default** the item's `title`, when it has one<br>`true`: the header shows the graph's name — *the card and an item only* |
 | **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — *the card and an item only* |
@@ -596,7 +597,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>Its Y axis: `auto`, `left`, `right` (`auto`: a second group of units on the right) |
+| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>Its Y axis: `auto`, `left`, `right` (`auto`: by units and amplitude) |
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `ymin` / `ymax`<br>The right Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** not set<br>The smallest range the Y axis shows — see *1 |

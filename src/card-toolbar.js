@@ -3,15 +3,21 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { BAR_INTERVALS, TIME_RANGES } from "./history-options.js";
-import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { BAR_INTERVALS } from "./history-options.js";
+import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
+import { maxOf } from "./history-arrays.js";
+import { saveFile, fileTime } from "./history-csv-exporter.js";
+import { fromYaml } from "./history-yaml.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
 
 const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background-color:#00000000';
+// The chevron of a button opening a menu (the options', the range's): turned over while its
+// menu is open (_showButtonMenu)
+const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
 // The highest a list of the entity selector opens (its entities, an entity's series, the choice
 // for an entity already shown) — the room kept under the card in Home Assistant's card editor
 // (see history-explorer-card.js set preview)
@@ -36,7 +42,7 @@ export function timeButtonsHtml(i)
 // The toolbar's zoom controls, its right part (#dr_N's content): the magnifier (and its
 // modes' menu, ez_N), the magnifier −, the range selector, the magnifier + (their actions
 // swapped by invertZoom; the three of the same size) — the card's and the info panel's
-export function rangeControlsHtml(i, optionStyle, invertZoom)
+export function rangeControlsHtml(i, invertZoom)
 {
     // (side by side, about 10 px apart as they're seen — as the time buttons are: margins
     // between the magnifiers; the selector's text centred — by the browser
@@ -47,9 +53,10 @@ export function rangeControlsHtml(i, optionStyle, invertZoom)
     return `<style>.hec-mag svg{position:relative;z-index:2;transition:transform .12s}.hec-mag.hec-big svg{transform:scale(2)}</style>` +
         `<button id="bz_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:4px;height:30px;padding:0;vertical-align:top">${magnifierSvg('xy', undefined, 20)}</button>${zoomMenuHtml(i)}` +
         `<button id="b${invertZoom ? 5 : 4}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:2px;height:30px;padding:0;vertical-align:top">${magnifierSvg('out', undefined, 20)}</button>` +
-        `<select id="by_${i}" style="${BUTTON_STYLE};height:30px;max-width:83px;text-align:center;text-align-last:center">` +
-            TIME_RANGES.map(r => `<option value="${r.hours}" ${optionStyle}${r.menu === false ? ' hidden' : ''}></option>`).join('') +
-        `</select>` +
+        // (the range: a button showing it, its chevron after it, opening and closing the menu of
+        // the ranges — ey_N, a menu as the card's others, the chevron as the options': a click
+        // confirmed single; a double-click, the default range)
+        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:83px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
         `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
 }
 
@@ -73,6 +80,15 @@ function copyToClipboard(text, host)
 
 export class CardToolbar
 {
+    // The parameters the controls over the graphs set — a curve's entry's fields: a bar
+    // graph's interval (its selector, see setBarInterval). What the card can set is kept, the
+    // rest is the YAML's (card-storage.js settableFields): A CONTROL ADDED THAT SETS A
+    // PARAMETER DECLARES IT HERE, or the YAML takes it back at the next load
+    controlFields()
+    {
+        return ['interval'];
+    }
+
     // --------------------------------------------------------------------------------------
     // HTML generation
     // --------------------------------------------------------------------------------------
@@ -120,12 +136,12 @@ export class CardToolbar
                 <div id="es_${i}_series" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 <div id="es_${i}_choice" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
                 ${curveMenuHtml(i, true)}
-                <button id="bo_${i}" style="border:0px solid black;color:inherit;background-color:#00000000;height:30px;margin-left:1px;margin-right:0px;"><svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg></button>
+                <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}
             </div>`;
 
         if( tools ) html += `
-            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;">${rangeControlsHtml(i, optionStyle, invertZoom)}
+            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;">${rangeControlsHtml(i, invertZoom)}
             </div>`;
 
         if( tools || selector ) html += `</div>`;
@@ -169,7 +185,12 @@ export class CardToolbar
             _date.addEventListener('click', (e) => e.preventDefault(), false);
             Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.todayNoReset());
         }
-        this._this.querySelector(`#by_${i}`)?.addEventListener('change', this.timeRangeSelected.bind(this));
+        // (the range: a single click opens or closes the menu of the ranges, a double-click goes
+        // back to the default range — Chart.hecUi.clicks, as the magnifier)
+        const _range = this._this.querySelector(`#by_${i}`);
+        // (its chevron: opening and closing the menu — listenMenuButton, as the options')
+        this.listenMenuButton(_range, 'range', i, { double: () => this.defaultRange() });
+        this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
         // would follow the device's primary pointer only, a tablet's pen left out; a pen still
@@ -178,15 +199,15 @@ export class CardToolbar
             const b = this._this.querySelector(`#${id}_${i}`);
             if( b ) Chart.hecUi.hover(b, () => b.classList.add('hec-big'), () => b.classList.remove('hec-big'));
         }
-        // (the magnifier: a single click toggles the zoom mode, a double-click goes back to the
-        // default range — Chart.hecUi.clicks)
-        const _zoom = this._this.querySelector(`#bz_${i}`);
-        if( _zoom ) Chart.hecUi.clicks(_zoom, () => this.toggleZoom(), () => this.defaultRange());
-        // (the magnifier: a long press — or a right click, a pen's button — the menu of its
-        // modes, ez_N: what the elastic box zooms)
-        this.listenLongPress(this._this.querySelector(`#bz_${i}`), () => this.showZoomMenu(i));
+        // (the magnifier: a click toggles the zoom mode, at once — the default range back is the
+        // range's double-click, set by the user)
+        this._this.querySelector(`#bz_${i}`)?.addEventListener('click', () => this.toggleZoom(), false);
+        // (the magnifier: a long press — or a right click, a pen's button — opens the menu of its
+        // modes, ez_N: what the elastic box zooms; another closes it — listenMenuButton, as the others)
+        this.listenMenuButton(this._this.querySelector(`#bz_${i}`), 'zoom', i, { long: true });
         this.initZoomMenu(i);
-        this._this.querySelector(`#bo_${i}`)?.addEventListener('click', this.menuClicked.bind(this), false);
+        // (the options' chevron: opening and closing their menu — listenMenuButton, as the range's)
+        this.listenMenuButton(this._this.querySelector(`#bo_${i}`), 'options', i);
         // A click on the toolbar beside its small buttons — none under it: the one picked
         // (Chart.hecUi.pick: the nearest, unless about halfway between two)
         this._this.querySelector(`#tb_${i}`)?.addEventListener('click', (e) => {
@@ -228,10 +249,49 @@ export class CardToolbar
         // The entity field's prompt: "Loading…" until its list is built (see requestEntityCollection)
         const _in = this._this.querySelector(`#b7_${i}`);
         if( _in ) _in.placeholder = i18n(this.entityListReady() ? 'ui.label.type_to_search' : 'ui.label.loading');
-        let by = this._this.querySelector(`#by_${i}`);
-        if( by ) {
-            TIME_RANGES.forEach((r, k) => { by.children[k].innerHTML = i18n('ui.ranges.' + r.label, r.n); });
+        const by = this._this.querySelector(`#by_${i}`);
+        if( by ) this.showRangeText(by);
+    }
+
+    // The range's button (by) showing the range (rangeText) before its chevron, its text as wide
+    // whatever the range it shows (keepWidest: the list's, rangeTexts)
+    showRangeText(by)
+    {
+        const _text = by.querySelector('span');
+        if( !_text ) return;
+        _text.textContent = this.rangeText();
+        // (the ranges' names: their language's — told by a day's)
+        this._keepWidest(_text, 'range|' + i18n('ui.ranges.day'), () => this.rangeTexts());
+    }
+
+    // Element el as wide whatever text it shows of those texts() gives (what: their name —
+    // the range's language, the date's format and year): the widest's in its font, the others
+    // padded, centered — its max-width at most, past it '…'. Measured once per what and font
+    // (fontKey: the fonts loaded too), the texts made only then. Not laid out (the card hidden): its text's width meanwhile
+    _keepWidest(el, what, texts)
+    {
+        const _cs = getComputedStyle(el), _key = this.fontKey(el) + '\n' + what, _known = ( this._widestByKey ??= new Map() );
+        let _w = _known.get(_key);
+        if( _w === undefined ) {
+            _w = maxOf(this.textWidths(texts(), el));
+            if( _w > 0 ) _known.set(_key, _w);
         }
+        if( !( _w > 0 ) ) return;
+        el.style.width = `${Math.ceil(_w + parseFloat(_cs.paddingLeft) + parseFloat(_cs.paddingRight))}px`;
+    }
+
+    // What the dates of format fmt are (_keepWidest): the format, the window's year, moment's language
+    _datesNamed(fmt)
+    {
+        return `date|${fmt}|${moment(this.startTime).year()}|${moment.locale()}`;
+    }
+
+    // Every date format fmt can write, for the widest of them (keepWidest): a day of two
+    // digits, every month, every day of the week
+    _dateTexts(fmt)
+    {
+        const y = moment(this.startTime).year();
+        return Array.from({ length: 12 * 7 }, (_, k) => moment([y, Math.floor(k / 7), 22 + k % 7]).format(fmt));
     }
 
     resize()
@@ -274,6 +334,7 @@ export class CardToolbar
     _showStartDate(bxEl, i, fmt)
     {
         bxEl.innerHTML = `<a id="eh_${i}" href="#" style="display:block;text-decoration:none;color:inherit">${moment(this.startTime).format(fmt)}</a>`;
+        this._keepWidest(bxEl, this._datesNamed(fmt), () => this._dateTexts(fmt));
     }
 
     // The form of toolbar i's date (dl) and range (dr) for its width tbw: the first that fits
@@ -325,7 +386,8 @@ export class CardToolbar
 
             const tbwNow = tb ? tb.clientWidth : w;
             const bxEl = this._this.querySelector(`#bx_${i}`);
-            const byEl = this._this.querySelector(`#by_${i}`);
+            // (the range's text, before its chevron: the part shortened)
+            const byEl = this._this.querySelector(`#by_${i} span`);
             const { dlwNow, drwNow, dlwShort, drwShort } = this._fitDateForm(i, tbwNow, dl, dr, bxEl, byEl);
 
             const totNow = dlwNow + drwNow || 1;
@@ -426,13 +488,7 @@ export class CardToolbar
     // in its own font, with its padding and border
     _placeholderWidth(input)
     {
-        const cs = getComputedStyle(input);
-        const s = document.createElement('span');
-        s.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font};letter-spacing:${cs.letterSpacing}`;
-        s.textContent = input.placeholder || '';
-        input.parentNode.appendChild(s);
-        const _text = s.getBoundingClientRect().width;
-        s.remove();
+        const cs = getComputedStyle(input), _text = this.textWidths([input.placeholder || ''], input)[0];
         const _box = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + ( parseFloat(cs[k]) || 0 ), 0);
         return Math.ceil(_text + _box);
     }
@@ -450,6 +506,16 @@ export class CardToolbar
         this.csvExporter.exportFile(this, ids);
     }
 
+    // The list of entities ids — what the entity selector knows of each, now — exported to a
+    // file (entityRows)
+    exportEntities(ids)
+    {
+        this.menuSetVisibility(0, false);
+        this.menuSetVisibility(1, false);
+
+        this.entitiesExporter.exportFile(this, ids);
+    }
+
     // The YAML of what a menu exports (scope: see CardYaml.yamlText), simplified or complete
     // (full), copied to the clipboard — the clipboard refused (outside a secure context):
     // through a selection —, a message at `at` ({ clientX, clientY }) saying whether it is
@@ -458,8 +524,49 @@ export class CardToolbar
         this.menuSetVisibility(0, false);
         this.menuSetVisibility(1, false);
 
+        const _text = this.yamlText(scope, full);
+        this._saveYaml(_text, full);
         const _say = ok => this.showMessage(i18n(ok ? 'ui.menu.yaml_copied' : 'ui.menu.yaml_refused'), at?.clientX, at?.clientY);
-        copyToClipboard(this.yamlText(scope, full), this._this).then(_say);
+        copyToClipboard(_text, this._this).then(_say);
+    }
+
+    // YAML text saved to a file — 'History explorer - Simplified - 2026-12-16 10-30.yaml' (full:
+    // Complete)
+    _saveYaml(text, full)
+    {
+        saveFile([text], 'text/yaml', `History explorer - ${i18n(full ? 'ui.menu.export_yaml_full' : 'ui.menu.export_yaml_simple')} - ${fileTime(Date.now())}.yaml`);
+    }
+
+    // The card's YAML saved to a file, complete — what's shown now —, before a change of it
+    // the user may want undone: an import, a reset (set by the user: a backup, automatically)
+    backupYaml()
+    {
+        this._saveYaml(this.yamlText({ kind: 'card' }, true), true);
+    }
+
+    // A YAML file chosen (the browser's own file picker) imported (card-config.js importedCurves):
+    // the card's YAML saved first (backupYaml), then its
+    // curves added, shown, never saved until the user says so (askKeepShown); a file the card
+    // can't read, a message at `at` ({ clientX, clientY }) saying why
+    importYaml(at)
+    {
+        this.menuSetVisibility(0, false);
+        this.menuSetVisibility(1, false);
+
+        const _input = Object.assign(document.createElement('input'), { type: 'file', accept: '.yaml,.yml,text/yaml' });
+        _input.addEventListener('change', async () => {
+            const _file = _input.files?.[0];
+            if( !_file ) return;
+            let _config;
+            try { _config = fromYaml(await _file.text()); }
+            catch( e ) { this.showMessage(`${i18n('ui.menu.yaml_unread')} — ${e.message}`, at?.clientX, at?.clientY); return; }
+            const _curves = this.importedCurves(_config);
+            if( !_curves.length ) { this.showMessage(i18n('ui.menu.yaml_no_curve'), at?.clientX, at?.clientY); return; }
+            this.backupYaml();
+            this.importCurves(_curves);
+            this.askKeepShown();
+        });
+        _input.click();
     }
 
     // The statistics of series ids — a curve's, a graph's, every graph's (by default) —
@@ -532,8 +639,9 @@ export class CardToolbar
     // The toolbar's date: the time window's start, as long as its room allows (resizeSelector)
     showDate()
     {
+        const fmt = this.ui.dateFormat ?? this.i18n._styleDateLong;
         for( const i of this.ui.dateSelector )
-            if( i ) i.innerHTML = moment(this.startTime).format(this.ui.dateFormat ?? this.i18n._styleDateLong);
+            if( i ) { i.innerHTML = moment(this.startTime).format(fmt); this._keepWidest(i, this._datesNamed(fmt), () => this._dateTexts(fmt)); }
     }
 
     // The width of a bar graph's interval selector (px)

@@ -6,18 +6,32 @@
 
 import { keepInfoLook } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
+import { PLACEMENT_FIELDS } from "./history-entity-store.js";
 
 // The gestures that act (a hover or a drag under way doesn't): they end a cut or the magnifier
 const ACTION_GESTURES = ['click', 'dblclickdown', 'dblclick', 'longpress', 'dragstart'];
 // How long the close button stays armed after a first click: a second one meanwhile closes
 // the graph (see _onCloseButton)
 const CLOSE_CONFIRM_MS = 1000;
+// The parameters the gestures set — a curve's entry's fields: a curve hidden or shown (a
+// click on its label), its points shown (a long-press on it), the curves' and the graphs'
+// places (dragged, merged by the chain), the Y axes locked (a drag on them, the padlock).
+// What the card can set is kept, the rest is the YAML's (card-storage.js settableFields): A
+// GESTURE ADDED THAT SETS A PARAMETER DECLARES IT HERE, or the YAML takes it back at the next
+// load
+const GESTURE_FIELDS = ['hidden', 'showPoints', ...PLACEMENT_FIELDS, 'yAxisLock'];
 
 const Chart = window.HXLocal_Chart;
 const moment = window.HXLocal_moment;
 
 export class CardGestures
 {
+    // The parameters the gestures set (GESTURE_FIELDS)
+    gestureFields()
+    {
+        return GESTURE_FIELDS;
+    }
+
     // --------------------------------------------------------------------------------------
     // Gestures on the graphs (deps/Chart Custom.js.md) — Chart.js detects every gesture and
     // resolves where it happens (zone, label, drop target, position along the time axis); the

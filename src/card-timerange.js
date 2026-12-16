@@ -6,6 +6,7 @@
 import { maxOf } from "./history-arrays.js";
 import { paintMagnifier } from "./card-menus.js";
 import { perf } from "./card-perf.js";
+import { i18n } from "./languages.js";
 import { ZOOM_BOX_MODES, OPTION_DEFAULTS, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
@@ -34,13 +35,14 @@ export class CardTimeRange
     // --------------------------------------------------------------------------------------
 
     // The window back to the end (setEndWindow) — gap: the time kept after it, the real
-    // time's (state.realTimeGap: following the end, see updateHistoryAutoRefresh)
-    today(resetRange = false, gap = 0)
+    // time's (state.realTimeGap: following the end, see updateHistoryAutoRefresh); follow: the
+    // window following the present, not one the user sets (see windowSets)
+    today(resetRange = false, gap = 0, follow = false)
     {
         if( resetRange )
             this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
 
-        this.setEndWindow(gap);
+        this.setEndWindow(gap, follow);
         this.updateHistory(!resetRange);
     }
 
@@ -74,18 +76,27 @@ export class CardTimeRange
 
     // The time window ending at the end (realTimeEnd), over the active range — real
     // time; set before the graphs are first built, so their time axis has it from the start
-    setEndWindow(gap = 0)
+    setEndWindow(gap = 0, follow = false)
     {
         const t1 = this.realTimeEnd().add(gap, 'ms').startOf('second');
-        this._setWindow(moment(t1).subtract(this.activeRange.timeRangeHours, "hour").subtract(this.activeRange.timeRangeMinutes, "minute"), t1);
+        this._setWindow(moment(t1).subtract(this.activeRange.timeRangeHours, "hour").subtract(this.activeRange.timeRangeMinutes, "minute"), t1, follow);
     }
 
-    // The window set from t0 to t1 (to the second), then settled (_settleWindow)
-    _setWindow(t0, t1)
+    // The window set from t0 to t1 (to the second), then settled (_settleWindow) — follow: the
+    // window following the present (real time), not one the user sets (see windowSets)
+    _setWindow(t0, t1, follow = false)
     {
         this.startTime = moment(t0).format('YYYY-MM-DDTHH:mm:ss');
         this.endTime = moment(t1).format('YYYY-MM-DDTHH:mm:ss');
+        if( !follow ) this._windowSets = this.windowSets() + 1;
         this._settleWindow();
+    }
+
+    // How many windows have been set since the card was made — a range, a zoom, a drag, a day,
+    // the present…: every window but the one following the present in real time
+    windowSets()
+    {
+        return this._windowSets ?? 0;
     }
 
     // Every window set (a range, a zoom, a drag, a day before or after, the calendar, the
@@ -257,10 +268,32 @@ export class CardTimeRange
         this.writeLocalState();
     }
 
-    timeRangeSelected(event)
+    // A range chosen in the menu of the ranges (hours)
+    rangeChosen(hours)
     {
-        this.applyTimeRange(event.target.value, true);
+        this.applyTimeRange(hours, true);
         this.writeLocalState();
+    }
+
+    // The range shown, as its button writes it, ▾ after it: a range of the list (TIME_RANGES)
+    // by its name — a range of minutes as under an hour —, another by its hours
+    rangeText()
+    {
+        const _h = this.activeRange?.timeRangeMinutes ? 0 : this.activeRange?.timeRangeHours;
+        return this.rangeLabel(TIME_RANGES.find(x => x.hours === _h) ?? { label: 'n_hours', n: _h });
+    }
+
+    // Every range of the list (TIME_RANGES) as its button writes it (rangeText) — the width it
+    // keeps is the widest's
+    rangeTexts()
+    {
+        return TIME_RANGES.map(r => this.rangeLabel(r));
+    }
+
+    // Range r of the list by its name — its button's, its menu's
+    rangeLabel(r)
+    {
+        return i18n('ui.ranges.' + r.label, r.n);
     }
 
     // Is the window following the new values (real time) — rather than the history?
@@ -420,17 +453,17 @@ export class CardTimeRange
     applyTimeRange(range, update, t_center = null, t_position = 0.5)
     {
         range = Math.max(range, 1);
-        this._applyRange(range, 0, range, update, t_center, t_position);
+        this._applyRange(range, 0, update, t_center, t_position);
     }
 
     // (as applyTimeRange)
     applyTimeRangeMinutes(range, update, t_center = null, t_position = 0.5)
     {
-        this._applyRange(0, Math.max(range, 1), "0", update, t_center, t_position);
+        this._applyRange(0, Math.max(range, 1), update, t_center, t_position);
     }
 
-    // The range of `hours` and `minutes` set, the range selectors showing `selected`
-    _applyRange(hours, minutes, selected, update, t_center, t_position)
+    // The range of `hours` and `minutes` set, the range's buttons showing it (rangeText)
+    _applyRange(hours, minutes, update, t_center, t_position)
     {
         if( update && !t_center ) [t_center, t_position] = this._rangeAnchor();
 
@@ -441,7 +474,7 @@ export class CardTimeRange
 
         this.setStepSize(!update);
 
-        for( let i of this.ui.rangeSelector ) if( i ) i.value = selected;
+        for( let i of this.ui.rangeSelector ) if( i ) this.showRangeText(i);
 
         if( update ) {
 

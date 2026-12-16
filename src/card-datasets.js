@@ -346,7 +346,7 @@ export class CardDatasets
                     if( _kind == 'line' ) this.keepValueSamples(g, j, result[id], process);
 
                     if( _kind == 'line' ) {
-                        const scale = this.drawScaleOf(e) * (e.siConversionFactor ?? 1.0);
+                        const scale = this.drawScaleOf(e) * this.siFactorOf(e);
                         s = this._lineSamples(e, result[id], process, scale, w, g.chart.hecPlotWidth());
                         if( _circBand ) this._markCircularJumps(s, _circP * Math.abs(scale));
                         const _colorFn = this._colorFunction(e, colorHistory), _fillFn = this._optionFunction(e, 'fill', colorHistory);
@@ -675,7 +675,7 @@ export class CardDatasets
         if( _func ) return this._aggregatedBars(g, e, data, process, w, colorFn, _func);
         const n = data.length;
         const s = [], bcol = [];
-        const scale = this.drawScaleOf(e) * (e.siConversionFactor ?? 1.0);
+        const scale = this.drawScaleOf(e) * this.siFactorOf(e);
         const netBars = this.resolveOption(e, 'netBars');
 
         const _interval = barInterval(g.interval)?.length ? barInterval(g.interval) : barInterval(1);
@@ -728,7 +728,7 @@ export class CardDatasets
     _aggregatedBars(g, e, data, process, w, colorFn, func)
     {
         const s = [], bcol = [];
-        const scale = this.drawScaleOf(e) * (e.siConversionFactor ?? 1.0);
+        const scale = this.drawScaleOf(e) * this.siFactorOf(e);
         const _interval = barInterval(g.interval)?.length ? barInterval(g.interval) : barInterval(1);
         const td = moment.duration(..._interval.length);
         const _values = [];
@@ -934,7 +934,8 @@ export class CardDatasets
     // (ARROW_SPACING_PX of the plot — on a grid of time fixed from 1970 —, each value weighted by
     // how long it lasts there), their absolute values — the longest arrow at its whole length,
     // or nearly —, 0 at the bottom; a soft arrowMax (~value) reached at least. Kept for the next
-    // update, by graph and curve
+    // update, by curve (keyOf: one per curve of the card) — never by its graph's id, which a
+    // graph built again changes
     arrowLengthMax(g, e, id, history)
     {
         const M = this.resolveOption(e, 'arrowMax');
@@ -948,7 +949,7 @@ export class CardDatasets
             return _soft === undefined ? r : { lo: 0, hi: Math.max(r?.hi ?? 0, _soft) };
         };
         this._arrowScales ??= new Map();
-        const _key = g.id + ':' + keyOf(e);
+        const _key = keyOf(e);
         const a = chooseYAxis(this._arrowScales.get(_key), rangeOf, msOf(this.startTime), msOf(this.endTime),
                               { steady: ARROW_SCALE_STEADY, moving: !!this.state.drag, zero: true });
         if( a ) this._arrowScales.set(_key, a);

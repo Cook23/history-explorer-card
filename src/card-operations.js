@@ -10,12 +10,16 @@
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf } from "./history-entity-store.js";
+import { keyOf, inYamlGroup } from "./history-entity-store.js";
 import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown } from "./history-options.js";
 import { fillKept } from "./history-default-colors.js";
 
 // The Y axes' locked ranges saved this long after they last changed (keepYAxisLock)
 const YAXIS_LOCK_SAVE_MS = 500;
+
+// The YAML's entries given, copied: put back in the store, they live on in the card — the
+// YAML's own stay as it declares them
+const _yamlCopies = entries => JSON.parse(JSON.stringify(entries));
 
 export class CardOperations
 {
@@ -110,8 +114,6 @@ export class CardOperations
             }
             this.detachAndRebuildRemaining(src, idx, _srcNext);
             if( _into ) { _entity.type = _into.type; _entity.lineMode = _into.lineMode; }
-            _entity.siConversionFactor = undefined;
-            tgt.entities.forEach(en => { en.siConversionFactor = undefined; });
             const _tgtNext = this.nextGraph(tgt);
             this.detachGraph(tgt);
             const _list = [...tgt.entities];
@@ -141,7 +143,6 @@ export class CardOperations
     splitCurve(g, idx, linked = true)
     {
         const _entity = g.entities[idx];
-        _entity.siConversionFactor = undefined;
         if( linked ) {
             // The curve moves into its own graph right below, in the same group (linked, chain
             // icon) — only its sub-graph key changes. Put back later by a drag onto a graph of
@@ -194,7 +195,7 @@ export class CardOperations
         if( !_upper || !this.sameGroup(_upper, g) ) return null;
         if( !typesCompatible(_upper.type, g.type) ) return `${g.type} ≠ ${_upper.type}`;
         const _all = [..._upper.entities, ...g.entities];
-        _all.forEach(en => { this.store.setGraphOf(en, _upper.entities[0]); en.siConversionFactor = undefined; });
+        _all.forEach(en => this.store.setGraphOf(en, _upper.entities[0]));
         const _groupId = _upper.groupId;
         const _nextG = this.nextGraph(g);
         this.detachGraph(_upper);
@@ -450,8 +451,6 @@ export class CardOperations
             this.updateHistoryOf([g]);
         } else {
             const _others = g.entities.filter((_, i) => i !== idx);
-            _entity.siConversionFactor = undefined;
-            _others.forEach(en => { en.siConversionFactor = undefined; });
             // (its group kept: it may join a graph of its new type there again)
             const _groupId = g.groupId;
             const _nextG = this.nextGroup(g);
@@ -480,7 +479,7 @@ export class CardOperations
             if( _sameType && g.entities.every(e => this.resolveOption(e, 'lineMode') === lineMode || lineMode === undefined) ) continue;
             this._keepType(g.entities.map(e => this.store.entry(keyOf(e))), type, lineMode);
             if( _sameType ) this.setLineMode(g, g.entities.map((e, i) => i), lineMode);
-            else { g.entities.forEach(e => { e.type = type; e.lineMode = lineMode; e.siConversionFactor = undefined; }); _rebuilt.push(g); }
+            else { g.entities.forEach(e => { e.type = type; e.lineMode = lineMode; }); _rebuilt.push(g); }
         }
         if( _rebuilt.length ) { this.rebuildGraphs(_rebuilt); this._keepFill(_rebuilt.flatMap(g => g.entities)); }
         else this.updateHistoryOf(gs);
@@ -519,31 +518,17 @@ export class CardOperations
         this.writeLocalState();
     }
 
-    // Every graph built again in its place, from its entities — as they are: their colors,
-    // looks, Y axes locked kept — e.g. in the colors of a new theme (followTheme)
-    rebuildGraphsInPlace()
-    {
-        this.buildingGraphs(() => { for( const g of this.graphsInDisplayOrder() ) {
-            const _nextG = this.nextGraph(g);
-            this.detachGraph(g);
-            this.rebuildGraph(g.entities, g.groupId, _nextG);
-        } });
-        this.refreshGraphControls();
-        this.updateHistory();
-    }
-
-    // Graph g built again in its place, from its entities (options: more addGraph options for
-    // each, see rebuildGraph) → its entities
-    rebuildInPlace(g, options = {})
-    {
-        this.rebuildGraphs([g], options);
-        return g.entities;
-    }
-
     // Graphs gs built again in their places, each from its entities (options: see
-    // rebuildInPlace) — then the graphs' controls, what they lack asked, and what they show
+    // rebuildGraph) — then the graphs' controls, what they lack asked, and what they show
     // worked out once for them all: theirs only (the series they show — every graph showing one)
     rebuildGraphs(gs, options = {})
+    {
+        this._rebuildCharts(gs, options);
+        this.updateHistoryOf(gs);
+    }
+
+    // Graphs gs built again in their places (see rebuildGraphs), what they show not worked out
+    _rebuildCharts(gs, options = {})
     {
         this.buildingGraphs(() => { for( const g of gs ) {
             const _nextG = this.nextGraph(g);
@@ -551,13 +536,25 @@ export class CardOperations
             this.rebuildGraph(g.entities, g.groupId, _nextG, options);
         } });
         this.refreshGraphControls();
+    }
+
+    // Graphs gs given their curves as they are now — their look, their Y axes and units, the
+    // theme's colors —: each chart in place (restyleGraph), one whose structure changed (its
+    // datasets, its Y axes) built again in its place; then what they show worked out once for
+    // them all. A graph is built again for a change of its structure only: never for a look —
+    // its curves no longer fitting in one graph (fitsAxes: more multiples of a unit imposed than
+    // its axes hold), built again into its group's graphs
+    restyleGraphs(gs)
+    {
+        const _built = gs.filter(g => !this.fitsAxes(g.entities) || !this.restyleGraph(g));
+        if( _built.length ) this._rebuildCharts(_built);
         this.updateHistoryOf(gs);
     }
 
     // The curves of pairs ([{ g, curves }]: the curves among a graph's entities) given their
     // default color back: the one the configuration gives them (configuredColor), else each its
     // class's first free in the graph, else the palette's (autoColor) — saved so, each graph
-    // rebuilt in its place, once for them all
+    // given them in place (restyleGraphs), once for them all
     setCurvesAutoColor(pairs)
     {
         for( const { g, curves } of pairs ) for( const e of curves ) {
@@ -566,14 +563,14 @@ export class CardOperations
             e.color = _conf ?? this.autoColor(e, _used) ?? this.getNextDefaultColor().color;
             e.colorSet = _conf !== undefined || undefined;
         }
-        this.rebuildGraphs(pairs.map(p => p.g));
+        this.restyleGraphs(pairs.map(p => p.g));
         this.writeLocalState();
     }
 
     // The look of the curves of pairs ([{ g, curves }]: the curves among a graph's entities) —
     // field (color, fill, width, dashMode, showMinMax, showPoints, alignment, yAxis — its side,
-    // the Behavior submenu's) set to value on each, saved once for them all — each graph rebuilt
-    // in its place, what they show worked out once. Without a rebuild: the points (shown on the
+    // the Behavior submenu's) set to value on each, saved once for them all — each graph given
+    // them in place (restyleGraphs), what they show worked out once. Nor that: the points (shown on the
     // graph as they are, see showCurvePoints), an alignment (the time axes only: see
     // applyTimeAxis). A width: a sizePoints the YAML sets, the larger of it and its dots' default
     // (dotDiameterOf). A fill: none (false), light (true its alias: the curve's color, light —
@@ -601,7 +598,7 @@ export class CardOperations
         // (the points: only their size changes — the curves in the tooltip mode, the tooltip
         // open, the point hovered kept)
         if( field === 'showPoints' ) for( const { g, curves } of pairs ) this.showCurvePoints(g, curves, value);
-        else if( field !== 'alignment' ) this.rebuildGraphs(pairs.map(p => p.g));
+        else if( field !== 'alignment' ) this.restyleGraphs(pairs.map(p => p.g));
         // (an alignment, a Y axis' side — a right one now, or none: the right room of every
         // graph worked out again — see applyTimeAxis)
         if( field === 'alignment' || field === 'yAxis' ) this.applyTimeAxes();
@@ -708,27 +705,93 @@ export class CardOperations
     // Back to the YAML
     // --------------------------------------------------------------------------------------
 
-    // "Default graphs": the graphs added from the card removed — the YAML's kept as they
-    // were changed from the card
-    defaultGraphs()
+    // A reset — Reset ▸ in the options menu (the whole card) or in a graph's menu (its group:
+    // groupId) — or an import is shown, never saved: nothing written, on this device or in Home
+    // Assistant, until the user keeps it (keepShown) or not (undoShown), asked as soon as it's
+    // shown (the menu's askKeepShown). A change made meanwhile is kept or lost with it.
+
+    // "Keep my additions" on group groupId (undefined: every group): what's the YAML's back as
+    // the YAML declares it, what the user made kept — the YAML's curves of the group in it
+    // (inYamlGroup), and those deleted from it, as the YAML declares them, at their YAML places;
+    // every other curve there — added from the card, or a YAML one moved to another group — as
+    // it is, but for what the card can't set (unsettableFields): let go, the levels give it
+    // again at its place. The groups made from the card, the time range, the magnifier: as they are
+    keepAdditions(groupId = undefined)
     {
-        this.removeGraphs(this.graphs.filter(g => !g.isStatic));
-        this.store.removeAllDynamic();
-        this.refreshGraphControls();
+        const _yaml = this._pureYamlEntities ?? [];
+        const _here = e => groupId === undefined || e.groupId === groupId;
+        this._showUnsaved(() => {
+            const _back = _yaml.filter(y => _here(y) && inYamlGroup(this.store.find(keyOf(y)), _yaml) !== false);
+            const _keys = new Set(_back.map(keyOf)), _unsettable = this.unsettableFields();
+            for( const e of this.store.list.filter(e => _here(e) && !_keys.has(keyOf(e))) ) this.store.withoutFields(e, _unsettable);
+            this.store.backToYaml(_yamlCopies(_back), _yaml);
+        });
+    }
+
+    // "Initial configuration" on group groupId (undefined: the whole card): back to the YAML —
+    // the curves added from the card removed, the group as the YAML declares it (every change
+    // made from the card forgotten: their order, types, colors, splits, hidden curves,
+    // points…), its YAML curves away in another group back in it, a YAML curve away from
+    // its own group back there; the whole card's: the YAML's time range and magnifier's mode too
+    initialConfiguration(groupId = undefined)
+    {
+        const _yaml = this._pureYamlEntities ?? [];
+        const _here = e => groupId === undefined || e.groupId === groupId;
+        this._showUnsaved(() => {
+            const _inGroup = new Set(this.store.list.filter(e => e.isStatic && _here(e)).map(keyOf));
+            this.store.removeDynamic(groupId);
+            this.store.backToYaml(_yamlCopies(_yaml.filter(y => _here(y) || _inGroup.has(keyOf(y)))), _yaml);
+            if( groupId !== undefined ) return;
+            this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
+            this.setZoomBoxMode(this.pconfig.defaultMagnifierMode, false);
+            this.setEndWindow();
+        });
+    }
+
+    // Curves imported (card-config.js importedCurves: a list per graph) added after the groups
+    // shown, each graph a group made from the card; a series already shown, a second curve of
+    // it. Shown, never saved (as a reset)
+    importCurves(lists)
+    {
+        this._showUnsaved(() => {
+            for( const list of lists ) {
+                const _groupId = this.store.newGroupId();
+                for( const e of list ) {
+                    const _copy = this.store.newCopy(e.entity);
+                    this.store.add({ ...e, groupId: _groupId, ...( _copy ? { copy: _copy } : {} ) });
+                }
+            }
+        });
+    }
+
+    // A reset or an import shown: saving held (holdSaving), every graph built again from the
+    // store as apply leaves it
+    _showUnsaved(apply)
+    {
+        this.holdSaving();
+        this._shownAgain(apply);
+    }
+
+    // What's shown kept (a reset, an import): saved as any change, the last one to speak — it reaches the other
+    // devices for what they share
+    keepShown()
+    {
+        this.releaseSaving();
         this.writeLocalState();
     }
 
-    // "Default display": back to the YAML — the graphs added from the card removed, every
-    // change made from the card to the YAML's forgotten (their order, their types, colors,
-    // splits, hidden curves, points…), the YAML's time range and magnifier's mode. Saved as any change: the last
-    // one to speak, it reaches the other devices for what they share
-    defaultDisplay()
+    // What's shown not kept (a reset, an import): the card shown again as it is saved
+    undoShown()
+    {
+        this._shownAgain(() => this.savedApplied());
+    }
+
+    // Every graph built again from the store as apply leaves it, their data asked again
+    _shownAgain(apply)
     {
         this.removeGraphs([...this.graphs]);
-        this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
-        this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
-        this.setZoomBoxMode(this.pconfig.defaultMagnifierMode, false);
-        this.setEndWindow();
+        apply();
+        this.refreshOptionsMenus();
         this.buildGraphsFromStore();
         this.refreshGraphControls();
         this.updateHistory();
@@ -738,7 +801,7 @@ export class CardOperations
     // Home Assistant's user data read after the card was shown (see readLocalState): its
     // graphs, its time window, its history loaded again (whatever was loading). apply: what
     // was decided applied (its time range…) once the graphs shown are gone, before they're
-    // built again — never to graphs of the list as it was (as defaultDisplay)
+    // built again — never to graphs of the list as it was (as initialConfiguration)
     showSaved(apply)
     {
         this.removeGraphs([...this.graphs]);

@@ -5,7 +5,10 @@
 // graphs built again together) 1000 ms, a menu opened 100 ms, the pointer moved with the cursor line 100 ms in all
 // (the graphs' tooltips opened as it comes) — a choice must never work everything out again for each graph, a move
 // never draw a graph again; the window changed — a zoom, the range, '<' —: each graph drawn twice at most (once
-// with its new time and data, once for the answers it brings), resized: four times at most
+// with its new time and data, once for the answers it brings), resized: four times at most. The loading in the
+// background under way (each measure above holds it): the card's own time (a CPU profile, the mocked Home Assistant
+// and the tests' cache check left out) — for the loading, 100 ms at most in one task; each menu opened, and 6 of its
+// choices, within the same budgets
 const { openCard } = require('./lib.cjs');
 
 const ids = Array.from({ length: 33 }, (_, k) => 'sensor.s' + (k + 1));
@@ -41,14 +44,68 @@ module.exports = async function()
     const quiet = async () => { for( let r = 0; r < 2; r++ ) { for( let i = 0; i < 60 && await t.E('el.instance._requests.length > 0'); i++ ) await t.wait(250);
         await t.E('el.instance._backgroundNext = Number.MAX_SAFE_INTEGER'); } await t.wait(1000); };
     const close = async () => { for( let i = 0; i < 4; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1395); await t.wait(300); };
+    // (the loading in the background under way: the card's own time — a CPU profile's samples
+    // whose nearest script is the card's, its cache's check for the tests (_checkCache) left out,
+    // and the mocked Home Assistant's —; f run while it's taken → { total, task: the most in one
+    // task, own: the total less the loading's — what the card does for it: asking, the answers —,
+    // background: whether the loading in the background ran })
+    const LOADING = new Set(['_background', '_askMissing', '_answered']);
+    const cardTime = async f => {
+        const cdp = await t.page.context().newCDPSession(t.page);
+        await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
+        await f();
+        const { profile: p } = await cdp.send('Profiler.stop'); await cdp.detach();
+        const byId = new Map(p.nodes.map(n => [n.id, n])), up = new Map(), owner = new Map();
+        for( const n of p.nodes ) for( const c of n.children || [] ) up.set(c, n.id);
+        const ownerOf = id => {
+            if( owner.has(id) ) return owner.get(id);
+            let o = 'other', check = false, bg = false, load = false;
+            for( let c = id, script = null; c; c = up.get(c) ) {
+                const f = byId.get(c).callFrame;
+                if( f.functionName === '(idle)' ) { o = 'idle'; break; }
+                if( f.functionName === '_checkCache' ) check = true;
+                if( f.functionName === '_background' ) bg = true;
+                if( LOADING.has(f.functionName) ) load = true;
+                if( !script && f.url ) script = f.url;
+                if( !up.get(c) ) o = script && script.endsWith('/history-explorer-card.js') && !check ? 'card' : 'other';
+            }
+            const r = { o, bg, load }; owner.set(id, r); return r;
+        };
+        let total = 0, loading = 0, task = 0, run = 0, background = false;
+        p.samples.forEach((s, i) => {
+            const { o, bg, load } = ownerOf(s), d = ( p.timeDeltas[i + 1] ?? 0 ) / 1000;
+            if( o === 'idle' ) { task = Math.max(task, run); run = 0; return; }
+            if( o === 'card' ) { total += d; run += d; background ||= bg; if( load ) loading += d; }
+        });
+        return { total: Math.round(total), own: Math.round(total - loading), loading: Math.round(loading), task: Math.round(Math.max(task, run)), background };
+    };
     const openers = { card: async () => { await t.E(`el.querySelector('#bo_0').click()`); await t.wait(400); return 'eo_0'; },
                       graph: async () => { await t.longPress(await t.E('moPt(0)')); return 'et_0'; },
                       curve: async () => { await t.longPress(await t.E('legendPt(0,0)')); return 'et_0'; } };
 
+    // (f measured by cardTime while the loading in the background is under way — a card fresh: it
+    // loads for a few seconds, until the cache holds AHEAD_MAX_ROWS rows, card-history.js
+    // _background —, its cache grown meanwhile; none grown: null)
+    const underLoad = async f => {
+        const n0 = await t.E('el.instance.cacheRows()'), r = await cardTime(f);
+        return await t.E('el.instance.cacheRows()') > n0 ? r : null;
+    };
     for( const [menu, open] of Object.entries(openers) ) {
         await fresh();
+        // ── The loading in the background under way: a menu opened then; what the card does for the loading ──
+        await t.step(`the ${menu}'s menu opened while the loading in the background is under way: the card's own time for it (the loading's left out), ${BUDGET.open} ms at most`, async () => {
+            const r = await underLoad(async () => { await open(); await t.wait(600); });
+            return r && r.own <= BUDGET.open ? true : JSON.stringify(r ?? 'no loading under way');
+        });
+        if( menu === 'card' )
+            await t.step(`the loading in the background (4 s): the card's own time, ${BUDGET.open} ms at most in one task`, async () => {
+                await close();
+                const r = await underLoad(() => t.wait(4000));
+                return r && r.background && r.task <= BUDGET.open ? true : JSON.stringify(r ?? 'no loading under way');
+            });
         await t.step(`the ${menu}'s menu opened: ${BUDGET.open} ms busy at most`, async () => {
-            await close(); await t.wait(400);
+            // (the loading around the window in the background held: the opening measured alone)
+            await quiet(); await close(); await t.wait(400);
             const t0 = await t.E('performance.now()'); await open(); await t.wait(600);
             const busy = await t.E(`window.__busy(${t0})`);
             return busy <= BUDGET.open ? true : `${busy} ms`;
@@ -84,6 +141,23 @@ module.exports = async function()
             }
             return n >= 20 && !slow.length ? true : JSON.stringify({ measured: n, slow });
         });
+        // (6 of its choices, over its sections, each on a card fresh again: the loading in the
+        // background under way — it lasts a few seconds)
+        const _sample = choices.filter((_, i) => i % Math.ceil(choices.length / 6) === 0), slow = [];
+        let _n = 0;
+        for( const c of _sample ) {
+            await fresh(); await open();
+            for( const [b, kk] of c.path.slice(0, -1) ) { await t.E(`window.__click('${b}', ${JSON.stringify(kk)}, false)`); await t.wait(250); }
+            const [b, kk] = c.path.at(-1);
+            let clicked = false;
+            const r = await underLoad(async () => { clicked = await t.E(`window.__click('${b}', ${JSON.stringify(kk)}, true)`); await t.wait(1500); });
+            if( !clicked ) continue;
+            _n++;
+            if( !r ) slow.push(`${c.name}: no loading under way`);
+            else if( r.own > BUDGET[menu] ) slow.push(`${c.name}: ${JSON.stringify(r)}`);
+        }
+        await t.step(`${_sample.length} choices of the ${menu}'s menu while the loading in the background is under way: the card's own time for each (the loading's left out), ${BUDGET[menu]} ms at most`, async () =>
+            _n === _sample.length && !slow.length ? true : JSON.stringify({ measured: _n, slow }));
     }
 
     // ── The pointer moved over a graph: its tooltip following it; the cursor line on every graph — with their tooltips ──
@@ -124,7 +198,7 @@ module.exports = async function()
     const gestures = [
         ['the wheel (a zoom)', 2, async () => { const p = await t.E('graphPtAt(0, 0.5)'); await t.page.mouse.move(p.x, p.y); await t.page.keyboard.down('Control'); await t.page.mouse.wheel(0, -100); await t.page.keyboard.up('Control'); await t.page.mouse.move(5, 5); }],
         ["the toolbar's zoom +", 2, () => t.E(`el.querySelector('#b5_0').click()`)],
-        ['the range menu (48 h)', 2, () => t.E(`(()=>{ const s=el.querySelector('#by_0'); s.value='48'; s.dispatchEvent(new Event('change')); })()`)],
+        ['the range menu (48 h)', 2, () => t.E(`chooseRange(48)`)],
         ["'<'", 2, () => t.E(`el.querySelector('#b1_0').click()`)],
         ['the card 200 px narrower', 4, () => t.E(`document.getElementById('host').style.width='800px'`)],
     ];
@@ -134,6 +208,20 @@ module.exports = async function()
             const n = await t.E('window.__draws');
             return n <= per * _n ? true : `${n} draws for ${_n} graphs`;
         });
+    done(await t.close());
+
+    // ── An entity's submenu in the entity selector, its list holding 2 000 entities: opened at
+    // once (its list's lines never measured one by one) ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', graphs: [] }, { mock: { series: true, clones: 2000 }, height: 900 });
+    await t.step('the entity selector of 2 000 entities: a type\'s submenu (its devices), a device\'s (its entities), then an entity\'s (its attributes), each over the one before, each opened within 200 ms', async () => {
+        await t.page.click('#b7_0'); await t.wait(600);
+        const ms = await t.E(`(()=>{ const I = el.instance, g = selGroup(0, 'climate.salon'); let t0 = performance.now();
+            I.showGroupMenu(0, g); const type = Math.round(performance.now() - t0);
+            t0 = performance.now(); selDevice(0, 'climate.salon').click(); const device = Math.round(performance.now() - t0);
+            const a = el.querySelector('#es_0_series_more a[data-entity="climate.salon"]'); t0 = performance.now(); a.click();
+            return { type, device, entity: Math.round(performance.now() - t0), lines: el.querySelectorAll('#es_0_series a').length, attributes: el.querySelector('#es_0_series_more_more')?.style.display !== 'none' }; })()`);
+        return ms.type <= 200 && ms.device <= 200 && ms.entity <= 200 && ms.attributes ? true : JSON.stringify(ms);
+    });
     done(await t.close());
     return { passed, failed };
 };

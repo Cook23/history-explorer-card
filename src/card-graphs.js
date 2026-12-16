@@ -7,7 +7,7 @@ import { defaultColors, colorSpec, fillKept, NO_FILL, CLASS_COLORS, UNIT_CLASSES
 import { seriesOf } from "./history-series.js";
 import { i18n } from "./languages.js";
 import { keyOf, entityIdOf } from "./history-entity-store.js";
-import { areSICompatible } from "./history-units.js";
+import { areSICompatible, axesFit } from "./history-units.js";
 import { typesCompatible, GRAPH_SCOPE_KEYS, HEADER_ALIGNS, CURVE_LEVEL_KEYS, CURVE_FIELD_OF, CARD_ENTITY_KEYS, GRAPH_DEFAULTS } from "./history-options.js";
 
 // The icon of an entity without its own, by its device class (mini-graph-card's)
@@ -273,7 +273,6 @@ export class CardGraphs
         const _origGroupId = g.groupId;
         const _nextG = nextG !== undefined ? nextG : this.nextGroup(g);
         this.detachGraph(g);
-        _remaining.forEach(en => { en.siConversionFactor = undefined; });
         this.rebuildGraph(_remaining, _origGroupId, _nextG);
         return _entity;
     }
@@ -291,37 +290,51 @@ export class CardGraphs
         }
     }
 
-    // Shows a chain-link icon between two consecutive graphs that share the same non-null
-    // groupId (linked graphs) so the link is visible even outside a
-    // drag gesture. Called after anything that can change graph composition or order.
-    // Takes no vertical space (height:0 wrapper, icon floated up over it) and is always
-    // re-inserted at its correct DOM position even if it already existed, as a cheap safety
-    // net (addGraph inserts each graph div directly at its final spot via `before`).
-    // Chain icon between two linked graphs (same group, one right below the other): shown
-    // by Chart.js on the lower one (linkMarkerVisible; each graph knows the one above it: chartAbove); its gestures reach customEvent in
-    // the zone 'linkMarker': a single click merges them (mergeGraphUp), a double-click unlinks them (unlinkGraphUp).
+    // Graph g's chain icon and what is shown above it (Chart.js floating icons, drawn over the
+    // graph — no room taken: never a layout for them): linked to the graph above (the same
+    // group) — its icon shown —, that graph's chart and the elements above g (its header; above
+    // the first graph, the toolbar's block — the room the floating icons may go up into ends
+    // there), each read as it is when drawn (a chart built again: nothing to tell). Given when
+    // its chart is built (_chartConfig), kept by _updateGroupLinkMarkers
+    linkOptions(g)
+    {
+        const _sorted = this.graphsInDisplayOrder(), i = _sorted.indexOf(g);
+        g._above = i > 0 ? _sorted[i - 1] : null;
+        g._linkKey = this._linkKey(g);
+        return { linkMarkerVisible: this._linkedAbove(g),
+                 chartAbove: () => g._above?.chart ?? null,
+                 elementsAbove: () => [this.graphDiv(g)?.querySelector('.hec-graph-header'), g._above ? null : this._this.querySelector('#tb_0')?.parentElement].filter(Boolean),
+                 linkMarkerTitle: `${i18n('ui.menu.linked_graphs')} — ${i18n('ui.menu.linked_graphs_merge')}` };
+    }
+
+    // Graph g linked to the graph above it (g._above: the same group)
+    _linkedAbove(g)
+    {
+        const a = g._above;
+        return !!a && a.groupId !== null && a.groupId !== undefined && a.groupId === g.groupId;
+    }
+
+    // What graph g's chain icon and floating icons depend on (linkOptions): linked or not, the
+    // graph above by its curves (one built again in its place: the same), first or not
+    _linkKey(g)
+    {
+        return [this._linkedAbove(g), g._above ? g._above.entities.map(e => keyOf(e)).join() : ''].join('|');
+    }
+
+    // Every graph's chain icon and graph above as the graphs are now (their order, their
+    // groups): a graph's changed — the graph above another one, or not linked any more —
+    // drawn again (its floating icons: a render, no layout)
     _updateGroupLinkMarkers()
     {
         const _sorted = this.graphsInDisplayOrder();
-        for( let i = 0; i < _sorted.length; i++ ) {
-            const g = _sorted[i];
-            const _linked = i > 0 && _sorted[i - 1].groupId !== null &&
-                            _sorted[i - 1].groupId !== undefined &&
-                            _sorted[i - 1].groupId === g.groupId;
-            const _opt = g.chart.options, _above = i > 0 ? _sorted[i - 1].chart : null;
-            // (what is shown above it besides: its own header, and above the first graph the
-            // toolbar's block — the room the floating icons may go up into ends there)
-            const _elements = [this.graphDiv(g)?.querySelector('.hec-graph-header'), i === 0 ? this._this.querySelector('#tb_0')?.parentElement : null].filter(Boolean);
-            const _sameElements = ( _opt.elementsAbove ?? [] ).length === _elements.length && _elements.every((e, k) => _opt.elementsAbove[k] === e);
-            if( !!_opt.linkMarkerVisible === _linked && ( _opt.chartAbove ?? null ) === _above && _sameElements ) continue;
-            _opt.linkMarkerVisible = _linked;
-            // (the graph above it: the chain icon centred in the room between them, the floating
-            // icons up to its time labels)
-            _opt.chartAbove = _above;
-            _opt.elementsAbove = _elements;
-            _opt.linkMarkerTitle = `${i18n('ui.menu.linked_graphs')} — ${i18n('ui.menu.linked_graphs_merge')}`;
-            this.redrawChart(g);
-        }
+        _sorted.forEach((g, i) => {
+            g._above = i > 0 ? _sorted[i - 1] : null;
+            const _key = this._linkKey(g);
+            if( !g.chart || g._linkKey === _key ) return;
+            g._linkKey = _key;
+            g.chart.options.linkMarkerVisible = this._linkedAbove(g);
+            g.chart.render({ duration: 0, lazy: true });
+        });
     }
 
     // --------------------------------------------------------------------------------------
@@ -559,8 +572,7 @@ export class CardGraphs
         const _new = this.graphs.filter(g => !g.chart);
         for( const g of _new ) {
             this.buildChart(g);
-            this._restoreYAxisLock(g);
-            this.setTopControl(g, this._this.querySelector(`#bd-${g.id}`));
+            this.restoreYAxisLock(g);
         }
         if( !_new.length ) return;
         this._updateMoVisibility();
@@ -581,7 +593,7 @@ export class CardGraphs
     // Graph g's Y axes locked again as its curves keep them (yAxisLock — see keepYAxisLock),
     // when they all keep the same ranges (a curve come from another graph keeps that one's:
     // then none); its curves given what it shows
-    _restoreYAxisLock(g)
+    restoreYAxisLock(g)
     {
         const _v = g.entities.map(e => JSON.stringify(e.yAxisLock ?? null));
         const _ranges = _v.every(v => v === _v[0]) ? g.entities[0]?.yAxisLock : undefined;
@@ -679,7 +691,6 @@ export class CardGraphs
             if( _lc !== undefined ) { color = _lc; e.colorSet = true; }
         }
 
-        e.color = e.color ?? "#000000";
         e.fill = e.fill ?? "#00000000";
 
         // (for every type — a timeline doesn't draw them, but they must round-trip through
@@ -692,8 +703,8 @@ export class CardGraphs
             e.color = entityOptions?.color;
             e.fill = _ownFill ?? entityOptions?.fill ?? NO_FILL;
             e.colorSet = true;
-        } else if( e.color === "#000000" ) {
-            // (automatic: its class's color — the graph it joins gives it another one of its
+        } else if( e.color == null ) {
+            // (none yet — a black chosen is a color like any other —, automatic: its class's color — the graph it joins gives it another one of its
             // class if that one's taken there, see _freeColorIn —, else the palette's)
             e.color = this.autoColor(e, []);
             e.fill = _ownFill ?? entityOptions?.fill ?? 'light';
@@ -716,6 +727,13 @@ export class CardGraphs
         return _ownFill;
     }
 
+    // Can curves (entities) be shown in one graph — never more than two multiples of one SI
+    // unit imposed there, each on its own Y axis (axesFit, axisCurveOf)
+    fitsAxes(entities)
+    {
+        return axesFit(entities.map(x => this.axisCurveOf(x)));
+    }
+
     // The graph an entry joins, if any:
     // - With an explicit groupId (static YAML graph, or any graph being rebuilt): the
     //   graph of that same group showing the same sub-graph (graphKey — see
@@ -735,11 +753,14 @@ export class CardGraphs
     {
         const _free = g => !g.entities.some(x => x.entity === e.entity);
         const _freeOfCurve = g => !g.entities.some(x => keyOf(x) === keyOf(e));
+        // (set by the user: never two multiples of one SI unit on one axis — more than two in a
+        // graph, imposed by siConversionFactor: the curve in another graph of its group, axesFit)
+        const _fits = g => this.fitsAxes([...g.entities, e]);
         if( groupId !== null )
-            return this.graphs.filter(g => g.groupId === groupId && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e)).pop() ?? null;
+            return this.graphs.filter(g => g.groupId === groupId && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e) && _fits(g)).pop() ?? null;
 
         const _last = this.graphs[this.graphs.length - 1];
-        return _last && _free(_last) && _last.type === type &&
+        return _last && _free(_last) && _last.type === type && _fits(_last) &&
                ( type == 'timeline' || this.pconfig.combineSameUnits && areSICompatible(this.getUnitOfMeasure(e.entity, e.unit), this.getUnitOfMeasure(_last.entities[0].entity, _last.entities[0].unit)) )
             ? _last : null;
     }
@@ -898,7 +919,7 @@ export class CardGraphs
 
     // Builds every graph (static and dynamic) from the entity list (pconfig.entities), in
     // its order, then saves the result — at first display, and when the card goes back to
-    // the YAML (defaultDisplay)
+    // the YAML (initialConfiguration)
     buildGraphsFromStore()
     {
         // (the default colors given from the palette's start)

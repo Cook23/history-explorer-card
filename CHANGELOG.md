@@ -4,16 +4,76 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
-## [v1.2.103] - 2026-12-14
+## [v1.2.103] - 2026-12-16
 
 ### Added
 - `nameMode: device`: a curve shown by its device's name, its own without one ([#353](https://github.com/Cook23/history-explorer-card/issues/353))
+- *Export ▸ Entities list* in every Export menu, *All entities list* in the options menu's: a CSV file of the entities — device, friendly name, entity id, integration, device class, state class, unit, state —, raw, with the type the selector lists each under
+- *Reset ▸* (the options menu's *Card ▸* before), also in a graph's menu, for its group: *Keep my additions* — what's the YAML's back as the YAML declares it, what was made from the card kept, without what the card can't set —, *Initial configuration* (*Default display* before); the card's YAML saved to a file first; shown, saved nowhere until a window, *Keep this configuration?*, says so — *Cancel* shows the card again as it is saved
+- *Export ▸ Import YAML* (the options menu's): a YAML file's graphs added to the card as graphs added from it, the card's YAML saved to a file first; saved only once the window says so
+- `siHarmonizeMultiple`: `graph` (the default), one multiple of an SI unit for the curves set so in a graph and its linked graphs, the best for the largest of their values; `none`, each curve its own, on its own Y axis; a `siConversionFactor` wins over it; *Appearance ▸ SI multiples* in a graph's menu and the card's
 
 ### Changed
-- The entity selectors tell their names apart whatever the card's `nameMode`, `auto` only before; with `device`, the full name when that fails
+- The entity selector by type of data, then device, entity and attributes — by what an entity is, never by its state —, in titled sections (*Types used*, *Other measures*, *Other binaries*, *Miscellaneous*): Home Assistant's device class, else the unit's, else the domain's (*Number*, *Other (%)*…: a number without a unit, or of a unit of no class or of several); two named alike one type, unless one of binary sensors only; the entities without a device grouped by integration; the filter's matches shown so
+- The units told without a device class: every unit of one device class only in Home Assistant (VA, var, m², min, kg…), one written as one sign (㎡, ㎥…), a duration in English words (hours, days, months, years)
+- A list of choices (`select`, `input_select`) never a number, whatever its option
+- With room to spare, a cascade of menus shares it equally between the menu and its submenus open
+- Update entities never offered
+- `nameMode` no longer sets the entity selectors' names
+- Not offered as an attribute: an icon's name, a free text of 40 characters or more
+- The range a menu of the card, its chevron as the options': a click opens or closes it, a double-click brings the default range back; the magnifier's menu opened and closed by a long press, its double-click gone
+- The range and the date as wide whatever they show
+- Values written for a person without `rounding`: 4 significant digits, 3 decimals at most, one SI prefix per curve from the values it usually takes — none below Home Assistant's own unit —, a meter in its unit; in the user's number format — legend, tooltip, values over the graph, Y axes (not the CSV export)
+- `yAxis: auto` by amplitude, the values a curve usually takes: one taking less than a tenth of its axis goes on the other one, back from a third; decided again at the end of each change of the window, never while the padlock is closed
+- A Y axis graduated in one unit, its title's: never two multiples of one SI unit on it; a curve's `siConversionFactor` imposes its multiple, however unusual — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs
+- On a YAML curve in its YAML group, only what the card can set is kept: an option no menu, gesture or control of the card sets is the YAML's, always — never saved, never read back; a value saved of one let go at the next load
+- Every option of a curve saved as the persistence options say — not a list of some of them: on a YAML curve, *Alignment*, *SI multiples*, the cursor and the tooltips' mode chosen in a menu kept; a YAML curve moved to another group keeps every option
+- *Export ▸ YAML* to a file and to the clipboard, both
+- The menus' keyboard: a menu of one choice, Enter takes it; Ctrl+Enter through every menu of one choice, the last one too
+- A graph built again for a change of its structure only: a look chosen in a menu given in place (Extremes ▸ History: 1 s → 0.2 s)
+- The entity selector: an entity's value shown in the cascade's last menu only
+- A curve's value in the legend written in its Y axis' multiple
+- *Export ▸ Import YAML*: a floppy disk icon before it
+
+### Fixed
+- A submenu cut ('…') with room to spare: measured where it opened, against the edge it's right-aligned on, rather than whole; its width rounded down; once fitted, its right edge not put back on its menu's — every menu
+- A menu not closed by a click out of it back in the app (the focus not given back): closed by a click or a touch out of it, whatever the focus
+- The Y axes and an arrowline's scale kept by the graph's id: lost when the graph was built again
+- A graph built again once its data arrived, when an axis' unit changed: the unit decided from the curves' values now while none is known; an axis' unit every curve has converts nothing
+- A curve's known range kept while its data changed (an answer, a live value, the purge)
+- A text's width kept for another font, or another line hidden
+- A black chosen as a curve's color taken for none
+- An entity told a number by its state alone in the info panel and the curve menu: the rule of its type everywhere (a state class, a unit, or a number)
+- An entity's submenu in the entity selector slow to open with many entities (3 s for 2 000): the lines of its list measured once per font
+- `min` and `in` taken for one unit with two prefixes, sharing a Y axis
+- The factor converting a curve into its Y axis' unit saved and exported as the curve's `siConversionFactor`
+- The domains never offered (automations, scripts, zones, cameras, notifications, timers) offered all the same from the recorder's list
+- A wheel or a finger over a menu scrolling the page — the menu, following what opened it, closed
+- A submenu closed by its menu's scroll closing the menu too
+- A text's width measured with the font shorthand, which Firefox may give empty: each font property now
+- A Y axis titled in one multiple and graduated in another: a curve's `siConversionFactor` applied to its values, never to its axis' unit (16 640 W read as 16 640 000 kW)
+- A menu's line opening a submenu, bold while it's open, measured not bold: the submenu could hide it
 
 ### Tests
-- `nameMode: device` on the card and in the selectors; the selectors' names told apart with `entity`
+- `nameMode: device`; the selector's devices, an entity without one under Other
+- The selector's tests through a type, then a device; the preview of an entity under a pointer
+- The range chosen in its menu; its menu's years
+- A type's submenu, a device's, then an entity's, each opened within 200 ms, the entity selector holding 2 000 entities
+- The values and the Y axes written for a person (1.2 kW: 1,200 W in English)
+- `yAxis: auto` by amplitude: a small curve on the right, a zoom changing nothing; the padlock closed, nothing changes
+- A device's submenu following its line as its list scrolls, closed once out of it, the list still open
+- Every cascade of menus, the entity selector's too, at two widths: no line cut with room to spare, the room shared equally; without room, a line cut only once the menus over it show their strip
+- A menu whose focus was lost without it knowing closed by a click out of it
+- The speed of a menu's opening and of its choices while the loading in the background is under way
+- The mock's series holding their value from the page's opening (a test no longer depending on the clock)
+- A point's value the same in its data, its tooltip and read on its Y axis: W and kW automatically, a `siConversionFactor` absurd, three multiples imposed (the graph split)
+- `siHarmonizeMultiple`: `graph` across linked graphs, `none` on two axes, a `siConversionFactor` winning, *Appearance ▸ SI multiples* in a graph's menu only; a legend's value in its axis' multiple
+- On a YAML curve in its YAML group, only what the card can set is kept: a `siConversionFactor`, a `unit`, a `scale` saved let go at the next load; a card without menus; a curve added from the card, or moved to another group, keeps them; *Alignment* set from a menu kept
+- *Reset ▸*: the YAML saved first; its window — nothing saved until *Confirm*, *Cancel* back to what is saved —; a graph's on its group only; a YAML curve moved to another group (*Keep my additions*, *Initial configuration*)
+- *Export ▸ YAML* to a file and the clipboard; *Import YAML* (the backup, the curves added, the window)
+- The menus' keyboard: Enter on a menu of one choice, Ctrl+Enter through them
+- The options menu's Export: its entities' lists
+- The dashboard being edited: a card in its preview cuts nothing
 
 ## [v1.2.102] - 2026-12-10
 

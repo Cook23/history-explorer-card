@@ -123,7 +123,7 @@ module.exports = async function()
                 const x=ds.data[k], y=ds.data[one];
                 return { tip: el.instance._tooltipValue('arrowline', ds, { index: k }), want: [w(x[2]+x[4].lo), x[2], w(x[2]+x[4].hi), x[4].lenMin, x[3], x[4].lenMax],
                          tip1: el.instance._tooltipValue('arrowline', ds, { index: one }), want1: [y[2], y[3]] }; })()`);
-            const nums = s => ( s.match(/-?[\d.]+/g) ?? [] ).map(Number), near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 0.01);
+            const nums = s => ( s.match(/-?[\d.]+/g) ?? [] ).map(Number), near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= Math.max(0.01, Math.abs(b[i]) * 6e-4));  // (4 significant digits)
             return /^[\d.]+ \/ [\d.]+ \/ [\d.]+ ° · [\d.]+ \/ [\d.]+ \/ [\d.]+ W$/.test(r.tip) && near(nums(r.tip), r.want)
                 && /^[\d.]+ ° · [\d.]+ W$/.test(r.tip1) && near(nums(r.tip1), r.want1) ? true : JSON.stringify(r);
         });
