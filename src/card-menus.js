@@ -129,6 +129,8 @@ const _MENU_FIELDS = {
 // shutter at the top, its label at the bottom), what goes to the clipboard (a clipboard) —
 // in the text's color
 const _LEAD_SIZE = 14, _LEAD_GAP = 6;
+// The gap a line's measure keeps after its whole text (px — _lineTextWidth)
+export const LINE_TEXT_GAP = 8;
 // The room a symbol (lead) takes before a line's name (px)
 export const LEAD_WIDTH = _LEAD_SIZE + _LEAD_GAP;
 const _LEAD = d => `<svg viewBox="0 0 24 24" width="${_LEAD_SIZE}" height="${_LEAD_SIZE}" aria-hidden="true" style="vertical-align:-2px;margin-right:${_LEAD_GAP}px"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
@@ -2559,7 +2561,7 @@ export class CardMenus
             _range.setStart(_text, 0);
             _range.setEnd(_text, Math.min(n, _text.length));
             // (its first characters: no more — a box over it starts right after; its whole text: a gap)
-            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? 8 : 0 );
+            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? LINE_TEXT_GAP : 0 );
         } finally { if( _bold ) line.style.fontWeight = _weight; }
     }
 
