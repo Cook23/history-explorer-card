@@ -1664,20 +1664,22 @@
       if (_el && (!sticky || _el._hecSticky)) hecUi.closeFloating(_el);
     },
 
-    // Outlines el (a graph's wrapper): solid primary color when valid, dashed error
-    // color otherwise — that one fades out (over 1.5 s) once clearOutline is called.
-    outline: function (el, valid) {
+    // Outlines el (a graph's wrapper) — how: true, allowed (solid, the primary color);
+    // 'notice', something to see there (solid, the warning color: an entity added again
+    // shown there); false, a conflict (dashed, the error color). Any but the first fades out
+    // (over 1.5 s) once clearOutline is called.
+    outline: function (el, how) {
       if (!el) return;
       if (el._hecOutlined) hecUi.clearOutline(el, true);
       el._hecPrevOutline = el.style.outline;
       el._hecPrevOutlineOffset = el.style.outlineOffset;
       el._hecPrevTransition = el.style.transition;
       el._hecOutlined = true;
-      var _color = valid ? 'var(--primary-color,#03a9f4)' : 'var(--error-color,#f44336)';
+      var _look = how === true ? 'solid var(--primary-color,#03a9f4)' : how === 'notice' ? 'solid var(--warning-color,#ffa600)' : 'dashed var(--error-color,#f44336)';
       el.style.transition = '';
-      el.style.outline = '2px ' + (valid ? 'solid' : 'dashed') + ' ' + _color;
+      el.style.outline = '2px ' + _look;
       el.style.outlineOffset = '-2px';
-      if (!valid) requestAnimationFrame(function () { el.style.transition = 'outline-color 1.5s ease'; });
+      if (how !== true) requestAnimationFrame(function () { el.style.transition = 'outline-color 1.5s ease'; });
     },
 
     // Removes outline(el), fading it out if it was an invalid one (unless immediate).

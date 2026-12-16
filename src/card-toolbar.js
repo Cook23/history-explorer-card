@@ -135,7 +135,6 @@ export class CardToolbar
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
                 <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:1"></div>
                 <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:2"></div>
-                <div id="es_${i}_choice" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:2"></div>
                 ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
                 <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}

@@ -987,8 +987,8 @@ export class CardGraphs
         return g.type === 'timeline' || g.type === 'arrowline';
     }
 
-    // Flags graphs — those already showing an entity being added again: a dashed red
-    // outline (Chart.hecUi.outline), cleared FLAG_SEEN_MS after it's been seen — right away
+    // Flags graphs — those already showing an entity being added again: an orange outline
+    // (Chart.hecUi.outline, 'notice'), cleared FLAG_SEEN_MS after it's been seen — right away
     // if the graph is on screen, else once it scrolls into view, at the latest after
     // FLAG_LATEST_MS.
     flagGraphs(graphs)
@@ -996,7 +996,7 @@ export class CardGraphs
         for( const g of graphs ) {
             const _w = g?.canvas?.parentNode;
             if( !_w ) continue;
-            Chart.hecUi.outline(_w, false);
+            Chart.hecUi.outline(_w, 'notice');
             const _clearSoon = () => setTimeout(() => Chart.hecUi.clearOutline(_w), FLAG_SEEN_MS);
             const _r = _w.getBoundingClientRect();
             const _s = Chart.hecUi.shownRect();
