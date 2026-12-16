@@ -62,7 +62,8 @@ export class CardSelector
     }
 
     // The entities' box of selector i (a device's submenu — the types', the devices' preview
-    // nothing) listened to once: the entry a pointer is over previewed — once per entry —, on a
+    // nothing) listened to once: the entry a pointer is over previewed at the pointer — once per
+    // entry —, the one highlighted with the keyboard over it; the pointer's on a
     // sign that a pointer is there: a move — a mouse's or a pen's hover, a finger dragged along
     // the list —, or a contact; never on an entry the list's scrolling brings under a pointer
     // still or gone. Choosing still happens on the entry's own click. Delegated on the box, so
@@ -75,9 +76,12 @@ export class CardSelector
         let _previewed = null;
         const _preview = (e) => {
             const _a = e.target.closest('a[data-entity]');
-            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i); }
+            // (at the pointer, where it came on the line: kept there while it stays on it)
+            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i, { x: e.clientX, y: e.clientY, el: _a }); }
         };
         Chart.hecUi.hover(box, () => {}, () => { _previewed = null; }, _preview);
+        // (a line highlighted with the keyboard: over it)
+        box._onHighlight = a => { if( a.dataset.entity ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top, el: a }); } };
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
@@ -258,9 +262,6 @@ export class CardSelector
                 }
                 return false; // let the default click on _sel happen
             },
-            onHighlight: (_el) => {
-                if( !_isMenuSelector(idx) && _el.dataset.entity ) this.previewEntityTooltip(_el.dataset.entity, idx);
-            },
         });
     }
 
@@ -307,15 +308,17 @@ export class CardSelector
     }
 
     // The display types of series id (status: its addStatus) in a submenu over box, from its
-    // line — one shown already: said, its graphs flagged (as the card's tooltip says it)
+    // line — its band says what it is (no tooltip: set by the user); one shown already: its
+    // graphs flagged. Its one type taken at once by Enter (the submenu never seen): said over
+    // the field, as the card's tooltip says it
     _openSeriesDisplay(idx, box, line, id, status)
     {
         const _next = this._this.querySelector(`#${box.id}_more`) ?? this.cascadeBox(box, `${box.id}_more`);
         this.listenCascadeBox(box._root ?? box, _next);
         const _shownIn = this.graphs.filter(g => g.entities.some(e => e.entity === id));
-        if( status === 'second' ) { this._selectorTooltip(idx, i18n('ui.label.already_exists') + ': ' + id, _shownIn[0]); this.flagGraphs(_shownIn); }
-        else this._selectorTooltip(idx, i18n('ui.label.add') + ': ' + id);
+        if( status === 'second' ) this.flagGraphs(_shownIn);
         this.openAddDisplay(idx, box, line, _next, [id], id, status);
+        if( _next.style.display === 'none' ) this._selectorTooltip(idx, i18n(status === 'second' ? 'ui.label.already_exists' : 'ui.label.add') + ': ' + id, _shownIn[0]);
     }
 
     // A wildcard pattern's entities ids in selector idx: those it would add as new curves
@@ -1005,18 +1008,21 @@ export class CardSelector
     // an ambiguous or duplicate friendly name can be resolved to its real entity_id before
     // the user commits to a selection. Wildcard patterns aren't previewed here (only single
     // resolved entity_ids reach this, one per dropdown entry).
-    previewEntityTooltip(entity_id, ii)
+    previewEntityTooltip(entity_id, ii, at = null)
     {
         if( this.stateOf(entity_id) === undefined ) return;
         const _exists = this.store.curvesOf(entity_id).length > 0;
         const _existingG = _exists ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
-        this._selectorTooltip(ii, (_exists ? i18n('ui.label.already_exists') : i18n('ui.label.add')) + ': ' + entity_id, _existingG);
+        this._selectorTooltip(ii, (_exists ? i18n('ui.label.already_exists') : i18n('ui.label.add')) + ': ' + entity_id, _existingG, at);
     }
 
-    // A message over entity selector ii (centered above its input field), else over graph g,
-    // else at the top of the window
-    _selectorTooltip(ii, text, g = null)
+    // A message over a point (at: the pointer, a line highlighted — { x, y, el }), else over
+    // entity selector ii (centered above its input field), else over graph g, else at the top
+    // of the window
+    _selectorTooltip(ii, text, g = null, at = null)
     {
+        // (at a point — the pointer, a line highlighted: { x, y, el } —, over it)
+        if( at ) return this.showMessage(text, at.x, at.y, 'center', at.el);
         const _ir = this.ui.inputField[ii]?.getBoundingClientRect();
         // (over graph g: centered on it by Chart.hecUi — no coordinates)
         if( !_ir && g ) return this.showMessage(text, null, null, 'center', g.canvas);

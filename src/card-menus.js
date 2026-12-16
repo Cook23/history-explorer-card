@@ -839,7 +839,8 @@ export class CardMenus
                 this._backInCascade(box);
                 return;
             }
-            if( !_inInput ) this.menuKeyDown(e, box);
+            // (a line highlighted: what the box shows of it, if anything — box._onHighlight)
+            if( !_inInput ) this.menuKeyDown(e, box, { onHighlight: el => box._onHighlight?.(el) });
         });
         box.addEventListener('focusout', () => root._whenLeft?.());
     }
@@ -2262,9 +2263,10 @@ export class CardMenus
             const _sel = menuEl.querySelector('a[data-selected]') ?? this._onlyLine(menuEl);
             if( !_sel ) return;
             if( onEnter?.(_sel) ) return;
-            // (Ctrl+Enter: on through every submenu it opens holding one choice, that choice taken
-            // — down to the last one — see openInCascade)
-            this._throughOne = event.ctrlKey;
+            // (on through every submenu it opens holding one choice, that choice taken — down to
+            // the last one — see openInCascade: set by the user, what's wanted nearly always, the
+            // arrows going back; Ctrl+Enter alike)
+            this._throughOne = true;
             try { _sel.click(); } finally { this._throughOne = false; }
             return;
         }
