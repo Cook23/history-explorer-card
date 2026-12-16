@@ -669,9 +669,9 @@ export class CardConfig
         return this.yamlGraphList(this.yamlGraphs(c) ?? []).map(({ graph, group }) => {
             const _g = this._graphSeries(graph, group);
             return ( _g?.series ?? [] ).map(({ id, ent }, place) => {
-                const _ent = normalizeOptions(ent), _eo = this.getEntityOptions(seriesOf(id).entity, c.entityOptions) ?? {};
+                const _ent = normalizeOptions(ent), _eo = this.getEntityOptions(id, c.entityOptions) ?? {};
                 const _of = k => _ent[k] ?? _g.opts[k] ?? group?.[k] ?? _eo[k];
-                const _e = { entity: id, linePlace: place, interval: _ent.interval ?? _g.interval ?? undefined };
+                const _e = { entity: id, linePlace: place };
                 for( const k of ENTRY_OPTION_KEYS ) { const v = k === 'type' ? _ent.type ?? graph.type : _of(k); if( v !== undefined ) _e[CURVE_FIELD_OF[k] ?? k] = v; }
                 if( _e.color !== undefined ) _e.colorSet = true;
                 return _e;

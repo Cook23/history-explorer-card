@@ -202,14 +202,6 @@ export class EntityStore
         if( isObj(entry) ) for( const f of fields ) delete entry[f];
     }
 
-    // The YAML's curves away from their YAML group (yaml: the YAML's entries, as it declares
-    // them): moved to another group — orphans of their YAML. Within their group, split into
-    // several graphs or not, they aren't: the graphs of a group are only how it's shown
-    awayFromYaml(yaml)
-    {
-        return this.list.filter(e => isObj(e) && e.isStatic && inYamlGroup(e, yaml) === false);
-    }
-
     // Entries (the YAML's, as it declares them — yaml: all of them, in its order) put back at
     // their YAML places, each replacing the curve of its key wherever it is: in its group,
     // right after the nearest curve before it in the YAML still in that group, else first of

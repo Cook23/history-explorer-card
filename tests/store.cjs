@@ -5,7 +5,7 @@ const load = () => import('../src/history-entity-store.js');
 
 module.exports = async function()
 {
-    const { EntityStore, keyOf } = await load();
+    const { EntityStore, keyOf, inYamlGroup } = await load();
     let passed = 0, failed = 0;
     const step = (name, fn) => {
         let res;
@@ -68,12 +68,12 @@ module.exports = async function()
         st.removeDynamic();
         return expect(one + ' / ' + show(st), 'a@0 b@1001 c@1 e@1002 / a@0 c@1');
     });
-    step('awayFromYaml: a YAML curve out of its YAML group; backToYaml: each back at its YAML place', () => {
+    step('inYamlGroup: a YAML curve in its YAML group, out of it, a curve not the YAML\'s; backToYaml: each back at its YAML place', () => {
         const yaml = [{ entity: 'a', groupId: 0, isStatic: true }, { entity: 'b', groupId: 0, isStatic: true }, { entity: 'c', groupId: 1, isStatic: true }];
         const st = mk('!a@0', 'x@1001', '!b@1001', '!c@1');
-        const away = st.awayFromYaml(yaml).map(e => e.entity).join();
+        const where = ['a', 'b', 'x'].map(k => inYamlGroup(st.find(k), yaml)).join();
         st.backToYaml([{ ...yaml[1] }], yaml);
-        return expect(away + ' / ' + show(st), 'b / a@0 b@0 x@1001 c@1');
+        return expect(where + ' / ' + show(st), 'true,false, / a@0 b@0 x@1001 c@1');
     });
     step('regroup makes each group contiguous, in order of first appearance', () => {
         const st = mk('a@1', 'b@2', 'c@1', 'x', 'd@2');

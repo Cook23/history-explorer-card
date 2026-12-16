@@ -350,7 +350,7 @@ module.exports = async function()
         await t.E(`el.querySelector('#eo_0_${k}').click()`); await t.wait(300);
     };
     // (the window asking whether the reset shown is kept: Confirm, Cancel)
-    const keep = async yes => { await t.E(`el.querySelectorAll('#hec_keep_reset button')[${yes ? 0 : 1}].click()`); await t.wait(1200); };
+    const keep = async yes => { await t.E(`el.querySelectorAll('#hec_keep_shown button')[${yes ? 0 : 1}].click()`); await t.wait(1200); };
     const savedIds = () => t.E(`(async()=>{ const k='history-explorer_card_' + el.instance.id, l=JSON.parse(localStorage.getItem(k)), ha=(await el.instance._hass.callWS({ type: 'frontend/get_user_data', key: k })).value;
         const s = x => ( x?.entities ?? [] ).map(e => ( e.entity ?? e ).split('.')[1]).sort().join(); return { local: s(l), ha: s(ha) }; })()`);
     await add2('sensor.rain'); await t.wait(1200);
@@ -373,11 +373,11 @@ module.exports = async function()
     await t.step('Keep my additions confirmed: shown, nothing saved, a window asks — Cancel: the card shown again as it is saved', async () => {
         const before = { ids: await ids(), saved: await savedIds() };
         await cardAction('additions'); await t.E(`el.querySelector('#eo_0_additions_ok').click()`); await t.wait(1200);
-        const shownReset = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, saved: await savedIds(), window: await t.E(`!!el.querySelector('#hec_keep_reset')`) };
+        const shownReset = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, saved: await savedIds(), window: await t.E(`!!el.querySelector('#hec_keep_shown')`) };
         await t.E('el.instance.writeLocalState()'); await t.wait(800);
         const meanwhile = await savedIds();
         await keep(false);
-        const after = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, window: await t.E(`!!el.querySelector('#hec_keep_reset')`) };
+        const after = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, window: await t.E(`!!el.querySelector('#hec_keep_shown')`) };
         return /rain/.test(before.ids) && shownReset.ids === before.ids && shownReset.interp === 'monotone' && shownReset.window && JSON.stringify(shownReset.saved) === JSON.stringify(before.saved)
             && JSON.stringify(meanwhile) === JSON.stringify(before.saved) && after.ids === before.ids && after.interp === 'makima' && !after.window
             ? true : JSON.stringify({ before, shownReset, meanwhile, after });

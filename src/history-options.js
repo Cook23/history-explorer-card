@@ -565,7 +565,6 @@ export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 
 export const CURVE_GRAPH_KEYS = ['yAxis', 'showState', 'showStats', 'showStateFor', 'showStatsFor'];
 // The options copied onto a curve when it's added, from the levels above it (card-graphs.js
 // _levelFields — resolveOption): its own from then on, kept when it's moved to another graph
-// — those the card can set (card-storage.js settableFields; the others the YAML's, always)
 export const CURVE_LEVEL_KEYS = ['dashMode', 'lineWidth', 'lineMode', 'interpolation', 'scale', 'netBars', 'showPoints', 'showMinMax', 'name', 'arrowLength', 'arrowMax', 'arrowWeighting',
     'siConversionFactor', 'unit', 'process', 'circular', 'rounding', 'tapAction', 'showCurrentValues', ...CURVE_OPTION_KEYS];
 // A curve's options given when it's added besides the levels' (card-graphs.js
@@ -621,8 +620,8 @@ export const CARD_LEVEL_KEYS = [...new Set([...CURVE_OPTION_KEYS, ...CURVE_GRAPH
 
 // The options an entry of the card's entity list may hold, under its fields' names
 // (CURVE_FIELD_OF) — every option of an entity, a curve, its graph, the card's for every
-// entity. Those the card can't set (card-storage.js settableFields) are never saved nor read
-// back: the YAML gives them, always
+// entity. On a YAML curve in its YAML group, those the card can't set (card-storage.js
+// settableEntry) are never saved nor read back: the YAML gives them, always
 export const ENTRY_OPTION_KEYS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_LOOK_KEYS, ...GRAPH_STORED_KEYS, ...CARD_LEVEL_KEYS])];
 export const ENTRY_OPTION_FIELDS = [...new Set(ENTRY_OPTION_KEYS.map(k => CURVE_FIELD_OF[k] ?? k))];
 

@@ -1045,7 +1045,7 @@ export class CardCharts
     _assignYAxes(datasets, entities)
     {
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this._axisCurve(d, entities[i]), own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
         datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
     }
 
@@ -1081,7 +1081,7 @@ export class CardCharts
         // 0 in it splits no axis)
         const _ranges = g.entities.map(e => this._usualRange(e));
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this._axisCurve(_sets[i], e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
         // (changed: a curve's side, or the unit a curve is drawn in — _axisUnits, as the graph
@@ -1165,17 +1165,11 @@ export class CardCharts
             ?? maxOf(entities.map(e => Math.abs(parseFloat(this.stateOf(e.entity)?.state) || 0) * ( siUnitOf(this.getUnitOfMeasure(e.entity, e.unit))?.factor ?? 1 )));
     }
 
-    // (a dataset d of curve e: its curve's — axisCurveOf)
-    _axisCurve(d, e)
-    {
-        return this.axisCurveOf(e);
-    }
-
     // The unit each curve of one Y axis (list: their datasets; entities: theirs) is drawn in, and
     // the factor from its own unit to it → [{ unit, factor }] — set by the user: the axis
     // graduated in these units, its title showing them (one source, unitsLabel); never two
     // multiples of one SI unit on it:
-    // - a curve whose unit is imposed (_axisCurve: its siConversionFactor, its own best multiple
+    // - a curve whose unit is imposed (axisCurveOf: its siConversionFactor, its own best multiple
     //   — siHarmonizeMultiple none): that unit, that factor;
     // - each other curve of an SI unit: its base's unit on the axis — one imposed there; else the
     //   unit a curve's options give or a meter's (keepsUnit); else the one written for a person
@@ -1186,7 +1180,7 @@ export class CardCharts
     // The one rule — the graph built (_applySIConversion), its axes decided again (_decideYAxes)
     _axisUnits(list, entities)
     {
-        const _c = list.map((d, i) => this._axisCurve(d, entities[i]));
+        const _c = entities.map(e => this.axisCurveOf(e));
         const out = list.map((d, i) => _c[i].imposed ? { unit: _c[i].unit, factor: _c[i].factor } : null);
         const _baseOf = u => siUnitOf(u)?.base;
         for( const b of new Set(list.map(d => _baseOf(d.unit)).filter(Boolean)) ) {

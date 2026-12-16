@@ -231,7 +231,7 @@ export class CardStorage
         // overwrite what another device saved there and this one hasn't seen yet — see
         // readLocalState)
         if( this._haSavedRead ) await this._haSavedRead;
-        // (nothing while saving is held: a reset shown, not kept yet — see holdSaving)
+        // (nothing while saving is held: a reset or an import shown, not kept yet — see holdSaving)
         if( this._savingHeld ) return;
         // (the graphs' places saved as a load rebuilds them: see renumberGraphs)
         this.renumberGraphs();
@@ -252,7 +252,8 @@ export class CardStorage
     }
 
     // Saving held: nothing written — on this device, in Home Assistant — until it's released
-    // (a reset shown, until the user keeps it or not: card-operations.js keepShown, undoShown)
+    // (a reset or an import shown, until the user keeps it or not: card-operations.js keepShown,
+    // undoShown)
     holdSaving()
     {
         this._savingHeld = true;

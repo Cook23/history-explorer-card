@@ -1895,9 +1895,9 @@ export class CardMenus
     // with it), fixed over the page, the page under it out of reach
     askKeepShown()
     {
-        this._this.querySelector('#hec_keep_reset')?.remove();
+        this._this.querySelector('#hec_keep_shown')?.remove();
         const _wrap = document.createElement('div');
-        _wrap.innerHTML = `<div id="hec_keep_reset" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
+        _wrap.innerHTML = `<div id="hec_keep_shown" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
             <div role="dialog" aria-modal="true" tabindex="-1" style="${_MENU_BOX_STYLE.replace('display:none;position:absolute;', '')};padding:16px 20px;border-radius:8px;max-width:calc(100vw - 32px)">
             <div style="margin-bottom:14px;font-weight:600;text-align:center"></div>
             <div style="display:flex;gap:12px;justify-content:center">

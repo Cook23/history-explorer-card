@@ -342,11 +342,11 @@ module.exports = async function()
         await ( await chooser ).setFiles(f); fs.unlinkSync(f);
         r.backup = ( await backup )?.suggestedFilename() ?? null;
         await t.wait(1500);
-        r.window = await t.E(`!!el.querySelector('#hec_keep_reset')`);
+        r.window = await t.E(`!!el.querySelector('#hec_keep_shown')`);
         r.graphs = await t.E(`el.instance.graphsInDisplayOrder().map(g=>g.type+':'+g.entities.map(e=>e.entity.split('.')[1]+(e.copy?'#'+e.copy:'')+(e.isStatic?'':'('+(e.lineMode??'')+(e.colorSet?','+e.color:'')+')')).join('+')).join(' / ')`);
         const key = `'history-explorer_card_' + el.instance.id`;
         r.before = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
-        await t.E(`el.querySelectorAll('#hec_keep_reset button')[0].click()`); await t.wait(1000);
+        await t.E(`el.querySelectorAll('#hec_keep_shown button')[0].click()`); await t.wait(1000);
         r.after = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
         const ok = /^History explorer - Complete - .*\.yaml$/.test(r.file) && r.lines.endsWith('|YAML ▸[2]|Import YAML[0]') && /^History explorer - Complete - .*\.yaml$/.test(r.backup)
             && r.window && r.graphs === 'line:power+power2 / bar:energy / line:power#1(stepped,#ff0000)+power2#1(stepped,#f9a825) / bar:energy#1(lines,#fb8c00)' && r.before === 3 && r.after === 6;
