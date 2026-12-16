@@ -1044,8 +1044,7 @@ export class CardMenus
     }
 
     // The graph the curve menu acts on: the one it was opened on — else, rebuilt since by a
-    // choice made in it (a type, a look), the one showing its curve now; null for an entity
-    // being added
+    // choice made in it (a type, a look), the one showing its curve now; null: none shows it
     _menuGraph(input_idx)
     {
         const _menu = this._this.querySelector(`#et_${input_idx}`);
@@ -2232,7 +2231,9 @@ export class CardMenus
 
     // Shared keyboard navigation for any open floating menu (entity selector dropdown,
     // entity curve menu, options menu) — Escape closes, ArrowUp/ArrowDown move the highlight,
-    // Enter activates the highlighted item (or the first visible one). This is purely menu
+    // → opens the highlighted line's submenu (never an action), Enter activates the
+    // highlighted item (or a menu's only one) and goes on through the menus of one line that
+    // opens a submenu (_throughOneChoice). This is purely menu
     // navigation, the same regardless of what the menu actually contains — any
     // menu-specific business logic (e.g. the entity selector's wildcard/multi-select/
     // already-selected handling, or the entity curve menu's default/active-type bolding)
@@ -2244,7 +2245,7 @@ export class CardMenus
     //                   extra cleanup on top (e.g. clearing the selector's text field)
     //   onEnter(sel)  — called instead of the default sel.click() if provided; return true
     //                   to signal "handled, don't also click" (used by the entity selector
-    //                   for its wildcard/already-selected cases), or false/undefined to let
+    //                   for a wildcard), or false/undefined to let
     //                   the default click still happen
     //   onHighlight(el) — called with the newly highlighted item after ArrowUp/ArrowDown,
     //                   whether it just appeared (first press) or moved. This is still

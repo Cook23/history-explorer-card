@@ -1007,9 +1007,9 @@ export class CardSelector
     }
 
     // Shows the add/already-exists tooltip for a given entity_id, without any of the
-    // side effects that come with actually committing to it (no curve menu, no graph
-    // highlight) — a preview only. Used both on keyboard highlight (see
-    // entitySelectorKeyDown's onHighlight) and on pointer hover over a dropdown entry, so
+    // side effects that come with actually committing to it (no display submenu, no graph
+    // highlight) — a preview only (at: where — over the line). Used both on keyboard highlight
+    // (an entities' box's _onHighlight) and on pointer hover over an entity's line, so
     // an ambiguous or duplicate friendly name can be resolved to its real entity_id before
     // the user commits to a selection. Wildcard patterns aren't previewed here (only single
     // resolved entity_ids reach this, one per dropdown entry).
