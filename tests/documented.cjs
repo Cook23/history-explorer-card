@@ -322,9 +322,7 @@ module.exports = async function()
             await t.E(`Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
             await t.wait(4000);
             const a = await t.E('({ ...__n })');
-            // (back on the page: off it while frames are drawn — taken off and put back in one frame, a
-            // card made again in place by Home Assistant, is never shown again)
-            await t.E(`window.__p = el.parentNode; __p.removeChild(el)`); await t.wait(300); await t.E(`__p.appendChild(el)`);
+            await t.E(`(()=>{ const p = el.parentNode; p.removeChild(el); p.appendChild(el); })()`);
             await t.wait(4000);
             const b = await t.E('({ ...__n })');
             return a.list === 1 && a.probe === 1 && b.list === 2 && b.probe === 2 ? true : JSON.stringify({ a, b });

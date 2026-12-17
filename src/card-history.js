@@ -377,14 +377,10 @@ export class CardHistory
     }
 
     // The card off the page: its cache let go PAGE_CACHE_KEPT_MS later — unless a card made
-    // again took it back, or this one came back (backOnPage). Off the page for real once a frame
-    // was drawn without it (_offPage 'seen'): a card made again in place — Home Assistant drawing
-    // the dashboard again, in the same frame — never left the screen
+    // again took it back, or this one came back (backOnPage)
     leavePage()
     {
         this._offPage = true;
-        cancelAnimationFrame(this._offFrame);
-        this._offFrame = requestAnimationFrame(() => { if( this._offPage ) this._offPage = 'seen'; });
         const _page = PAGE_CACHES.get(this.pageKey);
         if( !_page || _page.cache !== this.cache ) return;
         clearTimeout(_page.tid);
@@ -397,10 +393,7 @@ export class CardHistory
         const _page = PAGE_CACHES.get(this.pageKey);
         if( _page?.cache === this.cache ) clearTimeout(_page.tid);
         else if( this._cacheReady() && !_page ) PAGE_CACHES.set(this.pageKey, { cache: this.cache });
-        // (shown again only when it was seen off the page — README_Full: back on the dashboard)
-        cancelAnimationFrame(this._offFrame);
-        if( this._offPage === 'seen' ) this.shownAgain();
-        this._offPage = false;
+        if( this._offPage ) { this._offPage = false; this.shownAgain(); }
     }
 
     // The card shown again — back on the page, the page back in front, or back from the entity
