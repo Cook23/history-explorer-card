@@ -2348,6 +2348,9 @@ export class CardMenus
     openMenu(menuEl, top, left, align = 'left', width) {
         // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
         menuEl._openedAt = performance.now();
+        // (unfolded only as it opens — a menu already open, shown again — its field's focus then
+        // its click, a key typed in it, a choice shown —, never unfolded a second time)
+        const _opening = menuEl.style.display !== 'block';
         if( width !== undefined ) Object.assign(menuEl.style, { boxSizing: 'border-box', width: width + 'px' });
         // (a curve's tooltip closes: a menu opened is never under it)
         for( const g of this.graphs ?? [] ) g.chart?.hecEndTooltip();
@@ -2361,7 +2364,7 @@ export class CardMenus
         this._fitMenuToSubmenus(menuEl);
         Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
         this._containScroll(menuEl);
-        this._unfold(menuEl);
+        if( _opening ) this._unfold(menuEl);
     }
 
     // Menu box el unfolded as it opens (_UNFOLD_MS): from its top, faded in — its clip-path

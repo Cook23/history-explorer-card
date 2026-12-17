@@ -121,6 +121,15 @@ module.exports = async function()
         const c = await dup();
         return !a && !b && !c ? true : JSON.stringify({ interval: a, options: b, graph: c });
     });
+    await t.step('a menu unfolded once as it opens: the entity list opened by a click in its field (its focus, then its click), then a key typed in it', async () => {
+        const n = () => t.E(`el.querySelector('#es_0').getAnimations().length`);
+        await t.E(`document.activeElement?.blur()`); await t.wait(300);
+        await t.page.click('#b7_0'); await t.wait(20);
+        const opened = await n();
+        await t.page.keyboard.type('p'); await t.wait(20);
+        const typed = await n();
+        return opened === 1 && typed <= 1 ? true : JSON.stringify({ opened, typed });
+    });
     done(await t.close());
 
     // ── The entity list open while it's made again (the card shown again: back in the app) ──
