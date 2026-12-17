@@ -361,7 +361,7 @@ export class CardSelector
         const _new = ids.filter(id => this.addStatus(idx, id) === 'add');
         const _out = ids.filter(id => !_new.includes(id));
         if( _out.length ) {
-            this._selectorTooltip(idx, i18n('ui.label.already_exists') + ': ' + _out.join('; '));
+            this._selectorTooltip(idx, i18n('ui.label.already_exists') + ': ' + _out.join('; '), null, null, false);
             this.flagGraphs(this.graphs.filter(g => g.entities.some(e => _out.includes(e.entity))));
         }
         const _dropdown = this._this.querySelector(`#es_${idx}`);

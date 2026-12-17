@@ -1603,7 +1603,9 @@
       }
       hecUi.attachFloating(_el, anchorEl);
       _el.textContent = text;
-      _el.style.border = frame === undefined ? '1px solid var(--divider-color,#ccc)' : '1px ' + hecUi.frameLook(frame);
+      // (framed: 2 px, its padding 1 px less — the same size)
+      _el.style.border = frame === undefined ? '1px solid var(--divider-color,#ccc)' : '2px ' + hecUi.frameLook(frame);
+      _el.style.padding = frame === undefined ? '4px 8px' : '3px 7px';
       // fixed: against the viewport (client coordinates as they are); absolute:
       // against the parent it was actually attached to (see attachFloating)
       var _origin = (_el.style.position === 'fixed') ? { left: 0, top: 0 } : _el.parentNode.getBoundingClientRect();
