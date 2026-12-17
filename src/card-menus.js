@@ -128,7 +128,7 @@ const _MENU_FIELDS = {
 // The symbols before the Export lines' names: what is saved to a file (a floppy disk: its
 // shutter at the top, its label at the bottom), what goes to the clipboard (a clipboard) —
 // in the text's color
-const _LEAD_SIZE = 20, _LEAD_GAP = 6;
+const _LEAD_SIZE = 17, _LEAD_GAP = 6;
 // The gap a line's measure keeps after its whole text (px — _lineTextWidth)
 export const LINE_TEXT_GAP = 8;
 // The room a symbol (lead) takes before a line's name (px)
@@ -140,9 +140,9 @@ const _CLIPBOARD_ICON = _LEAD('M9 4H6v18h12V4h-3 M9 2h6v4H9z');
 // circle), as a second curve of one shown (an equals sign in a circle), refused here — the
 // graph shows it already, or can't (that equals sign struck out)
 const _ADD_LEADS = {
-    add:     _LEAD('M12 1.5a10.5 10.5 0 1 0 0.01 0z M12 7v10 M7 12h10'),
-    second:  _LEAD('M12 1.5a10.5 10.5 0 1 0 0.01 0z M7 9.5h10 M7 14.5h10'),
-    refused: _LEAD('M12 1.5a10.5 10.5 0 1 0 0.01 0z M7 9.5h10 M7 14.5h10 M4.5 19.5L19.5 4.5'),
+    add:     _LEAD('M12 3a9 9 0 1 0 0.01 0z M12 8v8 M8 12h8'),
+    second:  _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8'),
+    refused: _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6'),
 };
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
 // the entity selector's too): each path through it, its boxes one after the other — in each box
