@@ -1774,8 +1774,9 @@ module.exports = async function()
                     const lines=[...es.children];
                     return { most: W.most, all: W.all, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
                         // (the room between the date and the range, the middle column centered — as the toolbar lays it
-                        // out: card-toolbar.js roomA, its margins and its CORRECTION, 23 px, too)
-                        gap: Math.round(q('#tb_0').clientWidth - 2 * ( Math.max(...['#dl_0', '#dr_0'].map(s => { const r=document.createRange(); r.selectNodeContents(q(s)); return r.getBoundingClientRect().width; })) + Math.max(...[q('#dl_0'), q('#dr_0')].map(e => { const c=getComputedStyle(e); return parseFloat(c.marginLeft)+parseFloat(c.marginRight); })) )
+                        // out: card-toolbar.js roomA — the date's and the range's widths as it measures them, their
+                        // margins, the options' chevron, its CORRECTION, 23 px)
+                        gap: Math.round(q('#tb_0').clientWidth - 2 * ( ( d => Math.max(d.dlwNow, d.drwNow) )(I._fitDateForm(0, q('#tb_0').clientWidth, q('#dl_0'), q('#dr_0'), q('#bx_0'), q('#by_0 span'))) + Math.max(...[q('#dl_0'), q('#dr_0')].map(e => { const c=getComputedStyle(e); return parseFloat(c.marginLeft)+parseFloat(c.marginRight); })) )
                             - q('#bo_0').offsetWidth - ( parseFloat(getComputedStyle(q('#sl_0')).paddingLeft) + parseFloat(getComputedStyle(q('#sl_0')).paddingRight) ) - 23), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
                         twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => { const r=document.createRange(); r.selectNodeContents(a); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 2; }).length,
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
