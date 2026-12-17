@@ -77,11 +77,12 @@ export class CardSelector
     // of the card: a pen silent for a while, gone, ends it as a leaving does)
     _listenPreview(i, box)
     {
-        if( _isMenuSelector(i) || box._previewListened ) return;
+        if( box._previewListened ) return;
         box._previewListened = true;
         let _previewed = null;
         const _preview = (e) => {
-            const _a = e.target.closest('a[data-entity]');
+            // (a selector that adds only — the card's, a graph's Add ▸; never a look's Entity ▸)
+            const _a = this._adds(i) ? e.target.closest('a[data-entity]') : null;
             // (where the pointer came on the line, just over the line — never on it: kept there
             // while it stays on it)
             if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i, { x: e.clientX, y: _a.getBoundingClientRect().top - _TIP_GAP, el: _a }); }
@@ -92,7 +93,7 @@ export class CardSelector
         const _gone = () => { if( _previewed ) Chart.hecUi.closeMessage(_previewed); _previewed = null; };
         Chart.hecUi.hover(box, () => {}, _gone, _preview);
         // (a line highlighted with the keyboard: over it)
-        box._onHighlight = a => { if( a.dataset.entity ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
+        box._onHighlight = a => { if( a.dataset.entity && this._adds(i) ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
@@ -1051,9 +1052,11 @@ export class CardSelector
     previewEntityTooltip(entity_id, ii, at = null)
     {
         if( this.stateOf(entity_id) === undefined ) return;
-        const _exists = this.store.curvesOf(entity_id).length > 0;
-        const _existingG = _exists ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
-        this._selectorTooltip(ii, (_exists ? i18n('ui.label.already_exists') : i18n('ui.label.add')) + ': ' + entity_id, _existingG, at, _exists ? 'notice' : true);
+        // (as its line's symbol says — addStatus —: framed blue, orange, red with its refusal)
+        const _status = this.addStatus(ii, entity_id);
+        const _existingG = _status === 'second' ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
+        const _what = _status === 'refused' ? this.addRefusal(ii, entity_id) : i18n(_status === 'second' ? 'ui.label.already_exists' : 'ui.label.add');
+        this._selectorTooltip(ii, _what + ': ' + entity_id, _existingG, at, { add: true, second: 'notice', refused: false }[_status]);
     }
 
     // A message over a point (at: the pointer, a line highlighted — { x, y, el }), else over

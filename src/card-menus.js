@@ -1638,13 +1638,22 @@ export class CardMenus
         return this.addsToGraph(idx) ? this._menuTargets(this._menuSource.m.index).g ?? null : null;
     }
 
-    // How series id would be added from selector idx: 'add' (a new curve), 'second' (a second
-    // curve of one shown), 'refused' (a graph's Add ▸: its graph shows it already, or can't —
-    // a state that isn't a number elsewhere than on a timeline)
-    addStatus(idx, id)
+    // Why series id can't be added from selector idx — a graph's Add ▸, as a curve dragged
+    // onto its graph (curveMoveRefusal's words): its graph shows it already, or can't (a state
+    // that isn't a number elsewhere than on a timeline) —, null when it can
+    addRefusal(idx, id)
     {
         const g = this._addingGraph(idx);
-        if( g && ( g.entities.some(e => e.entity === id) || ( !this.isNumericEntity(id) && g.type !== 'timeline' ) ) ) return 'refused';
+        if( !g ) return null;
+        if( g.entities.some(e => e.entity === id) ) return i18n('ui.label.already_exists');
+        return !this.isNumericEntity(id) && g.type !== 'timeline' ? `timeline ≠ ${g.type}` : null;
+    }
+
+    // How series id would be added from selector idx: 'add' (a new curve), 'second' (a second
+    // curve of one shown), 'refused' (addRefusal)
+    addStatus(idx, id)
+    {
+        if( this.addRefusal(idx, id) ) return 'refused';
         return this.store.curvesOf(id).length ? 'second' : 'add';
     }
 
