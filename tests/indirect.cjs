@@ -37,6 +37,16 @@ module.exports = async function()
         await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.mouse.click(5, 880); await t.wait(400);
         return l === 'Automatic* | Choose… | Entity ▸' && field && menu !== '' && menu === bar ? true : JSON.stringify({ l, field, menu, bar });
     });
+    await t.step('a look\'s Entity ▸: no tooltip saying what adding would do — it adds nothing', async () => {
+        await curveMenu(t, 0, 'color'); await search(t, 'wind');
+        await t.openDevice(2, 'sensor.wind'); await t.wait(300);
+        const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('[id^="es_2_series"] a[data-entity="sensor.wind"]')].find(a=>a.offsetParent); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+        if( !p ) return 'no line';
+        await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
+        const m = await t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent : null; })()`);
+        await closeMenu(t);
+        return !/^(Add|Already in graph|Incompatible type)/.test(m ?? '') ? true : m;
+    });
     await t.step('an entity chosen: Value | Thresholds ▸; Value: the curve\'s color is that entity, Entity ▸ then in bold', async () => {
         await curveMenu(t, 0, 'color'); await search(t, 'wind');
         await t.pickEntity(2, 'sensor.wind'); await t.wait(300);
@@ -70,7 +80,7 @@ module.exports = async function()
         await click(t, '#et_0_appearance_color_entity'); await t.wait(250); await search(t, 's');
         const b = await boxes();
         const list = await t.E(`(()=>{ const q=el.querySelector('#es_2').getBoundingClientRect(); return { l: Math.round(q.left), r: Math.round(q.right) }; })()`);
-        await t.E(`(()=>{ el.instance.setDropdownVisibility(2, false); el.querySelector('#et_0_appearance_points').click(); })()`); await t.wait(250);
+        await t.E(`(()=>{ el.instance.hideSelectorList(2); el.querySelector('#et_0_appearance_points').click(); })()`); await t.wait(250);
         const c = await boxes(); await closeMenu(t);
         const _box = b[b.length - 1];
         const ok = b[0].l === a[0].l && b.every(x => x.r === b[0].r) && _box.id === 'et_0_appearance_color_entity_sub' && list.l === _box.l && list.r === _box.r

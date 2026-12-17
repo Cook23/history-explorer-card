@@ -1586,7 +1586,8 @@
     // just right of and above the point), 'center' or 'right' (centered on / ending
     // at the point, above it). boundsEl: see clampToViewport. clientX null: centered over
     // anchorEl, halfway down
-    showMessage: function (text, clientX, clientY, align, anchorEl, boundsEl) {
+    // frame: its border as outline's look (frameLook) — none: the default one
+    showMessage: function (text, clientX, clientY, align, anchorEl, boundsEl, frame) {
       anchorEl = anchorEl || document.body;
       if (clientX === null || clientX === undefined) {
         var _ar = anchorEl.getBoundingClientRect();
@@ -1597,11 +1598,14 @@
       if (!_el) {
         _el = document.createElement('div');
         _el.id = 'hec-label-tooltip';
-        _el.style.cssText = 'z-index:9999;background:var(--card-background-color,#fff);color:var(--primary-text-color,#333);border:1px solid var(--divider-color,#ccc);border-radius:4px;padding:4px 8px;font-size:12px;line-height:normal;pointer-events:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.2);transition:opacity 1.5s ease;opacity:0;';
+        _el.style.cssText = 'z-index:9999;background:var(--card-background-color,#fff);color:var(--primary-text-color,#333);border:1px solid var(--divider-color,#ccc);border-radius:4px;padding:4px 8px;font-size:12px;line-height:normal;pointer-events:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.2);transition:opacity ' + hecUi.FADE / 1000 + 's ease;opacity:0;';
         _root._hecMessageEl = _el;
       }
       hecUi.attachFloating(_el, anchorEl);
       _el.textContent = text;
+      // (framed: 2 px, its padding 1 px less — the same size)
+      _el.style.border = frame === undefined ? '1px solid var(--divider-color,#ccc)' : '2px ' + hecUi.frameLook(frame);
+      _el.style.padding = frame === undefined ? '4px 8px' : '3px 7px';
       // fixed: against the viewport (client coordinates as they are); absolute:
       // against the parent it was actually attached to (see attachFloating)
       var _origin = (_el.style.position === 'fixed') ? { left: 0, top: 0 } : _el.parentNode.getBoundingClientRect();
@@ -1672,6 +1676,12 @@
     // 'notice', something to see there (solid, the warning color: an entity added again
     // shown there); false, a conflict (dashed, the error color). Any but the first fades out
     // (over 1.5 s) once clearOutline is called.
+    // A frame's look, by what it says (how): true — allowed — blue solid, 'notice' — allowed,
+    // to notice — orange solid, false — refused — red dashed (an outline's, a message's border)
+    frameLook: function (how) {
+      return how === true ? 'solid var(--primary-color,#03a9f4)' : how === 'notice' ? 'solid var(--warning-color,#ffa600)' : 'dashed var(--error-color,#f44336)';
+    },
+
     outline: function (el, how) {
       if (!el) return;
       if (el._hecOutlined) hecUi.clearOutline(el, true);
@@ -1679,9 +1689,8 @@
       el._hecPrevOutlineOffset = el.style.outlineOffset;
       el._hecPrevTransition = el.style.transition;
       el._hecOutlined = true;
-      var _look = how === true ? 'solid var(--primary-color,#03a9f4)' : how === 'notice' ? 'solid var(--warning-color,#ffa600)' : 'dashed var(--error-color,#f44336)';
       el.style.transition = '';
-      el.style.outline = '2px ' + _look;
+      el.style.outline = '2px ' + hecUi.frameLook(how);
       el.style.outlineOffset = '-2px';
       if (how !== true) requestAnimationFrame(function () { el.style.transition = 'outline-color 1.5s ease'; });
     },

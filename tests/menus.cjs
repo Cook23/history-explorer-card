@@ -121,6 +121,59 @@ module.exports = async function()
         const c = await dup();
         return !a && !b && !c ? true : JSON.stringify({ interval: a, options: b, graph: c });
     });
+    await t.step('a menu unfolded once as it opens: the entity list opened by a click in its field (its focus, then its click), then a key typed in it', async () => {
+        const n = () => t.E(`el.querySelector('#es_0').getAnimations().length`);
+        await t.E(`document.activeElement?.blur()`); await t.wait(300);
+        await t.page.click('#b7_0'); await t.wait(20);
+        const opened = await n();
+        await t.page.keyboard.type('p'); await t.wait(20);
+        const typed = await n();
+        return opened === 1 && typed <= 1 ? true : JSON.stringify({ opened, typed });
+    });
+    await t.step('the entity list laid out once as it opens (its field\'s focus, then its click), only filtered at a key typed', async () => {
+        await t.page.keyboard.press('Escape'); await t.E(`document.activeElement?.blur()`); await t.wait(300);
+        await t.E(`(()=>{ const I=el.instance; window._opens=0; window._filters=0; const o=I.openSelectorList, f=I._filterSelectorLines;
+            I.openSelectorList=function(...a){ window._opens++; return o.apply(this,a); }; I._filterSelectorLines=function(...a){ window._filters++; return f.apply(this,a); }; })()`);
+        await t.page.click('#b7_0'); await t.wait(200);
+        const opened = await t.E(`window._opens`);
+        await t.page.keyboard.type('p'); await t.wait(200);
+        const r = await t.E(`({ opens: window._opens, filters: window._filters })`);
+        await t.E(`(()=>{ const I=el.instance; delete I.openSelectorList; delete I._filterSelectorLines; })()`);
+        return opened === 1 && r.opens === 1 && r.filters === 2 ? true : JSON.stringify({ opened, ...r });
+    });
+    await t.step('the entity selector\'s tooltip faded out (1 s) once no line is under the pointer, not left for its reading time', async () => {
+        await t.page.keyboard.press('Escape'); await t.wait(300);
+        await t.page.click('#b7_0'); await t.page.keyboard.type('pow'); await t.wait(400);
+        await t.openDevice(0, 'sensor.power'); await t.wait(300);
+        const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('a[data-entity]')].find(a=>a.offsetParent && a.getBoundingClientRect().width); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+        if( !p ) return 'no entity line';
+        const msg = () => t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent : null; })()`);
+        await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
+        const shown = await msg();
+        await t.page.mouse.move(5, 5, { steps: 3 }); await t.wait(1400);
+        const after = await msg();
+        return shown && after === null ? true : JSON.stringify({ shown, after });
+    });
+    await t.step('the card\'s field: each line\'s tooltip framed as adding goes — a new curve blue, one already shown orange; a wildcard\'s entities left out, already shown: red dashed', async () => {
+        const msg = () => t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + getComputedStyle(m).borderTopStyle + ' / ' + (/primary-color/.test(m.style.border) ? 'blue' : /warning-color/.test(m.style.border) ? 'orange' : /error-color/.test(m.style.border) ? 'red' : m.style.border) : null; })()`);
+        const tip = async (text, eid) => {
+            await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(200);
+            await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type(text); await t.wait(400);
+            await t.openDevice(0, eid); await t.wait(300);
+            const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('[id^="es_0_series"] a[data-entity="${eid}"]')].find(a=>a.offsetParent); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+            if( !p ) return `no line: ${eid}`;
+            await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
+            return msg();
+        };
+        const add = await tip('pow', 'sensor.power_kw');
+        const second = await tip('pow', 'sensor.power');
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.move(5, 5); await t.wait(1400);
+        await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type('sensor.pow*'); await t.wait(400); await t.page.keyboard.press('Enter'); await t.wait(300);
+        const out = await msg();
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 5); await t.wait(300);
+        return add === 'Add: sensor.power_kw / solid / blue' && second === 'Already in graph: sensor.power / solid / orange' && out === 'Already in graph: sensor.power / dashed / red'
+            ? true : JSON.stringify({ add, second, out });
+    });
     done(await t.close());
 
     // ── The entity list open while it's made again (the card shown again: back in the app) ──

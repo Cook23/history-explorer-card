@@ -31,7 +31,10 @@ export const LINE_PAD_X = 5;
 const _SUB_MARK = ' ▸';
 // The room between a line and the tooltip over it (px: showMessage puts a message's top 16 px
 // over its point, its bottom a few px under it)
-const _TIP_GAP = 8;
+const _TIP_GAP = 10;
+// How much higher than its field's top a tooltip over the field is put (px — its shadow kept off
+// the field)
+const _TIP_RAISE = 2;
 
 // The selectors: the toolbars' fields (0, 1: the top one's, the bottom one's) and, from
 // MENU_SELECTOR on, a menu's (Entity ▸ — the curve menu of toolbar i: MENU_SELECTOR + i), the
@@ -74,18 +77,23 @@ export class CardSelector
     // of the card: a pen silent for a while, gone, ends it as a leaving does)
     _listenPreview(i, box)
     {
-        if( _isMenuSelector(i) || box._previewListened ) return;
+        if( box._previewListened ) return;
         box._previewListened = true;
         let _previewed = null;
         const _preview = (e) => {
-            const _a = e.target.closest('a[data-entity]');
+            // (a selector that adds only — the card's, a graph's Add ▸; never a look's Entity ▸)
+            const _a = this._adds(i) ? e.target.closest('a[data-entity]') : null;
             // (where the pointer came on the line, just over the line — never on it: kept there
             // while it stays on it)
             if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i, { x: e.clientX, y: _a.getBoundingClientRect().top - _TIP_GAP, el: _a }); }
+            else if( !_a ) _gone();
         };
-        Chart.hecUi.hover(box, () => {}, () => { _previewed = null; }, _preview);
+        // (no line under the pointer — between them, on a title, out of the box —: the tooltip
+        // fades out at once (Chart.hecUi.FADE), never left for its reading time)
+        const _gone = () => { if( _previewed ) Chart.hecUi.closeMessage(_previewed); _previewed = null; };
+        Chart.hecUi.hover(box, () => {}, _gone, _preview);
         // (a line highlighted with the keyboard: over it)
-        box._onHighlight = a => { if( a.dataset.entity ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
+        box._onHighlight = a => { if( a.dataset.entity && this._adds(i) ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
@@ -119,70 +127,86 @@ export class CardSelector
         return k;
     }
 
-    setDropdownVisibility(input_idx, show)
+    // Selector input_idx's list shown — ordered, its lines fitted, placed, opened (openMenu),
+    // filtered (_filterSelectorLines); one open: laid out again (its lines made again — see
+    // refreshEntityList)
+    openSelectorList(input_idx)
     {
         let input = this._this.querySelector(`#b7_${input_idx}`);
         let dropdown = this._this.querySelector(`#es_${input_idx}`);
         if( !input || !dropdown ) return;
-        if( show ) {
-            // (a toolbar's: as wide as the field — the room its submenus open in, over it (the
-            // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
-            // fitEntityLines; a menu's: see below)
-            this._orderSelectorLines(input_idx);
-            if( !_isMenuSelector(input_idx) ) this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
-            // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
-            const inputRect = input.getBoundingClientRect();
-            // #tb_N directly, not dropdown.offsetParent — offsetParent of a display:none
-            // element is always null, and dropdown still has display:none at this exact
-            // point (before openMenu turns it on) on its very first open. #tb_N is already
-            // known to be the real positioned ancestor (see its position:relative in the
-            // HTML), so there's no need to read it back off an element that isn't shown yet.
-            const _tb = this._selectorBar(input_idx);
-            const parentRect = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-            const leftPos = (inputRect.left - parentRect.left) + 'px';
-            let topPos;
-            if( input_idx !== 1 ) {
-                // Top selector: show below
-                const maxH = Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - inputRect.bottom);
-                topPos = (inputRect.bottom - parentRect.top) + 'px';
-                dropdown.style.bottom = '';
-                dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
-            } else {
-                // Bottom selector: show above
-                const maxH = Math.min(window.innerHeight * 0.5, inputRect.top - Chart.hecUi.shownRect().top);
-                dropdown.style.top = '';
-                dropdown.style.bottom = (parentRect.bottom - inputRect.top) + 'px';
-                dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
-            }
-            // (a menu's — Entity ▸ —: a submenu of the cascade under its field's box, as wide —
-            // both right-aligned, so left-aligned too —, its lines fitted again only when that
-            // width changes)
-            if( _isMenuSelector(input_idx) ) {
-                const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
-                if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
-                dropdown.style.maxHeight = Math.max(0, Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - _box.bottom)) + 'px';
-                this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w);
-            } else this.openMenu(dropdown, topPos, leftPos, 'left', input.getBoundingClientRect().width);
-            this.alignFieldText(input_idx);
-            // (kept on its field — see followAnchor)
-            this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.setDropdownVisibility(input_idx, false); });
-            const filter = input.value;
-            const isWildcard = filter.indexOf('*') >= 0;
-            const _matches = this.entityMatcher(filter);
-            // (a group's line — a device, or an integration's entities without one — shown when
-            // one of its entities matches, as an entity's line did before: its label and its
-            // entity folded once, at its first search — the list is built anew when they change:
-            // each keystroke compares only; the entities matching kept for its submenu)
-            for( let i of dropdown.getElementsByTagName('a') ) {
-                i._folded ??= i._entities.map(id => [id, foldText(this._selectorLabel(id)), foldText(id)]);
-                i._matched = i._folded.filter(([, l, e]) => _matches(l, e)).map(([id]) => id);
-                const match = i._matched.length > 0;
-                i.style.display = match ? 'block' : 'none';
-                i.style.fontWeight = (match && isWildcard) ? 'bold' : 'normal';
-            }
-            this._lineSeparators(dropdown);
-        } else
-            dropdown.style.display = 'none';
+        // (a toolbar's: as wide as the field — the room its submenus open in, over it (the
+        // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
+        // fitEntityLines; a menu's: see below)
+        this._orderSelectorLines(input_idx);
+        if( !_isMenuSelector(input_idx) ) this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
+        // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
+        const inputRect = input.getBoundingClientRect();
+        // #tb_N directly, not dropdown.offsetParent — offsetParent of a display:none
+        // element is always null, and dropdown still has display:none at this exact
+        // point (before openMenu turns it on) on its very first open. #tb_N is already
+        // known to be the real positioned ancestor (see its position:relative in the
+        // HTML), so there's no need to read it back off an element that isn't shown yet.
+        const _tb = this._selectorBar(input_idx);
+        const parentRect = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
+        const leftPos = (inputRect.left - parentRect.left) + 'px';
+        let topPos;
+        if( input_idx !== 1 ) {
+            // Top selector: show below
+            const maxH = Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - inputRect.bottom);
+            topPos = (inputRect.bottom - parentRect.top) + 'px';
+            dropdown.style.bottom = '';
+            dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
+        } else {
+            // Bottom selector: show above
+            const maxH = Math.min(window.innerHeight * 0.5, inputRect.top - Chart.hecUi.shownRect().top);
+            dropdown.style.top = '';
+            dropdown.style.bottom = (parentRect.bottom - inputRect.top) + 'px';
+            dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
+        }
+        // (a menu's — Entity ▸ —: a submenu of the cascade under its field's box, as wide —
+        // both right-aligned, so left-aligned too —, its lines fitted again only when that
+        // width changes)
+        if( _isMenuSelector(input_idx) ) {
+            const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
+            if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
+            dropdown.style.maxHeight = Math.max(0, Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - _box.bottom)) + 'px';
+            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w);
+        } else this.openMenu(dropdown, topPos, leftPos, 'left', input.getBoundingClientRect().width);
+        this.alignFieldText(input_idx);
+        // (kept on its field — see followAnchor)
+        this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.hideSelectorList(input_idx); });
+        this._filterSelectorLines(input_idx);
+    }
+
+    // Selector idx's list hidden
+    hideSelectorList(idx)
+    {
+        const dropdown = this._this.querySelector(`#es_${idx}`);
+        if( dropdown ) dropdown.style.display = 'none';
+    }
+
+    // Selector idx's list filtered by its field's text — at its opening, at each change of
+    // the text (never laid out again for it: entitySelectorEntered)
+    _filterSelectorLines(idx)
+    {
+        const input = this._this.querySelector(`#b7_${idx}`), dropdown = this._this.querySelector(`#es_${idx}`);
+        if( !input || !dropdown ) return;
+        const filter = input.value;
+        const isWildcard = filter.indexOf('*') >= 0;
+        const _matches = this.entityMatcher(filter);
+        // (a group's line — a device, or an integration's entities without one — shown when
+        // one of its entities matches, as an entity's line did before: its label and its
+        // entity folded once, at its first search — the list is built anew when they change:
+        // each keystroke compares only; the entities matching kept for its submenu)
+        for( let i of dropdown.getElementsByTagName('a') ) {
+            i._folded ??= i._entities.map(id => [id, foldText(this._selectorLabel(id)), foldText(id)]);
+            i._matched = i._folded.filter(([, l, e]) => _matches(l, e)).map(([id]) => id);
+            const match = i._matched.length > 0;
+            i.style.display = match ? 'block' : 'none';
+            i.style.fontWeight = (match && isWildcard) ? 'bold' : 'normal';
+        }
+        this._lineSeparators(dropdown);
     }
 
     entitySelectorFocus(event)
@@ -191,8 +215,11 @@ export class CardSelector
 
         const idx = event.target.id.substr(3) * 1;
 
-        this.setDropdownVisibility(idx ^ 1, false);
-        this.setDropdownVisibility(idx, true);
+        // (opened once: a click in a field without the focus gives its focus, then its click —
+        // the click there to open a list closed while its field has the focus: after Escape, an add)
+        this.hideSelectorList(idx ^ 1);
+        if( this._this.querySelector(`#es_${idx}`)?.style.display === 'block' ) return;
+        this.openSelectorList(idx);
     }
 
     entitySelectorFocusOut(event)
@@ -216,7 +243,7 @@ export class CardSelector
     closeSelector(idx)
     {
         this.hideSeriesMenu(idx);
-        this.setDropdownVisibility(idx, false);
+        this.hideSelectorList(idx);
     }
 
     entitySelectorEntered(event)
@@ -231,8 +258,10 @@ export class CardSelector
         // reopen a closed dropdown if the field genuinely has focus — a synthetic 'input'
         // fired by resetEntityInput after the user has already moved away from the field
         // must not pop the dropdown back open.
-        if( dropdown.style.display === 'none' && document.activeElement !== event.target ) return;
-        this.setDropdownVisibility(idx, true);
+        const _open = dropdown.style.display === 'block';
+        if( !_open && document.activeElement !== event.target ) return;
+        if( _open ) this._filterSelectorLines(idx);
+        else this.openSelectorList(idx);
 
         // Clear keyboard highlight on text change
         const _highlighted = dropdown.querySelector('a[data-selected]');
@@ -322,7 +351,7 @@ export class CardSelector
         const _shownIn = this.graphs.filter(g => g.entities.some(e => e.entity === id));
         if( status === 'second' ) this.flagGraphs(_shownIn);
         this.openAddDisplay(idx, box, line, _next, [id], id, status);
-        if( _next.style.display === 'none' ) this._selectorTooltip(idx, i18n(status === 'second' ? 'ui.label.already_exists' : 'ui.label.add') + ': ' + id, _shownIn[0]);
+        if( _next.style.display === 'none' ) this._selectorTooltip(idx, i18n(status === 'second' ? 'ui.label.already_exists' : 'ui.label.add') + ': ' + id, _shownIn[0], null, status === 'second' ? 'notice' : true);
     }
 
     // A wildcard pattern's entities ids in selector idx: those it would add as new curves
@@ -333,7 +362,7 @@ export class CardSelector
         const _new = ids.filter(id => this.addStatus(idx, id) === 'add');
         const _out = ids.filter(id => !_new.includes(id));
         if( _out.length ) {
-            this._selectorTooltip(idx, i18n('ui.label.already_exists') + ': ' + _out.join('; '));
+            this._selectorTooltip(idx, i18n('ui.label.already_exists') + ': ' + _out.join('; '), null, null, false);
             this.flagGraphs(this.graphs.filter(g => g.entities.some(e => _out.includes(e.entity))));
         }
         const _dropdown = this._this.querySelector(`#es_${idx}`);
@@ -698,7 +727,7 @@ export class CardSelector
         // open over its former lines closed)
         for( let i = 0; i < MENU_SELECTOR + 2; ++i ) if( this._this.querySelector(`#es_${i}`)?.style.display === 'block' ) {
             this.hideSeriesMenu(i);
-            this.setDropdownVisibility(i, true);
+            this.openSelectorList(i);
         }
         this._prepareEntityForms();
     }
@@ -742,7 +771,7 @@ export class CardSelector
     {
         const datalist = this._this.querySelector(`#es_${i}`);
         if( !datalist ) return;
-        // (its lines new: fitted again — see setDropdownVisibility)
+        // (its lines new: fitted again — see openSelectorList)
         datalist._fitted = undefined;
         while( datalist.firstChild ) datalist.removeChild(datalist.firstChild);
         for( const g of groups ) {
@@ -1023,25 +1052,27 @@ export class CardSelector
     previewEntityTooltip(entity_id, ii, at = null)
     {
         if( this.stateOf(entity_id) === undefined ) return;
-        const _exists = this.store.curvesOf(entity_id).length > 0;
-        const _existingG = _exists ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
-        this._selectorTooltip(ii, (_exists ? i18n('ui.label.already_exists') : i18n('ui.label.add')) + ': ' + entity_id, _existingG, at);
+        // (as its line's symbol says — addStatus —: framed blue, orange, red with its refusal)
+        const _status = this.addStatus(ii, entity_id);
+        const _existingG = _status === 'second' ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
+        const _what = _status === 'refused' ? this.addRefusal(ii, entity_id) : i18n(_status === 'second' ? 'ui.label.already_exists' : 'ui.label.add');
+        this._selectorTooltip(ii, _what + ': ' + entity_id, _existingG, at, { add: true, second: 'notice', refused: false }[_status]);
     }
 
     // A message over a point (at: the pointer, a line highlighted — { x, y, el }), else over
     // entity selector ii (centered above its input field), else over graph g, else at the top
     // of the window
-    _selectorTooltip(ii, text, g = null, at = null)
+    _selectorTooltip(ii, text, g = null, at = null, frame = undefined)
     {
         // (at a point — the pointer, a line highlighted: { x, y, el } —, over it: placed in the
         // box its list is placed in, as its menus, over all of them — never in a menu's box, under
         // the submenus opened over it and cut by its scrolling)
         const _list = this._this.querySelector(`#es_${ii}`);
-        if( at ) return this.showMessage(text, at.x, at.y, 'center', _list?.offsetParent ? _list : at.el);
+        if( at ) return this.showMessage(text, at.x, at.y, 'center', _list?.offsetParent ? _list : at.el, frame);
         const _ir = this.ui.inputField[ii]?.getBoundingClientRect();
         // (over graph g: centered on it by Chart.hecUi — no coordinates)
-        if( !_ir && g ) return this.showMessage(text, null, null, 'center', g.canvas);
-        this.showMessage(text, _ir ? _ir.left + _ir.width / 2 : window.innerWidth / 2, _ir ? _ir.top : 0, 'center', this.ui.inputField[ii] ?? document.body);
+        if( !_ir && g ) return this.showMessage(text, null, null, 'center', g.canvas, frame);
+        this.showMessage(text, _ir ? _ir.left + _ir.width / 2 : window.innerWidth / 2, _ir ? _ir.top - _TIP_RAISE : 0, 'center', this.ui.inputField[ii] ?? document.body, frame);
     }
 
     // The names of entities just added, shown in the selector's field ii, in bold, a moment

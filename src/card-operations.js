@@ -36,7 +36,7 @@ export class CardOperations
     {
         const _e = src.entities[idx];
         if( tgt !== src && tgt.entities.some(e => e.entity === _e.entity) ) return i18n('ui.label.already_exists');
-        return this.typeInto(src, idx, tgt) ? null : `${_e.type ?? src.type} ≠ ${tgt.type}`;
+        return this.typeInto(src, idx, tgt) ? null : i18n('ui.label.incompatible_type');
     }
 
     // How entity idx of graph src is shown in graph tgt → { type, lineMode }, null when tgt
@@ -193,7 +193,7 @@ export class CardOperations
     {
         const _upper = this.previousGraph(g);
         if( !_upper || !this.sameGroup(_upper, g) ) return null;
-        if( !typesCompatible(_upper.type, g.type) ) return `${g.type} ≠ ${_upper.type}`;
+        if( !typesCompatible(_upper.type, g.type) ) return i18n('ui.label.incompatible_type');
         const _all = [..._upper.entities, ...g.entities];
         _all.forEach(en => this.store.setGraphOf(en, _upper.entities[0]));
         const _groupId = _upper.groupId;

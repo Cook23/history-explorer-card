@@ -325,7 +325,7 @@ module.exports = async function()
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
         return r.add > r.opened + 100 && r.back === r.opened ? true : JSON.stringify(r);
     });
-    await t.step('Add ▸ first: an entity added to this graph — the card\'s field, then its display types over its line, those the graph takes; one it shows already greyed, its symbol struck out, not taken; one in another graph, its display types titled in orange: a second curve, into this graph; a state that isn\'t a number greyed but on a timeline', async () => {
+    await t.step('Add ▸ first: an entity added to this graph — the card\'s field, then its display types over its line, those the graph takes; one it shows already greyed, its symbol struck out, not taken; its tooltip its refusal, framed red; one in another graph, its display types titled in orange: a second curve, into this graph; a state that isn\'t a number greyed but on a timeline', async () => {
         // (refused: its device opened only — a greyed line can't be clicked)
         const add = async (name, text, eid, refusedHere) => { await graphMenu(name); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
             if( refusedHere ) await t.openDevice(2, eid); else await t.pickEntity(2, eid); await t.wait(500); };
@@ -333,17 +333,28 @@ module.exports = async function()
         // (the display types open: their names; the entity's line: refused or not)
         const types = () => t.E(`[...(addBox()?.querySelectorAll('a') ?? [])].filter(a=>/_\\d$/.test(a.id)).map(a=>a.textContent).join(' | ')`);
         const refused = eid => t.E(`el.querySelector('#es_2_series_more a[data-entity="${eid}"]')?.getAttribute('aria-disabled') === 'true'`);
+        // (its tooltip, the pointer on its line: its text, its frame)
+        const tip = async eid => { const p = await t.E(`(()=>{ const r=el.querySelector('#es_2_series_more a[data-entity="${eid}"]').getBoundingClientRect(); return {x:r.x+30,y:r.y+r.height/2}; })()`);
+            await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
+            return t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + getComputedStyle(m).borderTopStyle : null; })()`); };
         const choose = label => t.E(`[...addBox().querySelectorAll('a')].find(a=>a.textContent==='${label}').click()`).then(() => t.wait(800));
         const r = {};
+        // (a line's tooltip before it's taken: a new curve blue, a second one orange)
+        const tipOf = async (text, eid) => { await graphMenu('rain'); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
+            await t.openDevice(2, eid); await t.wait(300); const v = await tip(eid); await close();
+            return v + ' / ' + await t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return /primary-color/.test(m?.style.border) ? 'blue' : /warning-color/.test(m?.style.border) ? 'orange' : 'other'; })()`); };
         await graphMenu('rain'); r.first = ( await menu() ).split(' || ')[1].split(' | ')[0]; await close();
+        r.addTip = await tipOf('gas', 'sensor.gas'); r.secondTip = await tipOf('tank', 'sensor.tank');
         await add('rain', 'gas', 'sensor.gas'); r.types = await types(); await choose('Curve'); r.added = await layout(); await close();
-        await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
+        await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereTip = await tip('sensor.gas'); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
         await add('rain', 'tank', 'sensor.tank'); r.dup = await t.E(`addBand()?.style.outline`); await choose('Curve'); r.second = await layout(); await close();
-        await add('rain', 'binary_sensor.b', 'binary_sensor.b', true); r.cant = await refused('binary_sensor.b'); r.cantLayout = await layout(); await close();
+        await add('rain', 'binary_sensor.b', 'binary_sensor.b', true); r.cant = await refused('binary_sensor.b'); r.cantTip = await tip('binary_sensor.b'); r.cantLayout = await layout(); await close();
         await add('a', 'binary_sensor.b', 'binary_sensor.b'); r.timeline = await types(); await close();
         const L = 'power+power_kw | a | rain+gas | tank';
         return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.here && !r.hereBox && r.hereLayout === L && /warning-color/.test(r.dup || '')
-            && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline' ? true : JSON.stringify(r);
+            && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline'
+            && r.addTip === 'Add: sensor.gas / solid / blue' && r.secondTip === 'Already in graph: sensor.tank / solid / orange'
+            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible type: binary_sensor.b / dashed' ? true : JSON.stringify(r);
     });
     done(await t.close());
 
