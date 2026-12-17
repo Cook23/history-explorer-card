@@ -130,6 +130,30 @@ module.exports = async function()
         const typed = await n();
         return opened === 1 && typed <= 1 ? true : JSON.stringify({ opened, typed });
     });
+    await t.step('the entity list laid out once as it opens (its field\'s focus, then its click), only filtered at a key typed', async () => {
+        await t.page.keyboard.press('Escape'); await t.E(`document.activeElement?.blur()`); await t.wait(300);
+        await t.E(`(()=>{ const I=el.instance; window._opens=0; window._filters=0; const o=I.openSelectorList, f=I._filterSelectorLines;
+            I.openSelectorList=function(...a){ window._opens++; return o.apply(this,a); }; I._filterSelectorLines=function(...a){ window._filters++; return f.apply(this,a); }; })()`);
+        await t.page.click('#b7_0'); await t.wait(200);
+        const opened = await t.E(`window._opens`);
+        await t.page.keyboard.type('p'); await t.wait(200);
+        const r = await t.E(`({ opens: window._opens, filters: window._filters })`);
+        await t.E(`(()=>{ const I=el.instance; delete I.openSelectorList; delete I._filterSelectorLines; })()`);
+        return opened === 1 && r.opens === 1 && r.filters === 2 ? true : JSON.stringify({ opened, ...r });
+    });
+    await t.step('the entity selector\'s tooltip faded out (1 s) once no line is under the pointer, not left for its reading time', async () => {
+        await t.page.keyboard.press('Escape'); await t.wait(300);
+        await t.page.click('#b7_0'); await t.page.keyboard.type('pow'); await t.wait(400);
+        await t.openDevice(0, 'sensor.power'); await t.wait(300);
+        const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('a[data-entity]')].find(a=>a.offsetParent && a.getBoundingClientRect().width); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+        if( !p ) return 'no entity line';
+        const msg = () => t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent : null; })()`);
+        await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
+        const shown = await msg();
+        await t.page.mouse.move(5, 5, { steps: 3 }); await t.wait(1400);
+        const after = await msg();
+        return shown && after === null ? true : JSON.stringify({ shown, after });
+    });
     done(await t.close());
 
     // ── The entity list open while it's made again (the card shown again: back in the app) ──
