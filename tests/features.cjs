@@ -1900,17 +1900,20 @@ module.exports = async function()
     t = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, historyStep: 60 } });
     await t.wait(4000);
     await t.step('the card made again on the same page: its cache taken back — nothing of the window asked again but what came since (today\'s), no probe; the curve drawn at once', async () => {
-        const r = await t.E(`(async()=>{ const n0 = __ws.length, old = el; old.remove();
+        const r = await t.E(`(async()=>{ const n0 = __ws.length, old = el, made = Date.now(); old.remove();
             const el2 = document.createElement('history-explorer-card'); el2.setConfig(window.CFG); document.getElementById('host').appendChild(el2); el2.hass = mkHass();
             window.el = el2; window.hassTargets = [el2];
             await new Promise(r => setTimeout(r, 800));
             const n = el2.instance.graphs[0]?.chart.data.datasets[0]?.data.length ?? 0;
             await new Promise(r => setTimeout(r, 2500));
-            const day = window.HXLocal_moment().startOf('day').valueOf();
-            // (the window's — the background widening its sides aside)
+            // (the window's — the background widening its sides aside); what came since: the history
+            // from when it was last asked (seconds before), a statistics' period from its last one (an
+            // hour at most) — never at a day's boundary: the same at any time of the day
             const t0 = Date.parse(el2.instance.startTime), w = __ws.slice(n0).filter(w => /during_period/.test(w.type) && ( w.end ? Date.parse(w.end) : Date.now() ) > t0);
-            return { n, asked: w.map(x => [x.type[0], x.period, x.start]), old: w.filter(x => Date.parse(x.start) < day).length }; })()`);
-        return r.n > 100 && r.old === 0 ? true : JSON.stringify(r);
+            const before = (x, ms) => Date.parse(x.start) < made - ms;
+            return { n, asked: w.map(x => [x.type[0], x.period, x.start]), old: w.filter(x => before(x, 3600e3 + 60e3)).length,
+                     probe: w.filter(x => /^history/.test(x.type) && before(x, 2 * 60e3)).length }; })()`);
+        return r.n > 100 && r.old === 0 && r.probe === 0 ? true : JSON.stringify(r);
     });
     await t.step('the page loaded again: the probes\' verdicts kept on this device (a day) — no probe asked —, the Y axis as it was', async () => {
         const before = await t.E(`({ y: yRange(0), name: window.CFG.cardName, kept: !!localStorage.getItem('history-explorer_probes') })`);
