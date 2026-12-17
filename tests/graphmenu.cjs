@@ -316,24 +316,34 @@ module.exports = async function()
     // ── Add ▸: an entity added to a graph from its menu ──
     t = await openCard(card({ graphs: GRAPHS }), { height: 1600, mock: { series: true } });
     await t.wait(800);
-    await t.step('Add ▸ first: an entity added to this graph — the card\'s field, then the types the graph takes; one it shows already refused; one in another graph, Cancel or Second curve, into this graph; a state that isn\'t a number refused but on a timeline', async () => {
-        const add = async (name, text, eid) => { await graphMenu(name); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
-            await t.pickEntity(2, eid); await t.wait(500); };
-        const close = async () => { await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400); };
-        // (the last submenu open: its lines and fields)
-        const last = () => t.E(`(()=>{ const shown=a=>a.style.display!=='none'; const sub=[...el.querySelectorAll('[id^="et_0_"][id$="_sub"]')].filter(shown).pop();
-            return sub ? [...sub.querySelectorAll('a')].filter(shown).map(a=>a.textContent).join(' | ') : ''; })()`);
-        const choose = label => t.E(`[...el.querySelectorAll('[id^="et_0"] a')].find(a=>a.textContent==='${label}' && a.offsetParent).click()`).then(() => t.wait(800));
+    await t.step('Add ▸ open: the graph\'s menu widened to its ideal width (its field\'s, within the card), as wide as its other lines again once another section is opened', async () => {
+        await graphMenu('rain');
+        const W = () => t.E(`Math.round(el.querySelector('#et_0').getBoundingClientRect().width)`);
+        const r = { opened: await W() };
+        await click('add'); r.add = await W();
+        await click('rep'); r.back = await W();
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400);
+        return r.add > r.opened + 100 && r.back === r.opened ? true : JSON.stringify(r);
+    });
+    await t.step('Add ▸ first: an entity added to this graph — the card\'s field, then its display types over its line, those the graph takes; one it shows already greyed, its symbol struck out, not taken; one in another graph, its display types titled in orange: a second curve, into this graph; a state that isn\'t a number greyed but on a timeline', async () => {
+        // (refused: its device opened only — a greyed line can't be clicked)
+        const add = async (name, text, eid, refusedHere) => { await graphMenu(name); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
+            if( refusedHere ) await t.openDevice(2, eid); else await t.pickEntity(2, eid); await t.wait(500); };
+        const close = async () => { for( let i = 0; i < 5; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400); };
+        // (the display types open: their names; the entity's line: refused or not)
+        const types = () => t.E(`[...(addBox()?.querySelectorAll('a') ?? [])].filter(a=>/_\\d$/.test(a.id)).map(a=>a.textContent).join(' | ')`);
+        const refused = eid => t.E(`el.querySelector('#es_2_series_more a[data-entity="${eid}"]')?.getAttribute('aria-disabled') === 'true'`);
+        const choose = label => t.E(`[...addBox().querySelectorAll('a')].find(a=>a.textContent==='${label}').click()`).then(() => t.wait(800));
         const r = {};
         await graphMenu('rain'); r.first = ( await menu() ).split(' || ')[1].split(' | ')[0]; await close();
-        await add('rain', 'gas', 'sensor.gas'); r.types = ( await menu() ).split(' || ')[2]; await choose('Curve'); r.added = await layout(); await close();
-        await add('rain', 'gas', 'sensor.gas'); r.here = await last(); r.hereLayout = await layout(); await close();
-        await add('rain', 'tank', 'sensor.tank'); r.dup = await last(); await click('add_second'); await choose('Curve'); r.second = await layout(); await close();
-        await add('rain', 'binary_sensor.b', 'binary_sensor.b'); r.cant = ( await menu() ).split(' || ')[1]; r.cantLayout = await layout(); await close();
-        await add('a', 'binary_sensor.b', 'binary_sensor.b'); r.timeline = ( await menu() ).split(' || ')[2]; await close();
+        await add('rain', 'gas', 'sensor.gas'); r.types = await types(); await choose('Curve'); r.added = await layout(); await close();
+        await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
+        await add('rain', 'tank', 'sensor.tank'); r.dup = await t.E(`addBand()?.style.outline`); await choose('Curve'); r.second = await layout(); await close();
+        await add('rain', 'binary_sensor.b', 'binary_sensor.b', true); r.cant = await refused('binary_sensor.b'); r.cantLayout = await layout(); await close();
+        await add('a', 'binary_sensor.b', 'binary_sensor.b'); r.timeline = await types(); await close();
         const L = 'power+power_kw | a | rain+gas | tank';
-        return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.hereLayout === L && r.dup === 'Cancel | Second curve'
-            && r.second === 'power+power_kw | a | rain+gas+tank | tank' && /^Add ▸/.test(r.cant) && r.cantLayout === r.second && r.timeline === 'Timeline' ? true : JSON.stringify(r);
+        return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.here && !r.hereBox && r.hereLayout === L && /warning-color/.test(r.dup || '')
+            && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline' ? true : JSON.stringify(r);
     });
     done(await t.close());
 

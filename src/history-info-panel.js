@@ -2,7 +2,7 @@
 import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, buttonsColor } from "./history-default-colors";
 import { HistoryCardState } from "./history-explorer-card";
 import { getDomainForEntityPure, getDeviceClassPure, isTimelineState } from "./card-config.js";
-import { curveMenuHtml } from "./card-menus.js";
+import { curveMenuHtml, intervalMenuHtml } from "./card-menus.js";
 import { timeButtonsHtml, rangeControlsHtml } from "./card-toolbar.js";
 import { i18n } from "./languages.js";
 import { infoPanelData, fetchInfoPanelData, takeInfoLook } from "./card-storage.js";
@@ -198,7 +198,7 @@ function hxHookInfoPanel()
             instance.ui.inputField[0] = _tf0;
             // (the card's menu markup, without what only the card offers)
             const _etw = instance._this.querySelector('#etw_0');
-            if( _etw ) _etw.innerHTML = curveMenuHtml(0, false);
+            if( _etw ) _etw.innerHTML = curveMenuHtml(0, false) + intervalMenuHtml(0);
             instance.initEntityCurveMenu(0);
             _tf0.addEventListener('click', () => {
                 const _g = instance.graphs[0];

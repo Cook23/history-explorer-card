@@ -468,7 +468,7 @@ The card's entities are written in the YAML, or added and removed from the card 
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
-The entities offered, the curves' names and the statistics they're drawn from are read again from Home Assistant, in the background, each time the card is shown again: back on the dashboard, the app back in front, an entity's dialog closed.
+The entities offered, the curves' names and the statistics they're drawn from are read again from Home Assistant, in the background, each time the card is shown again: back on the dashboard or the app back in front after 2 s away at least, an entity's dialog closed.
 
 ```yaml
 type: custom:history-explorer-card
@@ -482,18 +482,19 @@ type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-The entity selector lists the types of data — by what an entity is, never by its state — in titled sections: *Types used* (the card's curves'), *Other measures* (a number's device class, else its unit's; *Number* without a unit), *Other binaries* (an on / off entity's device class, else its domain), *Miscellaneous* (another entity's domain, then *Other (%)*…: a unit of no device class, or of several). Home Assistant names them, in its language; two named alike are one, unless one holds binary sensors only: *(Binary sensor)* after its name. Each type opens its devices ▸, each device its entities ▸, each entity its attributes ▸. The entities without a device are grouped by integration (*Other* when unknown); automations, scripts, zones, cameras, notifications, timers and updates are never offered. The filter searches names and ids (case, accents, ligatures and exponents ignored); a device shows only the entities found. The id is shown in a tooltip. With the keyboard:
+The entity selector lists the types of data — by what an entity is, never by its state — in titled sections: *Types used* (the card's curves'), *Other measures* (a number's device class, else its unit's; *Number* without a unit), *Other binaries* (an on / off entity's device class, else its domain), *Miscellaneous* (another entity's domain, then *Other (%)*…: a unit of no device class, or of several). Home Assistant names them, in its language; two named alike are one, unless one holds binary sensors only: *(Binary sensor)* after its name. Each type opens its devices ▸, each device its entities ▸, each entity its attributes ▸. The entities without a device are grouped by integration (*Other* when unknown); automations, scripts, zones, cameras, notifications, timers and updates are never offered. The filter searches names and ids (case, accents, ligatures and exponents ignored); a device shows only the entities found. The id is shown in a tooltip, at the pointer. With the keyboard:
 
 - **ArrowUp / ArrowDown** — moves through the list;
-- **Enter** — opens the highlighted device or chooses the highlighted entity (with a `*` pattern, the first Enter selects every match, of every device, a second one adds them);
+- **Enter** — opens the highlighted line's submenu, and the next ones of one line, down to the display types, where it adds the type highlighted (a `*` pattern: the display types of every match);
+- **ArrowRight / ArrowLeft** — one level forward, one back;
 - **Escape** — closes the list and clears the field.
 
-Clicking an entry chooses it, as Enter does.
+Clicking a line opens its submenu, a display type adds the entity.
 
 An entity can also be shown through one of its attributes (a thermostat's measured temperature, its setpoint, what it's doing…):
-- **The submenu** — an entity with attributes that can be shown opens a submenu first, over the list, level with the entity (in bold while it's open): *Value* (its own state) first, pre-selected — Enter takes it at once —, then each attribute with its current value;
+- **The submenu** — an entity with attributes that can be shown opens a submenu first, over the list, level with the entity (in bold while it's open): *Value* (its own state) first, pre-selected — Enter opens its display types —, then each attribute with its current value;
 - **Keys** — the arrows move through it, Enter or a click chooses, ← or Escape goes back to the list;
-- **Without attributes** — the entity goes straight to the curve menu; a wildcard pattern adds the entities' states only.
+- **Without attributes** — the entity's own line opens its display types; a wildcard pattern adds the entities' states only.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/attributes.png" alt="An entity with attributes: the submenu of its value and its attributes" width="912">
 
@@ -507,11 +508,13 @@ The attributes offered hold a number, a text or a yes/no — or a dictionary, or
 - a date, with or without its time (`last_triggered`, `next_rising`, `last_seen`…);
 - an icon's name (`mdi:water`) or a free text of 40 characters or more (a description, a message).
 
-Choosing an entity (a click, or Enter) doesn't add it right away: the curve menu opens first, the most fitting type pre-selected — line (*Smart*, *Curve*, *Straight* or *Stepped*), *Bar*, *Direction* or *Timeline*.
-- **Nothing added before a type is picked** — the choice sets the type and adds the entity, in one step;
+An entity, its *Value* and each attribute show before their name how they would be added, and open (▸) the display types they can take, the most fitting one in bold; nothing is added before a type is chosen:
+- **⊕** — a new curve; the entity's id in a band over the first submenu, framed in blue;
+- **⊜** — a second curve of one already shown; the band and the graphs showing it framed in orange;
+- **⊜ struck out** — refused (a graph's *Add ▸*: the graph shows it already, or can't show it), greyed, not offered;
 - **Always opened** — even for an entity whose state isn't a number (on/off, text…): it then only offers *Timeline*, to check before adding.
 
-The full behavior — the long-press on existing labels, the wildcard's *Default* — in [Choosing an entity's display type](#choosing-an-entitys-display-type) below.
+The full behavior — the type in bold, the wildcard's *Default* — in [Choosing an entity's display type](#choosing-an-entitys-display-type) below.
 
 The entity selector accepts the `*` wildcard, to add every matching entity at once: the matches are shown in bold in the list, a first Enter selects them all, a second one opens the curve menu for the whole batch (see below):
 
@@ -545,7 +548,7 @@ The entities added from the card are removed one by one with the `×` button at 
 
 An entity whose current state can be read as a number — never a list of choices (`select`, `input_select`), whatever its option — can be shown as a line (*Smart*, *Curve*, *Straight* or *Stepped*), as bars (*Bar*), as direction arrows (*Direction*, the `arrowline` type) or as a timeline (*Timeline*); any other entity only as a timeline.
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/add-type.png" alt="An entity being added: its curve menu, the type that fits it in bold" width="912">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/add-type.png" alt="An entity being added: its display types, the type that fits it in bold" width="912">
 
 The curve menu's items each open their submenu over the menu, level with it — its right edge on the menu's right edge; the item whose submenu is open is in bold:
 - **Display ▸** — open as soon as the menu opens: *Smart*, *Curve*, *Straight*, *Stepped*, *Bar*, *Direction*, *Timeline*;
@@ -578,23 +581,21 @@ The curve menu's items each open their submenu over the menu, level with it — 
   - opened by a long-press on a label, also *Separate (linked)* (the entity taken out into its own graph, linked, as a double-click on its label), *Separate* (the same, the new graph in a group of its own), *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Cut* (the entity moved to another graph, as a drag — see [The graph menu, cut and paste](#the-graph-menu-cut-and-paste)), *Delete* (the entity removed from the card);
 - **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for this entity alone, and *YAML ▸* (*Simplified*, *Complete*): its curve's entry (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)) — in the info panel's curve menu too.
 
-The curve menu opens:
+When an entity is added, its display types show in bold the most fitting one — Enter right away adds it, the arrow keys first highlight it and then move through the other choices:
+- a state that isn't a number (on/off, text…) — timeline, the only possible display (nothing else is offered);
+- the entity's own `entityOptions` `type` / `lineMode`, when set;
+- an angle (`circular`: unit exactly `°` and a name not saying otherwise, or state class `measurement_angle`) — direction arrows;
+- a quantity that only adds up (energy, gas, water, volume: state class `total_increasing`, or `total` with such a device class or unit) — bar;
+- no state class, no unit and a state that isn't a number — timeline (a state telling nothing now, `unavailable` or `unknown`: the last state of the entity the card has already loaded that tells something takes its place — a number, not a timeline; none loaded, no state class and no unit are enough) — the same rule for a YAML entity without a `type`. A `unit_of_measurement` of `unknown`, in any case, is no unit: none is named so;
+- any other measurement — line, in smart mode (or in the card's own `lineMode` when it's set: `lineMode: curves` at the card level puts *Curve* in bold).
 
-- **Right after a new entity is chosen** in the list (a click, or Enter) — always, even when *Timeline* is the only choice, to check before it's added. Nothing is added to the graph or to persisted configuration until a type is picked — the choice both defines the type and performs the creation in the same action. The most fitting type is pre-selected in bold in *Display* — Enter right away adds it, the arrow keys first highlight it and then move through the other choices:
-  - a state that isn't a number (on/off, text…) — timeline, the only possible display (the menu offers nothing else);
-  - the entity's own `entityOptions` `type` / `lineMode`, when set;
-  - an angle (`circular`: unit exactly `°` and a name not saying otherwise, or state class `measurement_angle`) — direction arrows;
-  - a quantity that only adds up (energy, gas, water, volume: state class `total_increasing`, or `total` with such a device class or unit) — bar;
-  - no state class, no unit and a state that isn't a number — timeline (a state telling nothing now, `unavailable` or `unknown`: the last state of the entity the card has already loaded that tells something takes its place — a number, not a timeline; none loaded, no state class and no unit are enough) — the same rule for a YAML entity without a `type`. A `unit_of_measurement` of `unknown`, in any case, is no unit: none is named so;
-  - any other measurement — line, in smart mode (or in the card's own `lineMode` when it's set: `lineMode: curves` at the card level pre-selects *Curve*).
-- **On a long-press** (or a right click) of a legend label on a line/bar graph, or of an entity label on a timeline/arrowline graph — to change the type, the look or the layout of an entity that's already added.
-- **After *Create a second curve*** — selecting an entity (or attribute) that's already shown says so, outlines its graphs, and offers a choice under the field: *Cancel*, pre-selected (Enter, Escape or a click elsewhere cancel), or *Create a second curve* — the curve menu then opens as for a new entity, and the curve is added in a graph of its own.
+The curve menu opens on a long-press (or a right click) of a legend label on a line/bar graph, or of an entity label on a timeline/arrowline graph — to change the type, the look or the layout of an entity that's already added.
 
-For a **wildcard match** (multiple new entities added at once), *Display* gets an extra **"Default"** entry at the top, pre-selected by default:
+For a **wildcard match** (multiple new entities added at once), the entities already shown are left out (a message names them, their graphs outlined), and the display types get an extra **"Default"** entry at the top, in bold:
 - **Default** — each matched entity created with its own type, detected as if it had been added on its own;
 - **Any other type** — applied to every entity of the batch, except an entity whose state isn't a number, always a timeline. When no entity of the batch has a number as its state, the menu only offers *Timeline*.
 
-**Keyboard** — in a submenu, ArrowUp / ArrowDown move the highlight from the pre-selected option; Enter confirms it, or a menu's only option. An entity typed whole: Enter goes through each list of one line (its type, its device, the entity) to the curve menu, where Enter adds it; Ctrl+Enter goes through every menu of one choice at once, the last one too.
+**Keyboard** — in a submenu, ArrowUp / ArrowDown move the highlight from the option in bold; Enter confirms it. An entity typed whole: Enter goes through each list of one line (its type, its device, the entity) to its display types, where Enter adds it: two Enters at least.
 
 The type chosen is kept as everything added from the card: in the Home Assistant user's account, on every device.
 
@@ -778,7 +779,7 @@ Dragged near the top or bottom edge of the screen, a graph or a curve scrolls th
 #### The graph menu, cut and paste
 
 A long-press (or a right click) on the ⠿ zone of a graph opens its menu, titled with the graph's `title` — or, without one, with the first two words of each curve's name (a word: two letters or digits at least — the `:` of an attribute's curve, `salon : Current…`, is kept but not counted), each start once. It is one zone: a click there toggles the Y axis lock, a double-click takes the graph out of its block, a drag moves the graph, a long-press opens the menu — so that what a gesture does there is also in a menu:
-- **Add ▸** — an entity added to this graph: the same field as the card's *Add an entity* (its attributes ▸, a `*` pattern and Enter for every entity it shows), then the display types this graph can show it as. The graph takes it as a curve dragged onto it: one the graph already shows, or a state that isn't a number on a graph other than a timeline, is refused (a message says why, the graph outlined); one shown in another graph offers *Cancel* or *Second curve*, as the card's field does;
+- **Add ▸** — an entity added to this graph: the same field as the card's *Add an entity* (its attributes ▸, a `*` pattern and Enter for every entity it shows), then the display types this graph can show it as. The graph takes it as a curve dragged onto it: one the graph already shows, or a state that isn't a number on a graph other than a timeline, is refused (⊜ struck out, greyed); one shown in another graph is added as a second curve (⊜), as from the card's field; the menu widened while it's open;
 - **Display ▸** — open with the menu (*Behavior* for a graph of timelines): the display types that fit every entity of the graph, the one they all share in bold: chosen, every entity of the graph is shown that way, saved with each, and the graph stays one graph, in its place (three curves made a timeline: one timeline of three rows). Not shown for a graph of entities that can only be a timeline;
 - **Appearance ▸** — as in the curve menu (its color aside, but for a graph of arrows), for all the graph's curves at once: a switch on, or a value in bold, when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [Rounding](#rounding));
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
@@ -1025,7 +1026,8 @@ A long-press — or a right click — opens a menu: on a curve's or a row's labe
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-curve.png" alt="A curve's menu, Appearance open" width="918">
 
-- **Choosing** — click an item, or Enter or → on it; ← or Escape goes back to the menu. A menu of one choice: Enter takes it, no arrow needed; Ctrl+Enter goes on through every submenu of one choice it opens, the last one taken too. A click on a line closes the submenu another line opened (a line with a submenu then opens its own).
+- **Choosing** — click an item, or Enter on it; → opens a line's submenu, ← or Escape goes back. Enter goes on through the submenus of one line, never taking an action: only Enter on it, or a click, does. A click on a line closes the submenu another line opened (a line with a submenu then opens its own).
+- **Highlight** — the line under the pointer, the keyboard's, under a light veil of the text's color; a menu unfolds as it opens.
 - **Applied at once** — a choice that changes what the menu shows (a display type, an interpolation, a look, a switch) is applied, and the menu stays open half a second showing it, then closes; another choice meanwhile is applied too, and the half second starts again. An action whose result is elsewhere — *Separate*, *Merge back*, *Cut*, *Delete*, *Info*, a test, *Color* (the picker takes over), a type for an entity being added — closes the menu at once.
 - **Switches** — a line with its name and Home Assistant's switch on its right: green and on the right when on, red and on the left when off; toggled by a click on the switch, or Enter on its line — not by a click on its name.
 - **Reopened** — less than 10 s after it was closed, a menu opens the submenu it had open (a new entity's always opens on *Display*).
@@ -1113,9 +1115,9 @@ An entity that is a total (increasing, or net metering) — the energy, the wate
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/bars-interval.png" alt="Rain by the hour and by 10 minutes, each graph with its interval" width="772">
 
-A bar graph is the `bar` type, for the entities added from the card and the YAML's alike. When an entity is added from the card, the curve menu pre-selects *Bar* for energy, gas, water or volume that adds up (state class `total_increasing`, or `total` with such a device class or unit); any other entity can be shown as bars by picking *Bar* in the menu, or with `type: bar`.
+A bar graph is the `bar` type, for the entities added from the card and the YAML's alike. When an entity is added from the card, the display types put *Bar* in bold for energy, gas, water or volume that adds up (state class `total_increasing`, or `total` with such a device class or unit); any other entity can be shown as bars by picking *Bar*, or with `type: bar`.
 
-The interval selector, at the top right of the graph, chooses the interval of the bars — on the legend's first line, before the `×`; when the legend's first label doesn't fit beside it, centred between the handle (or the padlock) and the `×`, the legend starting on the next line.
+The interval button, at the top right of the graph, opens the menu of the bars' intervals — on the legend's first line, before the `×`; when the legend's first label doesn't fit beside it, centred between the handle (or the padlock) and the `×`, the legend starting on the next line.
 - **Several intervals** — the same entity can be added several times, in separate graphs with different intervals;
 - **Raw** — shows the bar entities' raw data as curves; an interval chosen again turns them back into bars;
 - **`interval`** — the default interval, `hourly` unless set: `10m`, `hourly`, `daily`, `weekly`, `monthly` or `raw` (*Raw*).
@@ -1190,7 +1192,7 @@ graphs:
 
 #### Timeline graphs
 
-A timeline shows an entity whose state isn't a number, as a row of colored states. When an entity is added from the card, the curve menu pre-selects *Timeline* for an entity whose state isn't a number (the only choice then), and for one without unit of measure that isn't a measurement.
+A timeline shows an entity whose state isn't a number, as a row of colored states. When an entity is added from the card, the display types put *Timeline* in bold for an entity whose state isn't a number (the only choice then), and for one without unit of measure that isn't a measurement.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/timeline.png" alt="A timeline: motion, a lock, a person" width="652">
 
@@ -1326,8 +1328,8 @@ Four modes are available for line graphs:
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/line-modes.png" alt="The same values in the four line modes" width="1287">
 
 `lineMode` — `curves`, `lines`, `stepped` or `smart` — is set in the YAML, on the card:
-- **Not set** — the curves of the items of `graphs:` are drawn as `curves`, and an entity added from the card gets `smart` (the curve menu pre-selects it);
-- **Set** — it applies to both: with `lineMode: curves`, the entities added from the card are pre-selected as *Curve* too;
+- **Not set** — the curves of the items of `graphs:` are drawn as `curves`, and an entity added from the card gets `smart` (in bold in its display types);
+- **Set** — it applies to both: with `lineMode: curves`, the entities added from the card get *Curve* in bold too;
 - **For the items of `graphs:` only** — set it under each item's `options:` (or on each entity) instead.
 
 ```yaml

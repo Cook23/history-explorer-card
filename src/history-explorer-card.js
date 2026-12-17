@@ -58,7 +58,6 @@ export class HistoryCardState {
         this.ui.zoomButton    = [];
         this.ui.inputField    = [];
         this.ui.darkMode      = false;
-        this.ui.optionStyle   = '';
         this.ui.hideHeader    = false;
         this.ui.hideInterval  = false;
         this.ui.hideSelector  = false;
@@ -698,13 +697,11 @@ class HistoryExplorerCard extends HTMLElement
 
         const invertZoom = config.uiLayout?.invertZoom === true;
 
-        const optionStyle = `style="color:var(--primary-text-color);background-color:var(--card-background-color)"`;
         // (the entity selector in the theme's colors — the browser's own white field glared on
         // a dark theme — or in uiColors.selector)
         const inputStyle = config.uiColors?.selector ? `style="color:var(--primary-text-color);background-color:${config.uiColors.selector};border:1px solid black;"`
                          : `style="color:var(--primary-text-color);background-color:var(--card-background-color);border:1px solid var(--secondary-text-color,#888);border-radius:2px"`;
 
-        this.instance.ui.optionStyle = optionStyle;
         this.instance.ui.hideHeader = header === 'hide';
         this.instance.ui.hideInterval = config.uiLayout?.interval === 'hide';
 
@@ -714,14 +711,14 @@ class HistoryExplorerCard extends HTMLElement
         let html = `
             <ha-card id="maincard" header="${this.instance.ui.hideHeader ? '' : header}">
             <div id='graphlist' class='card-content' style='margin-top:0px;padding-top:0px;'>
-            ${this.instance.addUIHtml(tools & 1, selector & 1, bgcol, optionStyle, inputStyle, invertZoom, 0)}
-            ${selector ? '' : this.instance.menusOnlyHtml()}
+            ${this.instance.addUIHtml(tools & 1, selector & 1, bgcol, inputStyle, invertZoom, 0)}
+            ${selector & 1 ? '' : this.instance.menusOnlyHtml()}
         `;
 
         // Footer
         // Note: graph canvas elements are created dynamically by addGraphToCanvas (static and dynamic unified)
         html += `
-            ${this.instance.addUIHtml(tools & 2, selector & 2, bgcol, optionStyle, inputStyle, invertZoom, 1)}
+            ${this.instance.addUIHtml(tools & 2, selector & 2, bgcol, inputStyle, invertZoom, 1)}
             </div>
             </ha-card>
         `;

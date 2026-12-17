@@ -370,7 +370,7 @@ module.exports = async function()
         const _room = await t.E(`el.style.paddingBottom`);
         await t.page.click('#b7_0'); await t.page.keyboard.type('power'); await t.wait(400);
         await t.pickEntity(0, 'sensor.power'); await t.wait(600);
-        const _open = await t.E(`el.querySelector('#et_0').style.display !== 'none'`);
+        const _open = await t.E(`!!addBox()`);
         if( where === 'editor' ) await t.step('in the card editor\'s window, its preview: room kept under the card — an entity chosen there, its menu opens, the entity can be added', async () => _open && _room !== '' ? true : JSON.stringify({ _open, _room }));
         else await t.step('on the dashboard being edited (preview: true, not in the card editor\'s window — nothing cuts the card there): no room under the card — an entity chosen there, its menu opens', async () => _open && _room === '' ? true : JSON.stringify({ _open, _room }));
         done(await t.close());
@@ -379,9 +379,9 @@ module.exports = async function()
     // ── interval: raw — a bar graph's Raw in the YAML (the bar entities drawn as curves), exported so ──
     t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'bar', interval: 'raw', entities: [{ entity: 'sensor.energy' }] }] }), { mock: { series: true } });
     await t.wait(1500);
-    await t.step('interval: raw — the graph shown in Raw (its selector on it); its YAML exported with interval: raw', async () => {
-        const r = await t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; return { interval: g.interval, selector: el.querySelector('#bd-' + g.id)?.value, yaml: I.yamlText({ kind: 'graph', g }, false) }; })()`);
-        return r.interval === 4 && r.selector === '4' && /^interval: raw$/m.test(r.yaml) ? true : JSON.stringify(r);
+    await t.step('interval: raw — the graph shown in Raw (its button telling it); its YAML exported with interval: raw', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; return { interval: g.interval, selector: el.querySelector('#bd-' + g.id + ' span')?.textContent, yaml: I.yamlText({ kind: 'graph', g }, false) }; })()`);
+        return r.interval === 4 && r.selector === 'Raw' && /^interval: raw$/m.test(r.yaml) ? true : JSON.stringify(r);
     });
     done(await t.close());
 
@@ -645,29 +645,27 @@ module.exports = async function()
         const e = await openEntries();
         return e.includes('sensor.power') && e.includes('sensor.power_kw') && !e.includes('sensor.rain') ? true : JSON.stringify(e);
     });
-    await t.step('entity selector: Enter on a type, Enter on a device, Enter on its entity, then a type, adds the entity', async () => {
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(400);
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
-        const menu = await t.E('menuOpen()');
-        if( !menu ) return 'curve menu not open';
-        await t.E(`el.querySelector('#et_0_1').click()`); await t.wait(1200);
+    await t.step('entity selector: ↓ and → on a type, on a device, on its entity (one level each), then a type chosen: the entity added', async () => {
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowRight'); await t.wait(400);
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowRight'); await t.wait(400);
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowRight'); await t.wait(500);
+        if( !(await t.E('!!addBox()')) ) return 'display types not open';
+        await t.E(`addLine(1).click()`); await t.wait(1200);
         const g = await t.graphs();
         return g.length === 1 && /^l:power/.test(g[0]) && (await t.E(`el.instance.store.has('sensor.power')`)) ? true : g.join(' | ');
     });
     await t.step('entity selector: clicking an entry, then a type, adds it', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type('rain'); await t.wait(400);
         await t.pickEntity(0, 'sensor.rain'); await t.wait(500);
-        if( !(await t.E('menuOpen()')) ) return 'curve menu not open';
-        await t.E(`el.querySelector('#et_0_1').click()`); await t.wait(1200);
+        if( !(await t.E('!!addBox()')) ) return 'display types not open';
+        await t.E(`addLine(1).click()`); await t.wait(1200);
         return (await t.E(`el.instance.store.has('sensor.rain')`)) ? true : (await t.graphs()).join(' | ');
     });
     await t.step('entity selector: a pattern adds every match not shown yet', async () => {
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.type('sensor.energy*'); await t.wait(400);
-        // (an entry highlighted, a first Enter selects every match, the second adds them)
-        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(300);
-        await t.page.keyboard.press('Enter'); await t.wait(500);
-        await t.E(`el.querySelector('#et_0_default').click()`); await t.wait(1200);
+        // (an entry highlighted, Enter: the display types of every match, over the list — Default)
+        await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(500);
+        await t.E(`addLine('default').click()`); await t.wait(1200);
         const has = await t.E(`['sensor.energy','sensor.energy2'].map(id=>el.instance.store.has(id))`);
         return has.every(x => x) ? ((await t.E('storeProblems()')) || true) : JSON.stringify({ has, g: await t.graphs() });
     });
@@ -785,16 +783,19 @@ module.exports = async function()
     // ── Bars by week: from Monday, each the sum of its week ──
     t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: '30d', graphs: [{ type: 'bar', interval: 'weekly', entities: [{ entity: 'sensor.energy' }] }] }),
         { mock: { series: true } });
-    await t.step('interval: weekly — the selector on Week, a bar each week, from Monday; Day picked: a bar each day, saved', async () => {
+    await t.step('interval: weekly — its button on Week, a bar each week, from Monday; its menu (a click on the button, as the range\'s): Week marked, the intervals listed; Day picked: a bar each day, the button on Day, saved', async () => {
         const bars = () => t.E(`(()=>{ const g=el.instance.graphs[0], x=g.chart.data.datasets[0].data.map(p=>+p.x);
-            return { sel: el.querySelector('#bd-'+g.id).value, label: el.querySelector('#bd-'+g.id).selectedOptions[0].textContent, step: (x[1]-x[0])/864e5,
+            return { label: el.querySelector('#bd-'+g.id+' span').textContent, step: (x[1]-x[0])/864e5,
                      monday: x.every(v=>{ const m=window.HXLocal_moment(v-(x[1]-x[0])/2); return m.isoWeekday()===1 && m.hours()===0 && m.minutes()===0; }), n: x.length,
                      saved: el.instance.pconfig.entities.find(e=>e.entity==='sensor.energy')?.interval }; })()`);
         const week = await bars();
-        await t.E(`(()=>{ const g=el.instance.graphs[0], s=el.querySelector('#bd-'+g.id); s.value='2'; s.dispatchEvent(new Event('change')); })()`); await t.wait(1500);
+        const bd = await t.E(`(()=>{ const r=el.querySelector('#bd-'+el.instance.graphs[0].id).getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
+        await t.page.mouse.click(bd.x, bd.y); await t.wait(500);
+        const menu = await t.E(`(()=>{ const m=el.instance._this.querySelector('#eb_0'); return { shown: m.style.display !== 'none', lines: [...m.querySelectorAll('a')].map(a => a.textContent + (a.dataset.marked ? '*' : '')).join('|') }; })()`);
+        await t.E(`el.instance._this.querySelector('#eb_0_2').click()`); await t.wait(1500);
         const day = await bars();
-        return week.sel === '5' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.sel === '2' && day.step === 1 && day.saved === 2
-            ? true : JSON.stringify({ week, day });
+        return menu.shown && menu.lines === '10 min|Hour|Day|Week*|Month|Raw' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.label === 'Day' && day.step === 1 && day.saved === 2
+            ? true : JSON.stringify({ week, menu, day });
     });
     done(await t.close());
 
@@ -1772,11 +1773,15 @@ module.exports = async function()
                     // (a line's lines: its text's, counted by their tops — never by its height, a symbol from another font, ▸, making a line taller)
                     const lines=[...es.children];
                     return { most: W.most, all: W.all, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
-                        gap: Math.round(dr.left - dl.right - bo.width), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
+                        // (the room between the date and the range, the middle column centered — as the toolbar lays it
+                        // out: card-toolbar.js roomA — the date's and the range's widths as it measures them, their
+                        // margins, the options' chevron, its CORRECTION, 23 px)
+                        gap: Math.round(q('#tb_0').clientWidth - 2 * ( ( d => Math.max(d.dlwNow, d.drwNow) )(I._fitDateForm(0, q('#tb_0').clientWidth, q('#dl_0'), q('#dr_0'), q('#bx_0'), q('#by_0 span'))) + Math.max(...[q('#dl_0'), q('#dr_0')].map(e => { const c=getComputedStyle(e); return parseFloat(c.marginLeft)+parseFloat(c.marginRight); })) )
+                            - q('#bo_0').offsetWidth - ( parseFloat(getComputedStyle(q('#sl_0')).paddingLeft) + parseFloat(getComputedStyle(q('#sl_0')).paddingRight) ) - 23), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
                         twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => { const r=document.createRange(); r.selectNodeContents(a); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 2; }).length,
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
                 await t.page.keyboard.press('Escape'); await t.page.mouse.click(2, 2); await t.wait(200);
-                const _layout = r.oneLine ? r.gap >= r.most - 30 : r.gap < r.most + 30;
+                const _layout = r.oneLine ? r.gap >= r.most - 10 : r.gap < r.most + 10;
                 const _width = r.field <= r.all + 4 && ( r.field >= r.all - 4 || r.field >= Math.min(r.most, w - 80) - 4 );
                 return r.most > 0 && _layout && _width && Math.abs(r.menu - r.field) <= 2 && !r.out && !r.twice && !r.tall ? true : JSON.stringify(r);
             });
@@ -1895,17 +1900,20 @@ module.exports = async function()
     t = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, historyStep: 60 } });
     await t.wait(4000);
     await t.step('the card made again on the same page: its cache taken back — nothing of the window asked again but what came since (today\'s), no probe; the curve drawn at once', async () => {
-        const r = await t.E(`(async()=>{ const n0 = __ws.length, old = el; old.remove();
+        const r = await t.E(`(async()=>{ const n0 = __ws.length, old = el, made = Date.now(); old.remove();
             const el2 = document.createElement('history-explorer-card'); el2.setConfig(window.CFG); document.getElementById('host').appendChild(el2); el2.hass = mkHass();
             window.el = el2; window.hassTargets = [el2];
             await new Promise(r => setTimeout(r, 800));
             const n = el2.instance.graphs[0]?.chart.data.datasets[0]?.data.length ?? 0;
             await new Promise(r => setTimeout(r, 2500));
-            const day = window.HXLocal_moment().startOf('day').valueOf();
-            // (the window's — the background widening its sides aside)
+            // (the window's — the background widening its sides aside); what came since: the history
+            // from when it was last asked (seconds before), a statistics' period from its last one (an
+            // hour at most) — never at a day's boundary: the same at any time of the day
             const t0 = Date.parse(el2.instance.startTime), w = __ws.slice(n0).filter(w => /during_period/.test(w.type) && ( w.end ? Date.parse(w.end) : Date.now() ) > t0);
-            return { n, asked: w.map(x => [x.type[0], x.period, x.start]), old: w.filter(x => Date.parse(x.start) < day).length }; })()`);
-        return r.n > 100 && r.old === 0 ? true : JSON.stringify(r);
+            const before = (x, ms) => Date.parse(x.start) < made - ms;
+            return { n, asked: w.map(x => [x.type[0], x.period, x.start]), old: w.filter(x => before(x, 3600e3 + 60e3)).length,
+                     probe: w.filter(x => /^history/.test(x.type) && before(x, 2 * 60e3)).length }; })()`);
+        return r.n > 100 && r.old === 0 && r.probe === 0 ? true : JSON.stringify(r);
     });
     await t.step('the page loaded again: the probes\' verdicts kept on this device (a day) — no probe asked —, the Y axis as it was', async () => {
         const before = await t.E(`({ y: yRange(0), name: window.CFG.cardName, kept: !!localStorage.getItem('history-explorer_probes') })`);

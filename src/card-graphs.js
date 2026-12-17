@@ -540,17 +540,16 @@ export class CardGraphs
 
         this._placeGraphElement(e, before, _combineGl, _combineInsertBefore);
 
-        // For bar graphs, connect the interval selector dropdown listener
+        // For bar graphs, the interval button opens the interval menu (as the range's)
         if( type == 'bar' && !this.ui.hideInterval )
-            this._this.querySelector(`#bd-${this.g_id}`).addEventListener('change', this.selectBarInterval.bind(this));
+            this.listenMenuButton(this._this.querySelector(`#bd-${this.g_id}`), 'interval', this.g_id);
 
         // The graph, its chart built once the operation knows all its curves (buildingGraphs)
         const _g = this.addGraphToCanvas(this.newGraphId(), type, entities, entityOptions, isStatic);
         this.updateGraphHeader(_g); this._showPlot(_g);
         if( interval !== null && interval !== undefined ) {
             _g.interval = interval;
-            const _bd = this._this.querySelector(`#bd-${_g.id}`);
-            if( _bd ) _bd.value = interval;
+            this.showBarInterval(_g);
         }
     }
 
@@ -883,7 +882,7 @@ export class CardGraphs
         html += `<div style='height:${h}px;margin-top:${_graphMarginTop}px;position:relative'>`;
         html += `<canvas id="graph${this.g_id}" height="${h}px"></canvas>`;
         if( type == 'bar' && !this.ui.hideInterval )
-            html += this.createIntervalSelectorHtml(this.g_id, graphInterval, this.ui.optionStyle);
+            html += this.createIntervalSelectorHtml(this.g_id, graphInterval);
         html += `</div>`;
 
         const e = document.createElement('div');
@@ -988,8 +987,8 @@ export class CardGraphs
         return g.type === 'timeline' || g.type === 'arrowline';
     }
 
-    // Flags graphs — those already showing an entity being added again: a dashed red
-    // outline (Chart.hecUi.outline), cleared FLAG_SEEN_MS after it's been seen — right away
+    // Flags graphs — those already showing an entity being added again: an orange outline
+    // (Chart.hecUi.outline, 'notice'), cleared FLAG_SEEN_MS after it's been seen — right away
     // if the graph is on screen, else once it scrolls into view, at the latest after
     // FLAG_LATEST_MS.
     flagGraphs(graphs)
@@ -997,7 +996,7 @@ export class CardGraphs
         for( const g of graphs ) {
             const _w = g?.canvas?.parentNode;
             if( !_w ) continue;
-            Chart.hecUi.outline(_w, false);
+            Chart.hecUi.outline(_w, 'notice');
             const _clearSoon = () => setTimeout(() => Chart.hecUi.clearOutline(_w), FLAG_SEEN_MS);
             const _r = _w.getBoundingClientRect();
             const _s = Chart.hecUi.shownRect();

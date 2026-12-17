@@ -107,6 +107,39 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── Every element's id once in the card, every menu filled — a bar graph's interval menu, the options menu, a graph's ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false },
+        graphs: [{ type: 'bar', entities: [{ entity: 'sensor.energy' }] }, { type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+    await t.wait(1500);
+    await t.step('every id once in the card, its menus filled: the interval menu, the options menu, a graph\'s menu', async () => {
+        const dup = () => t.E(`(()=>{ const n={}; for( const e of el.instance._this.querySelectorAll('[id]') ) n[e.id]=(n[e.id]||0)+1; return Object.keys(n).filter(k=>n[k]>1).join(); })()`);
+        await t.E(`el.instance._this.querySelector('#bd-'+el.instance.graphs[0].id).click()`); await t.wait(300);
+        const a = await dup(); await t.page.keyboard.press('Escape'); await t.wait(300);
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300);
+        const b = await dup(); await t.page.keyboard.press('Escape'); await t.wait(300);
+        await t.longPress(await t.E(`moPt(1)`)); await t.wait(400);
+        const c = await dup();
+        return !a && !b && !c ? true : JSON.stringify({ interval: a, options: b, graph: c });
+    });
+    done(await t.close());
+
+    // ── The entity list open while it's made again (the card shown again: back in the app) ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+    await t.wait(1500);
+    await t.step('the entity list open, made again (the card shown again): shown as when it opens — its blocks titled, the types used first, filtered —, a submenu open over its former lines closed', async () => {
+        const look = () => t.E(`(()=>{ const d=el.querySelector('#es_0'); return { shown: d.style.display, titles: [...d.children].filter(a=>a.dataset.title!==undefined).length,
+            first: [...d.children].find(a=>a.tagName==='A' && a.style.display!=='none')?.textContent, n: [...d.children].filter(a=>a.tagName==='A' && a.style.display!=='none').length,
+            sub: el.querySelector('#es_0_series')?.style.display ?? 'none' }; })()`);
+        await t.page.click('#b7_0'); await t.page.keyboard.type('pow'); await t.wait(400);
+        await t.openDevice(0, 'sensor.power'); await t.wait(300);
+        const before = await look();
+        await t.E(`el.instance.refreshEntityList()`); await t.wait(1200);
+        const after = await look();
+        return before.titles > 0 && after.shown === 'block' && after.titles === before.titles && after.first === before.first && after.n === before.n && after.sub === 'none'
+            ? true : JSON.stringify({ before, after });
+    });
+    done(await t.close());
+
     // ── A menu scrolled: its submenu follows its line, closed once its first line is wholly out of the menu ──
     // (40 devices of a type, each one entity: the type's list of devices long enough to scroll)
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [] }, { mock: { series: true, clones: 40,
@@ -345,7 +378,7 @@ module.exports = async function()
             .filter(d => d.style.position === 'absolute' && d.style.borderStyle).filter(d => !d.hasAttribute('tabindex')).map(d => d.id)`);
         return !bad.length ? true : JSON.stringify(bad);
     });
-    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the line chosen — the curve menu opened to add it', async () => {
+    await t3.step('the entity selector\'s list, a line pressed 0.4 s then released, the focus given as Safari does (to the box, not the line): the line chosen — its display types opened to add it', async () => {
         // (Safari: a click never focuses the link clicked — the nearest focusable box around it gets the focus, else none has it)
         await t3.E(`el.addEventListener('mousedown', e => { const a = e.target.closest('a'); if( !a ) return; e.preventDefault(); const b = a.parentElement.closest('[tabindex]'); if( b ) b.focus(); else el.getRootNode().activeElement?.blur(); }, true)`);
         await t3.page.click('#b7_0'); await t3.wait(400);
@@ -358,7 +391,7 @@ module.exports = async function()
         }
         const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
-        const chosen = await t3.E(`(()=>{ const m = el.querySelector('#et_0'); return m.style.display !== 'none'; })()`);
+        const chosen = await t3.E(`!!addBox()`);
         return chosen ? true : `${id} not chosen`;
     });
     done(await t3.close());
@@ -390,24 +423,36 @@ module.exports = async function()
     });
     done(await t4.close());
 
-    // ── The keyboard: a menu of one choice, Enter takes it — no arrow; Ctrl+Enter: on through
-    // every menu of one choice, the last one too ──
+    // ── The keyboard: Enter on through every menu of one line that opens a submenu, stopping
+    // before any action — the display types always shown —; → one level, never an action ──
     const t5 = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true }, height: 900 });
     await t5.wait(1500);
     const shown5 = () => t5.E(`el.instance.graphs.flatMap(g=>g.entities.map(e=>e.entity)).join()`);
     const type5 = async id => { await t5.page.click('history-explorer-card >> #b7_0'); await t5.page.keyboard.press('Control+A'); await t5.page.keyboard.type(id); await t5.wait(500); };
-    await t5.step('an entity typed whole: Enter through each list of one line (its type, its device, the entity), the curve menu opened, Enter there its default (Smart): added', async () => {
+    await t5.step('an entity typed whole: one Enter through each list of one line (its type, its device, the entity), down to its display types, shown, nothing added; a second Enter: its default (Smart), added', async () => {
         await type5('sensor.tank');
-        const r = [];
-        for( let i = 0; i < 4; i++ ) { await t5.page.keyboard.press('Enter'); await t5.wait(700); r.push(await shown5()); }
-        return r.join(' / ') === 'sensor.power / sensor.power / sensor.power / sensor.power,sensor.tank' ? true : r.join(' / ');
+        await t5.page.keyboard.press('Enter'); await t5.wait(700);
+        const r = { first: await shown5(), menu: await t5.E(`!!addBox()`), band: await t5.E(`addBand()?.textContent`) };
+        await t5.page.keyboard.press('Enter'); await t5.wait(900); r.second = await shown5();
+        return r.first === 'sensor.power' && r.menu && r.band === 'sensor.tank' && r.second === 'sensor.power,sensor.tank' ? true : JSON.stringify(r);
     });
-    await t5.step('Ctrl+Enter: through every menu of one choice — down to the curve menu (several types), then its default: added; a binary sensor (one type, Timeline): added at once, once', async () => {
-        await type5('sensor.rain'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(700);
-        const r = { first: await shown5(), menu: await t5.E(`!!el.querySelector('#et_0_rep_sub') && el.querySelector('#et_0_rep_sub').style.display !== 'none'`) };
-        await t5.page.keyboard.press('Control+Enter'); await t5.wait(700); r.second = await shown5();
-        await type5('binary_sensor.a'); await t5.page.keyboard.press('Control+Enter'); await t5.wait(900); r.binary = await shown5();
-        return r.first === 'sensor.power,sensor.tank' && r.menu && r.second === 'sensor.power,sensor.tank,sensor.rain' && r.binary === 'sensor.power,sensor.tank,sensor.rain,binary_sensor.a' ? true : JSON.stringify(r);
+    await t5.step('a binary sensor (one display type, Timeline): Enter stops at its display types all the same — the action never taken unseen —, a second Enter adds it, once', async () => {
+        await type5('binary_sensor.a'); await t5.page.keyboard.press('Enter'); await t5.wait(700);
+        const r = { first: await shown5(), types: await t5.E(`[...addBox().querySelectorAll('a')].map(a=>a.textContent).join()`) };
+        await t5.page.keyboard.press('Enter'); await t5.wait(900); r.second = await shown5();
+        return r.first === 'sensor.power,sensor.tank' && r.types === 'Timeline' && r.second === 'sensor.power,sensor.tank,binary_sensor.a' ? true : JSON.stringify(r);
+    });
+    await t5.step('→ on a line that opens a submenu: opened, one level; on a line that acts: nothing', async () => {
+        await type5('sensor.rain');
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(400);
+        const r = { device: await t5.E(`el.querySelector('#es_0_series').style.display`), entities: await t5.E(`el.querySelector('#es_0_series_more')?.style.display ?? 'none'`) };
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(400);
+        r.entitiesAfter = await t5.E(`el.querySelector('#es_0_series_more')?.style.display ?? 'none'`);
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(400);
+        r.display = await t5.E(`!!addBox()`);
+        await t5.page.keyboard.press('ArrowDown'); await t5.page.keyboard.press('ArrowRight'); await t5.wait(600);
+        r.after = await shown5();
+        return r.device !== 'none' && r.entities === 'none' && r.entitiesAfter !== 'none' && r.display && r.after === 'sensor.power,sensor.tank,binary_sensor.a' ? true : JSON.stringify(r);
     });
     done(await t5.close());
 

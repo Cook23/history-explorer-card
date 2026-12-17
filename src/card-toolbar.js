@@ -4,7 +4,7 @@
 
 import { i18n } from "./languages.js";
 import { BAR_INTERVALS } from "./history-options.js";
-import { curveMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { MENU_BOX_STYLE, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 import { maxOf } from "./history-arrays.js";
@@ -95,15 +95,16 @@ export class CardToolbar
 
     // TOOLBAR LAYOUT — CSS Grid, layouts A/B/C/D (its parts shared with the info panel:
     // timeButtonsHtml, rangeControlsHtml)
-    // The menus of an entity and of a graph on a card without any entity selector, where
-    // they otherwise are: their gestures (a long-press on a label, on the ⠿ zone…) open them
-    // the same — #hm_0 is their positioned parent, as #tb_0 is with the selector
+    // The menus of an entity, of a graph and of a bar graph's intervals on a card without an
+    // entity selector in its top toolbar, where they otherwise are: their gestures (a
+    // long-press on a label, on the ⠿ zone…) open them the same — #hm_0 is their positioned
+    // parent, as #tb_0 is with the selector
     menusOnlyHtml()
     {
-        return `<div id="hm_0" style="position:relative;height:0;line-height:normal">${curveMenuHtml(0, true)}</div>`;
+        return `<div id="hm_0" style="position:relative;height:0;line-height:normal">${curveMenuHtml(0, true)}${intervalMenuHtml(0)}</div>`;
     }
 
-    addUIHtml(tools, selector, bgcol, optionStyle, inputStyle, invertZoom, i)
+    addUIHtml(tools, selector, bgcol, inputStyle, invertZoom, i)
     {
         let html = '';
 
@@ -132,10 +133,9 @@ export class CardToolbar
         if( selector ) html += `
             <div id='sl_${i}' style="display:none;padding-left:10px;padding-right:10px;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
-                <div id="es_${i}" tabindex="0" style="display:none;position:absolute;box-sizing:border-box;text-align:left;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;z-index:1;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
-                <div id="es_${i}_series" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
-                <div id="es_${i}_choice" tabindex="0" style="display:none;position:absolute;text-align:left;min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;border:1px solid #444;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);z-index:2;color:var(--primary-text-color);background-color:var(--card-background-color);outline:none"></div>
-                ${curveMenuHtml(i, true)}
+                <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:1"></div>
+                <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:2"></div>
+                ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
                 <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}
             </div>`;
@@ -593,11 +593,18 @@ export class CardToolbar
     // Display interval for accumulating bar graphs
     // --------------------------------------------------------------------------------------
 
-    selectBarInterval(event)
+    // Bar graph g's interval button telling its interval (BAR_INTERVALS)
+    showBarInterval(g)
     {
-        const id = event.target.id.substr(event.target.id.indexOf("-") + 1);
-        const g = this.graphs.find(gr => gr.id == id);
-        if( g ) this.setBarInterval(g, parseInt(event.target.value));
+        const _label = this._this.querySelector(`#bd-${g.id} span`);
+        if( _label ) _label.textContent = this._intervalLabel(g.interval);
+    }
+
+    // An interval's name (its BAR_INTERVALS code), as its menu lists it
+    _intervalLabel(code)
+    {
+        const _b = BAR_INTERVALS.find(b => b.code == code);
+        return _b ? i18n('ui.interval.' + _b.label) : '';
     }
 
     // The browser's calendar, under toolbar i's date: the day chosen starts the window shown
@@ -650,13 +657,13 @@ export class CardToolbar
         return this.ui.wideInterval ? 100 : 80;
     }
 
-    // A bar graph's interval selector — placed by its chart, in its top row (Chart.js
+    // A bar graph's interval button — its interval, a chevron: it opens the interval menu
+    // (listenMenuButton, as the range's) — placed by its chart, in its top row (Chart.js
     // hecTopControl)
-    createIntervalSelectorHtml(gid, selected, optionStyle)
+    createIntervalSelectorHtml(gid, selected)
     {
-        return `<select id='bd-${gid}' style="position:absolute;left:0;top:0;width:${this.intervalSelectorWidth()}px;color:var(--primary-text-color);background-color:${this.pconfig.closeButtonColor};border:0px solid black;">
-                    ${BAR_INTERVALS.map(i => `<option value="${i.code}" ${optionStyle} ${selected == i.code ? 'selected' : ''}>${i18n('ui.interval.' + i.label)}</option>`).join('')}
-                </select>`;
+        return `<button id='bd-${gid}' style="${BUTTON_STYLE};position:absolute;left:0;top:0;width:${this.intervalSelectorWidth()}px;padding:0 2px;white-space:nowrap;background-color:${this.pconfig.closeButtonColor}">` +
+            `<span style="display:inline-block;max-width:${this.intervalSelectorWidth() - 22}px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle">${this._intervalLabel(selected)}</span>${CHEVRON_SVG}</button>`;
     }
 
 }

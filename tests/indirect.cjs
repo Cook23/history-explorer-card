@@ -77,7 +77,9 @@ module.exports = async function()
             && b[1].l < a[1].l && JSON.stringify(c.slice(0, 2)) === JSON.stringify(a.slice(0, 2)) && c[2]?.id === 'et_0_appearance_points_sub';
         return ok ? true : JSON.stringify({ a, b, list, c });
     });
-    await t.step('a deep cascade (Color ▸ Entity ▸ power ▸ Thresholds ▸ + Add ▸): each box over the one before leaves the start of its lines — two wide characters —, no more; the last one\'s field within the menu', async () => {
+    await t.step('a deep cascade (Color ▸ Entity ▸ power ▸ Thresholds ▸ + Add ▸) on a card too narrow for it (360 px — on a wider one, the menu widened while Entity ▸ is open): each box over the one before leaves the start of its lines — two wide characters —, no more; the last one\'s field within the menu', async () => {
+        const _w = await t.E(`document.getElementById('host').style.width`);
+        await t.E(`(()=>{ document.getElementById('host').style.width='360px'; })()`); await t.wait(800);
         await curveMenu(t, 0, 'color'); await search(t, 'power');
         await t.pickEntity(2, 'sensor.power'); await t.wait(300);
         await click(t, '#et_0_appearance_color_entity_series_th'); await t.wait(250);
@@ -86,6 +88,7 @@ module.exports = async function()
             const box = ch.map(b=>Math.round(b.getBoundingClientRect().left)); const last=ch[ch.length-1].querySelector('input').getBoundingClientRect();
             return { gaps: box.slice(1).map((x,k)=>x-box[k]), inRight: Math.round(last.right), R: Math.round(R), inWidth: Math.round(last.width) }; })()`);
         await closeMenu(t);
+        await t.E(`(()=>{ document.getElementById('host').style.width='${_w}'; })()`); await t.wait(800);
         return r.gaps.slice(0, -1).every(g => g > 10 && g < 40) && r.inRight <= r.R && r.inWidth > 20 ? true : JSON.stringify(r);
     });
     await t.step('Entity ▸\'s field and list: the field as wide as its line; the list right under its box; typed, its lines fitted again only when its width changes — never measured line by line', async () => {

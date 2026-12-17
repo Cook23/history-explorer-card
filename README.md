@@ -195,8 +195,8 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: the field, the matching entities" width="924">
 
 - **1** — type a name or an id in the entity selector (`*` as a wildcard: `*door*`, `sensor.*`).
-- **2** — choose its type, its device, then the entity (or press Enter); for an entity with attributes, its value or one of its attributes.
-- **3** — the curve menu opens, the best type pre-selected: pick one to add the curve.
+- **2** — choose its type, its device, then the entity (or press Enter); for an entity with attributes, its value or one of its attributes — ⊕ a new curve, ⊜ a second one.
+- **3** — its display types open, the best one in bold: pick one to add the curve.
 
 ```yaml
 recordedEntitiesOnly: true          # only the entities recorded in the database

@@ -1382,8 +1382,9 @@
 
     // A pen above the screen hovers only while it sends moves: one gone out of range may
     // send nothing (no pointerleave), what its hover showed would stay. Called with each move
-    // over el (a pointer event): a pen with no button, end() if no other move comes within
-    // PEN_HOVER_TIMEOUT; anything else — or e null: the hover ended otherwise — cancels it.
+    // over el (a pointer event — el: the key of its silence, an element or a hover's own, see
+    // hover): a pen with no button, end() if no other move comes within PEN_HOVER_TIMEOUT;
+    // anything else — or e null: the hover ended otherwise — cancels it.
     // For everything a hover shows, on a graph (the gesture engine) or off it
     PEN_HOVER_TIMEOUT: 500,
     penHover: function (el, e, end) {
@@ -1412,11 +1413,14 @@
     // sending nothing). Each called once per hover
     hover: function (el, start, end, move) {
       var _on = false;
+      // (its own pen's silence — penHover's key: an element listened to by several hovers, each
+      // ended by it)
+      var _key = {};
       var _start = function () { if (!_on) { _on = true; start(); } };
       var _end = function () { if (_on) { _on = false; end(); } };
       el.addEventListener('pointerdown', function (e) { _start(); if (move) move(e); });
-      el.addEventListener('pointermove', function (e) { _start(); hecUi.penHover(el, e, _end); if (move) move(e); });
-      ['pointerleave', 'pointercancel'].forEach(function (t) { el.addEventListener(t, function () { hecUi.penHover(el, null); _end(); }); });
+      el.addEventListener('pointermove', function (e) { _start(); hecUi.penHover(_key, e, _end); if (move) move(e); });
+      ['pointerleave', 'pointercancel'].forEach(function (t) { el.addEventListener(t, function () { hecUi.penHover(_key, null); _end(); }); });
     },
 
     // How opaque the boxes drawn over a graph are (the Y labels inside the plot, the controls
@@ -1664,20 +1668,22 @@
       if (_el && (!sticky || _el._hecSticky)) hecUi.closeFloating(_el);
     },
 
-    // Outlines el (a graph's wrapper): solid primary color when valid, dashed error
-    // color otherwise — that one fades out (over 1.5 s) once clearOutline is called.
-    outline: function (el, valid) {
+    // Outlines el (a graph's wrapper) — how: true, allowed (solid, the primary color);
+    // 'notice', something to see there (solid, the warning color: an entity added again
+    // shown there); false, a conflict (dashed, the error color). Any but the first fades out
+    // (over 1.5 s) once clearOutline is called.
+    outline: function (el, how) {
       if (!el) return;
       if (el._hecOutlined) hecUi.clearOutline(el, true);
       el._hecPrevOutline = el.style.outline;
       el._hecPrevOutlineOffset = el.style.outlineOffset;
       el._hecPrevTransition = el.style.transition;
       el._hecOutlined = true;
-      var _color = valid ? 'var(--primary-color,#03a9f4)' : 'var(--error-color,#f44336)';
+      var _look = how === true ? 'solid var(--primary-color,#03a9f4)' : how === 'notice' ? 'solid var(--warning-color,#ffa600)' : 'dashed var(--error-color,#f44336)';
       el.style.transition = '';
-      el.style.outline = '2px ' + (valid ? 'solid' : 'dashed') + ' ' + _color;
+      el.style.outline = '2px ' + _look;
       el.style.outlineOffset = '-2px';
-      if (!valid) requestAnimationFrame(function () { el.style.transition = 'outline-color 1.5s ease'; });
+      if (how !== true) requestAnimationFrame(function () { el.style.transition = 'outline-color 1.5s ease'; });
     },
 
     // Removes outline(el), fading it out if it was an invalid one (unless immediate).

@@ -84,6 +84,16 @@ let probesRead = false;
 // initCache); a card off the page, its cache let go PAGE_CACHE_KEPT_MS later, unless a card
 // took it back or it came back (leavePage, backOnPage)
 const PAGE_CACHES = new Map(), PAGE_CACHE_KEPT_MS = 10 * 60e3;
+// How long a card must have been off the page to be shown again when back (backOnPage) — set by
+// the user: what it reads again is there for what may have changed while the user was away (an
+// entity modified in Home Assistant's settings) — a real absence; in less than AWAY_MS nothing
+// can have been changed. A card made again in place (Home Assistant drawing the dashboard
+// again: its configuration changed, its edit mode — placed again within a few frames, its
+// masonry waiting for each card's size) never left the screen. A last resort (set by the user:
+// telling two cases apart by a delay is to be avoided): nothing else tells them apart, both
+// coming back the same way; back from the entity dialog it opened, an event says it — read
+// again each time, no delay (card-gestures.js entityInfoClosed)
+const AWAY_MS = 2000;
 const HOUR_MS = 3600e3, DAY_MS = 86400e3;
 // Every time in the cache is UTC (ms since 1970) — the local time only for the display. Times
 // on a grid of UTC (ms): t at the start of its step, or at the end — the next one, unless t is one
@@ -381,6 +391,7 @@ export class CardHistory
     leavePage()
     {
         this._offPage = true;
+        this._leftAt = performance.now();
         const _page = PAGE_CACHES.get(this.pageKey);
         if( !_page || _page.cache !== this.cache ) return;
         clearTimeout(_page.tid);
@@ -393,7 +404,9 @@ export class CardHistory
         const _page = PAGE_CACHES.get(this.pageKey);
         if( _page?.cache === this.cache ) clearTimeout(_page.tid);
         else if( this._cacheReady() && !_page ) PAGE_CACHES.set(this.pageKey, { cache: this.cache });
-        if( this._offPage ) { this._offPage = false; this.shownAgain(); }
+        // (shown again only after AWAY_MS off the page — README_Full: back on the dashboard)
+        if( this._offPage && performance.now() - this._leftAt >= AWAY_MS ) this.shownAgain();
+        this._offPage = false;
     }
 
     // The card shown again — back on the page, the page back in front, or back from the entity

@@ -4,6 +4,34 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.104] - 2026-12-17
+
+### Changed
+- A bar graph's interval chosen in a menu, as the range
+- The menus' look: a light highlight under the pointer and the keyboard, a box unfolding as it opens, rounded corners
+- Adding an entity: its display types in a submenu of the cascade, titled by its id in a band; each line marked ⊕ new curve, ⊜ second curve, ⊜ struck out refused
+- A second curve added without the *Cancel* / *Second curve* choice; its band and graphs framed in orange
+- Keyboard: Enter goes on through the menus of one line, stopping before any action; → opens a submenu, one level; Ctrl+Enter removed
+- The entity selector's tooltip at the pointer, or over the line highlighted with the keyboard
+- Every menu's ideal width taken from its cascade flattened, the entity selector's too
+- A graph's menu widened while *Add ▸* or *Entity ▸* is open
+- A card read again when shown again only after 2 s off the page
+
+### Fixed
+- The entity list open while read again (back in the app) losing its titles and order
+- A graph's menus not opening with the entity selector at the bottom only
+- A card made again in place by Home Assistant reading its data again
+
+### Tests
+- Every id once in the card; the interval menu
+- An entity added through its display submenu; its band and frame
+- Enter and → through the selector's menus
+- The entity list read again while open
+- A graph's menu widened while *Add ▸* is open
+- The toolbar's room as the toolbar measures it
+- A card made again in place, a card back on the page
+
+
 ## [v1.2.103] - 2026-12-16
 
 ### Added

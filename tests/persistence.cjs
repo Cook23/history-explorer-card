@@ -38,7 +38,7 @@ module.exports = async function()
     const toggleHidden = async id => { const p = await legendPtOf(id); await t.page.mouse.click(p.x, p.y); await t.wait(800); };
     const split = async id => { await t.dblclick(await legendPtOf(id)); await t.wait(800); };
     const setInterval_ = (id, v) => t.E(`(()=>{ const g=el.instance.graphs.find(g=>g.entities.some(e=>e.entity==='${id}'));
-        const s=el.instance._this.querySelector('#bd-'+g.id); s.value='${v}'; s.dispatchEvent(new Event('change')); })()`).then(() => t.wait(1500));
+        el.instance._this.querySelector('#bd-'+g.id).click(); el.instance._this.querySelector('#eb_0_${v}').click(); })()`).then(() => t.wait(1500));
     const reload = async (cfg) => {
         if( cfg ) { const name = await t.E('window.CFG.cardName'); await t.page.addInitScript(c => { window.CFG = c; }, { ...cfg, cardName: name }); }
         await t.page.reload(); await t.wait(3500);
