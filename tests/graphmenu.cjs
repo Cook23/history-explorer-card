@@ -336,7 +336,7 @@ module.exports = async function()
         // (its tooltip, the pointer on its line: its text, its frame)
         const tip = async eid => { const p = await t.E(`(()=>{ const r=el.querySelector('#es_2_series_more a[data-entity="${eid}"]').getBoundingClientRect(); return {x:r.x+30,y:r.y+r.height/2}; })()`);
             await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
-            return t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + m.style.borderStyle : null; })()`); };
+            return t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + getComputedStyle(m).borderTopStyle : null; })()`); };
         const choose = label => t.E(`[...addBox().querySelectorAll('a')].find(a=>a.textContent==='${label}').click()`).then(() => t.wait(800));
         const r = {};
         await graphMenu('rain'); r.first = ( await menu() ).split(' || ')[1].split(' | ')[0]; await close();
