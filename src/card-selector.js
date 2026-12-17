@@ -31,7 +31,10 @@ export const LINE_PAD_X = 5;
 const _SUB_MARK = ' ▸';
 // The room between a line and the tooltip over it (px: showMessage puts a message's top 16 px
 // over its point, its bottom a few px under it)
-const _TIP_GAP = 8;
+const _TIP_GAP = 10;
+// How much higher than its field's top a tooltip over the field is put (px — its shadow kept off
+// the field)
+const _TIP_RAISE = 2;
 
 // The selectors: the toolbars' fields (0, 1: the top one's, the bottom one's) and, from
 // MENU_SELECTOR on, a menu's (Entity ▸ — the curve menu of toolbar i: MENU_SELECTOR + i), the
@@ -347,7 +350,7 @@ export class CardSelector
         const _shownIn = this.graphs.filter(g => g.entities.some(e => e.entity === id));
         if( status === 'second' ) this.flagGraphs(_shownIn);
         this.openAddDisplay(idx, box, line, _next, [id], id, status);
-        if( _next.style.display === 'none' ) this._selectorTooltip(idx, i18n(status === 'second' ? 'ui.label.already_exists' : 'ui.label.add') + ': ' + id, _shownIn[0]);
+        if( _next.style.display === 'none' ) this._selectorTooltip(idx, i18n(status === 'second' ? 'ui.label.already_exists' : 'ui.label.add') + ': ' + id, _shownIn[0], null, status === 'second' ? 'notice' : true);
     }
 
     // A wildcard pattern's entities ids in selector idx: those it would add as new curves
@@ -1050,23 +1053,23 @@ export class CardSelector
         if( this.stateOf(entity_id) === undefined ) return;
         const _exists = this.store.curvesOf(entity_id).length > 0;
         const _existingG = _exists ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
-        this._selectorTooltip(ii, (_exists ? i18n('ui.label.already_exists') : i18n('ui.label.add')) + ': ' + entity_id, _existingG, at);
+        this._selectorTooltip(ii, (_exists ? i18n('ui.label.already_exists') : i18n('ui.label.add')) + ': ' + entity_id, _existingG, at, _exists ? 'notice' : true);
     }
 
     // A message over a point (at: the pointer, a line highlighted — { x, y, el }), else over
     // entity selector ii (centered above its input field), else over graph g, else at the top
     // of the window
-    _selectorTooltip(ii, text, g = null, at = null)
+    _selectorTooltip(ii, text, g = null, at = null, frame = undefined)
     {
         // (at a point — the pointer, a line highlighted: { x, y, el } —, over it: placed in the
         // box its list is placed in, as its menus, over all of them — never in a menu's box, under
         // the submenus opened over it and cut by its scrolling)
         const _list = this._this.querySelector(`#es_${ii}`);
-        if( at ) return this.showMessage(text, at.x, at.y, 'center', _list?.offsetParent ? _list : at.el);
+        if( at ) return this.showMessage(text, at.x, at.y, 'center', _list?.offsetParent ? _list : at.el, frame);
         const _ir = this.ui.inputField[ii]?.getBoundingClientRect();
         // (over graph g: centered on it by Chart.hecUi — no coordinates)
-        if( !_ir && g ) return this.showMessage(text, null, null, 'center', g.canvas);
-        this.showMessage(text, _ir ? _ir.left + _ir.width / 2 : window.innerWidth / 2, _ir ? _ir.top : 0, 'center', this.ui.inputField[ii] ?? document.body);
+        if( !_ir && g ) return this.showMessage(text, null, null, 'center', g.canvas, frame);
+        this.showMessage(text, _ir ? _ir.left + _ir.width / 2 : window.innerWidth / 2, _ir ? _ir.top - _TIP_RAISE : 0, 'center', this.ui.inputField[ii] ?? document.body, frame);
     }
 
     // The names of entities just added, shown in the selector's field ii, in bold, a moment

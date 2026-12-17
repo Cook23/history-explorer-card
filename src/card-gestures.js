@@ -346,8 +346,8 @@ export class CardGestures
 
 
     // A short message near a point (Chart.hecUi.showMessage), kept within the card
-    showMessage(label, clientX, clientY, align = 'left', anchorEl = document.body) {
-        Chart.hecUi.showMessage(label, clientX, clientY, align, anchorEl, this._this?.querySelector('#maincard'));
+    showMessage(label, clientX, clientY, align = 'left', anchorEl = document.body, frame = undefined) {
+        Chart.hecUi.showMessage(label, clientX, clientY, align, anchorEl, this._this?.querySelector('#maincard'), frame);
     }
 
     _getScrollContainer() {
