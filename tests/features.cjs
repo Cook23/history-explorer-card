@@ -1773,12 +1773,14 @@ module.exports = async function()
                     // (a line's lines: its text's, counted by their tops — never by its height, a symbol from another font, ▸, making a line taller)
                     const lines=[...es.children];
                     return { most: W.most, all: W.all, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
-                        // (the room between the date and the range, the middle column centered — as the toolbar lays it out)
-                        gap: Math.round(q('#tb_0').getBoundingClientRect().width - 2 * Math.max(dl.width, dr.width) - bo.width), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
+                        // (the room between the date and the range, the middle column centered — as the toolbar lays it
+                        // out: card-toolbar.js roomA, its margins and its CORRECTION, 23 px, too)
+                        gap: Math.round(q('#tb_0').clientWidth - 2 * ( Math.max(...['#dl_0', '#dr_0'].map(s => { const r=document.createRange(); r.selectNodeContents(q(s)); return r.getBoundingClientRect().width; })) + Math.max(...[q('#dl_0'), q('#dr_0')].map(e => { const c=getComputedStyle(e); return parseFloat(c.marginLeft)+parseFloat(c.marginRight); })) )
+                            - q('#bo_0').offsetWidth - ( parseFloat(getComputedStyle(q('#sl_0')).paddingLeft) + parseFloat(getComputedStyle(q('#sl_0')).paddingRight) ) - 23), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
                         twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => { const r=document.createRange(); r.selectNodeContents(a); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 2; }).length,
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
                 await t.page.keyboard.press('Escape'); await t.page.mouse.click(2, 2); await t.wait(200);
-                const _layout = r.oneLine ? r.gap >= r.most - 30 : r.gap < r.most + 30;
+                const _layout = r.oneLine ? r.gap >= r.most - 10 : r.gap < r.most + 10;
                 const _width = r.field <= r.all + 4 && ( r.field >= r.all - 4 || r.field >= Math.min(r.most, w - 80) - 4 );
                 return r.most > 0 && _layout && _width && Math.abs(r.menu - r.field) <= 2 && !r.out && !r.twice && !r.tall ? true : JSON.stringify(r);
             });
