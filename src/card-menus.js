@@ -128,21 +128,21 @@ const _MENU_FIELDS = {
 // The symbols before the Export lines' names: what is saved to a file (a floppy disk: its
 // shutter at the top, its label at the bottom), what goes to the clipboard (a clipboard) —
 // in the text's color
-const _LEAD_SIZE = 14, _LEAD_GAP = 6;
+const _LEAD_SIZE = 20, _LEAD_GAP = 6;
 // The gap a line's measure keeps after its whole text (px — _lineTextWidth)
 export const LINE_TEXT_GAP = 8;
 // The room a symbol (lead) takes before a line's name (px)
 export const LEAD_WIDTH = _LEAD_SIZE + _LEAD_GAP;
-const _LEAD = d => `<svg viewBox="0 0 24 24" width="${_LEAD_SIZE}" height="${_LEAD_SIZE}" aria-hidden="true" style="vertical-align:-2px;margin-right:${_LEAD_GAP}px"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const _LEAD = d => `<svg viewBox="0 0 24 24" width="${_LEAD_SIZE}" height="${_LEAD_SIZE}" aria-hidden="true" style="vertical-align:middle;margin-right:${_LEAD_GAP}px"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
 const _FILE_ICON = _LEAD('M4 3h13l4 4v14H4z M8 3v5h8V3 M7 21v-7h10v7');
 const _CLIPBOARD_ICON = _LEAD('M9 4H6v18h12V4h-3 M9 2h6v4H9z');
 // The symbols before a series an Add menu offers (addStatus): added as a new curve (a plus in a
 // circle), as a second curve of one shown (an equals sign in a circle), refused here — the
 // graph shows it already, or can't (that equals sign struck out)
 const _ADD_LEADS = {
-    add:     _LEAD('M12 3a9 9 0 1 0 0.01 0z M12 8v8 M8 12h8'),
-    second:  _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8'),
-    refused: _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6'),
+    add:     _LEAD('M12 1.5a10.5 10.5 0 1 0 0.01 0z M12 7v10 M7 12h10'),
+    second:  _LEAD('M12 1.5a10.5 10.5 0 1 0 0.01 0z M7 9.5h10 M7 14.5h10'),
+    refused: _LEAD('M12 1.5a10.5 10.5 0 1 0 0.01 0z M7 9.5h10 M7 14.5h10 M4.5 19.5L19.5 4.5'),
 };
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
 // the entity selector's too): each path through it, its boxes one after the other — in each box
@@ -468,7 +468,7 @@ export class CardMenus
     {
         const _el = m.el();
         if( !_el ) return;
-        if( this._this.querySelector(`#es_${MENU_SELECTOR + m.index}`) ) { this.hideSeriesMenu(MENU_SELECTOR + m.index); this.setDropdownVisibility(MENU_SELECTOR + m.index, false); }
+        if( this._this.querySelector(`#es_${MENU_SELECTOR + m.index}`) ) { this.hideSeriesMenu(MENU_SELECTOR + m.index); this.hideSelectorList(MENU_SELECTOR + m.index); }
         this._cancelMenuClose(m.prefix);
         this._menuClosed(m.kind());
         this.closeCascade(_el);
@@ -614,7 +614,7 @@ export class CardMenus
 
     // Selector idx's field's text where its list's lines' text starts: its left padding from
     // its border's end to there — the list's left edge (a toolbar's: the field's; a menu's: its
-    // field's box's, see setDropdownVisibility), its border, its lines' padding
+    // field's box's, see openSelectorList), its border, its lines' padding
     alignFieldText(idx)
     {
         const input = this._this.querySelector(`#b7_${idx}`), list = this._this.querySelector(`#es_${idx}`);
@@ -981,7 +981,7 @@ export class CardMenus
                 const [_name, _in] = _line.children;
                 _name.textContent = it.label;
                 // (a field without a name — the entity selector's —: the field alone, its line's
-                // width — its text placed as its list's lines', see setDropdownVisibility)
+                // width — its text placed as its list's lines', see openSelectorList)
                 if( !it.label ) { _name.remove(); _line.style.paddingLeft = _line.style.paddingRight = '0'; }
                 Object.assign(_in, { min: it.input.min, max: it.input.max, step: it.input.step, value: it.value ?? '' });
                 if( it.input.placeholder ) _in.placeholder = it.input.placeholder;
@@ -1571,7 +1571,7 @@ export class CardMenus
         if( eid === undefined ) {
             const k = this.menuSelector(m.index);
             // (one field a menu: another Entity ▸'s — of another list, opened before — emptied,
-            // so the selector reads this one — see setDropdownVisibility, #b7_k)
+            // so the selector reads this one — see openSelectorList, #b7_k)
             for( const other of _INDIRECT_LOOK ) if( other !== key ) this._this.querySelector(`#${m.prefix}_appearance_${other}_entity_sub`)?.replaceChildren();
             this._this.querySelector(`#${m.prefix}_add_sub`)?.replaceChildren();
             this._menuSource = { m, key };
@@ -1579,7 +1579,7 @@ export class CardMenus
                       bind: el => {
                           this.bindEntitySelector(k, el);
                           // (its box as wide as the list under it needs, its names whole — the list as
-                          // wide as the box, see setDropdownVisibility and fitCascade)
+                          // wide as the box, see openSelectorList and fitCascade)
                           el._wantWidth = () => Math.ceil(this.entityLineWidths(false).all);
                       } }];
         }

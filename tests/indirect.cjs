@@ -70,7 +70,7 @@ module.exports = async function()
         await click(t, '#et_0_appearance_color_entity'); await t.wait(250); await search(t, 's');
         const b = await boxes();
         const list = await t.E(`(()=>{ const q=el.querySelector('#es_2').getBoundingClientRect(); return { l: Math.round(q.left), r: Math.round(q.right) }; })()`);
-        await t.E(`(()=>{ el.instance.setDropdownVisibility(2, false); el.querySelector('#et_0_appearance_points').click(); })()`); await t.wait(250);
+        await t.E(`(()=>{ el.instance.hideSelectorList(2); el.querySelector('#et_0_appearance_points').click(); })()`); await t.wait(250);
         const c = await boxes(); await closeMenu(t);
         const _box = b[b.length - 1];
         const ok = b[0].l === a[0].l && b.every(x => x.r === b[0].r) && _box.id === 'et_0_appearance_color_entity_sub' && list.l === _box.l && list.r === _box.r
