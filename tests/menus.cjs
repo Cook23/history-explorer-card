@@ -154,6 +154,26 @@ module.exports = async function()
         const after = await msg();
         return shown && after === null ? true : JSON.stringify({ shown, after });
     });
+    await t.step('the card\'s field: each line\'s tooltip framed as adding goes — a new curve blue, one already shown orange; a wildcard\'s entities left out, already shown: red dashed', async () => {
+        const msg = () => t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + getComputedStyle(m).borderTopStyle + ' / ' + (/primary-color/.test(m.style.border) ? 'blue' : /warning-color/.test(m.style.border) ? 'orange' : /error-color/.test(m.style.border) ? 'red' : m.style.border) : null; })()`);
+        const tip = async (text, eid) => {
+            await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(200);
+            await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type(text); await t.wait(400);
+            await t.openDevice(0, eid); await t.wait(300);
+            const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('[id^="es_0_series"] a[data-entity="${eid}"]')].find(a=>a.offsetParent); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+            if( !p ) return `no line: ${eid}`;
+            await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
+            return msg();
+        };
+        const add = await tip('pow', 'sensor.power_kw');
+        const second = await tip('pow', 'sensor.power');
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.move(5, 5); await t.wait(1400);
+        await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type('sensor.pow*'); await t.wait(400); await t.page.keyboard.press('Enter'); await t.wait(300);
+        const out = await msg();
+        await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 5); await t.wait(300);
+        return add === 'Add: sensor.power_kw / solid / blue' && second === 'Already in graph: sensor.power / solid / orange' && out === 'Already in graph: sensor.power / dashed / red'
+            ? true : JSON.stringify({ add, second, out });
+    });
     done(await t.close());
 
     // ── The entity list open while it's made again (the card shown again: back in the app) ──

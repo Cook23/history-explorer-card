@@ -14,6 +14,7 @@ Changelog for the HA History Explorer Card.
 - Keyboard: Enter goes on through the menus of one line, stopping before any action; → opens a submenu, one level; Ctrl+Enter removed
 - The entity selector's tooltip at the pointer, or over the line highlighted with the keyboard; framed blue, orange or red as adding goes; faded out once no line is under the pointer
 - Messages fade in and out in 1 s
+- A refusal for incompatible types says *Incompatible type*: a curve dragged, a graph's *Add ▸*, *Merge back*
 - Every menu's ideal width taken from its cascade flattened, the entity selector's too
 - A graph's menu widened while *Add ▸* or *Entity ▸* is open
 - A card read again when shown again only after 2 s off the page
@@ -23,6 +24,7 @@ Changelog for the HA History Explorer Card.
 - A graph's menus not opening with the entity selector at the bottom only
 - A card made again in place by Home Assistant reading its data again
 - The entity list laid out twice as it opens, and again at each key
+- A graph's *Add ▸* without the entity selector's tooltips
 
 ### Tests
 - Every id once in the card; the interval menu
@@ -33,6 +35,7 @@ Changelog for the HA History Explorer Card.
 - The toolbar's room as the toolbar measures it
 - A card made again in place, a card back on the page
 - The entity list laid out once; the selector's tooltip faded out off the lines
+- The tooltips' frames: the card's field, a graph's *Add ▸*, a look's *Entity ▸* without any
 
 
 ## [v1.2.103] - 2026-12-16

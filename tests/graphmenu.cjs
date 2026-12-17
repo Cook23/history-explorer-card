@@ -339,7 +339,12 @@ module.exports = async function()
             return t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + getComputedStyle(m).borderTopStyle : null; })()`); };
         const choose = label => t.E(`[...addBox().querySelectorAll('a')].find(a=>a.textContent==='${label}').click()`).then(() => t.wait(800));
         const r = {};
+        // (a line's tooltip before it's taken: a new curve blue, a second one orange)
+        const tipOf = async (text, eid) => { await graphMenu('rain'); await click('add'); await t.page.click('#et_0_add_field input'); await t.page.keyboard.type(text); await t.wait(500);
+            await t.openDevice(2, eid); await t.wait(300); const v = await tip(eid); await close();
+            return v + ' / ' + await t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return /primary-color/.test(m?.style.border) ? 'blue' : /warning-color/.test(m?.style.border) ? 'orange' : 'other'; })()`); };
         await graphMenu('rain'); r.first = ( await menu() ).split(' || ')[1].split(' | ')[0]; await close();
+        r.addTip = await tipOf('gas', 'sensor.gas'); r.secondTip = await tipOf('tank', 'sensor.tank');
         await add('rain', 'gas', 'sensor.gas'); r.types = await types(); await choose('Curve'); r.added = await layout(); await close();
         await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereTip = await tip('sensor.gas'); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
         await add('rain', 'tank', 'sensor.tank'); r.dup = await t.E(`addBand()?.style.outline`); await choose('Curve'); r.second = await layout(); await close();
@@ -348,6 +353,7 @@ module.exports = async function()
         const L = 'power+power_kw | a | rain+gas | tank';
         return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.here && !r.hereBox && r.hereLayout === L && /warning-color/.test(r.dup || '')
             && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline'
+            && r.addTip === 'Add: sensor.gas / solid / blue' && r.secondTip === 'Already in graph: sensor.tank / solid / orange'
             && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible type: binary_sensor.b / dashed' ? true : JSON.stringify(r);
     });
     done(await t.close());
