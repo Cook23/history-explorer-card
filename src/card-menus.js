@@ -1646,7 +1646,7 @@ export class CardMenus
         const g = this._addingGraph(idx);
         if( !g ) return null;
         if( g.entities.some(e => e.entity === id) ) return i18n('ui.label.already_exists');
-        return !this.isNumericEntity(id) && g.type !== 'timeline' ? `timeline ≠ ${g.type}` : null;
+        return !this.isNumericEntity(id) && g.type !== 'timeline' ? i18n('ui.label.incompatible_type') : null;
     }
 
     // How series id would be added from selector idx: 'add' (a new curve), 'second' (a second

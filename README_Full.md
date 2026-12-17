@@ -748,7 +748,7 @@ A double-click on a graph's ⠿ zone takes that graph out of its block, right be
 A curve's legend label dragged onto another graph moves the curve there (on a touch screen: tap the label, then press it again right away and drag):
 - **Any line or bar graph** — accepts it, whatever its unit: lines and bars mixed, a YAML graph included, in or out of a group of linked graphs; a second group of units gets the right Y axis, more groups share one axis (see [Two Y axes](#two-y-axes)). Units only matter when an entity is added: `combineSameUnits` only joins compatible ones on its own;
 - **Another display type** — an entity whose state is a number takes the graph's: a curve dropped onto a timeline becomes one of its rows; an arrowline's entity dropped onto a line graph becomes a curve — its own default display when it fits that graph (*Smart* or its line mode, *Bar* for a quantity that adds up), else the graph's;
-- **A state that isn't a number** (on/off, text) — only a timeline: dropped onto any other graph, it's refused with a brief tooltip (`timeline ≠ line`);
+- **A state that isn't a number** (on/off, text) — only a timeline: dropped onto any other graph, it's refused with a brief tooltip (*Incompatible type*);
 - **Its color** — kept; an automatic color the target graph already uses: the next free one of its class, else of the palette.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/drag-label.png" alt="A curve's label dragged onto another graph" width="910">

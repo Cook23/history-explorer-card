@@ -348,7 +348,7 @@ module.exports = async function()
         const L = 'power+power_kw | a | rain+gas | tank';
         return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.here && !r.hereBox && r.hereLayout === L && /warning-color/.test(r.dup || '')
             && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline'
-            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'timeline ≠ line: binary_sensor.b / dashed' ? true : JSON.stringify(r);
+            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible type: binary_sensor.b / dashed' ? true : JSON.stringify(r);
     });
     done(await t.close());
 
