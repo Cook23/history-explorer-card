@@ -9,7 +9,7 @@ import { configWarning, BINARY_DOMAINS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 import { maxOf } from "./history-arrays.js";
-import { LEAD_WIDTH, LINE_TEXT_GAP, flatWidths } from "./card-menus.js";
+import { LEAD_WIDTH, LINE_TEXT_GAP, flatWidths, MENU_Z } from "./card-menus.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
 // visual confirmation the add was taken — nothing to read, they were shown before
@@ -118,7 +118,7 @@ export class CardSelector
                 // from what it shows — its least width the toolbar's as built, see _fitMenuToSubmenus)
                 Object.assign(d.style, { width: '', maxWidth: '', minWidth: ref?.dataset.minWidth !== undefined ? ref.dataset.minWidth + 'px' : d.style.minWidth });
                 d.style.display = 'none';
-                d.style.zIndex = '4';
+                d.style.zIndex = String(MENU_Z + 4);
                 if( ref?.hasAttribute('tabindex') ) d.tabIndex = 0;
                 _bar?.appendChild(d);
             }

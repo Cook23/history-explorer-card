@@ -4,7 +4,7 @@
 
 import { i18n } from "./languages.js";
 import { BAR_INTERVALS } from "./history-options.js";
-import { MENU_BOX_STYLE, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { MENU_BOX_STYLE, MENU_Z, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 import { maxOf } from "./history-arrays.js";
@@ -129,8 +129,8 @@ export class CardToolbar
         if( selector ) html += `
             <div id='sl_${i}' style="display:none;padding-left:10px;padding-right:10px;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
-                <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;z-index:1"></div>
-                <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;z-index:2"></div>
+                <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;z-index:${MENU_Z + 1}"></div>
+                <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;z-index:${MENU_Z + 2}"></div>
                 ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
                 <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}

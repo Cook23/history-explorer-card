@@ -182,6 +182,11 @@ const _CURVE_MENU_MIN_WIDTH = 260;
 // history-explorer-card.js _keepEditorRoom)
 export const MENU_MAX_HEIGHT_VH = 50;
 
+// The layer of every menu and submenu, over everything else of the card — its controls too
+// (a magnifier grown over its neighbours: z-index 2): a menu's boxes, one over the other, from
+// it (menuBoxesHtml, cascadeBox, the entity selector's lists)
+export const MENU_Z = 10;
+
 export const MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;border-radius:4px;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
 
 // A menu line's highlight, as Home Assistant's lists: a veil of the text's color — the line
@@ -199,7 +204,7 @@ const _TITLE_STYLE = 'margin:1px;padding:4px 4px;font-weight:600;background-colo
 // attrs: the menu box's own attributes
 function menuBoxesHtml(id, keys, minWidth, z, attrs = '')
 {
-    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${MENU_BOX_STYLE};min-width:${width}px;z-index:${zi}"></div>`;
+    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${MENU_BOX_STYLE};min-width:${width}px;z-index:${MENU_Z + zi}"></div>`;
     return box(id, minWidth, z, attrs) + keys.map(k => box(`${id}_${k}_sub`, 110, z + 1)).join('');
 }
 
@@ -839,7 +844,7 @@ export class CardMenus
         _box.style.cssText = after.style.cssText;
         // (its look as after's, never its widths — after's fitted to its own lines: its own
         // taken from what it shows, see openInCascade)
-        Object.assign(_box.style, { display: 'none', width: '', minWidth: '110px', maxWidth: '', zIndex: ( +after.style.zIndex || 1 ) + 1 });
+        Object.assign(_box.style, { display: 'none', width: '', minWidth: '110px', maxWidth: '', zIndex: ( +after.style.zIndex || MENU_Z ) + 1 });
         after.parentNode.appendChild(_box);
         return _box;
     }
