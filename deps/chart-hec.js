@@ -4873,6 +4873,9 @@
       if (!_el) {
         _el = document.createElement('div');
         _el.id = 'hec-tooltip-hover';
+        // (its z-index over the chart's own elements only: placed in the chart's box — its
+        // anchor's offsetParent, attachFloating —, isolated (_hecAttachToCanvasParent): a card's
+        // menu open over the chart covers it)
         _el.style.cssText = 'position:absolute;z-index:9999;pointer-events:none;border-radius:4px;font-size:12px;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,0.25);width:max-content;max-width:calc(100vw - 8px);transition:opacity ' + Chart.hecUi.FADE / 1000 + 's ease;opacity:0;';
         this._hecHoverTooltipEl = _el;
       }

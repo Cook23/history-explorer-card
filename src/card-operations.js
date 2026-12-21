@@ -553,13 +553,13 @@ export class CardOperations
 
     // The curves of pairs ([{ g, curves }]: the curves among a graph's entities) given their
     // default color back: the one the configuration gives them (configuredColor), else each its
-    // class's first free in the graph, else the palette's (autoColor) — saved so, each graph
+    // class's first free in its group of linked graphs (groupCurves), else the palette's (autoColor) — saved so, each graph
     // given them in place (restyleGraphs), once for them all
     setCurvesAutoColor(pairs)
     {
         for( const { g, curves } of pairs ) for( const e of curves ) {
             const _conf = this.configuredColor(e);
-            const _used = g.entities.filter(x => x !== e).map(x => x.color);
+            const _used = this.groupCurves(g.groupId, g).filter(x => x !== e).map(x => x.color);
             e.color = _conf ?? this.autoColor(e, _used) ?? this.getNextDefaultColor().color;
             e.colorSet = _conf !== undefined || undefined;
         }

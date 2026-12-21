@@ -9,7 +9,7 @@ import { configWarning, BINARY_DOMAINS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 import { maxOf } from "./history-arrays.js";
-import { LEAD_WIDTH, LINE_TEXT_GAP, flatWidths } from "./card-menus.js";
+import { LEAD_WIDTH, LINE_TEXT_GAP, flatWidths, MENU_Z } from "./card-menus.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
 // visual confirmation the add was taken — nothing to read, they were shown before
@@ -118,7 +118,7 @@ export class CardSelector
                 // from what it shows — its least width the toolbar's as built, see _fitMenuToSubmenus)
                 Object.assign(d.style, { width: '', maxWidth: '', minWidth: ref?.dataset.minWidth !== undefined ? ref.dataset.minWidth + 'px' : d.style.minWidth });
                 d.style.display = 'none';
-                d.style.zIndex = '4';
+                d.style.zIndex = String(MENU_Z + 4);
                 if( ref?.hasAttribute('tabindex') ) d.tabIndex = 0;
                 _bar?.appendChild(d);
             }
@@ -149,30 +149,15 @@ export class CardSelector
         // HTML), so there's no need to read it back off an element that isn't shown yet.
         const _tb = this._selectorBar(input_idx);
         const parentRect = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-        const leftPos = (inputRect.left - parentRect.left) + 'px';
-        let topPos;
-        if( input_idx !== 1 ) {
-            // Top selector: show below
-            const maxH = Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - inputRect.bottom);
-            topPos = (inputRect.bottom - parentRect.top) + 'px';
-            dropdown.style.bottom = '';
-            dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
-        } else {
-            // Bottom selector: show above
-            const maxH = Math.min(window.innerHeight * 0.5, inputRect.top - Chart.hecUi.shownRect().top);
-            dropdown.style.top = '';
-            dropdown.style.bottom = (parentRect.bottom - inputRect.top) + 'px';
-            dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
-        }
+        // (opened from its field — below it, or above it: openMenu, as every menu)
         // (a menu's — Entity ▸ —: a submenu of the cascade under its field's box, as wide —
         // both right-aligned, so left-aligned too —, its lines fitted again only when that
         // width changes)
         if( _isMenuSelector(input_idx) ) {
-            const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
+            const _sub = input.closest('[id$="_sub"]'), _box = _sub.getBoundingClientRect(), _w = _box.width;
             if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
-            dropdown.style.maxHeight = Math.max(0, Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - _box.bottom)) + 'px';
-            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w);
-        } else this.openMenu(dropdown, topPos, leftPos, 'left', input.getBoundingClientRect().width);
+            this.openMenu(dropdown, ( _box.right - parentRect.left ) + 'px', 'right', _w, _sub);
+        } else this.openMenu(dropdown, ( inputRect.left - parentRect.left ) + 'px', 'left', inputRect.width, input);
         this.alignFieldText(input_idx);
         // (kept on its field — see followAnchor)
         this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.hideSelectorList(input_idx); });

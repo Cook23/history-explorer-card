@@ -166,6 +166,7 @@ const lang_en =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Hour",
             "daily" : "Day",
@@ -344,6 +345,7 @@ const lang_fr =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Heure",
             "daily" : "Jour",
@@ -522,6 +524,7 @@ const lang_de =
         },
         "interval" : {
             "_10m" : "10 Min.",
+            "_30m" : "30 Min.",
             "_5m" : "5 Min.",
             "hourly" : "Stunde",
             "daily" : "Tag",
@@ -700,6 +703,7 @@ const lang_es =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Hora",
             "daily" : "Día",
@@ -878,6 +882,7 @@ const lang_nl =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Uur",
             "daily" : "Dag",
@@ -1056,6 +1061,7 @@ const lang_pl =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Godzina",
             "daily" : "Dzień",
@@ -1234,6 +1240,7 @@ const lang_sv =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Timme",
             "daily" : "Dag",
@@ -1412,6 +1419,7 @@ const lang_da =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Time",
             "daily" : "Dag",
@@ -1590,6 +1598,7 @@ const lang_sk =
         },
         "interval" : {
             "_10m" : "10 min",
+            "_30m" : "30 min",
             "_5m" : "5 min",
             "hourly" : "Hodina",
             "daily" : "Deň",
@@ -1768,6 +1777,7 @@ const lang_ru =
         },
         "interval" : {
             "_10m" : "10 мин",
+            "_30m" : "30 мин",
             "_5m" : "5 мин",
             "hourly" : "Час",
             "daily" : "День",

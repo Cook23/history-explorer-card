@@ -5,12 +5,12 @@
 // (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
+import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF, Y_AXIS_SIDES, Y_AXIS_AUTO } from "./history-options.js";
 import { siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, withUnit } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
-import { chooseYAxis, rangeIndex } from "./card-yscale.js";
+import { chooseYAxis, rangeIndex, axisValue } from "./card-yscale.js";
 import { msOf, seriesOf } from "./history-series.js";
 import { REDRAW_CAUSES } from "./card-perf.js";
 import { appendAll, minOf, maxOf } from "./history-arrays.js";
@@ -517,12 +517,54 @@ export class CardCharts
     // the time window (state.drag), they narrow a step at a time
     _autoYAxis(chart, ax, { id, freeLo, freeHi, fixedLo, fixedHi, steady, log })
     {
-        const _v = y => log ? ( y > 0 ? Math.log10(y) : NaN ) : y;
-        const _stacked = !!ax.stacked;
+        const _indices = chart.data.datasets.map((ds, i) => ( ds.yAxisID ?? LEFT_Y_AXIS ) === id ? i : -1).filter(i => i >= 0);
+        const rangeOf = this._axisRangeOf(chart, _indices, { stacked: !!ax.stacked, log, fixedLo: freeLo ? undefined : fixedLo, fixedHi: freeHi ? undefined : fixedHi });
+        // (the axes chosen, by graph — its curves, each with what changes its values drawn
+        // (scale, valueFactor, SI conversion, process, stateMap) —, never its id, which a graph
+        // built again changes: the same graph built again, the page loaded again, keeps them;
+        // two graphs — of two cards of the same name — whose curves are drawn otherwise, each
+        // its own —, kept on this device: see card-storage.js keptYAxes)
+        this._yAxesKept ??= this.keptYAxes();
+        const _g = this.graphs.find(g => g.chart === chart);
+        const _key = _g ? _g.entities.map(e => [e.entity, this.drawScaleOf(e), this.siFactorOf(e), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
+        const _kept = this._yAxesKept[_key] ?? {};
+        const a = this._graduation(_kept[id], rangeOf, steady, log);
+        if( !a ) return;
+        // (written only when it changes, never while a gesture moves the window: its end writes it)
+        if( a !== _kept[id] && _key ) {
+            delete this._yAxesKept[_key];
+            this._yAxesKept[_key] = { ..._kept, [id]: a };
+            this._yAxesChanged = true;
+        }
+        if( this._yAxesChanged && !this.state.drag ) { this._yAxesChanged = false; this.keepYAxes(this._yAxesKept); }
+        const t = ax.ticks;
+        t.dataMin = freeLo ? ( log ? Math.pow(10, a.min) : a.min ) : undefined;
+        t.dataMax = freeHi ? ( log ? Math.pow(10, a.max) : a.max ) : undefined;
+    }
+
+    // The bounds an automatic Y axis takes for the window (chooseYAxis: the scale's mechanism) —
+    // prev: the ones it was given last (null: fresh), rangeOf: what it looks at (_axisRangeOf),
+    // steady: its yScaleSteadiness (in %), log: a logarithmic axis — → { min, max }, null for
+    // nothing to show: the one way an axis' graduation is worked out (_autoYAxis, _axisGain)
+    _graduation(prev, rangeOf, steady, log)
+    {
+        return chooseYAxis(prev, rangeOf, msOf(this.startTime), msOf(this.endTime),
+                           { steady: ( steady ?? OPTION_DEFAULTS.yScaleSteadiness ) / 100, moving: !!this.state.drag, zero: !log });
+    }
+
+    // What an automatic Y axis holding the curves indices of a chart (shown ones only) looks at:
+    // rangeOf(t0, t1) → { lo, hi } — from the points of its curves and bars shown (their band,
+    // the sums when stacked; on a logarithmic axis, in decades), the values around them
+    // (_yScaleNeighbours), a fixed side's bound reached too (fixedLo, fixedHi) — see _autoYAxis,
+    // _axisGain
+    _axisRangeOf(chart, indices, { stacked = false, log = false, fixedLo, fixedHi } = {})
+    {
+        const _v = y => axisValue(y, log);
+        const _stacked = stacked;
         // (each curve's entries — stacked: one, the sums —, its values around added)
         const _points = new Map(), curves = new Map(), _ok = e => !isNaN(e.lo) && !isNaN(e.hi);
         chart.data.datasets.forEach((ds, i) => {
-            if( !chart.isDatasetVisible(i) || ( ds.yAxisID ?? LEFT_Y_AXIS ) !== id || !Array.isArray(ds.data) ) return;
+            if( !chart.isDatasetVisible(i) || !indices.includes(i) || !Array.isArray(ds.data) ) return;
             const entries = [];
             curves.set(i, entries);
             for( const p of ds.data ) {
@@ -549,60 +591,41 @@ export class CardCharts
         });
         if( _stacked ) { curves.clear(); curves.set(0, [..._points].map(([x, s]) => ({ x, lo: _v(s.neg), hi: _v(s.pos) }))); }
         // (and around them, the values the cache has of each curve — see _yScaleNeighbours)
-        else for( const [j, a] of this._yScaleNeighbours(chart, id, _v) ) { const c = curves.get(j); if( c ) appendAll(c, a); }
+        else for( const [j, a] of this._yScaleNeighbours(chart, indices, log) ) { const c = curves.get(j); if( c ) appendAll(c, a); }
         for( const a of curves.values() ) a.sort((p, q) => p.x - q.x);
         // (what the axis always reaches: a side fixed)
-        const _keep = [freeLo ? undefined : fixedLo, freeHi ? undefined : fixedHi].map(k => k === undefined ? NaN : _v(k)).filter(k => !isNaN(k));
+        const _keep = [fixedLo, fixedHi].map(k => k === undefined ? NaN : _v(k)).filter(k => !isNaN(k));
         const _index = rangeIndex([...curves.values()].map(a => a.filter(_ok)));
-        const rangeOf = (t0, t1) => {
+        return (t0, t1) => {
             const r = _index(t0, t1);
             return r && _keep.length ? { lo: Math.min(r.lo, minOf(_keep)), hi: Math.max(r.hi, maxOf(_keep)) } : r;
         };
-        // (the axes chosen, by graph — its curves, each with what changes its values drawn
-        // (scale, valueFactor, SI conversion, process, stateMap) —, never its id, which a graph
-        // built again changes: the same graph built again, the page loaded again, keeps them;
-        // two graphs — of two cards of the same name — whose curves are drawn otherwise, each
-        // its own —, kept on this device: see card-storage.js keptYAxes)
-        this._yAxesKept ??= this.keptYAxes();
-        const _g = this.graphs.find(g => g.chart === chart);
-        const _key = _g ? _g.entities.map(e => [e.entity, this.drawScaleOf(e), this.siFactorOf(e), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
-        const _kept = this._yAxesKept[_key] ?? {};
-        const a = chooseYAxis(_kept[id], rangeOf, msOf(this.startTime), msOf(this.endTime),
-                              { steady: ( steady ?? OPTION_DEFAULTS.yScaleSteadiness ) / 100, moving: !!this.state.drag, zero: !log });
-        if( !a ) return;
-        // (written only when it changes, never while a gesture moves the window: its end writes it)
-        if( a !== _kept[id] && _key ) {
-            delete this._yAxesKept[_key];
-            this._yAxesKept[_key] = { ..._kept, [id]: a };
-            this._yAxesChanged = true;
-        }
-        if( this._yAxesChanged && !this.state.drag ) { this._yAxesChanged = false; this.keepYAxes(this._yAxesKept); }
-        const t = ax.ticks;
-        t.dataMin = freeLo ? ( log ? Math.pow(10, a.min) : a.min ) : undefined;
-        t.dataMax = freeHi ? ( log ? Math.pow(10, a.max) : a.max ) : undefined;
     }
 
-    // The values around the time window the automatic Y axis id of a chart looks at (see
-    // _autoYAxis), by curve (its index): entries { x, lo, hi } — v: a value as the axis counts it: from the cache
+    // The values around the time window an automatic Y axis holding the curves indices of a
+    // chart looks at (see _axisRangeOf), by curve (its index): entries { x, lo, hi } — each value
+    // as the axis counts it (log: in decades): from the cache
     // over the time around the window (yScaleRange: the statistics asked for it, or anything
     // loaded there), of each of its curves shown — not an angle (unwrapped around the window),
     // not a fixed value —, outside the points drawn: its values as drawn (process, scale),
     // its statistics' min and max with its band (showMinMax). Read again only when the slots
     // or the cache change (cacheVersion)
-    _yScaleNeighbours(chart, id, v)
+    _yScaleNeighbours(chart, indices, log)
     {
+        const v = y => axisValue(y, log);
         const g = this.graphs.find(g => g.chart === chart), R = this.yScaleRange();
         if( !g || !R ) return new Map();
         // (each curve of the axis, and the time its points drawn cover)
         const _curves = [];
         g.entities.forEach((e, j) => {
             const ds = chart.data.datasets[j];
-            if( !ds || !Array.isArray(ds.data) || !chart.isDatasetVisible(j) || ( ds.yAxisID ?? LEFT_Y_AXIS ) !== id ) return;
+            if( !ds || !Array.isArray(ds.data) || !chart.isDatasetVisible(j) || !indices.includes(j) ) return;
             if( this.entityKind(g, e) !== 'line' || this.circularPeriodOf(e) || this.resolveOption(e, 'fixedValue') ) return;
             const _x = p => typeof p?.x === 'number' ? p.x : +p?.x;
             const _first = ds.data.find(p => !isNaN(_x(p))), _last = ds.data.findLast(p => !isNaN(_x(p)));
             _curves.push({ e, j, x0: _first ? _x(_first) : Infinity, x1: _last ? _x(_last) : -Infinity });
         });
+        const id = indices.join('-') + ( log ? 'log' : '' );
         const key = [...R, this.cacheVersion(), id, ..._curves.flatMap(c => [c.e.entity, c.x0, c.x1])].join();
         this._yNeighbours ??= new WeakMap();
         const _k = this._yNeighbours.get(chart)?.[id];
@@ -628,6 +651,19 @@ export class CardCharts
         return entries;
     }
 
+    // A Y axis' bounds as graph config sets them — the right axis' own (yminRight, ymaxRight,
+    // yrangeRight, yScaleSteadinessRight), else the graph's: lo, hi (ymin, ymax: a number fixed,
+    // { soft } a bound unless the values go past it), range (yrange: the smallest it shows),
+    // steady (yScaleSteadiness, in %: what is shown first (0), a steady scale first (100) — see
+    // _autoYAxis), fixedLo, fixedHi (the bounds fixed)
+    _axisSettings(config, right)
+    {
+        const _own = k => right ? ( config?.[k + 'Right'] ?? config?.[k] ) : config?.[k];
+        const lo = _own('ymin'), hi = _own('ymax');
+        return { lo, hi, range: _own('yrange'), steady: _own('yScaleSteadiness'),
+                 fixedLo: typeof lo === 'number' ? lo : undefined, fixedHi: typeof hi === 'number' ? hi : undefined };
+    }
+
     // A Y axis, left or right (the right one only for a line or bar graph with a second
     // group of units — see _assignYAxes): the same bounds and step (ymin, ymax, ystepSize)
     // for both, its own unit and circular labels; the grid is the left axis'.
@@ -649,15 +685,8 @@ export class CardCharts
         // (the labels drawn inside the plot, which then takes the whole width: yLabels: inside,
         // or a narrow card — see _yLabelsInside; yLabelsMode, labelUnit: what fitToCardWidth reads)
         const _inside = this._yLabelsInside(config?.yLabels, graphtype);
-        // Its bounds — the right axis' own (yminRight, ymaxRight, yrangeRight), else the
-        // graph's: a number is fixed; { soft } is a bound unless the values go past it; its
-        // range (yrange): the smallest the axis shows, widened on the sides not fixed
-        const _own = k => _right ? ( config?.[k + 'Right'] ?? config?.[k] ) : config?.[k];
-        const _lo = _own('ymin'), _hi = _own('ymax'), _range = _own('yrange');
-        // (its automatic bounds' priority, in %: what is shown first (0), a steady scale
-        // first (100) — see _autoYAxis)
-        const _steady = _own('yScaleSteadiness');
-        const _fixedLo = typeof _lo === 'number' ? _lo : undefined, _fixedHi = typeof _hi === 'number' ? _hi : undefined;
+        // Its bounds (_axisSettings)
+        const { lo: _lo, hi: _hi, range: _range, steady: _steady, fixedLo: _fixedLo, fixedHi: _fixedHi } = this._axisSettings(config, _right);
         // (a state_map's curves only, all with the same one: its labels, at their places)
         const _map = _list.length && _list.every(d => d.stateMap?.length && JSON.stringify(d.stateMap) === JSON.stringify(_list[0].stateMap)) ? _list[0].stateMap : null;
         // (a logarithmic axis: curves only)
@@ -1049,15 +1078,22 @@ export class CardCharts
     _assignYAxes(datasets, entities)
     {
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), mode: this._yAxisMode(entities[i]), side: _decided.get(keyOf(entities[i])) })));
         datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
     }
 
-    // Curve e's own Y axis side (resolveYAxis: left, right) — auto, none: undefined
+    // Curve e's own Y axis side (resolveYAxis: left, right) — automatic: undefined
     _ownYAxis(e)
     {
         const s = this.resolveYAxis(e);
-        return s === 'left' || s === 'right' ? s : undefined;
+        return Y_AXIS_SIDES.includes(s) ? s : undefined;
+    }
+
+    // Curve e's automatic Y axis mode (resolveYAxis: Y_AXIS_AUTO) — a side of its own: undefined
+    _yAxisMode(e)
+    {
+        const s = this.resolveYAxis(e);
+        return Y_AXIS_AUTO.includes(s) ? s : undefined;
     }
 
     // The side of the Y axis curve e of graph g is drawn on: 'left' or 'right'
@@ -1066,8 +1102,9 @@ export class CardCharts
         return g.chart.data.datasets[g.entities.indexOf(e)]?.yAxisID === RIGHT_Y_AXIS ? 'right' : 'left';
     }
 
-    // Graph g's Y axes decided again from what its curves usually take (_usualRange; yAxisSides,
-    // its sides; axisUnit, each axis' unit) — set by the user: only once a window the user sets
+    // Graph g's Y axes decided again (yAxisSides, its sides — a curve moved to the second axis by
+    // what it would gain there, measured on the graduations: _axisGain; the groups of units by
+    // what their curves usually take: _usualRange —; axisUnit, each axis' unit) — set by the user: only once a window the user sets
     // (windowSets) is shown, its values loaded, no drag under way: never while the window
     // follows the present, nor during a gesture, nor while its Y axes are locked —, kept for the session (_yAxisSides,
     // _axisPrefixes), the graph given them when they changed (restyleGraphs: in place, or built
@@ -1085,8 +1122,9 @@ export class CardCharts
         // 0 in it splits no axis)
         const _ranges = g.entities.map(e => this._usualRange(e));
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
-                                                              lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })));
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), mode: this._yAxisMode(e), side: _decided.get(keyOf(e)),
+                                                              lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })),
+                                  (i, main) => this._axisGain(g, i, main));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
         // (changed: a curve's side, or the unit a curve is drawn in — _axisUnits, as the graph
         // restyled would)
@@ -1096,6 +1134,29 @@ export class CardCharts
                 return this._axisUnits(_idx.map(i => _sets[i]), _idx.map(i => g.entities[i])).some((u, k) => u.unit !== ( _sets[_idx[k]].axisUnit ?? _sets[_idx[k]].unit )); });
         if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.restyleGraphs([g]); });
         return !!_changed;
+    }
+
+    // How many times higher curve i of graph g would be shown on the second Y axis than on the
+    // one it would share with curve main (yAxisSides) — set by the user: measured on the
+    // graduations the axes would take, the same mechanism as the scale's (_axisRangeOf,
+    // chooseYAxis, each axis' own settings — _axisSettings —, fresh: no bounds kept), its
+    // height on each its amplitude in the window over the axis' span: 0 for a curve flat in the
+    // window, or hidden — nothing shown higher
+    _axisGain(g, i, main)
+    {
+        const chart = g.chart, config = g.graphConfig, log = !!config?.logarithmic && g.type === 'line';
+        const t0 = msOf(this.startTime), t1 = msOf(this.endTime), _v = y => axisValue(y, log);
+        const own = this._axisRangeOf(chart, [i], { log })(t0, t1);
+        if( !own || !( own.hi - own.lo > 0 ) ) return 0;
+        const _span = (indices, right) => {
+            const s = this._axisSettings(config, right);
+            const a = this._graduation(null, this._axisRangeOf(chart, indices, { stacked: !!config?.stacked, log, fixedLo: s.fixedLo, fixedHi: s.fixedHi }), s.steady, log);
+            if( !a ) return NaN;
+            const lo = s.fixedLo !== undefined ? _v(s.fixedLo) : a.min, hi = s.fixedHi !== undefined ? _v(s.fixedHi) : a.max;
+            return Math.max(hi - lo, !log && typeof s.range === 'number' ? s.range : 0);
+        };
+        const L = _span([main, i], false), R = _span([i], true);
+        return R > 0 && L > 0 ? L / R : 0;
     }
 
     // What curve d (a dataset; e: its entity) usually takes, as drawn on its axis, in its unit's SI

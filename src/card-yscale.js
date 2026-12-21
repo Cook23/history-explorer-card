@@ -48,6 +48,13 @@ export function shownRange(r, minSpan, zero = true)
     return { lo: r.lo - d, hi: r.hi + d };
 }
 
+// A value as an axis counts it: itself, or on a logarithmic axis (log) its decade — NaN for one
+// a logarithmic axis can't show (0 or less)
+export function axisValue(y, log)
+{
+    return log ? ( y > 0 ? Math.log10(y) : NaN ) : y;
+}
+
 // Whether the axis holds the range v
 function inside(axis, v)
 {

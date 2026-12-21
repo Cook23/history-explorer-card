@@ -246,7 +246,7 @@ combineSameUnits: true   # entities with compatible units (W and kW) added to th
 
 - **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red).
 - **Pan and zoom** — drag its labels to pan it; hold **Shift** to drag and zoom it on the graph.
-- **Two axes** — a second group of units, or a curve of small amplitude, goes on the right; *Behavior ▸ Y axis* moves a curve to the other axis.
+- **Two axes** — a second group of units goes on the right (`yAxis: auto-unit`, the default); `auto-scale`, a curve ten times higher on its own axis; `auto`, either; *Behavior ▸ Y axis* moves a curve to the other axis.
 
 ```yaml
 graphs:
@@ -322,7 +322,7 @@ csv:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/bars-interval.png" alt="Rain by the hour and by 10 minutes, each graph with its interval" width="772">
 
-Energy, gas or water that adds up is shown as bars, by *10 min*, *Hour*, *Day*, *Week* or *Month* (the interval selector on the graph), or *Raw*. A bar graph can hold curves too.
+Energy, gas or water that adds up is shown as bars, by *10 min*, *30 min*, *Hour*, *Day*, *Week* or *Month* (the interval selector on the graph), or *Raw*. A bar graph can hold curves too.
 
 ```yaml
 entityOptions:
@@ -337,7 +337,7 @@ entityOptions:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/timeline.png" alt="A timeline: motion, a lock, a person" width="652">
 
-A state that isn't a number is shown as a timeline, each state named as Home Assistant names it, in its own color:
+A state that isn't a number is shown as a timeline, each state named as Home Assistant names it, in its own color ([the table of colors](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#customizing-state-colors)):
 
 ```yaml
 stateTextMode: auto    # the states' names for their device class (default); raw; hide
@@ -369,7 +369,7 @@ In an arrow's menu, *Appearance ▸ Length ▸ Entity ▸*: an entity or attribu
 
 ### Colors
 
-Without a color set, a curve takes the color of what it measures (its device class, else its unit), the next ones of its class in a graph each a color clearly told apart; *Color ▸ Automatic* gives it back.
+Without a color set, a curve takes the color of what it measures (its device class, else its unit — [the table of colors](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#colors-of-curves-and-bars)), the next ones of its class in a group of linked graphs each a color clearly told apart; *Color ▸ Automatic* gives it back.
 
 `color` takes a color, thresholds on the value or on another entity's or attribute's value, or an entity holding the color. `fill` takes the same forms, plus `false` (none), `fade`, `light` (`true`) and `solid`:
 
@@ -541,7 +541,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps where the entity was unavailable — *the card's only* |
 | **`showMissingState`** | **Default** `false`<br>`true`: gaps where a text state isn't in its `stateMap` — *the card's only* |
 | **`circular`** | **Default** automatic: an angle is circular<br>Angles drawn without a jump at 0/360: automatic, `false`, a period, or `2pi` — see *1 |
-| **`interval`** | **Default** `hourly`<br>The bars' interval: `10m`, `hourly`, `daily`, `weekly`, `monthly`, `raw` (drawn as curves) |
+| **`interval`** | **Default** `hourly`<br>The bars' interval: `10m`, `30m`, `hourly`, `daily`, `weekly`, `monthly`, `raw` (drawn as curves) |
 | **`netBars`** | **Default** `false`<br>`true`: bars of a total that can decrease (net metering) |
 | **`stacked`** | **Default** `false`<br>`true`: the bars stacked, not side by side — see *2 |
 | **`barSpacing`**<br>*`bar_spacing`* | **Default** automatic: a small gap on both sides of each bar, by its interval<br>The room between two bars, in px — see *2 |
@@ -597,7 +597,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>Its Y axis: `auto`, `left`, `right` (`auto`: by units and amplitude) |
+| **`yAxis`**<br>*`y_axis`* | **Default** `auto-unit`<br>Its Y axis: `left`, `right`, or a second axis by units (`auto-unit`), by scale (`auto-scale`), or both (`auto`) |
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `ymin` / `ymax`<br>The right Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** not set<br>The smallest range the Y axis shows — see *1 |

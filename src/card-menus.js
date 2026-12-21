@@ -177,6 +177,19 @@ const _ADD_FRAMES = { add: 'outline:2px solid var(--primary-color,#03a9f4);outli
 
 // Wide enough for the curve menu's names with a submenu open beside them, over the menu
 const _CURVE_MENU_MIN_WIDTH = 260;
+// The highest a menu or a submenu opens, in % of the window — taller, its lines scroll
+// (_fitMenuHeight); the room kept under the card in Home Assistant's card editor (see
+// history-explorer-card.js _keepEditorRoom)
+export const MENU_MAX_HEIGHT_VH = 50;
+
+// The layer of every menu and submenu, over everything else of the card — its controls too
+// (a magnifier grown over its neighbours: z-index 2): a menu's boxes, one over the other, from
+// it (menuBoxesHtml, cascadeBox, the entity selector's lists). Over the menus: the messages and
+// the entity selector's tooltip (Chart.hecUi.showMessage, 9999). Not a curve's tooltip: it's
+// placed in its graph, isolated (deps/chart-hec.js: its 9999 counts within the graph only) — a
+// menu open over a graph covers it (seen, left as it is)
+export const MENU_Z = 10;
+
 export const MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;border-radius:4px;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
 
 // A menu line's highlight, as Home Assistant's lists: a veil of the text's color — the line
@@ -194,7 +207,7 @@ const _TITLE_STYLE = 'margin:1px;padding:4px 4px;font-weight:600;background-colo
 // attrs: the menu box's own attributes
 function menuBoxesHtml(id, keys, minWidth, z, attrs = '')
 {
-    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${MENU_BOX_STYLE};min-width:${width}px;z-index:${zi}"></div>`;
+    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${MENU_BOX_STYLE};min-width:${width}px;z-index:${MENU_Z + zi}"></div>`;
     return box(id, minWidth, z, attrs) + keys.map(k => box(`${id}_${k}_sub`, 110, z + 1)).join('');
 }
 
@@ -485,21 +498,20 @@ export class CardMenus
     }
 
     // Menu m opened — whichever it is: its planned close cancelled, its submenus closed, filled
-    // as it is now (_fillMenu), shown at the page point `at` ({ x, y }; null: where it is),
-    // aligned there (align: openMenu), kept on anchorEl as the page scrolls (followAnchor:
-    // closed once out — m.close), given the keyboard. Placed relative to its positioned parent
-    // (menuParent: #tb_N) read directly — not m.el().offsetParent, always null while it's
-    // still hidden, as it is here (openMenu shows it)
-    _openMenuAt(m, at, align, anchorEl)
+    // as it is now (_fillMenu), opened from `from` (openMenu — y: the point pressed on it, null:
+    // from it whole) at the page's x, aligned there (align), kept on it as the page scrolls
+    // (followAnchor: closed once out — m.close), given the keyboard. Placed relative to its
+    // positioned parent (menuParent: #tb_N) read directly — not m.el().offsetParent, always
+    // null while it's still hidden, as it is here (openMenu shows it)
+    _openMenuAt(m, x, align, from, y = null)
     {
         const _el = m.el();
         this._cancelMenuClose(m.prefix);
         this.closeCascade(_el);
         this._fillMenu(m);
-        const _tb = this._placedAgainst(_el);
-        const _p = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-        this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align);
-        this.followAnchor(_el, anchorEl, () => m.close());
+        const _p = this._placedAgainst(_el)?.getBoundingClientRect() ?? { left: 0 };
+        this.openMenu(_el, x == null ? undefined : (x - _p.left) + 'px', align, undefined, from, y);
+        this.followAnchor(_el, from, () => m.close());
         _el.focus();
         this._throughOneChoice(_el);
     }
@@ -663,10 +675,8 @@ export class CardMenus
         cancelAnimationFrame(menuEl._followRaf);
         if( !anchorEl ) return;
         const _parent = menuEl.parentNode;
-        const _zone = this._zoneOf(anchorEl);
-        // (opened higher than its zone's top — moved up to fit the screen: down to it)
-        const _under = _zone().top - menuEl.getBoundingClientRect().top;
-        if( _under > 0 ) this._shiftBox(menuEl, 0, _under);
+        // (its zone: its cascade's — the one openMenu placed it in, _fitMenuHeight)
+        const _zone = this._zoneOf(menuEl._zoneEl ?? anchorEl);
         let _last = { a: anchorEl.getBoundingClientRect(), p: _parent.getBoundingClientRect() };
         const _watch = () => {
             if( menuEl.style.display === 'none' || !anchorEl.isConnected ) return;
@@ -710,7 +720,8 @@ export class CardMenus
     }
 
     // A function giving the page's display zone around anchorEl now (its top and bottom): the
-    // screen, within every box scrolling anchorEl (a dialog, a panel, in any shadow tree),
+    // screen, within every box scrolling anchorEl (a dialog, a panel, in any shadow tree — a
+    // menu's box aside),
     // less what covers it — Home Assistant's header (HEADER_BOTTOM) and the card's sticky
     // toolbars (data-sticky) that don't hold anchorEl
     _zoneOf(anchorEl)
@@ -718,7 +729,8 @@ export class CardMenus
         const _clips = [], _sticky = [...this._this.querySelectorAll('[data-sticky]')].filter(s => !s.contains(anchorEl));
         for( let el = anchorEl.parentNode; el && el !== document; el = el.parentNode ?? el.host ) {
             if( el.nodeType !== 1 ) { el = el.host ?? null; if( !el ) break; }
-            if( /(auto|scroll)/.test(getComputedStyle(el).overflowY) ) _clips.push(el);
+            // (a menu's box scrolls its own lines: never a zone of the page — data-card-menu, _containScroll)
+            if( el.dataset?.cardMenu === undefined && /(auto|scroll)/.test(getComputedStyle(el).overflowY) ) _clips.push(el);
         }
         // (the header's bottom as the page has it there, in px: a box that high measured)
         const _probe = document.createElement('div');
@@ -809,7 +821,7 @@ export class CardMenus
     {
         if( !root?.isConnected || root.style.display === 'none' ) return;
         this._fitMenuToSubmenus(root);
-        Chart.hecUi.clampToViewport(root, this._this?.querySelector('#maincard'));
+        this._placeMenu(root);
     }
 
     // Submenu box closed — the ones over it too —, the keyboard back to the box before (or to
@@ -833,7 +845,7 @@ export class CardMenus
         _box.style.cssText = after.style.cssText;
         // (its look as after's, never its widths — after's fitted to its own lines: its own
         // taken from what it shows, see openInCascade)
-        Object.assign(_box.style, { display: 'none', width: '', minWidth: '110px', maxWidth: '', zIndex: ( +after.style.zIndex || 1 ) + 1 });
+        Object.assign(_box.style, { display: 'none', width: '', minWidth: '110px', maxWidth: '', zIndex: ( +after.style.zIndex || MENU_Z ) + 1 });
         after.parentNode.appendChild(_box);
         return _box;
     }
@@ -1090,19 +1102,15 @@ export class CardMenus
     showEntityCurveMenu(input_idx, entity_id, graph, { from, clientX = null, clientY = null, align = 'left' })
     {
         if( !this._this.querySelector(`#et_${input_idx}`) ) return;
-        // Where it opens: at the label's point, else under the field it belongs to (align)
+        // Where it opens: at the point pressed on the label, else from the field it belongs to (align)
         const _input = this.ui.inputField[input_idx];
-        let _at = null;
-        if( from === 'label' ) _at = { x: clientX, y: clientY };
-        else if( _input ) {
-            const _r = _input.getBoundingClientRect();
-            _at = { x: align === 'center' ? _r.left + _r.width / 2 : align === 'right' ? _r.right : _r.left + 30, y: _r.bottom };
-        }
+        const _r = from === 'label' ? null : _input?.getBoundingClientRect();
+        const _x = _r ? ( align === 'center' ? _r.left + _r.width / 2 : align === 'right' ? _r.right : _r.left + 30 ) : clientX;
         this._openCurveMenu(input_idx, {
             entityId: entity_id, graphId: graph ? graph.id : null,
             key: graph ? keyOf(graph.entities.find(e => e.entity === entity_id) ?? entity_id) : null,
             forGraph: false, from, anchor: { clientX, clientY },
-        }, _at, align, from === 'label' ? graph?.canvas?.parentNode : _input, 'rep');
+        }, _x, align, from === 'label' ? graph?.canvas?.parentNode : _input, from === 'label' ? clientY : null, 'rep');
     }
 
     // The same menu for a graph — from a long-press (or a right click) on its lock+handle
@@ -1117,13 +1125,13 @@ export class CardMenus
         this._openCurveMenu(input_idx, {
             entityId: null, graphId: graph.id, key: keyOf(graph.entities[0]),
             forGraph: true, from: 'graph', anchor: { clientX, clientY },
-        }, { x: clientX, y: clientY }, 'left', graph.canvas?.parentNode,
+        }, clientX, 'left', graph.canvas?.parentNode, clientY,
            graph.entities.every(e => this.isNumericEntity(e.entity)) ? 'rep' : 'behavior');
     }
 
-    // Curve menu input_idx opened for ctx (what its choices act on), at the page point `at`
-    // ({ x, y }; null: where it is), kept on anchorEl, its submenu `sub` opened if remembered
-    _openCurveMenu(input_idx, ctx, at, align, anchorEl, sub)
+    // Curve menu input_idx opened for ctx (what its choices act on), from `from` (y: the point
+    // pressed on it — _openMenuAt) at the page's x, its submenu `sub` opened if remembered
+    _openCurveMenu(input_idx, ctx, x, align, from, y, sub)
     {
         const _menu = this._this.querySelector(`#et_${input_idx}`);
         _menu._menuEntityId = ctx.entityId;
@@ -1132,7 +1140,7 @@ export class CardMenus
         _menu._menuForGraph = ctx.forGraph;
         _menu._menuFrom     = ctx.from;
         _menu._menuAnchor   = ctx.anchor;
-        this._openMenuAt(this._curveMenu(input_idx), at, align, anchorEl);
+        this._openMenuAt(this._curveMenu(input_idx), x, align, from, y);
         this._openRememberedSubmenu(input_idx, sub);
     }
 
@@ -2184,7 +2192,7 @@ export class CardMenus
         if( !m.el() || !button ) return false;
         this._turnChevron(button, show);
         if( !show ) { this._closeMenu(m); return false; }
-        this._openMenuAt(m, at(button.getBoundingClientRect()), align, button);
+        this._openMenuAt(m, at(button.getBoundingClientRect()).x, align, button);
         return true;
     }
 
@@ -2353,8 +2361,10 @@ export class CardMenus
     }
 
     // width: the menu's set (px) — a field's list: as wide as its field, the field's width
-    // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own
-    openMenu(menuEl, top, left, align = 'left', width) {
+    // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own.
+    // from: what opened it — a field, a button, a line of a menu (a submenu), an element pressed
+    // at y (a curve's label, a graph's handle: a long press) —, its place: see _fitMenuHeight
+    openMenu(menuEl, left, align = 'left', width, from = null, y = null) {
         // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
         menuEl._openedAt = performance.now();
         // (unfolded only as it opens — a menu already open, shown again — its field's focus then
@@ -2365,15 +2375,82 @@ export class CardMenus
         for( const g of this.graphs ?? [] ) g.chart?.hecEndTooltip();
         menuEl.style.display = 'block';
         menuEl.style.clipPath = '';
-        if( top  !== undefined ) menuEl.style.top  = top;
         if( left !== undefined ) menuEl.style.left = left;
         menuEl.style.transform = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
         for( let _a of menuEl.getElementsByTagName('a') ) { _a.style.background = ''; _a.style.backgroundImage = ''; }
         this._hoverLines(menuEl);
         this._fitMenuToSubmenus(menuEl);
-        Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
         this._containScroll(menuEl);
+        // (what opened it, the point pressed on it — kept as it moves —, and the menu it's in)
+        const _box = from?.closest('[data-card-menu]');
+        menuEl._from = from;
+        menuEl._fromY = y === null || !from ? null : y - from.getBoundingClientRect().top;
+        menuEl._fromMenu = _box ?? null;
+        menuEl._zoneEl = _box?._zoneEl ?? from ?? menuEl;
+        this._placeMenu(menuEl);
         if( _opening ) this._unfold(menuEl);
+    }
+
+    // Every menu open placed again — the display changed: the card laid out again (CardToolbar
+    // resize: a tablet turned, a window resized), the window's height alone (watchMenusOnResize)
+    // — by the way it opened: its width (an entity
+    // selector's list: its field's, as it opens — openSelectorList), its place (_placeMenu), then
+    // its submenus', in the order of its cascade (fitCascade)
+    placeOpenMenus()
+    {
+        for( const root of this._this.querySelectorAll('[data-card-menu]') ) {
+            if( root.style.display !== 'block' || root._root ) continue;
+            const _list = /^es_(\d+)$/.exec(root.id);
+            if( _list ) this.openSelectorList(+_list[1]);
+            else { this._fitMenuToSubmenus(root); this._placeMenu(root); }
+            for( const box of ( root._cascade ?? [] ).slice(1) ) this._placeMenu(box);
+            if( root._cascade?.length > 1 ) this.fitCascade(root);
+        }
+    }
+
+    // The menus open placed again each time the window is resized — its height alone changing
+    // doesn't lay the card out again (placeOpenMenus: the frame after) → a function stopping it
+    watchMenusOnResize()
+    {
+        let _raf = null;
+        const _resized = () => { cancelAnimationFrame(_raf); _raf = requestAnimationFrame(() => this.placeOpenMenus()); };
+        window.addEventListener('resize', _resized);
+        return () => { cancelAnimationFrame(_raf); window.removeEventListener('resize', _resized); };
+    }
+
+    // A menu placed (openMenu, and again when its width changes: _refitMenu) — the one way: kept
+    // on the screen sideways (clampToViewport), its side and height (_fitMenuHeight)
+    _placeMenu(menuEl)
+    {
+        Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
+        this._fitMenuHeight(menuEl);
+    }
+
+    // A menu's side and height — set by the user: every menu and submenu alike, the entity
+    // selector's lists the model. It opens from what opened it (openMenu: from) — under it or
+    // over it: a field, a button; at the point pressed on it (y); a submenu, from its line of a
+    // menu, level with it: down from its top or up to its bottom —, over when there's less room
+    // under it than it needs and than over it; never above the menu it's opened from, never
+    // taller than the room on its side of its zone — its cascade's, the zone of what opened the
+    // first menu (_zoneEl, the one followAnchor keeps it in: the screen shown less what covers
+    // it, a sticky toolbar not holding that) —, nor than MENU_MAX_HEIGHT_VH of the window: its
+    // lines scroll past that, natively, the page kept still (_containScroll). Opened over, it's
+    // placed by its bottom: its lines filtered, it stays on what opened it
+    _fitMenuHeight(menuEl)
+    {
+        Object.assign(menuEl.style, { boxSizing: 'border-box', maxHeight: '', overflowY: 'auto' });
+        const from = menuEl._from, z = this._zoneOf(menuEl._zoneEl)(), r = menuEl.getBoundingClientRect();
+        if( menuEl._fromMenu ) z.top = Math.max(z.top, menuEl._fromMenu.getBoundingClientRect().top);
+        const f = from?.getBoundingClientRect() ?? r;
+        const _y = menuEl._fromY === null ? null : f.top + menuEl._fromY, _line = !!menuEl._fromMenu && menuEl._fromMenu !== from;
+        const _down = _y ?? ( _line ? f.top : f.bottom ), _up = _y ?? ( _line ? f.bottom : f.top );
+        const _need = Math.min(menuEl.scrollHeight + r.height - menuEl.clientHeight, window.innerHeight * MENU_MAX_HEIGHT_VH / 100);
+        const _roomDown = z.bottom - _down, _roomUp = _up - z.top;
+        const _below = _roomDown >= _need || _roomDown >= _roomUp;
+        menuEl.style.maxHeight = Math.max(0, Math.min(_need, _below ? _roomDown : _roomUp)) + 'px';
+        const p = this._placedAgainst(menuEl)?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+        if( _below ) Object.assign(menuEl.style, { bottom: '', top: ( _down - p.top ) + 'px' });
+        else Object.assign(menuEl.style, { top: '', bottom: ( p.bottom - _up ) + 'px' });
     }
 
     // Menu box el unfolded as it opens (_UNFOLD_MS): from its top, faded in — its clip-path
@@ -2611,14 +2688,10 @@ export class CardMenus
     {
         const _menu = itemEl.offsetParent;
         const _cb = (_menu?.offsetParent ?? document.body).getBoundingClientRect();
-        const _item = itemEl.getBoundingClientRect();
         // (its own width — the cascade fitted after, fitCascade)
         subEl.dataset.room = this._menuRoom();
-        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right');
-        // (moved up to fit the screen: never above its menu — its first line within it, see
-        // followAnchor —, the rest masked below)
-        const _above = _menu.getBoundingClientRect().top - subEl.getBoundingClientRect().top;
-        if( _above > 0 ) subEl.style.top = ( ( parseFloat(subEl.style.top) || 0 ) + _above ) + 'px';
+        // (from its line: level with it, down or up — _fitMenuHeight)
+        this.openMenu(subEl, (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, itemEl);
     }
 
     // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,

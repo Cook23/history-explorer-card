@@ -4,7 +4,7 @@
 
 import { i18n } from "./languages.js";
 import { BAR_INTERVALS } from "./history-options.js";
-import { MENU_BOX_STYLE, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { MENU_BOX_STYLE, MENU_Z, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 import { maxOf } from "./history-arrays.js";
@@ -18,10 +18,6 @@ const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background
 // The chevron of a button opening a menu (the options', the range's): turned over while its
 // menu is open (_showButtonMenu)
 const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
-// The highest a list of the entity selector opens (its entities, an entity's series, the choice
-// for an entity already shown) — the room kept under the card in Home Assistant's card editor
-// (see history-explorer-card.js set preview)
-export const SELECTOR_LIST_MAX_HEIGHT = '50vh';
 
 // The toolbar's time buttons, its left part (#dl_N's content): '<', the date, '>' — the
 // card's and the info panel's. (Side by side, '<' and '>' in bold, the date's padding
@@ -133,8 +129,8 @@ export class CardToolbar
         if( selector ) html += `
             <div id='sl_${i}' style="display:none;padding-left:10px;padding-right:10px;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
-                <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:1"></div>
-                <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;max-height:${SELECTOR_LIST_MAX_HEIGHT};overflow:auto;z-index:2"></div>
+                <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;z-index:${MENU_Z + 1}"></div>
+                <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;z-index:${MENU_Z + 2}"></div>
                 ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
                 <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}
@@ -318,6 +314,9 @@ export class CardToolbar
         }
 
         this.resizeSelector();
+        // (its menus open placed again, now that it's laid out — the window's height alone
+        // changed: watchMenusOnResize)
+        this.placeOpenMenus();
     }
     // The width of el on one line, unwrapped
     _naturalWidth(el)

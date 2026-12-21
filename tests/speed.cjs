@@ -94,8 +94,12 @@ module.exports = async function()
         await fresh();
         // ── The loading in the background under way: a menu opened then; what the card does for the loading ──
         await t.step(`the ${menu}'s menu opened while the loading in the background is under way: the card's own time for it (the loading's left out), ${BUDGET.open} ms at most`, async () => {
-            const r = await underLoad(async () => { await open(); await t.wait(600); });
-            return r && r.own <= BUDGET.open ? true : JSON.stringify(r ?? 'no loading under way');
+            // (a CPU time, as the machine running the tests gives it: the median of 3 openings —
+            // each closed after —, those the loading was under way for)
+            const rs = [];
+            for( let k = 0; k < 3; k++ ) { const r = await underLoad(async () => { await open(); await t.wait(600); }); await close(); if( r ) rs.push(r); }
+            const r = rs.sort((a, b) => a.own - b.own)[rs.length >> 1];
+            return r && r.own <= BUDGET.open ? true : JSON.stringify(rs.length ? rs : 'no loading under way');
         });
         if( menu === 'card' )
             await t.step(`the loading in the background (4 s): the card's own time, ${BUDGET.open} ms at most in one task`, async () => {

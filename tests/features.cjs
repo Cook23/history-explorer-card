@@ -342,8 +342,11 @@ module.exports = async function()
         const f = path.join(os.tmpdir(), `hec-import-${Date.now()}.yaml`); fs.writeFileSync(f, yaml);
         await ( await chooser ).setFiles(f); fs.unlinkSync(f);
         r.backup = ( await backup )?.suggestedFilename() ?? null;
-        await t.wait(1500);
+        // (the window shown once the file is read — the browser's time for it: waited for, 5 s at most)
+        for( let i = 0; i < 50 && !await t.E(`!!el.querySelector('#hec_keep_shown')`); i++ ) await t.wait(100);
+        await t.wait(500);
         r.window = await t.E(`!!el.querySelector('#hec_keep_shown')`);
+        if( !r.window ) return JSON.stringify({ ...r, yaml: yaml.length, shown: await t.E(`document.body.innerText.slice(0, 300)`), errors: t.errors });
         r.graphs = await t.E(`el.instance.graphsInDisplayOrder().map(g=>g.type+':'+g.entities.map(e=>e.entity.split('.')[1]+(e.copy?'#'+e.copy:'')+(e.isStatic?'':'('+(e.lineMode??'')+(e.colorSet?','+e.color:'')+')')).join('+')).join(' / ')`);
         const key = `'history-explorer_card_' + el.instance.id`;
         r.before = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
@@ -794,8 +797,20 @@ module.exports = async function()
         const menu = await t.E(`(()=>{ const m=el.instance._this.querySelector('#eb_0'); return { shown: m.style.display !== 'none', lines: [...m.querySelectorAll('a')].map(a => a.textContent + (a.dataset.marked ? '*' : '')).join('|') }; })()`);
         await t.E(`el.instance._this.querySelector('#eb_0_2').click()`); await t.wait(1500);
         const day = await bars();
-        return menu.shown && menu.lines === '10 min|Hour|Day|Week*|Month|Raw' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.label === 'Day' && day.step === 1 && day.saved === 2
+        return menu.shown && menu.lines === '10 min|30 min|Hour|Day|Week*|Month|Raw' && week.label === 'Week' && week.step === 7 && week.monday && week.n >= 4 && day.label === 'Day' && day.step === 1 && day.saved === 2
             ? true : JSON.stringify({ week, menu, day });
+    });
+    done(await t.close());
+
+    // ── Bars by 30 minutes (#360): each the sum of its half hour, from the hour or the half hour ──
+    t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: '6h', graphs: [{ type: 'bar', interval: '30m', entities: [{ entity: 'sensor.energy' }] }] }),
+        { mock: { series: true } });
+    await t.step('interval: 30m — its button on 30 min, a bar each half hour, starting on the hour or the half hour; saved as its own code', async () => {
+        const r = await t.E(`(()=>{ const g=el.instance.graphs[0], x=g.chart.data.datasets[0].data.map(p=>+p.x);
+            return { label: el.querySelector('#bd-'+g.id+' span').textContent, step: (x[1]-x[0])/6e4,
+                     aligned: x.every(v=>{ const m=window.HXLocal_moment(v-(x[1]-x[0])/2); return m.minutes()%30===0 && m.seconds()===0; }), n: x.length,
+                     saved: el.instance.pconfig.entities.find(e=>e.entity==='sensor.energy')?.interval ?? g.interval }; })()`);
+        return r.label === '30 min' && r.step === 30 && r.aligned && r.n >= 12 && r.saved === 6 ? true : JSON.stringify(r);
     });
     done(await t.close());
 

@@ -167,20 +167,29 @@ export function areSICompatible(unitA, unitB)
     return !!a && !!b && a.base === b.base;
 }
 
-// The automatic Y axes' rule (yAxis: auto) — set by the user: a curve whose amplitude (its
-// most less its least, as it usually takes them) would take less than a tenth of the axis it shares goes
-// on the second axis (AXIS_SPLIT); back on the first only once it would take a third of it
-// at least (AXIS_JOIN: the hysteresis — no curve going from one axis to the other at each
-// window)
+// The automatic Y axes' rule (yAxis: auto) — set by the user: a curve goes on the second axis
+// only when it would be shown there at least AXIS_SPLIT times higher than on the axis it shares
+// — measured on the graduations the axes would take, the same mechanism as the scale's
+// (card-charts.js _axisGain): a curve that is shown no higher (a flat one, one the second axis
+// wouldn't enlarge) never goes —; back on the first once that gain falls under AXIS_JOIN
+// (the hysteresis — no curve going from one axis to the other at each window)
 export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 
 // The Y axis of each of a graph's curves — curves, in order: { unit, imposed (axisCompatible), lo, hi: its least and its
 // most usually (all the card knows of it), in its unit's SI base (none known: undefined), side: the one it was on,
-// if any, own: its own (the YAML's, the menu's: kept as it is) } → each one's side, 'left' or
-// 'right' — a curve with its own side on it, the others as if it had none:
+// if any, own: its own (the YAML's, the menu's: kept as it is), mode: its automatic one
+// (Y_AXIS_AUTO) }; gainOf(i, main): how many times higher curve i would be shown on the second
+// axis than on the axis it would share with curve main (none given: the sides decided kept)
+// → each one's side, 'left' or 'right' — a curve with its own side on it, the others as if it
+// had none. A second axis only when it's decided (set by the user — the one thing the
+// automatic modes change): several groups of units, for a curve in auto-unit or auto; a curve
+// shown AXIS_SPLIT times higher on its own axis (AXIS_JOIN once the axes are two: the
+// hysteresis), for one in auto-scale or auto; two multiples of one SI unit, always (they never
+// share an axis); else every curve on the left. Decided, the curves shared by one rule,
+// whatever the mode:
 // - one group of compatible units (axisCompatible): the curve of the largest amplitude on
-//   the left; each other one on the right when its amplitude would take less than 1/AXIS_SPLIT
-//   of the axis it would share with it — on the right before: less than 1/AXIS_JOIN;
+//   the left; each other one on the right when gainOf gives AXIS_SPLIT at least — on the
+//   right before: AXIS_JOIN at least;
 // - two groups: one per axis, the first on the left;
 // - more: the groups split in two by their amplitude — at the largest ratio between two
 //   groups next in amplitude —, the small ones on one axis, the large ones on the other, the
@@ -189,20 +198,21 @@ export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 //   groups of one SI unit (two multiples imposed: axisCompatible) never on one side — set by
 //   the user —, the second one on the other side (more than two: never in one graph — see
 //   axesFit)
-export function yAxisSides(curves)
+export function yAxisSides(curves, gainOf = null)
 {
     const _side = new Map();
     const _amp = idx => { const l = idx.filter(i => isFinite(curves[i].lo) && isFinite(curves[i].hi));
                           return l.length ? maxOf(l.map(i => curves[i].hi)) - minOf(l.map(i => curves[i].lo)) : undefined; };
     const _groups = unitGroups(curves);
+    if( !_secondAxis(curves, _groups, gainOf, _amp) ) return curves.map(c => c.own ?? 'left');
     if( _groups.length === 1 ) {
         const _known = _groups[0].filter(i => _amp([i]) !== undefined);
         const _main = _known.reduce((m, i) => m === undefined || _amp([i]) > _amp([m]) ? i : m, undefined);
         for( const i of _groups[0] ) {
             // (the largest on the left; an amplitude not known yet: the side it was on)
             if( i === _main ) _side.set(i, 'left');
-            else if( _main === undefined || _amp([i]) === undefined ) _side.set(i, curves[i].side ?? 'left');
-            else _side.set(i, _amp([i]) * ( curves[i].side === 'right' ? AXIS_JOIN : AXIS_SPLIT ) < _amp([_main, i]) ? 'right' : 'left');
+            else if( _main === undefined || _amp([i]) === undefined || !gainOf ) _side.set(i, curves[i].side ?? 'left');
+            else _side.set(i, gainOf(i, _main) >= ( curves[i].side === 'right' ? AXIS_JOIN : AXIS_SPLIT ) ? 'right' : 'left');
         }
     } else if( _groups.length === 2 ) {
         _groups.forEach((g, k) => g.forEach(i => _side.set(i, k ? 'right' : 'left')));
@@ -230,6 +240,26 @@ export function yAxisSides(curves)
         for( const g of _g ) g.idx.forEach(i => _side.set(i, g.side));
     }
     return curves.map((c, i) => c.own ?? _side.get(i));
+}
+
+// Whether curves (yAxisSides) need a second Y axis — groups: their groups of units
+// (unitGroups), amp(indices): their amplitude: several groups of units for a curve in auto-unit
+// or auto; a curve, in auto-scale or auto, gainOf it AXIS_SPLIT at least against the curve of
+// the largest amplitude (AXIS_JOIN when a curve is on the right already) — no gainOf (the
+// values not measured yet): as decided last, a curve on the right; two multiples of one SI
+// unit, always
+function _secondAxis(curves, groups, gainOf, amp)
+{
+    const _free = curves.map((c, i) => c.own ? -1 : i).filter(i => i >= 0);
+    const _bases = groups.map(g => siUnitOf(curves[g[0]].unit)?.base).filter(Boolean);
+    if( new Set(_bases).size < _bases.length ) return true;
+    if( groups.length > 1 && _free.some(i => curves[i].mode !== 'auto-scale') ) return true;
+    const _join = curves.some(c => c.side === 'right');
+    if( !gainOf ) return _join;
+    const _known = curves.map((_, i) => i).filter(i => amp([i]) !== undefined);
+    const _main = _known.reduce((m, i) => m === undefined || amp([i]) > amp([m]) ? i : m, undefined);
+    return _main !== undefined && _free.some(i => i !== _main && curves[i].mode !== 'auto-unit' && amp([i]) !== undefined
+                                                 && gainOf(i, _main) >= ( _join ? AXIS_JOIN : AXIS_SPLIT ));
 }
 
 // Curves ({ unit, imposed }), in order, by group of curves that can share one Y axis

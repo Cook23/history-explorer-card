@@ -1004,13 +1004,19 @@ graphs:
 
 #### Two Y axes
 
-Line and bar graphs have up to two Y axes, by group of compatible units and by amplitude:
-- **One group** — a curve whose amplitude (its highest value less its lowest, as it usually is: all the card has loaded of it) would take less than a tenth of the axis it shares with the curve of the largest amplitude goes on the right axis, with its own scale; it comes back once it would take a third of it at least;
-- **Two groups** (a power in W and kW, and a temperature) — the first on the left, the second on the right, each with its own scale; in the legend, each curve's color mark is a triangle pointing to its axis, ◀ or ▶ (a dot with one axis);
+Line and bar graphs have up to two Y axes. `yAxis` decides when a second one is used — the only difference between its three automatic modes:
+- **`auto-unit`** (the default) — when the graph holds several groups of units (a power in W and kW is one group, a temperature another);
+- **`auto-scale`** — when a curve would be shown at least ten times higher on an axis of its own than on the one it shares with the curve of the largest amplitude, as the axes would be graduated: a flat curve, or one its own axis wouldn't enlarge, stays; the curves come back on one axis once that gain falls under three;
+- **`auto`** — either;
+- **Two multiples of one unit** (`mW` and `kW` given by `siConversionFactor`) — never on one axis, whatever the mode.
+
+Once a second axis is used, the curves are shared the same way, whatever the mode:
+- **One group of units** — the curve of the largest amplitude on the left; each other one on the right when it would be shown ten times higher there (back on the left under three);
+- **Two groups** — the first on the left, the second on the right, each with its own scale; in the legend, each curve's color mark is a triangle pointing to its axis, ◀ or ▶ (a dot with one axis);
 - **More groups** — shared between the two axes by their usual amplitude: the small ones on one axis, the large ones on the other (split where two neighbouring groups' amplitudes differ the most), the axis with more curves on the left — as many: the first curve's. Decided once their values are shown (on the left meanwhile), then kept. Each axis' title lists its units, separated by " / " (`% / °C`);
 - **When** — decided again at the end of each change of the time window, its values loaded: never during a gesture, nor while the window follows the present, nor while the padlock is closed (sides and units as they are);
 - **Chosen by hand** — *Behavior ▸ Y axis ▸* in a curve's menu (or a graph's: all its curves) puts it on the left or the right axis, saved with it;
-- **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on an item or the card, every curve that doesn't set its own — `yAxis: left` on a graph keeps it on one axis, `yAxis: auto` on an entity brings back the choice by unit;
+- **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on an item, a `group:` or the card, every curve that doesn't set its own — `yAxis: left` on the card keeps every graph on one axis, `yAxis: auto-unit` on an entity brings back the automatic choice;
 - **Shared settings** — `ymin`, `ymax` and `ystepSize` apply to both axes.
 - **Graphs aligned** — `alignment` (on the card, in `entityOptions`, on an item, a `group:` or an entity, for its graph — or *Appearance ▸ Alignment* in a graph's menu or the card's) lines up the plots of the graphs that need it, and of those only — the card uses its room in this order: what you set first; then, by default, the curves' plot as large as possible, for the curves to be readable; then curves lined up to be compared by eye, those meant to be compared — a group's; then lined up to look good. A graph keeps on a side the room of the Y axes of the others it lines up with there, never more. It lines up the elements of one level: the graphs of a block of [linked graphs](#linked-graphs) with each other — `justified`, set on a graph of a YAML `group:` only —, and the blocks, each as one graph, and the graphs alone with the others that line up there too — `auto`, the default: `left`, `none` on a card narrower than 300 px (the curves' room first); `none`: neither side; `left`: the left side; `justified`: both, a graph without a right axis keeping the room of one when another has one, a timeline's or arrowline's too. The time axis' labels keep no room: a label at the plot's very edge that doesn't fit isn't shown.
 
@@ -1036,6 +1042,8 @@ A long-press — or a right click — opens a menu: on a curve's or a row's labe
   - each shows in its zone — a menu, the screen minus what covers it (a sticky toolbar, the page's header); a submenu, its menu at the top and that zone at the bottom: what goes past is masked;
   - the menu closes once its first line is wholly out (a submenu opened from a first or last line isn't closed by the least scroll).
 - **Widths** — a menu is wider than each of its submenus, so its lines stay readable beside the one open, the last line's too; on a card or a screen too narrow, the menu opens without any submenu. Each submenu takes its own width; when the last one lacks room, it's taken from the ones over it — down to two or three characters of their lines, the menu's first —; only then are its own lines cut ('…'). Spare room is shared equally between the menu and its open submenus. Every menu does so, the entity selector's too.
+- **Heights** — a menu opens down from what opened it (a submenu, level with its line), or up when there's more room above; no taller than its room nor half the window, its lines scrolling past that. Menus are over everything of the card, a curve's tooltip aside.
+- **A new display** — the screen turned, the window resized: every menu open is placed again, its width, side and height as the new display allows.
 - **Closing** — a menu closes once the focus leaves it and its submenus (the keyboard's Tab), or a click or a touch out of them — even when the focus wasn't given back to the page (back in the app after leaving it with a menu open).
 
 #### The options menu
@@ -1120,7 +1128,7 @@ A bar graph is the `bar` type, for the entities added from the card and the YAML
 The interval button, at the top right of the graph, opens the menu of the bars' intervals — on the legend's first line, before the `×`; when the legend's first label doesn't fit beside it, centred between the handle (or the padlock) and the `×`, the legend starting on the next line.
 - **Several intervals** — the same entity can be added several times, in separate graphs with different intervals;
 - **Raw** — shows the bar entities' raw data as curves; an interval chosen again turns them back into bars;
-- **`interval`** — the default interval, `hourly` unless set: `10m`, `hourly`, `daily`, `weekly`, `monthly` or `raw` (*Raw*).
+- **`interval`** — the default interval, `hourly` unless set: `10m`, `30m`, `hourly`, `daily`, `weekly`, `monthly` or `raw` (*Raw*).
 
 `sensor.rain_amount` added from the card, shown as bars of 10 minutes without picking *Bar* in the curve menu:
 
@@ -1215,6 +1223,31 @@ stateTextMode: raw    # the raw states
 ```
 
 ##### Customizing state colors
+
+**Without `stateColors`** — a state takes the color the table below gives its device class, else its domain, else the state alone; a state none of them names takes a color worked out from its name — the same name, the same color, on every timeline (`stateColorSeed` gives other ones):
+
+| Device class or domain | States and their colors |
+|---|---|
+| Any | `on` green, `off` red (dark grey in a dark theme); `unknown`, `unavailable` grey; `idle` blue-grey |
+| `battery_charging`, `plug`, `running` | `on` bright green, `off` light red |
+| `connectivity`, `power`, `presence` | `on` green (good), `off` red (bad) |
+| `gas`, `smoke`, `problem`, `safety` | `on` red (bad), `off` green (good) |
+| `update` | `on` orange, `off` green |
+| `switch` | `on` green, `off` red |
+| `light` | `on` warm orange, `off` dark blue |
+| `fan` | `on` light blue, `off` red |
+| `cover` | `open` green, `opening` light green, `closing` amber, `stopped` yellow, `closed` red |
+| `climate` | `heat` orange, `cool` blue, `heat_cool` purple, `auto` teal, `dry` amber, `fan_only` light blue, `off` red |
+| `alarm_control_panel` | `disarmed` green, `arming` dark orange, `pending` orange, the armed states red, `triggered` bright red |
+| `lock` | `unlocked` green, `unlocking` light green, `locking` amber, `locked` red, `jammed` bright red |
+| `media_player` | `playing` green, `on` light green, `paused` and `buffering` amber, `idle` blue-grey, `standby` grey, `off` red |
+| `vacuum` | `cleaning` green, `docked` light green, `returning` blue, `idle` blue-grey, `paused` amber, `error` bright red, `off` red |
+| `lawn_mower` | `mowing` green, `docked` blue-grey, `paused` amber, `error` bright red |
+| `water_heater` | `eco` green, `heat_pump` blue, `electric` orange, `performance` deep orange, `gas` brown-orange, `high_demand` bright red, `off` red |
+| `sun` | `above_horizon` light blue, `below_horizon` dark blue |
+| `person`, `device_tracker` | `home` green, `arriving` light green, `leaving` orange, `away` light red, `not_home` red |
+| `weather` | `sunny` yellow, `partlycloudy` sky blue, `cloudy` grey-blue, `fog` taupe, `windy` aqua, `rainy` blue, `pouring` dark blue, `snowy` pale blue, `hail` lavender, `lightning` gold |
+| `automation` | `on` bright green |
 
 `stateColors`, in the card's YAML, sets the states' colors on the timelines — by entity, device class, domain or state alone: the *on* and *off* states of motion sensors and of door sensors can differ, though both are binary sensors. Colors are any HTML color, or a CSS variable as is (`--primary-color`, without `var()`).
 
@@ -1555,7 +1588,35 @@ showMissingState: true   # a gap where its state isn't in its stateMap (default 
 
 ### Colors of curves and bars
 
-**Without a color set** — a curve or bars take the color of what they measure: their entity's device class (`temperature`, `humidity`, `power`, `energy`, `battery`…), else their unit's (`°C`, `W`, `kWh`, `hPa`…; an attribute: its unit's). Several curves of one class in a graph each take the next color of their class, clearly told apart from the others; a curve of no class, or once its class's colors are all taken in the graph, takes a color of the palette. *Color ▸ Automatic*, in a curve's menu, gives a curve its color back as it's given when it's added: its configuration's (its YAML, `lineColor`, its graph's, `entityOptions`', the card's), else this automatic one.
+**Without a color set** — a curve or bars take the color of what they measure: its device class (`temperature`, `power`, `energy`…), else its unit's class (`°C`, `W`, `kWh`…; an attribute: its unit's), in the table below — an energy is orange, a power amber. Two curves never take the same color in a group of [linked graphs](#linked-graphs): the second one of a class takes its class's next color, and so on; a curve of no class, or once its class's colors are all taken, takes the palette's next color. Graphs not linked don't look at each other: two curves of one class in two of them take the same color — to tell them apart, put the graphs in one `group:`. *Color ▸ Automatic*, in a curve's menu, gives a curve its color back as it's given when it's added: its configuration's (its YAML, `lineColor`, its graph's, `entityOptions`', the card's), else this automatic one.
+
+| Device class | Its units, without a device class | Colors, in order |
+|---|---|---|
+| `temperature` | `°C` `°F` `K` | red `#e8533b`, blue `#1e88e5`, green `#43a047`, purple `#8e24aa` |
+| `humidity`, `moisture` | — | blue `#1e88e5`, orange `#fb8c00`, green `#43a047`, pink `#d81b60` |
+| `power`, `apparent_power`, `reactive_power` | `W` `kW` `VA` `var`… | amber `#f9a825`, blue `#1e88e5`, red `#e53935`, green `#43a047` |
+| `energy` | `Wh` `kWh` `MWh` | orange `#fb8c00`, indigo `#3949ab`, green `#43a047`, red `#e53935` |
+| `battery` | — | green `#43a047`, orange `#fb8c00`, blue `#1e88e5`, purple `#8e24aa` |
+| `voltage` | `V` `mV` `kV`… | purple `#8e24aa`, amber `#f9a825`, teal `#00897b`, red `#e53935` |
+| `current` | `A` `mA`… | teal `#00897b`, red `#e53935`, indigo `#3949ab`, amber `#f9a825` |
+| `pressure`, `atmospheric_pressure` | `hPa` `mbar` `bar` `Pa` `inHg` `psi`… | brown `#795548`, blue `#1e88e5`, red `#e53935`, green `#43a047` |
+| `illuminance`, `irradiance` | `lx` `W/m²` | yellow `#fdd835`, violet `#5e35b1`, teal `#00897b`, red `#e53935` |
+| `carbon_dioxide` | `ppm` | light green `#7cb342`, purple `#8e24aa`, orange `#fb8c00`, blue `#1e88e5` |
+| `carbon_monoxide` | — | red `#e53935`, blue `#1e88e5`, light green `#7cb342`, orange `#fb8c00` |
+| `volatile_organic_compounds`, `pm25` | `µg/m³` | brown `#8d6e63`, blue `#1e88e5`, pink `#d81b60`, green `#43a047` |
+| `pm10` | — | taupe `#a1887f`, blue `#1e88e5`, pink `#d81b60`, green `#43a047` |
+| `wind_speed`, `speed` | `km/h` `m/s` `mph` `kn` | cyan `#00acc1`, red `#e53935`, orange `#fb8c00`, violet `#5e35b1` |
+| `precipitation`, `precipitation_intensity` | `mm` `in` `mm/h` | dark blue `#1565c0`, orange `#fb8c00`, green `#43a047`, pink `#d81b60` |
+| `water`, `volume`, `volume_storage` | `L` `m³` `gal` | light blue `#039be5`, red `#e53935`, green `#43a047`, orange `#fb8c00` |
+| `gas` | — | dark orange `#ef6c00`, blue `#1e88e5`, green `#43a047`, purple `#8e24aa` |
+| `signal_strength` | `dBm` | violet `#5e35b1`, orange `#fb8c00`, teal `#00897b`, red `#e53935` |
+| `frequency` | `Hz` `kHz` `MHz`… | indigo `#3949ab`, amber `#f9a825`, red `#e53935`, green `#43a047` |
+| `distance`, `weight` | `m` `km` `mi` `ft` `kg` `g` `lb`… | brown `#6d4c41`, blue `#1e88e5`, orange `#fb8c00`, green `#43a047` |
+| `monetary` | — | dark green `#2e7d32`, red `#e53935`, blue `#1e88e5`, orange `#fb8c00` |
+| `sound_pressure` | `dB` `dBA` | pink `#d81b60`, blue `#1e88e5`, green `#43a047`, purple `#8e24aa` |
+| `data_rate`, `data_size` | `bit/s` `kB/s` `MB` `GB`… | indigo `#3949ab`, green `#43a047`, orange `#fb8c00`, pink `#d81b60` |
+| Any other | any other | the palette: `#3e95cd`, `#95cd3e`, `#cd3e3e`, `#3ecd95`, `#cd953e`, `#953ecd`, `#175ec8`, `#ff7f00`, `#cd3e95`, in turn |
+
 
 The `color` of a curve or of bars is a value, or an entity holding that value. The same values are accepted everywhere — in a graph's entity, in `entityOptions`, and in the state of an entity:
 
@@ -2531,7 +2592,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps in the curves where the entity was unavailable — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
 | **`showMissingState`** | **Default** `false`<br>`true`: gaps where a text state isn't in its `stateMap` — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
 | **`circular`** | **Default** automatic: circular for an angle (unit `°`, state class `measurement_angle`), else not<br>Angles drawn without a jump at 0/360. `false`, never; a number, the period (`360`); `2pi`, 2π. On an arrowline: a full turn of the arrows — see [Circular values (angles)](#circular-values-angles) |
-| **`interval`** | **Default** `hourly`<br>The interval a bar graph sums its values over: `10m`, `hourly`, `daily`, `weekly` or `monthly`; `raw` draws the bar entities as curves. Also chosen with the interval selector on the graph — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
+| **`interval`** | **Default** `hourly`<br>The interval a bar graph sums its values over: `10m`, `30m`, `hourly`, `daily`, `weekly` or `monthly`; `raw` draws the bar entities as curves. Also chosen with the interval selector on the graph — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
 | **`netBars`** | **Default** `false`<br>`true`: a bar entity whose total can go down as well as up (net metering) — a decrease isn't taken as a reset of the counter — see [Net metering](#net-metering) |
 | **`stacked`** | **Default** `false`<br>`true`: a bar graph's bars stacked one on another, instead of side by side — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
 | **`barSpacing`**<br>*`bar_spacing`* | **Default** automatic: a small gap on both sides of each bar, by its interval<br>The room between two bars, in px; without it, a gap in proportion to each bar's interval — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
@@ -2582,7 +2643,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`yAxis`**<br>*`y_axis`* | **Default** `auto`<br>The Y axis of a line or bar curve: `left`, `right`, or `auto` — with one group of units, a curve of a small amplitude goes on the right; with two, the second group; with more, they are shared by their amplitude. `primary` is `left`, `secondary` is `right`. Also *Behavior ▸ Y axis* in the curve menu — see [Two Y axes](#two-y-axes) |
+| **`yAxis`**<br>*`y_axis`* | **Default** `auto-unit`<br>The Y axis of a line or bar curve: `left`, `right`, or automatic — a second axis for several groups of units (`auto-unit`), for a curve shown ten times higher on its own axis (`auto-scale`), or for either (`auto`). `primary` is `left`, `secondary` is `right`. Also *Behavior ▸ Y axis* in the curve menu (left, right) — see [Two Y axes](#two-y-axes) |
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' minimum and maximum when the card opens; it can still be moved by hand, and the padlock brings them back. `~` and a value (`~0`): a soft bound — that value, unless the values go past it — see [Bounds](#bounds) |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `yminRight`: the same as `ymin`; `ymaxRight`: the same as `ymax`<br>The right Y axis' minimum and maximum when the card opens; `~` and a value: a soft bound. Not set, `ymin` and `ymax` apply to it too — see [Two Y axes](#two-y-axes) |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** `yrange`: not set; `yrangeRight`: the same as `yrange`<br>The smallest range the Y axis shows (`yrangeRight`: the right axis), widened on the sides not fixed — so a nearly constant value isn't drawn as if it varied a lot — see [The automatic scale](#the-automatic-scale) |

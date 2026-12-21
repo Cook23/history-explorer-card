@@ -4,6 +4,30 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.105] - 2026-12-21
+
+### Added
+- `yAxis: auto-unit` and `auto-scale`: a second Y axis for several units only, or for a curve far smaller only ([#361](https://github.com/Cook23/history-explorer-card/issues/361))
+- A bar graph's 30-minute interval, `30m` ([#360](https://github.com/Cook23/history-explorer-card/issues/360))
+
+### Changed
+- `yAxis` by default `auto-unit`: curves of one unit on one axis ([#361](https://github.com/Cook23/history-explorer-card/issues/361))
+- Automatic colors told apart in a group of linked graphs, not only in a graph ([#361](https://github.com/Cook23/history-explorer-card/issues/361))
+- Every menu opens down or up, where there's more room; no taller than its room nor half the window, its lines scrolling past that
+- Every menu open placed again when the screen turns or the window is resized
+
+### Fixed
+- A flat curve, or one the second axis wouldn't show larger, put on the second Y axis ([#361](https://github.com/Cook23/history-explorer-card/issues/361))
+- A menu taller than its room cut by the screen's or a dialog's bottom ([#361](https://github.com/Cook23/history-explorer-card/issues/361))
+
+### Tests
+- `yAxis` modes; flat curves on one axis
+- Colors in a group of linked graphs
+- Every way a menu opens: a sticky toolbar, a point pressed, a submenu, a dialog, a small window, the display changed
+- 30-minute bars
+- The built card's size against the last release
+
+
 ## [v1.2.104] - 2026-12-17
 
 ### Changed

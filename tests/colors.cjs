@@ -174,6 +174,28 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The automatic color told apart in a group of linked graphs (set by the user, #361): two
+    // powers in two graphs of one group: its class's color, then the next; in two graphs not
+    // linked: each its class's first ──
+    t = await openCard(card({ graphs: [
+        { group: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] },
+    ] }), { height: 900, mock: { series: true } });
+    await t.wait(800);
+    await t.step('two curves of a class (power) in two graphs of one group: its color, then the next of its class — told apart in the group', async () => {
+        const r = await t.E(`['sensor.power', 'sensor.power2'].map(id => el.instance.graphs.flatMap(g=>g.entities).find(e=>e.entity===id).color)`);
+        return r[0] === '#f9a825' && r[1] === '#1e88e5' ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+    t = await openCard(card({ graphs: [
+        { type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] },
+    ] }), { height: 900, mock: { series: true } });
+    await t.wait(800);
+    await t.step('the same in two graphs not linked: each its class\'s first color', async () => {
+        const r = await t.E(`['sensor.power', 'sensor.power2'].map(id => el.instance.graphs.flatMap(g=>g.entities).find(e=>e.entity===id).color)`);
+        return r[0] === '#f9a825' && r[1] === '#f9a825' ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     // ── The automatic color: by class — a power's, then the next one of its class in its graph
     // —; Color ▸ Automatic: the configuration's color back, else the class's ──
     t = await openCard(card({ graphs: [

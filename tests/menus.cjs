@@ -509,5 +509,30 @@ module.exports = async function()
     });
     done(await t5.close());
 
+    // ── A small window (set by the user: every menu and submenu alike, as the entity selector's
+    // lists): no box taller than the room it has — shorter, its lines scrolling, inside the
+    // window; a submenu never above its menu ──
+    const t6 = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false },
+        graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { height: 300, mock: { series: true } });
+    await t6.wait(1500);
+    // (each box shown: inside the window, scrolling what it can't show; a submenu not above its menu)
+    const boxes6 = () => t6.E(`(()=>{ const out=[]; for( const b of el.querySelectorAll('[data-card-menu]') ) { if( b.style.display==='none' || !b.offsetParent ) continue;
+        const r=b.getBoundingClientRect(); out.push({ id:b.id, top:Math.round(r.top), bottom:Math.round(r.bottom), scrolls: b.scrollHeight > b.clientHeight + 1, overflow: getComputedStyle(b).overflowY }); } return out; })()`);
+    const fits6 = l => l.every(b => b.top >= 0 && b.bottom <= 300 && ( !b.scrolls || b.overflow === 'auto' ));
+    await t6.step('the range menu in a 300 px window: inside it, shorter, its lines scrolling', async () => {
+        await t6.E(`el.querySelector('#by_0').click()`); await t6.wait(500);
+        const l = await boxes6();
+        await t6.page.keyboard.press('Escape'); await t6.page.mouse.click(5, 295); await t6.wait(400);
+        return l.length && fits6(l) && l.some(b => b.scrolls) ? true : JSON.stringify(l);
+    });
+    await t6.step('a curve\'s menu and its Appearance submenu in a 300 px window: each inside it, scrolling what it can\'t show, the submenu never above its menu', async () => {
+        await t6.E(`(()=>{ const I=el.instance, g=I.graphsInDisplayOrder()[0]; I.showEntityCurveMenu(0, g.entities[0].entity, g, { from: 'label', clientX: 100, clientY: 150 }); })()`); await t6.wait(300);
+        await t6.E(`el.querySelector('#et_0_appearance').click()`); await t6.wait(400);
+        const l = await boxes6(), menu = l.find(b => b.id === 'et_0'), sub = l.find(b => b.id === 'et_0_appearance_sub');
+        await t6.page.keyboard.press('Escape'); await t6.page.keyboard.press('Escape'); await t6.page.mouse.click(5, 295); await t6.wait(400);
+        return menu && sub && fits6(l) && sub.top >= menu.top && l.some(b => b.scrolls) ? true : JSON.stringify(l);
+    });
+    done(await t6.close());
+
     return { passed, failed };
 };

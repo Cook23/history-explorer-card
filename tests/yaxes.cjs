@@ -405,10 +405,10 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── One group of units, yAxis auto by amplitude — the values each curve usually takes, all the
+    // ── One group of units, yAxis: auto (auto-unit, the default, never splits one group) by amplitude — the values each curve usually takes, all the
     // card knows of it, never the window's: a curve taking less than a tenth of the axis goes on
     // the right; a zoom changes nothing; the padlock closed, nothing changes ──
-    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
+    t = await openCard(card({ yAxis: 'auto', graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
         { height: 800, mock: { states: { 'sensor.p1': { state: 120, unit: 'W', state_class: 'measurement' }, 'sensor.p2': { state: 95, unit: 'W', state_class: 'measurement' } },
                                rows: { 'sensor.p1': [[20 * 3600, '0'], [12 * 3600, '2000'], [5 * 3600, '100'], [2 * 3600, '120']],
                                        'sensor.p2': [[20 * 3600, '5'], [12 * 3600, '20'], [5 * 3600, '105'], [2 * 3600, '95']] } } });
@@ -429,6 +429,47 @@ module.exports = async function()
         await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1500);
         const s = await sides();
         return s === 'y-axis-0,y-axis-1' ? true : s;
+    });
+    done(await t.close());
+
+    // ── yAxis: auto-unit (the default), auto-scale, auto — set by the user: what decides a second
+    // axis (several units; a curve shown ten times higher on its own axis; either), the curves
+    // then shared by one rule: p1 0–2000 W and p2 5–105 W (a gap of scale), t1 a temperature and h1 a humidity (other units) ──
+    const _modes = { 'sensor.p1': { state: 120, unit: 'W', state_class: 'measurement' }, 'sensor.p2': { state: 95, unit: 'W', state_class: 'measurement' }, 'sensor.t1': { state: 20, unit: '°C', state_class: 'measurement' }, 'sensor.h1': { state: 60, unit: '%', state_class: 'measurement' } };
+    const _modeRows = { 'sensor.p1': [[20 * 3600, '0'], [12 * 3600, '2000'], [5 * 3600, '100'], [2 * 3600, '120']],
+                        'sensor.p2': [[20 * 3600, '5'], [12 * 3600, '20'], [5 * 3600, '105'], [2 * 3600, '95']],
+                        'sensor.t1': [[20 * 3600, '18'], [12 * 3600, '22'], [2 * 3600, '20']],
+                        'sensor.h1': [[20 * 3600, '40'], [12 * 3600, '90'], [5 * 3600, '55'], [2 * 3600, '60']] };
+    for( const [mode, ents, expected, why] of [
+        [undefined, ['p1', 'p2'], 'y-axis-0,y-axis-0', 'not set (auto-unit): one unit, a gap of scale — one axis'],
+        ['auto-unit', ['p1', 't1'], 'y-axis-0,y-axis-1', 'auto-unit: two units — two axes'],
+        ['auto-scale', ['p2', 'h1'], 'y-axis-0,y-axis-0', 'auto-scale: two units (5–105 W, 40–90 %), no gap of scale — one axis'],
+        ['auto-scale', ['p1', 't1'], 'y-axis-0,y-axis-1', 'auto-scale: two units (0–2000 W, 18–22 °C), a gap of scale — two axes'],
+        ['auto-scale', ['p1', 'p2'], 'y-axis-0,y-axis-1', 'auto-scale: one unit, a gap of scale — two axes'],
+        ['auto', ['p1', 'p2'], 'y-axis-0,y-axis-1', 'auto: a gap of scale — two axes'],
+        ['auto', ['p1', 't1'], 'y-axis-0,y-axis-1', 'auto: two units — two axes'] ] ) {
+        t = await openCard(card({ ...( mode ? { yAxis: mode } : {} ), graphs: [{ type: 'line', entities: ents.map(e => ({ entity: 'sensor.' + e })) }] }),
+            { height: 800, mock: { states: _modes, rows: _modeRows } });
+        await t.wait(2500);
+        await t.step(`yAxis ${why}`, async () => {
+            const s = await t.E(`graphAt(0).chart.data.datasets.map(d => d.yAxisID).join()`);
+            return s === expected ? true : s;
+        });
+        done(await t.close());
+    }
+
+    // ── One group of units, yAxis auto (#361): a curve goes on the right only when it would be
+    // shown there ten times higher, measured on the graduations — a flat curve (batteries at
+    // 100 %) or one the right axis wouldn't enlarge enough stays on the left ──
+    t = await openCard(card({ yAxis: 'auto', graphs: [{ type: 'line', entities: [{ entity: 'sensor.b1' }, { entity: 'sensor.b2' }, { entity: 'sensor.b3' }] }] }),
+        { height: 800, mock: { states: { 'sensor.b1': { state: 75, unit: '%', state_class: 'measurement' }, 'sensor.b2': { state: 100, unit: '%', state_class: 'measurement' }, 'sensor.b3': { state: 70, unit: '%', state_class: 'measurement' } },
+                               rows: { 'sensor.b1': [[20 * 3600, '57'], [12 * 3600, '57'], [10 * 3600, '75'], [2 * 3600, '75']],
+                                       'sensor.b2': [[20 * 3600, '100'], [2 * 3600, '100']],
+                                       'sensor.b3': [[20 * 3600, '68'], [12 * 3600, '72'], [5 * 3600, '69'], [2 * 3600, '70']] } } });
+    await t.wait(2500);
+    await t.step('a flat curve (a battery at 100 %) and one varying 68 to 72 % beside one 57 to 75 %: all on the left — the right axis would show them no higher, or not ten times', async () => {
+        const s = await t.E(`graphAt(0).chart.data.datasets.map(d => d.yAxisID).join()`);
+        return s === 'y-axis-0,y-axis-0,y-axis-0' ? true : s;
     });
     done(await t.close());
 
