@@ -1042,6 +1042,8 @@ A long-press — or a right click — opens a menu: on a curve's or a row's labe
   - each shows in its zone — a menu, the screen minus what covers it (a sticky toolbar, the page's header); a submenu, its menu at the top and that zone at the bottom: what goes past is masked;
   - the menu closes once its first line is wholly out (a submenu opened from a first or last line isn't closed by the least scroll).
 - **Widths** — a menu is wider than each of its submenus, so its lines stay readable beside the one open, the last line's too; on a card or a screen too narrow, the menu opens without any submenu. Each submenu takes its own width; when the last one lacks room, it's taken from the ones over it — down to two or three characters of their lines, the menu's first —; only then are its own lines cut ('…'). Spare room is shared equally between the menu and its open submenus. Every menu does so, the entity selector's too.
+- **Heights** — a menu opens down from what opened it (a submenu, level with its line), or up when there's more room above; no taller than its room nor half the window, its lines scrolling past that. Menus are over everything of the card, a curve's tooltip aside.
+- **A new display** — the screen turned, the window resized: every menu open is placed again, its width, side and height as the new display allows.
 - **Closing** — a menu closes once the focus leaves it and its submenus (the keyboard's Tab), or a click or a touch out of them — even when the focus wasn't given back to the page (back in the app after leaving it with a menu open).
 
 #### The options menu
