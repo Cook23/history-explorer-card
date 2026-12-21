@@ -626,11 +626,12 @@ export const ENTRY_OPTION_KEYS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LE
 export const ENTRY_OPTION_FIELDS = [...new Set(ENTRY_OPTION_KEYS.map(k => CURVE_FIELD_OF[k] ?? k))];
 
 // A bar graph's intervals, in the order its selector shows them: the code saved for each
-// (weekly, added last, gets the next one: the codes saved before keep their meaning), its
+// (one added gets the next one: the codes saved before keep their meaning), its
 // YAML name, its label (ui.interval.*), and its length and start (moment) — raw: no
 // interval (no length), the bar entities drawn as curves
 export const BAR_INTERVALS = [
     { code: 0, yaml: '10m',     label: '_10m',    length: [10, 'minute'], start: 'hour' },
+    { code: 6, yaml: '30m',     label: '_30m',    length: [30, 'minute'], start: 'hour' },
     { code: 1, yaml: 'hourly',  label: 'hourly',  length: [1, 'hour'],    start: 'hour' },
     { code: 2, yaml: 'daily',   label: 'daily',   length: [1, 'day'],     start: 'day' },
     { code: 5, yaml: 'weekly',  label: 'weekly',  length: [1, 'week'],    start: 'isoWeek' },

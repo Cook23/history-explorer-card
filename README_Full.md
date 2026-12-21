@@ -1126,7 +1126,7 @@ A bar graph is the `bar` type, for the entities added from the card and the YAML
 The interval button, at the top right of the graph, opens the menu of the bars' intervals — on the legend's first line, before the `×`; when the legend's first label doesn't fit beside it, centred between the handle (or the padlock) and the `×`, the legend starting on the next line.
 - **Several intervals** — the same entity can be added several times, in separate graphs with different intervals;
 - **Raw** — shows the bar entities' raw data as curves; an interval chosen again turns them back into bars;
-- **`interval`** — the default interval, `hourly` unless set: `10m`, `hourly`, `daily`, `weekly`, `monthly` or `raw` (*Raw*).
+- **`interval`** — the default interval, `hourly` unless set: `10m`, `30m`, `hourly`, `daily`, `weekly`, `monthly` or `raw` (*Raw*).
 
 `sensor.rain_amount` added from the card, shown as bars of 10 minutes without picking *Bar* in the curve menu:
 
@@ -2590,7 +2590,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps in the curves where the entity was unavailable — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
 | **`showMissingState`** | **Default** `false`<br>`true`: gaps where a text state isn't in its `stateMap` — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
 | **`circular`** | **Default** automatic: circular for an angle (unit `°`, state class `measurement_angle`), else not<br>Angles drawn without a jump at 0/360. `false`, never; a number, the period (`360`); `2pi`, 2π. On an arrowline: a full turn of the arrows — see [Circular values (angles)](#circular-values-angles) |
-| **`interval`** | **Default** `hourly`<br>The interval a bar graph sums its values over: `10m`, `hourly`, `daily`, `weekly` or `monthly`; `raw` draws the bar entities as curves. Also chosen with the interval selector on the graph — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
+| **`interval`** | **Default** `hourly`<br>The interval a bar graph sums its values over: `10m`, `30m`, `hourly`, `daily`, `weekly` or `monthly`; `raw` draws the bar entities as curves. Also chosen with the interval selector on the graph — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
 | **`netBars`** | **Default** `false`<br>`true`: a bar entity whose total can go down as well as up (net metering) — a decrease isn't taken as a reset of the counter — see [Net metering](#net-metering) |
 | **`stacked`** | **Default** `false`<br>`true`: a bar graph's bars stacked one on another, instead of side by side — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |
 | **`barSpacing`**<br>*`bar_spacing`* | **Default** automatic: a small gap on both sides of each bar, by its interval<br>The room between two bars, in px; without it, a gap in proportion to each bar's interval — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities) |

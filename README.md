@@ -322,7 +322,7 @@ csv:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/bars-interval.png" alt="Rain by the hour and by 10 minutes, each graph with its interval" width="772">
 
-Energy, gas or water that adds up is shown as bars, by *10 min*, *Hour*, *Day*, *Week* or *Month* (the interval selector on the graph), or *Raw*. A bar graph can hold curves too.
+Energy, gas or water that adds up is shown as bars, by *10 min*, *30 min*, *Hour*, *Day*, *Week* or *Month* (the interval selector on the graph), or *Raw*. A bar graph can hold curves too.
 
 ```yaml
 entityOptions:
@@ -541,7 +541,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps where the entity was unavailable — *the card's only* |
 | **`showMissingState`** | **Default** `false`<br>`true`: gaps where a text state isn't in its `stateMap` — *the card's only* |
 | **`circular`** | **Default** automatic: an angle is circular<br>Angles drawn without a jump at 0/360: automatic, `false`, a period, or `2pi` — see *1 |
-| **`interval`** | **Default** `hourly`<br>The bars' interval: `10m`, `hourly`, `daily`, `weekly`, `monthly`, `raw` (drawn as curves) |
+| **`interval`** | **Default** `hourly`<br>The bars' interval: `10m`, `30m`, `hourly`, `daily`, `weekly`, `monthly`, `raw` (drawn as curves) |
 | **`netBars`** | **Default** `false`<br>`true`: bars of a total that can decrease (net metering) |
 | **`stacked`** | **Default** `false`<br>`true`: the bars stacked, not side by side — see *2 |
 | **`barSpacing`**<br>*`bar_spacing`* | **Default** automatic: a small gap on both sides of each bar, by its interval<br>The room between two bars, in px — see *2 |
