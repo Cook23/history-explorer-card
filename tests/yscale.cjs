@@ -922,7 +922,7 @@ module.exports = async function()
     await t.step('a value every 2 s, 3 days, the background filling the days around them: more than 120 000 rows near the window (the old spread failed there) — drawn again, no error, the Y axis worked out', async () => {
         let n = 0;
         for( let k = 0; k < 40 && n <= 120000; k++ ) { await t.wait(3000);
-            n = await t.E(`Math.max(0, ...[...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, 'y-axis-0', y => y).values()].map(a => a.length))`); }
+            n = await t.E(`Math.max(0, ...[...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, [0], false).values()].map(a => a.length))`); }
         const r = await t.E(`(()=>{ try { el.instance.generateGraphDataFromCache('the test'); } catch(e) { return { error: e.message }; }
             const s = el.instance.graphs[0].chart.scales['y-axis-0']; return { min: s.min, max: s.max }; })()`);
         return n > 120000 && !r.error && isFinite(r.min) && isFinite(r.max) && r.max > r.min && !t.errors.length ? true : JSON.stringify({ n, r, errors: t.errors });
@@ -967,7 +967,7 @@ module.exports = async function()
             graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', showMinMax: mm }] }] }, { height: 700, mock: { series: true } });
         await t.wait(6000);
         await t.step(`showMinMax: ${mm} — the statistics' extremes around the window ${mm === 'history' ? 'never' : 'counted'} by the axis`, async () => {
-            const n = await t.E(`(()=>{ const a = [...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, 'y-axis-0', y => y).values()].flat(); return { all: a.length, wide: a.filter(p => p.hi > p.lo).length }; })()`);
+            const n = await t.E(`(()=>{ const a = [...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, [0], false).values()].flat(); return { all: a.length, wide: a.filter(p => p.hi > p.lo).length }; })()`);
             return n.all > 0 && ( mm === 'history' ? n.wide === 0 : n.wide > 0 ) ? true : JSON.stringify(n);
         });
         done(await t.close());
