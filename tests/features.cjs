@@ -346,7 +346,7 @@ module.exports = async function()
         for( let i = 0; i < 50 && !await t.E(`!!el.querySelector('#hec_keep_shown')`); i++ ) await t.wait(100);
         await t.wait(500);
         r.window = await t.E(`!!el.querySelector('#hec_keep_shown')`);
-        if( !r.window ) return JSON.stringify(r);
+        if( !r.window ) return JSON.stringify({ ...r, yaml: yaml.length, shown: await t.E(`document.body.innerText.slice(0, 300)`), errors: t.errors });
         r.graphs = await t.E(`el.instance.graphsInDisplayOrder().map(g=>g.type+':'+g.entities.map(e=>e.entity.split('.')[1]+(e.copy?'#'+e.copy:'')+(e.isStatic?'':'('+(e.lineMode??'')+(e.colorSet?','+e.color:'')+')')).join('+')).join(' / ')`);
         const key = `'history-explorer_card_' + el.instance.id`;
         r.before = await t.E(`JSON.parse(localStorage.getItem(${key}))?.entities?.length ?? 0`);
