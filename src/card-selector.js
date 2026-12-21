@@ -156,8 +156,8 @@ export class CardSelector
         if( _isMenuSelector(input_idx) ) {
             const _sub = input.closest('[id$="_sub"]'), _box = _sub.getBoundingClientRect(), _w = _box.width;
             if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
-            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w, { el: _sub, within: _sub, zoneEl: _sub._zoneEl });
-        } else this.openMenu(dropdown, ( inputRect.bottom - parentRect.top ) + 'px', ( inputRect.left - parentRect.left ) + 'px', 'left', inputRect.width, { el: input });
+            this.openMenu(dropdown, ( _box.right - parentRect.left ) + 'px', 'right', _w, _sub);
+        } else this.openMenu(dropdown, ( inputRect.left - parentRect.left ) + 'px', 'left', inputRect.width, input);
         this.alignFieldText(input_idx);
         // (kept on its field — see followAnchor)
         this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.hideSelectorList(input_idx); });

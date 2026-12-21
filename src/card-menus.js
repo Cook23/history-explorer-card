@@ -495,22 +495,20 @@ export class CardMenus
     }
 
     // Menu m opened — whichever it is: its planned close cancelled, its submenus closed, filled
-    // as it is now (_fillMenu), shown at the page point `at` ({ x, y }; null: where it is),
-    // aligned there (align: openMenu), kept on anchorEl as the page scrolls (followAnchor:
-    // closed once out — m.close), given the keyboard. Placed relative to its positioned parent
-    // (menuParent: #tb_N) read directly — not m.el().offsetParent, always null while it's
-    // still hidden, as it is here (openMenu shows it); opener: what it opens from (a button —
-    // openMenu; none: the point at on anchorEl)
-    _openMenuAt(m, at, align, anchorEl, opener = null)
+    // as it is now (_fillMenu), opened from `from` (openMenu — y: the point pressed on it, null:
+    // from it whole) at the page's x, aligned there (align), kept on it as the page scrolls
+    // (followAnchor: closed once out — m.close), given the keyboard. Placed relative to its
+    // positioned parent (menuParent: #tb_N) read directly — not m.el().offsetParent, always
+    // null while it's still hidden, as it is here (openMenu shows it)
+    _openMenuAt(m, x, align, from, y = null)
     {
         const _el = m.el();
         this._cancelMenuClose(m.prefix);
         this.closeCascade(_el);
         this._fillMenu(m);
-        const _tb = this._placedAgainst(_el);
-        const _p = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-        this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align, undefined, opener ?? ( at && anchorEl ? { el: anchorEl, point: at.y - anchorEl.getBoundingClientRect().top } : { zoneEl: anchorEl } ));
-        this.followAnchor(_el, anchorEl, () => m.close());
+        const _p = this._placedAgainst(_el)?.getBoundingClientRect() ?? { left: 0 };
+        this.openMenu(_el, x == null ? undefined : (x - _p.left) + 'px', align, undefined, from, y);
+        this.followAnchor(_el, from, () => m.close());
         _el.focus();
         this._throughOneChoice(_el);
     }
@@ -1101,19 +1099,15 @@ export class CardMenus
     showEntityCurveMenu(input_idx, entity_id, graph, { from, clientX = null, clientY = null, align = 'left' })
     {
         if( !this._this.querySelector(`#et_${input_idx}`) ) return;
-        // Where it opens: at the label's point, else under the field it belongs to (align)
+        // Where it opens: at the point pressed on the label, else from the field it belongs to (align)
         const _input = this.ui.inputField[input_idx];
-        let _at = null;
-        if( from === 'label' ) _at = { x: clientX, y: clientY };
-        else if( _input ) {
-            const _r = _input.getBoundingClientRect();
-            _at = { x: align === 'center' ? _r.left + _r.width / 2 : align === 'right' ? _r.right : _r.left + 30, y: _r.bottom };
-        }
+        const _r = from === 'label' ? null : _input?.getBoundingClientRect();
+        const _x = _r ? ( align === 'center' ? _r.left + _r.width / 2 : align === 'right' ? _r.right : _r.left + 30 ) : clientX;
         this._openCurveMenu(input_idx, {
             entityId: entity_id, graphId: graph ? graph.id : null,
             key: graph ? keyOf(graph.entities.find(e => e.entity === entity_id) ?? entity_id) : null,
             forGraph: false, from, anchor: { clientX, clientY },
-        }, _at, align, from === 'label' ? graph?.canvas?.parentNode : _input, 'rep');
+        }, _x, align, from === 'label' ? graph?.canvas?.parentNode : _input, from === 'label' ? clientY : null, 'rep');
     }
 
     // The same menu for a graph — from a long-press (or a right click) on its lock+handle
@@ -1128,13 +1122,13 @@ export class CardMenus
         this._openCurveMenu(input_idx, {
             entityId: null, graphId: graph.id, key: keyOf(graph.entities[0]),
             forGraph: true, from: 'graph', anchor: { clientX, clientY },
-        }, { x: clientX, y: clientY }, 'left', graph.canvas?.parentNode,
+        }, clientX, 'left', graph.canvas?.parentNode, clientY,
            graph.entities.every(e => this.isNumericEntity(e.entity)) ? 'rep' : 'behavior');
     }
 
-    // Curve menu input_idx opened for ctx (what its choices act on), at the page point `at`
-    // ({ x, y }; null: where it is), kept on anchorEl, its submenu `sub` opened if remembered
-    _openCurveMenu(input_idx, ctx, at, align, anchorEl, sub)
+    // Curve menu input_idx opened for ctx (what its choices act on), from `from` (y: the point
+    // pressed on it — _openMenuAt) at the page's x, its submenu `sub` opened if remembered
+    _openCurveMenu(input_idx, ctx, x, align, from, y, sub)
     {
         const _menu = this._this.querySelector(`#et_${input_idx}`);
         _menu._menuEntityId = ctx.entityId;
@@ -1143,7 +1137,7 @@ export class CardMenus
         _menu._menuForGraph = ctx.forGraph;
         _menu._menuFrom     = ctx.from;
         _menu._menuAnchor   = ctx.anchor;
-        this._openMenuAt(this._curveMenu(input_idx), at, align, anchorEl);
+        this._openMenuAt(this._curveMenu(input_idx), x, align, from, y);
         this._openRememberedSubmenu(input_idx, sub);
     }
 
@@ -2195,7 +2189,7 @@ export class CardMenus
         if( !m.el() || !button ) return false;
         this._turnChevron(button, show);
         if( !show ) { this._closeMenu(m); return false; }
-        this._openMenuAt(m, at(button.getBoundingClientRect()), align, button, { el: button });
+        this._openMenuAt(m, at(button.getBoundingClientRect()).x, align, button);
         return true;
     }
 
@@ -2364,10 +2358,10 @@ export class CardMenus
     }
 
     // width: the menu's set (px) — a field's list: as wide as its field, the field's width
-    // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own
-    // opener: what opened it, and its cascade's zone (zoneEl, inherited by its submenus) — see
-    // _fitMenuHeight
-    openMenu(menuEl, top, left, align = 'left', width, opener = null) {
+    // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own.
+    // from: what opened it — a field, a button, a line of a menu (a submenu), an element pressed
+    // at y (a curve's label, a graph's handle: a long press) —, its place: see _fitMenuHeight
+    openMenu(menuEl, left, align = 'left', width, from = null, y = null) {
         // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
         menuEl._openedAt = performance.now();
         // (unfolded only as it opens — a menu already open, shown again — its field's focus then
@@ -2378,15 +2372,18 @@ export class CardMenus
         for( const g of this.graphs ?? [] ) g.chart?.hecEndTooltip();
         menuEl.style.display = 'block';
         menuEl.style.clipPath = '';
-        if( top  !== undefined ) menuEl.style.top  = top;
         if( left !== undefined ) menuEl.style.left = left;
         menuEl.style.transform = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
         for( let _a of menuEl.getElementsByTagName('a') ) { _a.style.background = ''; _a.style.backgroundImage = ''; }
         this._hoverLines(menuEl);
         this._fitMenuToSubmenus(menuEl);
-        menuEl._opener = opener;
-        menuEl._zoneEl = opener?.zoneEl ?? opener?.el ?? menuEl;
         this._containScroll(menuEl);
+        // (what opened it, the point pressed on it — kept as it moves —, and the menu it's in)
+        const _box = from?.closest('[data-card-menu]');
+        menuEl._from = from;
+        menuEl._fromY = y === null || !from ? null : y - from.getBoundingClientRect().top;
+        menuEl._fromMenu = _box ?? null;
+        menuEl._zoneEl = _box?._zoneEl ?? from ?? menuEl;
         this._placeMenu(menuEl);
         if( _opening ) this._unfold(menuEl);
     }
@@ -2399,34 +2396,31 @@ export class CardMenus
         this._fitMenuHeight(menuEl);
     }
 
-    // A menu's height and its side — set by the user: every menu and submenu alike, the entity
-    // selector's lists the model. Its opener (menuEl._opener, given to openMenu): el, what opened
-    // it — a field, a button (it opens down from its bottom, or up to its top), its line for a
-    // submenu (level: down from its top, or up to its bottom), what was pressed (point: down
-    // from that point, or up to it — its place on el, kept as el moves) —, none: where it
-    // stands; within, a menu's box it opens from (a submenu, a field's list in a menu): never
-    // above it. Up when there's less room below than it needs and than above; never taller than
-    // the room on that side of its zone (_zoneOf menuEl._zoneEl: its cascade's, the one
-    // followAnchor keeps it in — the screen shown, less what covers it: a sticky toolbar not
-    // holding what opened the cascade), nor than MENU_MAX_HEIGHT_VH of the window: its lines
-    // scroll past that, natively, the page kept still (_containScroll). Opened up, it's placed
-    // by its bottom: its lines filtered, it stays on its opener
+    // A menu's side and height — set by the user: every menu and submenu alike, the entity
+    // selector's lists the model. It opens from what opened it (openMenu: from) — under it or
+    // over it: a field, a button; at the point pressed on it (y); a submenu, from its line of a
+    // menu, level with it: down from its top or up to its bottom —, over when there's less room
+    // under it than it needs and than over it; never above the menu it's opened from, never
+    // taller than the room on its side of its zone — its cascade's, the zone of what opened the
+    // first menu (_zoneEl, the one followAnchor keeps it in: the screen shown less what covers
+    // it, a sticky toolbar not holding that) —, nor than MENU_MAX_HEIGHT_VH of the window: its
+    // lines scroll past that, natively, the page kept still (_containScroll). Opened over, it's
+    // placed by its bottom: its lines filtered, it stays on what opened it
     _fitMenuHeight(menuEl)
     {
-        const opener = menuEl._opener;
         Object.assign(menuEl.style, { boxSizing: 'border-box', maxHeight: '', overflowY: 'auto' });
-        const z = this._zoneOf(menuEl._zoneEl)();
-        if( opener?.within ) z.top = Math.max(z.top, opener.within.getBoundingClientRect().top);
-        const r = menuEl.getBoundingClientRect(), e = opener?.el?.getBoundingClientRect();
-        const o = !e ? { down: r.top, up: r.top } : opener.point !== undefined ? { down: e.top + opener.point, up: e.top + opener.point }
-                : opener.level ? { down: e.top, up: e.bottom } : { down: e.bottom, up: e.top };
+        const from = menuEl._from, z = this._zoneOf(menuEl._zoneEl)(), r = menuEl.getBoundingClientRect();
+        if( menuEl._fromMenu ) z.top = Math.max(z.top, menuEl._fromMenu.getBoundingClientRect().top);
+        const f = from?.getBoundingClientRect() ?? r;
+        const _y = menuEl._fromY === null ? null : f.top + menuEl._fromY, _line = !!menuEl._fromMenu && menuEl._fromMenu !== from;
+        const _down = _y ?? ( _line ? f.top : f.bottom ), _up = _y ?? ( _line ? f.bottom : f.top );
         const _need = Math.min(menuEl.scrollHeight + r.height - menuEl.clientHeight, window.innerHeight * MENU_MAX_HEIGHT_VH / 100);
-        const _roomDown = z.bottom - o.down, _roomUp = o.up - z.top;
+        const _roomDown = z.bottom - _down, _roomUp = _up - z.top;
         const _below = _roomDown >= _need || _roomDown >= _roomUp;
         menuEl.style.maxHeight = Math.max(0, Math.min(_need, _below ? _roomDown : _roomUp)) + 'px';
         const p = this._placedAgainst(menuEl)?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
-        if( _below ) Object.assign(menuEl.style, { bottom: '', top: ( o.down - p.top ) + 'px' });
-        else Object.assign(menuEl.style, { top: '', bottom: ( p.bottom - o.up ) + 'px' });
+        if( _below ) Object.assign(menuEl.style, { bottom: '', top: ( _down - p.top ) + 'px' });
+        else Object.assign(menuEl.style, { top: '', bottom: ( p.bottom - _up ) + 'px' });
     }
 
     // Menu box el unfolded as it opens (_UNFOLD_MS): from its top, faded in — its clip-path
@@ -2664,11 +2658,10 @@ export class CardMenus
     {
         const _menu = itemEl.offsetParent;
         const _cb = (_menu?.offsetParent ?? document.body).getBoundingClientRect();
-        const _item = itemEl.getBoundingClientRect();
         // (its own width — the cascade fitted after, fitCascade)
         subEl.dataset.room = this._menuRoom();
-        // (level with its line, down from its top — or up to its bottom: openMenu)
-        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, { el: itemEl, level: true, within: _menu, zoneEl: _menu._zoneEl });
+        // (from its line: level with it, down or up — _fitMenuHeight)
+        this.openMenu(subEl, (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, itemEl);
     }
 
     // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,
