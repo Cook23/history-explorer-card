@@ -432,6 +432,21 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── One group of units, yAxis auto (#361): a curve goes on the right only when it would be
+    // shown there ten times higher, measured on the graduations — a flat curve (batteries at
+    // 100 %) or one the right axis wouldn't enlarge enough stays on the left ──
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.b1' }, { entity: 'sensor.b2' }, { entity: 'sensor.b3' }] }] }),
+        { height: 800, mock: { states: { 'sensor.b1': { state: 75, unit: '%', state_class: 'measurement' }, 'sensor.b2': { state: 100, unit: '%', state_class: 'measurement' }, 'sensor.b3': { state: 70, unit: '%', state_class: 'measurement' } },
+                               rows: { 'sensor.b1': [[20 * 3600, '57'], [12 * 3600, '57'], [10 * 3600, '75'], [2 * 3600, '75']],
+                                       'sensor.b2': [[20 * 3600, '100'], [2 * 3600, '100']],
+                                       'sensor.b3': [[20 * 3600, '68'], [12 * 3600, '72'], [5 * 3600, '69'], [2 * 3600, '70']] } } });
+    await t.wait(2500);
+    await t.step('a flat curve (a battery at 100 %) and one varying 68 to 72 % beside one 57 to 75 %: all on the left — the right axis would show them no higher, or not ten times', async () => {
+        const s = await t.E(`graphAt(0).chart.data.datasets.map(d => d.yAxisID).join()`);
+        return s === 'y-axis-0,y-axis-0,y-axis-0' ? true : s;
+    });
+    done(await t.close());
+
     // ── A point's value, the same everywhere (set by the user: "c'est moche mais c'est juste"):
     // its data's, its tooltip's, its place read on its Y axis in the unit the axis shows for it —
     // the figures and the multiple may change, the physical value never; never two multiples of
