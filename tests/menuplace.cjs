@@ -60,6 +60,24 @@ module.exports = async function() {
     return r.m && r.m2 && r.m[1] <= y + 1 && r.m2[1] <= y + 1 && r.m[0] >= r.tb - 1 && r.m2[0] >= r.tb - 1 ? true : JSON.stringify(r);
   });
   done(await t3.close());
+  // (a low window: the options menu opens up, over the toolbar's row of the date and the magnifiers)
+  // (a narrow card: the toolbar in two rows — the date and the magnifiers over the field and ▾)
+  const t4 = await openCard(cfg({ uiLayout: {} }), { height: 280, mock: { series: true }, init: `document.addEventListener("DOMContentLoaded",()=>{ document.body.style.width='560px'; document.body.style.paddingTop='190px'; });` });
+  await t4.wait(1500);
+  await t4.step('a narrow card, its options menu opened up over the toolbar\'s first row: over everything there — no magnifier, no button drawn on it', async () => {
+    await t4.E(`el.querySelector('#bo_0').click()`); await t4.wait(500);
+    const r = await t4.E(`(()=>{ const root = el.shadowRoot ?? document, m = el.querySelector('#eo_0'), mr = m.getBoundingClientRect(), out = [];
+        for( const c of el.querySelectorAll('#tb_0 button, #tb_0 svg') ) {
+            const r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            if( !r.width || x < mr.left + 2 || x > mr.right - 2 || y < mr.top + 2 || y > mr.bottom - 2 ) continue;
+            const top = root.elementFromPoint(x, y);
+            if( !top?.closest?.('[data-card-menu]') ) out.push((c.id || c.tagName) + ' over the menu');
+        }
+        return { shown: m.style.display, menu: [Math.round(mr.top), Math.round(mr.bottom)], out }; })()`);
+    await t4.page.keyboard.press('Escape'); await t4.wait(300);
+    return r.shown !== 'none' && !r.out.length ? true : JSON.stringify(r);
+  });
+  done(await t4.close());
   // (the selector at the bottom: its list opens up over its field — never on it)
   const t2 = await openCard({ ...cfg({ uiLayout: { selector: 'bottom' } }) }, { height: H, mock: { series: true } });
   await t2.wait(1500);

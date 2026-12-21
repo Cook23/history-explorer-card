@@ -282,6 +282,15 @@ const RULES = [
         });
         return out;
       } },
+    { id: 'menu-layer', why: "every menu and submenu over everything else of the card (card-menus.js MENU_Z, the layer its boxes start from): no other z-index of the card reaching it — only the messages, the tooltips and the windows covering the whole page above it (9999 and more); a chart's own icons are ordered within it, the chart isolated (deps/chart-hec.js)",
+      files: ['src/card-menus.js', 'src/card-selector.js', 'src/card-toolbar.js', 'src/card-graphs.js', 'src/card-gestures.js', 'src/history-info-panel.js', 'src/history-explorer-card.js', 'src/card-charts.js', 'src/card-values.js', 'src/card-tests.js', 'src/history-csv-exporter.js'], check: s => {
+        const out = [];
+        for( const m of s.matchAll(/z-?[iI]ndex\s*[:=]\s*['"]?(\d+)/g) ) {
+            const z = +m[1];
+            if( z >= 10 && z < 9999 ) out.push({ index: m.index, text: m[0] });
+        }
+        return out;
+      } },
     { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
       files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];
