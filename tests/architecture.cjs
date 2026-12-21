@@ -248,6 +248,19 @@ const RULES = [
         });
         return out;
       } },
+    { id: 'menu-height-set', why: "a menu's height and its scrolling are set in one place, for every menu and submenu, the entity selector's lists too (card-menus.js _fitMenuHeight, from openMenu) — never a height, a max-height or an overflow given to one menu on its own, in its code or its HTML",
+      files: ['src/card-menus.js', 'src/card-selector.js', 'src/card-toolbar.js', 'src/history-info-panel.js'], check: s => {
+        const out = [];
+        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+            if( n.type !== 'MethodDefinition' || n.key.name === '_fitMenuHeight' ) return;
+            const body = s.slice(n.start, n.end);
+            for( const m of body.matchAll(/\.style\.(?:maxHeight|overflowY|overflow)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:maxHeight|overflowY|overflow)\s*:/g) )
+                out.push({ index: n.start + m.index, text: n.key.name + ': ' + m[0] });
+        });
+        // (a menu box's HTML: MENU_BOX_STYLE and its own max-height or overflow)
+        for( const m of s.matchAll(/\$\{MENU_BOX_STYLE\}[^"'`]*\b(?:max-height|overflow(?:-y)?)\s*:/g) ) out.push({ index: m.index, text: m[0] });
+        return out;
+      } },
     { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
       files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];

@@ -16,12 +16,12 @@ import { CardHistory } from "./card-history.js";
 import { CardGraphs } from "./card-graphs.js";
 import { CardCharts } from "./card-charts.js";
 import { CardOperations } from "./card-operations.js";
-import { CardToolbar, SELECTOR_LIST_MAX_HEIGHT } from "./card-toolbar.js";
+import { CardToolbar } from "./card-toolbar.js";
 import { CardSelector } from "./card-selector.js";
 import { CardDatasets } from "./card-datasets.js";
 import { seriesOf } from "./history-series.js";
 import { CardGestures } from "./card-gestures.js";
-import { CardMenus, watchDensity, repaintMagnifierStrokes } from "./card-menus.js";
+import { CardMenus, watchDensity, repaintMagnifierStrokes, MENU_MAX_HEIGHT_VH } from "./card-menus.js";
 import { CardStorage } from "./card-storage.js";
 import { CardValues } from "./card-values.js";
 import { CardYaml } from "./card-yaml.js";
@@ -580,7 +580,7 @@ class HistoryExplorerCard extends HTMLElement
     _keepEditorRoom()
     {
         const on = this._inCardEditor();
-        this.style.paddingBottom = on ? SELECTOR_LIST_MAX_HEIGHT : '';
+        this.style.paddingBottom = on ? MENU_MAX_HEIGHT_VH + 'vh' : '';
     }
 
     // Whenever the state changes, a new `hass` object is set. Use this to update your content.

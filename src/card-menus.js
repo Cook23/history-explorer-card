@@ -177,6 +177,11 @@ const _ADD_FRAMES = { add: 'outline:2px solid var(--primary-color,#03a9f4);outli
 
 // Wide enough for the curve menu's names with a submenu open beside them, over the menu
 const _CURVE_MENU_MIN_WIDTH = 260;
+// The highest a menu or a submenu opens, in % of the window — taller, its lines scroll
+// (_fitMenuHeight); the room kept under the card in Home Assistant's card editor (see
+// history-explorer-card.js _keepEditorRoom)
+export const MENU_MAX_HEIGHT_VH = 50;
+
 export const MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;border-radius:4px;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
 
 // A menu line's highlight, as Home Assistant's lists: a veil of the text's color — the line
@@ -489,8 +494,9 @@ export class CardMenus
     // aligned there (align: openMenu), kept on anchorEl as the page scrolls (followAnchor:
     // closed once out — m.close), given the keyboard. Placed relative to its positioned parent
     // (menuParent: #tb_N) read directly — not m.el().offsetParent, always null while it's
-    // still hidden, as it is here (openMenu shows it)
-    _openMenuAt(m, at, align, anchorEl)
+    // still hidden, as it is here (openMenu shows it); opener: what it opens from (a button —
+    // openMenu; none: the point at)
+    _openMenuAt(m, at, align, anchorEl, opener = null)
     {
         const _el = m.el();
         this._cancelMenuClose(m.prefix);
@@ -498,7 +504,7 @@ export class CardMenus
         this._fillMenu(m);
         const _tb = this._placedAgainst(_el);
         const _p = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-        this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align);
+        this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align, undefined, opener);
         this.followAnchor(_el, anchorEl, () => m.close());
         _el.focus();
         this._throughOneChoice(_el);
@@ -2184,7 +2190,8 @@ export class CardMenus
         if( !m.el() || !button ) return false;
         this._turnChevron(button, show);
         if( !show ) { this._closeMenu(m); return false; }
-        this._openMenuAt(m, at(button.getBoundingClientRect()), align, button);
+        const _r = button.getBoundingClientRect();
+        this._openMenuAt(m, at(_r), align, button, { down: _r.bottom, up: _r.top });
         return true;
     }
 
@@ -2354,7 +2361,7 @@ export class CardMenus
 
     // width: the menu's set (px) — a field's list: as wide as its field, the field's width
     // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own
-    openMenu(menuEl, top, left, align = 'left', width) {
+    openMenu(menuEl, top, left, align = 'left', width, opener = null) {
         // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
         menuEl._openedAt = performance.now();
         // (unfolded only as it opens — a menu already open, shown again — its field's focus then
@@ -2372,8 +2379,33 @@ export class CardMenus
         this._hoverLines(menuEl);
         this._fitMenuToSubmenus(menuEl);
         Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
+        this._fitMenuHeight(menuEl, opener);
         this._containScroll(menuEl);
         if( _opening ) this._unfold(menuEl);
+    }
+
+    // A menu's height and its side — set by the user: every menu and submenu alike, the entity
+    // selector's lists the model: it opens down from what opened it (opener.down: a field's or a
+    // button's bottom, its line's top for a submenu, the point pressed — none given: where it
+    // stands), or up to it (opener.up: their top, its line's bottom) when there's less room below
+    // than it needs and than above; never taller than the room on that side of its zone (the
+    // screen shown, less what covers it — a submenu's, from its menu's top: _zoneOf), nor than
+    // MENU_MAX_HEIGHT_VH of the window: its lines scroll past that, natively, the page kept
+    // still (_containScroll). Opened up, it's placed by its bottom: its lines filtered, it stays
+    // on its opener
+    _fitMenuHeight(menuEl, opener)
+    {
+        Object.assign(menuEl.style, { boxSizing: 'border-box', maxHeight: '', overflowY: 'auto' });
+        const z = this._zoneOf(menuEl)(), _cascade = menuEl._root?._cascade, _k = _cascade?.indexOf(menuEl) ?? -1;
+        if( _k > 0 ) z.top = Math.max(z.top, _cascade[_k - 1].getBoundingClientRect().top);
+        const r = menuEl.getBoundingClientRect(), o = opener ?? { down: r.top, up: r.top };
+        const _need = Math.min(menuEl.scrollHeight + r.height - menuEl.clientHeight, window.innerHeight * MENU_MAX_HEIGHT_VH / 100);
+        const _roomDown = z.bottom - o.down, _roomUp = o.up - z.top;
+        const _below = _roomDown >= _need || _roomDown >= _roomUp;
+        menuEl.style.maxHeight = Math.max(0, Math.min(_need, _below ? _roomDown : _roomUp)) + 'px';
+        const p = this._placedAgainst(menuEl)?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+        if( _below ) Object.assign(menuEl.style, { bottom: '', top: ( o.down - p.top ) + 'px' });
+        else Object.assign(menuEl.style, { top: '', bottom: ( p.bottom - o.up ) + 'px' });
     }
 
     // Menu box el unfolded as it opens (_UNFOLD_MS): from its top, faded in — its clip-path
@@ -2614,11 +2646,8 @@ export class CardMenus
         const _item = itemEl.getBoundingClientRect();
         // (its own width — the cascade fitted after, fitCascade)
         subEl.dataset.room = this._menuRoom();
-        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right');
-        // (moved up to fit the screen: never above its menu — its first line within it, see
-        // followAnchor —, the rest masked below)
-        const _above = _menu.getBoundingClientRect().top - subEl.getBoundingClientRect().top;
-        if( _above > 0 ) subEl.style.top = ( ( parseFloat(subEl.style.top) || 0 ) + _above ) + 'px';
+        // (level with its line, down from its top — or up to its bottom: openMenu)
+        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, { down: _item.top, up: _item.bottom });
     }
 
     // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,

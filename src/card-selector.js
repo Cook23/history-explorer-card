@@ -149,30 +149,15 @@ export class CardSelector
         // HTML), so there's no need to read it back off an element that isn't shown yet.
         const _tb = this._selectorBar(input_idx);
         const parentRect = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-        const leftPos = (inputRect.left - parentRect.left) + 'px';
-        let topPos;
-        if( input_idx !== 1 ) {
-            // Top selector: show below
-            const maxH = Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - inputRect.bottom);
-            topPos = (inputRect.bottom - parentRect.top) + 'px';
-            dropdown.style.bottom = '';
-            dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
-        } else {
-            // Bottom selector: show above
-            const maxH = Math.min(window.innerHeight * 0.5, inputRect.top - Chart.hecUi.shownRect().top);
-            dropdown.style.top = '';
-            dropdown.style.bottom = (parentRect.bottom - inputRect.top) + 'px';
-            dropdown.style.maxHeight = Math.max(0, maxH) + 'px';
-        }
+        // (opened from its field — below it, or above it: openMenu, as every menu)
         // (a menu's — Entity ▸ —: a submenu of the cascade under its field's box, as wide —
         // both right-aligned, so left-aligned too —, its lines fitted again only when that
         // width changes)
         if( _isMenuSelector(input_idx) ) {
             const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
             if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
-            dropdown.style.maxHeight = Math.max(0, Math.min(window.innerHeight * 0.5, Chart.hecUi.shownRect().bottom - _box.bottom)) + 'px';
-            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w);
-        } else this.openMenu(dropdown, topPos, leftPos, 'left', input.getBoundingClientRect().width);
+            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w, { down: _box.bottom, up: _box.top });
+        } else this.openMenu(dropdown, ( inputRect.bottom - parentRect.top ) + 'px', ( inputRect.left - parentRect.left ) + 'px', 'left', inputRect.width, { down: inputRect.bottom, up: inputRect.top });
         this.alignFieldText(input_idx);
         // (kept on its field — see followAnchor)
         this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.hideSelectorList(input_idx); });
