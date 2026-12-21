@@ -78,6 +78,38 @@ module.exports = async function() {
     return r.shown !== 'none' && !r.out.length ? true : JSON.stringify(r);
   });
   done(await t4.close());
+  // (the display changed with a menu open — a tablet turned, a window resized, its height alone:
+  // every menu open placed again, as it opened)
+  const t5 = await openCard(cfg({ uiLayout: {} }), { height: 900, mock: { series: true } });
+  await t5.wait(1500);
+  const box5 = sel => t5.E(`(()=>{ const e=el.querySelector('${sel}'); if(!e || e.style.display==='none') return null; const r=e.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), scrolls: e.scrollHeight > e.clientHeight + 1 }; })()`);
+  const view5 = async (w, h) => { await t5.E(`document.body.style.width='${w}px'`); await t5.page.setViewportSize({ width: w, height: h }); await t5.wait(600); };
+  await t5.step('the range menu open, the window lowered (its height alone): shorter, inside it, scrolling; raised again: as high as before', async () => {
+    await t5.E(`el.querySelector('#by_0').click()`); await t5.wait(500);
+    const tall = await box5('#ey_0');
+    await view5(1000, 260); const low = await box5('#ey_0');
+    await view5(1000, 900); const back = await box5('#ey_0');
+    await t5.page.keyboard.press('Escape'); await t5.wait(300);
+    return tall && low && low.bottom <= 260 && low.bottom - low.top < tall.bottom - tall.top && low.scrolls && back && back.bottom - back.top === tall.bottom - tall.top
+      ? true : JSON.stringify({ tall, low, back });
+  });
+  await t5.step('the entity selector\'s list open, the window narrowed (a tablet turned): as wide as its field again, inside the window', async () => {
+    await t5.page.click('#b7_0'); await t5.wait(500);
+    await view5(560, 700);
+    const f = await t5.E(`(()=>{ const r=el.querySelector('#b7_0').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right) }; })()`), l = await box5('#es_0');
+    await t5.page.keyboard.press('Escape'); await t5.wait(300); await view5(1000, 900);
+    return l && Math.abs(l.left - f.left) <= 1 && Math.abs(l.right - f.right) <= 1 && l.right <= 560 ? true : JSON.stringify({ f, l });
+  });
+  await t5.step('a curve\'s menu and its Appearance submenu open, the window narrowed and lowered: each inside it, the submenu never above its menu', async () => {
+    await t5.E(`(()=>{ const I=el.instance, g=I.graphsInDisplayOrder()[0]; I.showEntityCurveMenu(0, g.entities[0].entity, g, { from: 'label', clientX: 300, clientY: 200 }); })()`); await t5.wait(300);
+    await t5.E(`el.querySelector('#et_0_appearance').click()`); await t5.wait(400);
+    await view5(500, 300);
+    const m = await box5('#et_0'), sub = await box5('#et_0_appearance_sub');
+    await t5.page.keyboard.press('Escape'); await t5.page.keyboard.press('Escape'); await t5.wait(300); await view5(1000, 900);
+    return m && sub && m.right <= 500 && sub.right <= 500 && m.bottom <= 300 && sub.bottom <= 300 && sub.top >= m.top ? true : JSON.stringify({ m, sub });
+  });
+  done(await t5.close());
   // (the selector at the bottom: its list opens up over its field — never on it)
   const t2 = await openCard({ ...cfg({ uiLayout: { selector: 'bottom' } }) }, { height: H, mock: { series: true } });
   await t2.wait(1500);

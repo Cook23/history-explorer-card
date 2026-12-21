@@ -2388,8 +2388,9 @@ export class CardMenus
         if( _opening ) this._unfold(menuEl);
     }
 
-    // Every menu open placed again — the window resized (watchMenusOnResize: a tablet turned, a
-    // window resized, its height alone changed) — by the way it opened: its width (an entity
+    // Every menu open placed again — the display changed: the card laid out again (CardToolbar
+    // resize: a tablet turned, a window resized), the window's height alone (watchMenusOnResize)
+    // — by the way it opened: its width (an entity
     // selector's list: its field's, as it opens — openSelectorList), its place (_placeMenu), then
     // its submenus', in the order of its cascade (fitCascade)
     placeOpenMenus()
@@ -2404,8 +2405,8 @@ export class CardMenus
         }
     }
 
-    // The menus open placed again each time the window is resized (placeOpenMenus — once the card
-    // has laid itself out for it: the frame after) → a function stopping it
+    // The menus open placed again each time the window is resized — its height alone changing
+    // doesn't lay the card out again (placeOpenMenus: the frame after) → a function stopping it
     watchMenusOnResize()
     {
         let _raf = null;

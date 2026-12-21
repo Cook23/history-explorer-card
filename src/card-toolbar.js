@@ -314,6 +314,9 @@ export class CardToolbar
         }
 
         this.resizeSelector();
+        // (its menus open placed again, now that it's laid out — the window's height alone
+        // changed: watchMenusOnResize)
+        this.placeOpenMenus();
     }
     // The width of el on one line, unwrapped
     _naturalWidth(el)
