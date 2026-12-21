@@ -1,0 +1,74 @@
+// Every way a menu opens, against what opened it and its zone — set by the user: every menu and
+// submenu placed one way (card-menus.js _placeMenu, _fitMenuHeight: down from its opener or up
+// to it, in its cascade's zone; followAnchor keeping it there): a button under a sticky toolbar,
+// a point pressed, a submenu, a menu placed again as it widens, a field's list — the page scrolled
+const { openCard } = require('./lib.cjs');
+module.exports = async function() {
+  let passed = 0, failed = 0; const done = r => { passed += r.passed; failed += r.failed; };
+  const H = 300;
+  const cfg = (more = {}) => ({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false }, uiLayout: { sticky: 'top' },
+    graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'bar', entities: [{ entity: 'sensor.energy' }] }, { type: 'line', entities: [{ entity: 'sensor.tank' }] },
+             { type: 'line', entities: [{ entity: 'sensor.rain' }] }], ...more });
+  const t = await openCard(cfg(), { height: H, scrollRoom: 800, mock: { series: true } });
+  await t.wait(1500);
+  const R = sel => t.E(`(()=>{ const e=el.querySelector('${sel}'); if(!e || e.style.display==='none') return null; const r=e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; })()`);
+  const tbBottom = () => t.E(`Math.round(el.querySelector('[data-sticky]').getBoundingClientRect().bottom)`);
+  const off = (m, o) => m && ( m[0] >= o[1] - 1 || m[1] <= o[0] + 1 );
+  const shut = async () => { for( let i = 0; i < 4; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, H - 5); await t.wait(400); };
+  const barId = await t.E(`el.instance.graphs.find(g=>g.type==='bar').id`);
+  // (the page scrolled until a box's top is at y)
+  const scrollTo = async (sel, y) => { for( let k = 0; k < 120; k++ ) { const r = await R(sel); if( !r || r[0] <= y ) break; await t.E('window.scrollBy(0, 5)'); } await t.wait(300); };
+  await t.step('a button under the stuck toolbar, little room below: its menu opens up, between the toolbar and the button — never on either', async () => {
+    await scrollTo(`#bd-${barId}`, H - 130);
+    await t.E(`el.instance.intervalMenuSetVisibility(${barId}, true)`); await t.wait(500);
+    const b = await R(`#bd-${barId}`), m = await R('#eb_0'), tb = await tbBottom(); await shut();
+    return m && off(m, b) && m[0] >= tb - 1 && m[1] <= H ? true : JSON.stringify({ b, m, tb });
+  });
+  await t.step('a button just under the stuck toolbar: its menu opens down — never on the toolbar nor on the button', async () => {
+    await t.E('window.scrollTo(0, 0)'); await t.wait(200);
+    for( let k = 0; k < 120; k++ ) { const b = await R(`#bd-${barId}`), tb = await tbBottom(); if( !b || b[0] <= tb + 20 ) break; await t.E('window.scrollBy(0, 5)'); }
+    await t.wait(300);
+    await t.E(`el.instance.intervalMenuSetVisibility(${barId}, true)`); await t.wait(500);
+    const b = await R(`#bd-${barId}`), m = await R('#eb_0'), tb = await tbBottom(); await shut();
+    return m && off(m, b) && m[0] >= tb - 1 && m[1] <= H ? true : JSON.stringify({ b, m, tb });
+  });
+  done(await t.close());
+  // (a lower window: a menu pressed near the bottom, taller than the room under the stuck toolbar)
+  const H3 = 220;
+  const t3 = await openCard(cfg(), { height: H3, scrollRoom: 800, mock: { series: true } });
+  await t3.wait(1500);
+  const R3 = sel => t3.E(`(()=>{ const e=el.querySelector('${sel}'); if(!e || e.style.display==='none') return null; const r=e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; })()`);
+  const tb3 = () => t3.E(`Math.round(el.querySelector('[data-sticky]').getBoundingClientRect().bottom)`);
+  const shut3 = async () => { for( let i = 0; i < 4; i++ ) await t3.page.keyboard.press('Escape'); await t3.page.mouse.click(5, H3 - 5); await t3.wait(400); };
+  await t3.E('window.scrollTo(0, 150)'); await t3.wait(400);
+  await t3.step('a curve\'s menu pressed near the bottom: it opens up to the point pressed, never under the stuck toolbar; its Appearance submenu within that zone, never above its menu', async () => {
+    const y = H3 - 30;
+    await t3.E(`(()=>{ const I=el.instance, g=I.graphsInDisplayOrder()[0]; I.showEntityCurveMenu(0, g.entities[0].entity, g, { from: 'label', clientX: 200, clientY: ${y} }); })()`); await t3.wait(400);
+    const r = { m: await R3('#et_0'), tb: await tb3() };
+    await t3.E(`el.querySelector('#et_0_appearance').click()`); await t3.wait(400);
+    r.sub = await R3('#et_0_appearance_sub'); r.m2 = await R3('#et_0');
+    await shut3();
+    return r.m && r.m[1] <= y + 1 && r.m[0] >= r.tb - 1 && r.sub && r.sub[0] >= Math.max(r.tb, r.m2[0]) - 1 && r.sub[1] <= H3 ? true : JSON.stringify(r);
+  });
+  await t3.step('a graph\'s menu pressed near the bottom, then Add ▸ (the menu widened, placed again): still up to the point pressed, never under the stuck toolbar', async () => {
+    const y = H3 - 30;
+    await t3.E(`(()=>{ const I=el.instance, g=I.graphsInDisplayOrder()[0]; I.showGraphMenu(0, g, 150, ${y}); })()`); await t3.wait(400);
+    const r = { m: await R3('#et_0'), tb: await tb3() };
+    await t3.E(`el.querySelector('#et_0_add')?.click()`); await t3.wait(500);
+    r.m2 = await R3('#et_0');
+    await shut3();
+    return r.m && r.m2 && r.m[1] <= y + 1 && r.m2[1] <= y + 1 && r.m[0] >= r.tb - 1 && r.m2[0] >= r.tb - 1 ? true : JSON.stringify(r);
+  });
+  done(await t3.close());
+  // (the selector at the bottom: its list opens up over its field — never on it)
+  const t2 = await openCard({ ...cfg({ uiLayout: { selector: 'bottom' } }) }, { height: H, mock: { series: true } });
+  await t2.wait(1500);
+  await t2.step('the entity selector at the bottom: its list opens up, never on its field', async () => {
+    const f = await t2.E(`(()=>{ const r=el.querySelector('#b7_1').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; })()`);
+    await t2.page.click('#b7_1'); await t2.wait(500);
+    const m = await t2.E(`(()=>{ const r=el.querySelector('#es_1').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), el.querySelector('#es_1').style.display]; })()`);
+    return m[2] !== 'none' && ( m[1] <= f[0] + 1 || m[0] >= f[1] - 1 ) ? true : JSON.stringify({ f, m });
+  });
+  done(await t2.close());
+  return { passed, failed };
+};
