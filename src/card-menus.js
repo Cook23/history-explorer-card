@@ -495,7 +495,7 @@ export class CardMenus
     // closed once out — m.close), given the keyboard. Placed relative to its positioned parent
     // (menuParent: #tb_N) read directly — not m.el().offsetParent, always null while it's
     // still hidden, as it is here (openMenu shows it); opener: what it opens from (a button —
-    // openMenu; none: the point at)
+    // openMenu; none: the point at, its zone anchorEl's)
     _openMenuAt(m, at, align, anchorEl, opener = null)
     {
         const _el = m.el();
@@ -504,7 +504,7 @@ export class CardMenus
         this._fillMenu(m);
         const _tb = this._placedAgainst(_el);
         const _p = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
-        this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align, undefined, opener);
+        this.openMenu(_el, at ? (at.y - _p.top) + 'px' : undefined, at ? (at.x - _p.left) + 'px' : undefined, align, undefined, opener ?? { el: anchorEl });
         this.followAnchor(_el, anchorEl, () => m.close());
         _el.focus();
         this._throughOneChoice(_el);
@@ -669,10 +669,8 @@ export class CardMenus
         cancelAnimationFrame(menuEl._followRaf);
         if( !anchorEl ) return;
         const _parent = menuEl.parentNode;
+        // (its zone: what opened it's — the one openMenu placed it in, _fitMenuHeight)
         const _zone = this._zoneOf(anchorEl);
-        // (opened higher than its zone's top — moved up to fit the screen: down to it)
-        const _under = _zone().top - menuEl.getBoundingClientRect().top;
-        if( _under > 0 ) this._shiftBox(menuEl, 0, _under);
         let _last = { a: anchorEl.getBoundingClientRect(), p: _parent.getBoundingClientRect() };
         const _watch = () => {
             if( menuEl.style.display === 'none' || !anchorEl.isConnected ) return;
@@ -2193,7 +2191,7 @@ export class CardMenus
         this._turnChevron(button, show);
         if( !show ) { this._closeMenu(m); return false; }
         const _r = button.getBoundingClientRect();
-        this._openMenuAt(m, at(_r), align, button, { down: _r.bottom, up: _r.top });
+        this._openMenuAt(m, at(_r), align, button, { down: _r.bottom, up: _r.top, el: button });
         return true;
     }
 
@@ -2390,18 +2388,19 @@ export class CardMenus
     // selector's lists the model: it opens down from what opened it (opener.down: a field's or a
     // button's bottom, its line's top for a submenu, the point pressed — none given: where it
     // stands), or up to it (opener.up: their top, its line's bottom) when there's less room below
-    // than it needs and than above; never taller than the room on that side of its zone (the
-    // screen shown, less what covers it: _zoneOf — opened from a menu's box, opener.within: a
-    // submenu, a field's list in a menu, never above that box), nor than
+    // than it needs and than above; never taller than the room on that side of its zone — what
+    // opened it's (opener.el: the zone followAnchor keeps it in): the screen shown, less what
+    // covers it (a sticky toolbar not holding it), _zoneOf — opened from a menu's box,
+    // opener.within: a submenu, a field's list in a menu, never above that box —, nor than
     // MENU_MAX_HEIGHT_VH of the window: its lines scroll past that, natively, the page kept
     // still (_containScroll). Opened up, it's placed by its bottom: its lines filtered, it stays
     // on its opener
     _fitMenuHeight(menuEl, opener)
     {
         Object.assign(menuEl.style, { boxSizing: 'border-box', maxHeight: '', overflowY: 'auto' });
-        const z = this._zoneOf(menuEl)();
+        const z = this._zoneOf(opener?.el ?? menuEl)();
         if( opener?.within ) z.top = Math.max(z.top, opener.within.getBoundingClientRect().top);
-        const r = menuEl.getBoundingClientRect(), o = opener ?? { down: r.top, up: r.top };
+        const r = menuEl.getBoundingClientRect(), o = opener?.down !== undefined ? opener : { down: r.top, up: r.top };
         const _need = Math.min(menuEl.scrollHeight + r.height - menuEl.clientHeight, window.innerHeight * MENU_MAX_HEIGHT_VH / 100);
         const _roomDown = z.bottom - o.down, _roomUp = o.up - z.top;
         const _below = _roomDown >= _need || _roomDown >= _roomUp;
@@ -2650,7 +2649,7 @@ export class CardMenus
         // (its own width — the cascade fitted after, fitCascade)
         subEl.dataset.room = this._menuRoom();
         // (level with its line, down from its top — or up to its bottom: openMenu)
-        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, { down: _item.top, up: _item.bottom, within: _menu });
+        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, { down: _item.top, up: _item.bottom, within: _menu, el: itemEl });
     }
 
     // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,
