@@ -5,7 +5,7 @@
 // (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF } from "./history-options.js";
+import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF, Y_AXIS_SIDES, Y_AXIS_AUTO } from "./history-options.js";
 import { siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, withUnit } from "./history-units.js";
 import { fillValue } from "./history-default-colors.js";
 import { optionSeriesOf } from "./card-datasets.js";
@@ -1078,15 +1078,22 @@ export class CardCharts
     _assignYAxes(datasets, entities)
     {
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), mode: this._yAxisMode(entities[i]), side: _decided.get(keyOf(entities[i])) })));
         datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
     }
 
-    // Curve e's own Y axis side (resolveYAxis: left, right) — auto, none: undefined
+    // Curve e's own Y axis side (resolveYAxis: left, right) — automatic: undefined
     _ownYAxis(e)
     {
         const s = this.resolveYAxis(e);
-        return s === 'left' || s === 'right' ? s : undefined;
+        return Y_AXIS_SIDES.includes(s) ? s : undefined;
+    }
+
+    // Curve e's automatic Y axis mode (resolveYAxis: Y_AXIS_AUTO) — a side of its own: undefined
+    _yAxisMode(e)
+    {
+        const s = this.resolveYAxis(e);
+        return Y_AXIS_AUTO.includes(s) ? s : undefined;
     }
 
     // The side of the Y axis curve e of graph g is drawn on: 'left' or 'right'
@@ -1115,7 +1122,7 @@ export class CardCharts
         // 0 in it splits no axis)
         const _ranges = g.entities.map(e => this._usualRange(e));
         const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), side: _decided.get(keyOf(e)),
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), mode: this._yAxisMode(e), side: _decided.get(keyOf(e)),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })),
                                   (i, main) => this._axisGain(g, i, main));
         g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));

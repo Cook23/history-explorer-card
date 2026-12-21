@@ -77,9 +77,9 @@ export const LINE_MODE_LABELS = { smart: 'type_line_smart', curves: 'type_line_c
 export const LINE_MODES = Object.keys(LINE_MODE_LABELS);
 const normalizeLineMode = oneOf('lineMode', LINE_MODES, { synonyms: { lines: ['line', false], curves: ['curve', true], stepped: ['step'] } });
 
-// A Y axis as the card knows it: left, right or auto — mini-graph-card's primary and
-// secondary are aliases of left and right
-const normalizeYAxis = oneOf('yAxis', ['left', 'right', 'auto'], { synonyms: { left: ['primary'], right: ['secondary'] } });
+// A Y axis as the card knows it: left, right, or automatic (Y_AXIS_AUTO) — mini-graph-card's
+// primary and secondary are aliases of left and right
+const normalizeYAxis = oneOf('yAxis', () => [...Y_AXIS_SIDES, ...Y_AXIS_AUTO], { synonyms: { left: ['primary'], right: ['secondary'] } });
 
 // Can entities of types a and b share one graph? Lines and bars can (curves drawn over the
 // bars); a timeline or an arrowline only ever holds its own type
@@ -537,7 +537,7 @@ export const OPTION_DEFAULTS = {
     arrowWeighting: 'length',
     // (a curve's Y axis side — CardConfig.resolveYAxis —, what a click on its value does —
     // CardConfig.tapActionOf)
-    yAxis: 'auto', tapAction: { action: 'more-info' },
+    yAxis: 'auto-unit', tapAction: { action: 'more-info' },
 };
 // (the graph's ones, given to every graph under the card's own)
 const _GRAPH_DEFAULT_KEYS = ['showGrid', 'showTimeLabels', 'stacked', 'logarithmic', 'ylock', 'labelsLeft', 'labelsRight', 'yScaleSteadiness'];
@@ -711,6 +711,10 @@ export const LINE_WIDTHS = [1, 2, 3, 4, 5];
 
 // The Y axis sides a curve can be put on (yAxis, the Behavior submenu)
 export const Y_AXIS_SIDES = ['left', 'right'];
+// The automatic Y axes (yAxis) — set by the user: what decides a second axis — auto-unit, several
+// groups of units; auto-scale, a curve shown ten times higher on its own axis; auto, either —,
+// the curves then shared between the axes by one rule (history-units.js yAxisSides)
+export const Y_AXIS_AUTO = ['auto-unit', 'auto-scale', 'auto'];
 
 // A curve's samples' dots (showPoints), in the order the Points submenu shows them: none
 // (not even the hovered one), the hovered one only, all
