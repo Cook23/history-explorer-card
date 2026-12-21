@@ -282,7 +282,7 @@ const RULES = [
         });
         return out;
       } },
-    { id: 'menu-layer', why: "every menu and submenu over everything else of the card (card-menus.js MENU_Z, the layer its boxes start from): no other z-index of the card reaching it — only the messages, the tooltips and the windows covering the whole page above it (9999 and more); a chart's own icons are ordered within it, the chart isolated (deps/chart-hec.js)",
+    { id: 'menu-layer', why: "every menu and submenu over everything else of the card (card-menus.js MENU_Z, the layer its boxes start from): no other z-index of the card reaching it — only the messages, the entity selector's tooltip and the windows covering the whole page above it (9999 and more); a chart's own icons and its curves' tooltip are ordered within it, the chart isolated (deps/chart-hec.js): a menu open over a graph covers them",
       files: ['src/card-menus.js', 'src/card-selector.js', 'src/card-toolbar.js', 'src/card-graphs.js', 'src/card-gestures.js', 'src/history-info-panel.js', 'src/history-explorer-card.js', 'src/card-charts.js', 'src/card-values.js', 'src/card-tests.js', 'src/history-csv-exporter.js'], check: s => {
         const out = [];
         for( const m of s.matchAll(/z-?[iI]ndex\s*[:=]\s*['"]?(\d+)/g) ) {

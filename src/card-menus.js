@@ -184,7 +184,10 @@ export const MENU_MAX_HEIGHT_VH = 50;
 
 // The layer of every menu and submenu, over everything else of the card — its controls too
 // (a magnifier grown over its neighbours: z-index 2): a menu's boxes, one over the other, from
-// it (menuBoxesHtml, cascadeBox, the entity selector's lists)
+// it (menuBoxesHtml, cascadeBox, the entity selector's lists). Over the menus: the messages and
+// the entity selector's tooltip (Chart.hecUi.showMessage, 9999). Not a curve's tooltip: it's
+// placed in its graph, isolated (deps/chart-hec.js: its 9999 counts within the graph only) — a
+// menu open over a graph covers it (seen, left as it is)
 export const MENU_Z = 10;
 
 export const MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;border-radius:4px;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
