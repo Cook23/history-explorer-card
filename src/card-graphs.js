@@ -388,6 +388,14 @@ export class CardGraphs
         return true;
     }
 
+    // The curves whose colors a curve's automatic one must differ from — set by the user: those
+    // of its group of linked graphs (groupId), and of graph g it joins (none: a new graph)
+    groupCurves(groupId, g = null)
+    {
+        const _graphs = this.graphs.filter(h => h === g || ( groupId !== null && groupId !== undefined && h.groupId === groupId ));
+        return _graphs.flatMap(h => h.entities);
+    }
+
     // Graph g's block of linked graphs, in display order (g alone: a group of its own)
     linkedBlock(g)
     {
@@ -480,7 +488,7 @@ export class CardGraphs
             // elsewhere, so every entity of _cand already shares one value.
             _graphIndex = _cand.entities[0].graphIndex ?? 1;
 
-            this._freeColorIn(_cand, _pcEntry, _ownFill);
+            this._freeColorIn(this.groupCurves(groupId, _cand), _pcEntry, _ownFill);
 
             // Add the new entity to the previous ones
             entities = _cand.entities.concat(entities);
@@ -499,6 +507,7 @@ export class CardGraphs
 
         } else {
             _graphIndex = this._newGraphIndex(before);
+            this._freeColorIn(this.groupCurves(groupId), _pcEntry, _ownFill);
         }
         for( let e of entities ) e.graphIndex = _graphIndex;
 
@@ -704,7 +713,7 @@ export class CardGraphs
             e.colorSet = true;
         } else if( e.color == null ) {
             // (none yet — a black chosen is a color like any other —, automatic: its class's color — the graph it joins gives it another one of its
-            // class if that one's taken there, see _freeColorIn —, else the palette's)
+            // class if that one's taken in its group, see _freeColorIn —, else the palette's)
             e.color = this.autoColor(e, []);
             e.fill = _ownFill ?? entityOptions?.fill ?? 'light';
         }
@@ -764,14 +773,15 @@ export class CardGraphs
             ? _last : null;
     }
 
-    // An entry joining graph g with a color another of its curves has: a free color instead —
-    // the next one of its class (classColors), else the palette's — only for a color the card
-    // picked: one the configuration sets (colorSet) is kept. (Checked against the real target,
-    // whether or not the caller knew it — e.g. a brand-new entity created from the curve menu.)
-    _freeColorIn(g, e, ownFill)
+    // An entry with a color another of curves has (groupCurves: its group's — set by the user:
+    // no two alike in a group of linked graphs): a free color instead — the next one of its
+    // class (classColors), else the palette's — only for a color the card picked: one the
+    // configuration sets (colorSet) is kept. (Checked against the real target, whether or not
+    // the caller knew it — e.g. a brand-new entity created from the curve menu.)
+    _freeColorIn(curves, e, ownFill)
     {
         if( e.color === undefined || e.colorSet ) return;
-        const _usedColors = g.entities.filter(x => x !== e).map(x => x.color);
+        const _usedColors = curves.filter(x => x !== e).map(x => x.color);
         if( !_usedColors.includes(e.color) ) return;
         const _free = this.autoColor(e, _usedColors);
         if( _free ) {
@@ -809,7 +819,7 @@ export class CardGraphs
         return CLASS_COLORS[_cls] ?? [];
     }
 
-    // Curve e's automatic color, the colors used taken aside (used: its graph's other curves'
+    // Curve e's automatic color, the colors used taken aside (used: its group's other curves' — groupCurves
     // — none when it's made, its graph given after: _freeColorIn): the first of its class's
     // free, else the palette's next (the card's turn), else its first free (null: every one
     // taken)
