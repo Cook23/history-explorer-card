@@ -110,6 +110,19 @@ module.exports = async function() {
     return m && sub && m.right <= 500 && sub.right <= 500 && m.bottom <= 300 && sub.bottom <= 300 && sub.top >= m.top ? true : JSON.stringify({ m, sub });
   });
   done(await t5.close());
+  // (the card in a dialog that scrolls — Home Assistant's more info, a popup: the dialog's box
+  // the zone of its menus)
+  const D = { top: 60, height: 260 };
+  const t6 = await openCard(cfg({ uiLayout: {} }), { height: 700, mock: { series: true },
+      init: `document.addEventListener("DOMContentLoaded",()=>{ const d=document.createElement('div'); d.id='dlg'; d.style.cssText='position:fixed;left:0;top:${D.top}px;width:1000px;height:${D.height}px;overflow:auto;background:#fff'; const h=document.getElementById('host'); h.parentNode.insertBefore(d,h); d.appendChild(h); });` });
+  await t6.wait(1500);
+  await t6.step('the card in a dialog that scrolls: the range menu within the dialog\'s box — shorter, scrolling —, never past its bottom', async () => {
+    await t6.E(`el.querySelector('#by_0').click()`); await t6.wait(500);
+    const m = await t6.E(`(()=>{ const e=el.querySelector('#ey_0'), r=e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), shown: e.style.display, scrolls: e.scrollHeight > e.clientHeight + 1, clip: e.style.clipPath }; })()`);
+    await t6.page.keyboard.press('Escape'); await t6.wait(300);
+    return m.shown !== 'none' && m.bottom <= D.top + D.height && m.top >= D.top && m.scrolls && !m.clip ? true : JSON.stringify(m);
+  });
+  done(await t6.close());
   // (the selector at the bottom: its list opens up over its field — never on it)
   const t2 = await openCard({ ...cfg({ uiLayout: { selector: 'bottom' } }) }, { height: H, mock: { series: true } });
   await t2.wait(1500);
