@@ -716,7 +716,8 @@ export class CardMenus
     }
 
     // A function giving the page's display zone around anchorEl now (its top and bottom): the
-    // screen, within every box scrolling anchorEl (a dialog, a panel, in any shadow tree),
+    // screen, within every box scrolling anchorEl (a dialog, a panel, in any shadow tree — a
+    // menu's box aside),
     // less what covers it — Home Assistant's header (HEADER_BOTTOM) and the card's sticky
     // toolbars (data-sticky) that don't hold anchorEl
     _zoneOf(anchorEl)
@@ -724,7 +725,8 @@ export class CardMenus
         const _clips = [], _sticky = [...this._this.querySelectorAll('[data-sticky]')].filter(s => !s.contains(anchorEl));
         for( let el = anchorEl.parentNode; el && el !== document; el = el.parentNode ?? el.host ) {
             if( el.nodeType !== 1 ) { el = el.host ?? null; if( !el ) break; }
-            if( /(auto|scroll)/.test(getComputedStyle(el).overflowY) ) _clips.push(el);
+            // (a menu's box scrolls its own lines: never a zone of the page — data-card-menu, _containScroll)
+            if( el.dataset?.cardMenu === undefined && /(auto|scroll)/.test(getComputedStyle(el).overflowY) ) _clips.push(el);
         }
         // (the header's bottom as the page has it there, in px: a box that high measured)
         const _probe = document.createElement('div');
@@ -2379,8 +2381,8 @@ export class CardMenus
         this._hoverLines(menuEl);
         this._fitMenuToSubmenus(menuEl);
         Chart.hecUi.clampToViewport(menuEl, this._this?.querySelector('#maincard'));
-        this._fitMenuHeight(menuEl, opener);
         this._containScroll(menuEl);
+        this._fitMenuHeight(menuEl, opener);
         if( _opening ) this._unfold(menuEl);
     }
 
