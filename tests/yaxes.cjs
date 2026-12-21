@@ -405,10 +405,10 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── One group of units, yAxis auto by amplitude — the values each curve usually takes, all the
+    // ── One group of units, yAxis: auto (auto-unit, the default, never splits one group) by amplitude — the values each curve usually takes, all the
     // card knows of it, never the window's: a curve taking less than a tenth of the axis goes on
     // the right; a zoom changes nothing; the padlock closed, nothing changes ──
-    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
+    t = await openCard(card({ yAxis: 'auto', graphs: [{ type: 'line', entities: [{ entity: 'sensor.p1' }, { entity: 'sensor.p2' }] }] }),
         { height: 800, mock: { states: { 'sensor.p1': { state: 120, unit: 'W', state_class: 'measurement' }, 'sensor.p2': { state: 95, unit: 'W', state_class: 'measurement' } },
                                rows: { 'sensor.p1': [[20 * 3600, '0'], [12 * 3600, '2000'], [5 * 3600, '100'], [2 * 3600, '120']],
                                        'sensor.p2': [[20 * 3600, '5'], [12 * 3600, '20'], [5 * 3600, '105'], [2 * 3600, '95']] } } });

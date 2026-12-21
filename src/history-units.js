@@ -204,7 +204,7 @@ export function yAxisSides(curves, gainOf = null)
     const _amp = idx => { const l = idx.filter(i => isFinite(curves[i].lo) && isFinite(curves[i].hi));
                           return l.length ? maxOf(l.map(i => curves[i].hi)) - minOf(l.map(i => curves[i].lo)) : undefined; };
     const _groups = unitGroups(curves);
-    if( gainOf && !_secondAxis(curves, _groups, gainOf, _amp) ) return curves.map(c => c.own ?? 'left');
+    if( !_secondAxis(curves, _groups, gainOf, _amp) ) return curves.map(c => c.own ?? 'left');
     if( _groups.length === 1 ) {
         const _known = _groups[0].filter(i => _amp([i]) !== undefined);
         const _main = _known.reduce((m, i) => m === undefined || _amp([i]) > _amp([m]) ? i : m, undefined);
@@ -239,23 +239,25 @@ export function yAxisSides(curves, gainOf = null)
         _g.forEach((g, k) => { if( _base(g) && _g.slice(0, k).some(h => _base(h) === _base(g) && h.side === g.side) ) g.side = g.side === 'left' ? 'right' : 'left'; });
         for( const g of _g ) g.idx.forEach(i => _side.set(i, g.side));
     }
-    return curves.map((c, i) => c.own ?? ( gainOf ? undefined : c.side ) ?? _side.get(i));
+    return curves.map((c, i) => c.own ?? _side.get(i));
 }
 
 // Whether curves (yAxisSides) need a second Y axis — groups: their groups of units
 // (unitGroups), amp(indices): their amplitude: several groups of units for a curve in auto-unit
 // or auto; a curve, in auto-scale or auto, gainOf it AXIS_SPLIT at least against the curve of
-// the largest amplitude (AXIS_JOIN when a curve is on the right already); two multiples of one
-// SI unit, always
+// the largest amplitude (AXIS_JOIN when a curve is on the right already) — no gainOf (the
+// values not measured yet): as decided last, a curve on the right; two multiples of one SI
+// unit, always
 function _secondAxis(curves, groups, gainOf, amp)
 {
     const _free = curves.map((c, i) => c.own ? -1 : i).filter(i => i >= 0);
     const _bases = groups.map(g => siUnitOf(curves[g[0]].unit)?.base).filter(Boolean);
     if( new Set(_bases).size < _bases.length ) return true;
     if( groups.length > 1 && _free.some(i => curves[i].mode !== 'auto-scale') ) return true;
+    const _join = curves.some(c => c.side === 'right');
+    if( !gainOf ) return _join;
     const _known = curves.map((_, i) => i).filter(i => amp([i]) !== undefined);
     const _main = _known.reduce((m, i) => m === undefined || amp([i]) > amp([m]) ? i : m, undefined);
-    const _join = curves.some(c => c.side === 'right');
     return _main !== undefined && _free.some(i => i !== _main && curves[i].mode !== 'auto-unit' && amp([i]) !== undefined
                                                  && gainOf(i, _main) >= ( _join ? AXIS_JOIN : AXIS_SPLIT ));
 }
