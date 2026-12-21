@@ -261,6 +261,27 @@ const RULES = [
         for( const m of s.matchAll(/\$\{MENU_BOX_STYLE\}[^"'`]*\b(?:max-height|overflow(?:-y)?)\s*:/g) ) out.push({ index: m.index, text: m[0] });
         return out;
       } },
+    { id: 'menu-placed', why: "a menu's place is set in one way, for every menu and submenu, the entity selector's lists too: given where it opens (openMenu), its side and height in its cascade's zone (_fitMenuHeight, through _placeMenu — also when its width changes), then kept on what opened it (followAnchor, _shiftBox) — never a top or a bottom given to a menu anywhere else; a submenu's band on its submenu (_placeBands)",
+      files: ['src/card-menus.js', 'src/card-selector.js'], check: s => {
+        const ALLOWED = ['openMenu', '_fitMenuHeight', '_shiftBox', '_placeBands'];
+        const out = [];
+        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+            if( n.type !== 'MethodDefinition' || ALLOWED.includes(n.key.name) ) return;
+            const body = s.slice(n.start, n.end);
+            for( const m of body.matchAll(/\.style\.(?:top|bottom)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:top|bottom)\s*:/g) )
+                out.push({ index: n.start + m.index, text: n.key.name + ': ' + m[0] });
+        });
+        // (a menu moved only to stay on what opened it: _shiftBox from followAnchor; its zone, its
+        // cascade's — _zoneOf of menuEl._zoneEl —, read only where it's placed and followed)
+        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+            if( n.type !== 'MethodDefinition' ) return;
+            const body = s.slice(n.start, n.end), name = n.key.name;
+            for( const m of body.matchAll(/this\._shiftBox\(/g) ) if( name !== 'followAnchor' ) out.push({ index: n.start + m.index, text: name + ': ' + m[0] });
+            for( const m of body.matchAll(/this\._zoneOf\(([^)]*)\)/g) )
+                if( !['followAnchor', '_fitMenuHeight'].includes(name) || !/_zoneEl/.test(m[1]) ) out.push({ index: n.start + m.index, text: name + ': ' + m[0] });
+        });
+        return out;
+      } },
     { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
       files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];
