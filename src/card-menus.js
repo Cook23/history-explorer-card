@@ -2389,15 +2389,16 @@ export class CardMenus
     // button's bottom, its line's top for a submenu, the point pressed — none given: where it
     // stands), or up to it (opener.up: their top, its line's bottom) when there's less room below
     // than it needs and than above; never taller than the room on that side of its zone (the
-    // screen shown, less what covers it — a submenu's, from its menu's top: _zoneOf), nor than
+    // screen shown, less what covers it: _zoneOf — opened from a menu's box, opener.within: a
+    // submenu, a field's list in a menu, never above that box), nor than
     // MENU_MAX_HEIGHT_VH of the window: its lines scroll past that, natively, the page kept
     // still (_containScroll). Opened up, it's placed by its bottom: its lines filtered, it stays
     // on its opener
     _fitMenuHeight(menuEl, opener)
     {
         Object.assign(menuEl.style, { boxSizing: 'border-box', maxHeight: '', overflowY: 'auto' });
-        const z = this._zoneOf(menuEl)(), _cascade = menuEl._root?._cascade, _k = _cascade?.indexOf(menuEl) ?? -1;
-        if( _k > 0 ) z.top = Math.max(z.top, _cascade[_k - 1].getBoundingClientRect().top);
+        const z = this._zoneOf(menuEl)();
+        if( opener?.within ) z.top = Math.max(z.top, opener.within.getBoundingClientRect().top);
         const r = menuEl.getBoundingClientRect(), o = opener ?? { down: r.top, up: r.top };
         const _need = Math.min(menuEl.scrollHeight + r.height - menuEl.clientHeight, window.innerHeight * MENU_MAX_HEIGHT_VH / 100);
         const _roomDown = z.bottom - o.down, _roomUp = o.up - z.top;
@@ -2647,7 +2648,7 @@ export class CardMenus
         // (its own width — the cascade fitted after, fitCascade)
         subEl.dataset.room = this._menuRoom();
         // (level with its line, down from its top — or up to its bottom: openMenu)
-        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, { down: _item.top, up: _item.bottom });
+        this.openMenu(subEl, (_item.top - _cb.top) + 'px', (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, { down: _item.top, up: _item.bottom, within: _menu });
     }
 
     // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,

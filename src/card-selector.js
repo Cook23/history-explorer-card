@@ -154,9 +154,9 @@ export class CardSelector
         // both right-aligned, so left-aligned too —, its lines fitted again only when that
         // width changes)
         if( _isMenuSelector(input_idx) ) {
-            const _box = input.closest('[id$="_sub"]').getBoundingClientRect(), _w = _box.width;
+            const _sub = input.closest('[id$="_sub"]'), _box = _sub.getBoundingClientRect(), _w = _box.width;
             if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
-            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w, { down: _box.bottom, up: _box.top });
+            this.openMenu(dropdown, ( _box.bottom - parentRect.top ) + 'px', ( _box.right - parentRect.left ) + 'px', 'right', _w, { down: _box.bottom, up: _box.top, within: _sub });
         } else this.openMenu(dropdown, ( inputRect.bottom - parentRect.top ) + 'px', ( inputRect.left - parentRect.left ) + 'px', 'left', inputRect.width, { down: inputRect.bottom, up: inputRect.top });
         this.alignFieldText(input_idx);
         // (kept on its field — see followAnchor)
