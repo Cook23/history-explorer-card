@@ -267,6 +267,9 @@ export class HistoryCardState {
             this._resizeObserver?.disconnect();
             this._resizeObserver = new ResizeObserver(() => { this.resize(); });
             this._resizeObserver.observe(this._this.querySelector('#maincard'));
+            // (its menus open placed again as the window is resized — the content's own, as above)
+            this._menusWatch?.();
+            this._menusWatch = this.watchMenusOnResize();
 
             // Update the info panel config in the browser local storage to sync with the YAML
             this.writeInfoPanelConfig();
@@ -292,6 +295,7 @@ export class HistoryCardState {
         clearInterval(this._refreshTimer); this._refreshTimer = null;
         this._resizeObserver?.disconnect(); this._resizeObserver = null;
         this._densityWatch?.(); this._densityWatch = null;
+        this._menusWatch?.(); this._menusWatch = null;
         this.clearGraphs();
         this.stopWatchingShown();
         this.stopClosingPointedOut();
