@@ -55,6 +55,8 @@ const climate = {
     'sensor.outside_temperature': ent('sensor.outside_temperature', 'Outside temperature', '°C', 6.5, M),
 };
 
+const climateDevices = { Thermostat: ['climate.living_room', 'sensor.living_room_temperature'], 'Heat pump': ['sensor.heat_pump_power'] };
+
 const scenes = {
     // ── Line modes: the same values in each mode, with their points ──
     'line-modes': {
@@ -160,7 +162,7 @@ const scenes = {
         states: { 'sensor.outside_temperature': ent('sensor.outside_temperature', 'Outside temperature', '°C', 13.5, { state_class: 'measurement', device_class: 'temperature' }), 'sensor.annexe_temperature': ent('sensor.annexe_temperature', 'Annexe temperature', '°C', 13.3, { device_class: 'temperature' }) },
         rows: { 'sensor.outside_temperature': numeric(14 * DAY, 900, t => 12 + 4 * Math.sin((t / H - 9) / 24 * 2 * Math.PI) * (0.8 + 0.4 * Math.sin(t / DAY)), { noise: 0.5, seed: 51, digits: 2 }),
                 'sensor.annexe_temperature': numeric(14 * DAY, 900, t => 13.5 + 2.5 * Math.sin((t / H - 11) / 24 * 2 * Math.PI), { noise: 0.4, seed: 53, digits: 2 }).filter(([a]) => a <= 7 * DAY) },
-        cfg: { type: 'custom:history-explorer-card', ...plain, defaultTimeRange: '14d', lineGraphHeight: 220,
+        cfg: { type: 'custom:history-explorer-card', ...plain, defaultTimeRange: '14d', lineGraphHeight: 220, ymax: 22,
                graphs: [{ type: 'line', entities: [{ entity: 'sensor.outside_temperature', color: '#3e95cd' }, { entity: 'sensor.annexe_temperature', color: '#e8364e' }] }] },
         act: async d => { const c = await d.card(); const g = await graph(d, 0);
             await d.annotate([{ text: 'Long term statistics', x: g.x + g.width * 0.14, y: g.y + 62, size: 22 }, { text: 'Normal history', x: g.x + g.width * 0.7, y: g.y + 62, size: 22 }]); return c; },
@@ -243,26 +245,25 @@ const scenes = {
 
     // ── An entity's attributes: its line ▸ in the entity list, the submenu of its attributes ──
     'attributes': {
-        width: 900, height: 900, clock: '2025-12-20T00:00:00Z', states: climate,
+        width: 900, height: 900, clock: '2025-12-20T00:00:00Z', states: climate, devices: climateDevices,
         rows: { 'sensor.outside_temperature': numeric(DAY, 600, curve([[0, 3.2], [6, 2.4], [9, 4.5], [14, 9.8], [18, 7], [24, 4.1]]), { noise: 0.15, seed: 83, digits: 2 }) },
         cfg: { type: 'custom:history-explorer-card', header: 'hide', defaultTimeRange: '24h', lineGraphHeight: 170, graphs: [{ type: 'line', entities: [{ entity: 'sensor.outside_temperature' }] }] },
         act: async d => {
-            await d.page.click('#b7_0'); await d.page.keyboard.type('living', { delay: 50 }); await d.wait(600);
-            await d.page.click('#es_0 a[data-entity="climate.living_room"]'); await d.wait(500);
-            const p = await d.E(`(()=>{ const a=el.querySelector('#es_0_series a[data-series="climate.living_room.current_temperature"]'); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+30,y:r.y+r.height/2}; })()`);
-            if( p ) { await d.page.mouse.move(p.x, p.y); await d.wait(300); }
+            await d.search('living');
+            await d.selLine('Climate'); await d.selLine('Thermostat'); await d.selLine('Living room');
+            await d.selLine('Current temperature (19.6 °C)', false); await d.wait(3000);
             return union(await d.card(), ...(await menuRects(d)));
         },
     },
 
     // ── Adding an entity: its curve menu, the type that fits it in bold ──
     'add-type': {
-        width: 900, height: 900, clock: '2025-12-20T00:00:00Z', states: climate,
+        width: 900, height: 900, clock: '2025-12-20T00:00:00Z', states: climate, devices: climateDevices,
         rows: { 'sensor.outside_temperature': numeric(DAY, 600, curve([[0, 3.2], [6, 2.4], [9, 4.5], [14, 9.8], [18, 7], [24, 4.1]]), { noise: 0.15, seed: 83, digits: 2 }) },
         cfg: { type: 'custom:history-explorer-card', header: 'hide', defaultTimeRange: '24h', lineGraphHeight: 170, graphs: [{ type: 'line', entities: [{ entity: 'sensor.outside_temperature' }] }] },
         act: async d => {
-            await d.page.click('#b7_0'); await d.page.keyboard.type('heat pump', { delay: 50 }); await d.wait(600);
-            await d.page.keyboard.press('ArrowDown'); await d.wait(150); await d.page.keyboard.press('Enter'); await d.wait(700);
+            await d.search('heat pump');
+            await d.selLine('Power'); await d.selLine('Heat pump'); await d.selLine('Power (850 W)'); await d.wait(3000);
             return union(await d.card(), ...(await menuRects(d)));
         },
     },
@@ -277,7 +278,7 @@ const scenes = {
 };
 
 async function render(s) {
-    const d = await openDoc(s.cfg, { states: s.states, rows: s.rows, clock: s.clock, width: s.width || 900, height: s.height || 1100, mock: s.mock, dark: s.dark, init: s.init });
+    const d = await openDoc(s.cfg, { states: s.states, rows: s.rows, clock: s.clock, width: s.width || 900, height: s.height || 1100, mock: s.mock, devices: s.devices, dark: s.dark, init: s.init });
     await d.wait(s.settle || 800);
     const r = s.act ? await s.act(d) : await d.card();
     const out = await d.shot(s.name, r, s.pad ?? 6);

@@ -192,10 +192,10 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 
 ### Adding entities
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: the field, the matching entities" width="924">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: its type, its device, the entity" width="924">
 
 - **1** — type a name or an id in the entity selector (`*` as a wildcard: `*door*`, `sensor.*`).
-- **2** — choose its type, its device, then the entity (or press Enter); for an entity with attributes, its value or one of its attributes — ⊕ a new curve, ⊜ a second one.
+- **2** — choose its type of data, its device, then the entity (Enter opens the line highlighted); for an entity with attributes, its value or one of its attributes — ⊕ a new curve, ⊜ a second one.
 - **3** — its display types open, the best one in bold: pick one to add the curve.
 
 ```yaml
@@ -263,8 +263,8 @@ graphs:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-curve.png" alt="A curve's menu, Appearance open" width="918">
 
-- **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis lock, separate — linked or not —, merge back, cut, delete), *Export ▸* (its CSV, its YAML).
-- **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs'), *Behavior ▸* also *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete the graph*.
+- **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis and its lock, separate — linked or not —, merge back, cut, delete), *Info* (its entity's dialog), *Export ▸* (its CSV, its YAML).
+- **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs') and *SI multiples ▸*, *Behavior ▸* also *Cursor ▸* (the cursor line), *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete* the graph; *Reset ▸*, for its group.
 - **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML, the import of a YAML), *Reset ▸* (keep my additions, the initial configuration), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
 
 A choice made in a menu applies to every curve it concerns: the last one made wins, whatever its level.
@@ -284,7 +284,7 @@ gestures:
 
 ### CSV export
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="385">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="485">
 
 *Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities; *Entities list* their list (device, name, id, integration, classes, unit, state, type), *All entities list* every entity the selector lists:
 
@@ -505,7 +505,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`group`** | **Default** not set<br>Items of `graphs` linked into one block, their plots lined up: the list of its items, its options beside it — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id — `*` as a wildcard (`sensor.*`) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes instead of its state (`forecast.0.temperature`: a sub-attribute) — *an entity's only* |
-| **`name`** | **Default** the entity's name<br>The curve's name — *an entity's only* |
+| **`name`** | **Default** the entity's name<br>The curve's name — *an entity and `entityOptions` only* |
 | **`nameMode`** | **Default** `auto`<br>The names shown: `full`, the device's and the entity's; `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown are alike |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:`; an item's and an entity's combine — see *1 — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given by entity id, device class, domain or pattern — see *2 — *the card's only* |
@@ -522,7 +522,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`type`**<br>*`graph`* | **Default** automatic, by the entity<br>The graph type: `line`, `bar`, `timeline`, `arrowline` (compass arrows) — *an entity's only* |
+| **`type`**<br>*`graph`* | **Default** automatic, by the entity<br>The graph type: `line`, `bar`, `timeline`, `arrowline` (compass arrows) — *an entity and `entityOptions` only* |
 | **`lineMode`**<br>*`smoothing`* | **Default** `curves` in the YAML, `smart` added from the card<br>How values are joined: `curves`, `lines`, `stepped`, `smart` (curves, silences dashed) |
 | **`interpolation`** | **Default** `monotone`<br>The curve's algorithm in `curves` and `smart`: `monotone`, `steffen`, `makima`, `catmullrom`, `bspline` |
 | **`lineWidth`**<br>*`width`, `line_width`* | **Default** `2`<br>The line's width, in px |
@@ -533,6 +533,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`showMinMax`** | **Default** `false`<br>A min/max band around the curve: `all`, `max`, `min`, `statistics`, `history`, `false` |
 | **`hidden`** | **Default** `false`<br>`true`: hidden at first, its legend label struck through |
 | **`legendVisible`**<br>*`show_legend`* | **Default** `true`<br>`false`: no legend label; `auto`: a graph's legend only with several labels |
+| **`legendPosition`** | **Default** `top`<br>`left`: the legend in a column left of the Y axis' labels — see *2 |
 | **`showCurrentValues`**<br>*`show_legend_state`* | **Default** `true`<br>`false`: no current value in its legend label |
 | **`showGraph`**<br>*`show_graph`* | **Default** `true`<br>`false`: not drawn nor in the legend, its value still over the graph |
 | **`fixedValue`**<br>*`fixed_value`* | **Default** `false`<br>`true`: its last value drawn flat over the whole window |
@@ -547,6 +548,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`barSpacing`**<br>*`bar_spacing`* | **Default** automatic: a small gap on both sides of each bar, by its interval<br>The room between two bars, in px — see *2 |
 | **`arrowLength`** | **Default** not set: every arrow 80 % of its whole length<br>The arrows' length: 0 to 100 %, or an entity giving it, scaled automatically — see [Compass arrows](#compass-arrows) |
 | **`arrowMax`** | **Default** automatic: the largest value in the window and around it<br>The value of `arrowLength`'s entity giving the whole length; `~`: at least that |
+| **`arrowWeighting`** | **Default** `length`<br>The arrows' mean direction: `length`, weighted by how long and by their length; `none`, by how long only |
 | **`height`** | **Default** `lineGraphHeight` (250), `barGraphHeight` (150)<br>The graph's height, in px — see *2 and *3 |
 | **`showGrid`** | **Default** `true`<br>`false`: no grid lines — see *2 |
 | **`showTimeLabels`** | **Default** `true`<br>`false`: no time labels under the graph — see *2 |
@@ -554,7 +556,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 *1 — `circular`: automatic for an angle (unit `°` but an elevation…, state class `measurement_angle`, an attribute named as a direction); `false` off; a number the period; `2pi` 2π. On an arrowline: a full turn of the arrows.
 
-*2 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
+*2 — an option of the graph itself (its Y axis, its legend's place, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
 
 *3 — `height` on the card: the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` win over it.
 
@@ -647,7 +649,8 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`statistics.force`** | **Default** `false`<br>`true`: the statistics only, the history only for the last minutes — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: no refresh as new values come in — *the card's only* |
 | **`refresh.interval`** | **Default** not set<br>A refresh every so many seconds — *the card's only* |
-| **`siConversionFactor`** | **Default** automatic, from the units<br>The factor converting the entity's unit into its graph's, when units are combined — *an entity's only* |
+| **`siConversionFactor`** | **Default** not set: the multiple `siHarmonizeMultiple` gives<br>The factor imposing the entity's multiple on its Y axis (`0.001`: W into kW) — *an entity and `entityOptions` only* |
+| **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple of an SI unit (W, kW) on a Y axis: `graph`, one for the graph and its linked graphs; `none`, each curve its own |
 | **`decimation`** | **Default** —<br>Accepted, no effect |
 | **`statistics.mode` / `statistics.retention`** | **Default** —<br>Accepted, no effect — *the card's only* |
 
@@ -675,9 +678,9 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`timelineBarHeight`** | **Default** `24`<br>A timeline row's height, in px — *the card's only* |
 | **`timelineBarSpacing`** | **Default** `40`<br>The distance between the tops of two timeline rows, in px — *the card's only* |
 | **`labelAreaWidth`** | **Default** `65`<br>The width of the Y labels' area, in px — *the card's only* |
-| **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** the theme's grid color<br>The grid lines' color — *the card's only* |
+| **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** faint white (dark), faint black (light)<br>The grid lines' color — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The cursor line's color — *the card's only* |
-| **`uiColors.labels`** | **Default** the theme's<br>The labels' color — *the card's only* |
+| **`uiColors.labels`** | **Default** `#9b9b9b` (dark), `#333` (light)<br>The labels' color — *the card's only* |
 | **`uiColors.buttons`** | **Default** the theme's primary color, light<br>The buttons' color — *the card's only* |
 | **`uiColors.selector`** | **Default** the card's background<br>The entity selector's background — *the card's only* |
 | **`uiColors.closeButton`** | **Default** `#0000001f`<br>The bar interval selector's background — *the card's only* |
@@ -708,7 +711,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | Option | Description |
 |---|---|
 | **`gestures.longPress` / `gestures.longPressTouch`** | **Default** `500`<br>A long press's duration, in ms (200 to 2000): mouse and pen / finger — *the card's only* |
-| **`gestures.precision` / `gestures.precisionTouch`** | **Default** `8` / `12`<br>The pointer's precision, in px (2 to 40): mouse and pen / finger — *the card's only* |
+| **`gestures.precision` / `gestures.precisionTouch`** | **Default** `8` / `12`<br>The pointer's precision, in px (4 to 20): mouse and pen / finger — *the card's only* |
 | **`gestures.readingTimePerWord`** | **Default** `400`<br>How long a tooltip or a message stays per word, in ms (100 to 1000) — *the card's only* |
 
 📖 [Options](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/README_Full.md#options) · [full-reference-config.yaml](https://github.com/Cook23/history-explorer-card/blob/v1.2-dev/full-reference-config.yaml) — every option, at every level, with its default

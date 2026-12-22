@@ -29,7 +29,7 @@ function ent(id, name, unit, val, extra = {}) {
 }
 
 // A page with the card. o: states {id: ent}, rows {id: rows}, width (the card's), height
-// (the viewport's), clock (ISO), mock (more of the mocked HA's settings), scale (device
+// (the viewport's), clock (ISO), devices ({ name: [entity ids] }), mock (more of the mocked HA's settings), scale (device
 // pixel ratio), init (more init script)
 async function openDoc(cfg, o = {}) {
     const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -40,10 +40,19 @@ async function openDoc(cfg, o = {}) {
     await page.exposeFunction('__setUD', (k, v) => { ud[k] = v; });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     let init = 'window.CFG=' + JSON.stringify({ ...cfg, cardName: 'docs' + Date.now() }) + ';';
-    init += 'window.MOCK=' + JSON.stringify({ language: 'en', ...(o.mock || {}), ...(o.dark ? { dark: true } : {}), rows: o.rows || {} }) + ';';
+    // (an entity's own name: without its device's)
+    const ownName = (name, dev) => { const n = name.startsWith(dev + ' ') ? name.slice(dev.length + 1) : name; return n[0].toUpperCase() + n.slice(1); };
+    // (devices: { name: [entity ids] } — Home Assistant's registries, the selector's levels)
+    const ids = Object.entries(o.devices || {}).map(([name, list], i) => ({ id: 'doc' + i, name, list }));
+    const registry = { devices: Object.fromEntries(ids.map(d => [d.id, { id: d.id, name: d.name }])),
+                       entities: Object.fromEntries(ids.flatMap(d => d.list.map(e => [e, { entity_id: e, device_id: d.id, has_entity_name: true, name: ownName(o.states[e]?.attributes.friendly_name ?? e, d.name) }]))) };
+    init += 'window.MOCK=' + JSON.stringify({ language: 'en', ...registry, ...(o.mock || {}), ...(o.dark ? { dark: true } : {}), rows: o.rows || {} }) + ';';
     // (an entity's state now: the last of its history)
     const sts = JSON.parse(JSON.stringify(o.states || {}));
     for( const [id, r] of Object.entries(o.rows || {}) ) if( sts[id] && r.length ) sts[id].state = String(r.reduce((a, b) => b[0] < a[0] ? b : a)[1]);
+    // (their times on the scene's clock: the card takes Home Assistant's clock from them)
+    const at = new Date(o.clock ? Date.parse(o.clock) - 3600e3 : Date.now()).toISOString();
+    for( const st of Object.values(sts) ) st.last_changed = st.last_updated = at;
     init += 'window.DOCS_STATES=' + JSON.stringify(sts) + ';';
     init += `document.addEventListener("DOMContentLoaded",()=>document.documentElement.style.setProperty("--w","${o.width || 900}px"));`;
     if( o.dark ) init += `document.addEventListener("DOMContentLoaded",()=>{ const r=document.documentElement.style; for( const [k,v] of [["--primary-text-color","#e1e1e1"],["--secondary-text-color","#9b9b9b"],["--card-background-color","#1c1c1c"],["--primary-background-color","#111111"],["--divider-color","rgba(225,225,225,.12)"]] ) r.setProperty(k,v); document.head.insertAdjacentHTML("beforeend","<style>ha-card{border-color:#2c2c2c!important}</style>"); });`;
@@ -66,6 +75,21 @@ async function openDoc(cfg, o = {}) {
             return path.join(OUT, name + '.png');
         },
         close: () => browser.close(),
+        // The entity selector's list opened and filtered by text — closed and opened again first:
+        // at its first opening, its height leaves its titles out
+        search: async text => {
+            await page.click('#b7_0'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+            await page.click('#b7_0'); await page.keyboard.type(text, { delay: 50 }); await page.waitForTimeout(700);
+        },
+        // The line named text in the entity selector's lists or their submenus (▸ left out; the last
+        // one: the innermost): clicked, or hovered
+        selLine: async (text, clickIt = true) => {
+            const p = await page.evaluate(t => { const a = [...el.querySelectorAll('[id^=es_] a')].filter(a => a.offsetParent && a.textContent.replace(/ ▸$/, '').trim() === t).pop();
+                if( !a ) return null; a.scrollIntoView({ block: 'nearest' }); const r = a.getBoundingClientRect(); return { x: r.x + 30, y: r.y + r.height / 2 }; }, text);
+            if( !p ) throw new Error('no selector line ' + text + ' — ' + await page.evaluate(() => [...el.querySelectorAll('[id^=es_] a')].filter(a => a.offsetParent).map(a => a.textContent.trim()).join(' | ')));
+            if( clickIt ) await page.mouse.click(p.x, p.y); else await page.mouse.move(p.x, p.y, { steps: 4 });
+            await page.waitForTimeout(400);
+        },
         // The client rectangle of the card's element sel (or of the page's)
         rect: sel => page.evaluate(s => { const e = el.querySelector(s) || document.querySelector(s); if( !e ) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }, sel),
         // Hand-drawn notes over the page: [{ arrow: [x0, y0, x1, y1] } | { text, x, y, size, anchor }]

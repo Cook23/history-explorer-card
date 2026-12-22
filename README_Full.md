@@ -313,7 +313,7 @@ graphs:
 - **Unit** — `unit:` always wins; otherwise the unit the value holds (`45.2 %`), else the one Home Assistant shows it in (the table below), else an attribute `X_unit`, as some integrations give them: the unit of every attribute with `X` in its name (`speed_unit: km/h` for `speed` and `max_speed`; the longest `X` when several match);
 - **History** — Home Assistant gives an attribute no long-term statistics: an attribute's curve only covers what the history keeps. Its history is asked with every change of the entity's attributes (Home Assistant otherwise leaves out the changes of an attribute alone), only for the entities that have an attribute shown.
 - **Sub-attributes** — in a dictionary or a list, written by their path, as mini-graph-card writes it: `attribute: forecast.0.temperature` (the attribute, then each level's key or index); named after each level (`Villeveyrac : Forecast › 0 › Temperature`), in the unit of its last name (`temperature`).
-- **Entity selector** — an attribute holding sub-attributes is marked ▸: a click shows them in the same submenu, over the attributes (← or Escape: the level before; the entity's line again: its attributes). A list of plain values (`hvac_modes`) is not offered: a set of choices, nothing to follow.
+- **Entity selector** — an attribute holding sub-attributes is marked ▸: a click opens them in a submenu over the attributes, and so on at each level (← or Escape closes it). A list of plain values (`hvac_modes`) is not offered: a set of choices, nothing to follow.
 
 **The units Home Assistant shows** (the tables of its frontend):
 
@@ -464,7 +464,7 @@ The history explorer can be run as a sidebar panel: the card on a page of its ow
 
 The card's entities are written in the YAML, or added and removed from the card itself — both together: the YAML's first, shown each time the dashboard opens, then the ones added from the card. Those are kept in the Home Assistant user's account and restored on every device (the browser's storage as a fallback).
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: the field, the matching entities" width="924">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/adding-entities.png" alt="Adding an entity: its type, its device, the entity" width="924">
 
 To manage every entity from the UI, the YAML has no `graphs:` — it can still hold the card's other settings.
 
@@ -508,7 +508,7 @@ The attributes offered hold a number, a text or a yes/no — or a dictionary, or
 - a date, with or without its time (`last_triggered`, `next_rising`, `last_seen`…);
 - an icon's name (`mdi:water`) or a free text of 40 characters or more (a description, a message).
 
-An entity, its *Value* and each attribute show before their name how they would be added, and open (▸) the display types they can take, the most fitting one in bold; nothing is added before a type is chosen:
+An entity without attributes, or an entity's *Value* and each of its attributes, show before their name how they would be added, and open (▸) the display types they can take, the most fitting one in bold; nothing is added before a type is chosen:
 - **⊕** — a new curve; the entity's id in a band over the first submenu, framed in blue;
 - **⊜** — a second curve of one already shown; the band and the graphs showing it framed in orange;
 - **⊜ struck out** — refused (a graph's *Add ▸*: the graph shows it already, or can't show it), greyed, not offered;
@@ -516,7 +516,7 @@ An entity, its *Value* and each attribute show before their name how they would 
 
 The full behavior — the type in bold, the wildcard's *Default* — in [Choosing an entity's display type](#choosing-an-entitys-display-type) below.
 
-The entity selector accepts the `*` wildcard, to add every matching entity at once: the matches are shown in bold in the list, a first Enter selects them all, a second one opens the curve menu for the whole batch (see below):
+The entity selector accepts the `*` wildcard, to add every matching entity at once: the types holding matches are shown in bold in the list, Enter opens the display types for the whole batch (see below):
 
 ```
 person.*      — every entity of the person domain
@@ -552,7 +552,7 @@ An entity whose current state can be read as a number — never a list of choice
 
 The curve menu's items each open their submenu over the menu, level with it — its right edge on the menu's right edge; the item whose submenu is open is in bold:
 - **Display ▸** — open as soon as the menu opens: *Smart*, *Curve*, *Straight*, *Stepped*, *Bar*, *Direction*, *Timeline*;
-- **Appearance ▸** — how an entity shown looks, for a curve or a bar; for an arrowline's row, *Color*, *Fill* and *Length* only; for a timeline's row, *Fill* only:
+- **Appearance ▸** — how an entity shown looks, for a curve or a bar; for an arrowline's row, *Color*, *Extremes*, *Fill* and *Length* only; for a timeline's row, *Fill* only:
   - *Color ▸* — *Automatic*: the color it's given when it's added (its configuration's, else the one of what it measures — see [Colors of curves and bars](#colors-of-curves-and-bars)), in bold when it has it; *Choose…*: the browser's own color picker, the curve's color preselected, opened in the middle of the screen (Firefox on Windows opens the system's own, where Windows places it); the color chosen is the curve's own (`color`), a fill of its color following it — for a bar too. *Entity ▸*: the color from an entity (see below);
   - *Points ▸* — the curve's samples' dots (`showPoints`), a list: *None* (`false`), *Hovered* (`hover`), *All* (`true`) — see [Displaying individual samples](#displaying-individual-samples);
   - *Extremes ▸* — its min/max band (`showMinMax`) — an arrowline's: its sectors —, a list: *None*, *All*, *Maximum*, *Minimum*, *Statistics*, *History* (see [Showing the min/max statistical range](#showing-the-minmax-statistical-range), [Compass arrow graphs](#compass-arrow-graphs));
@@ -579,6 +579,7 @@ The curve menu's items each open their submenu over the menu, level with it — 
   - *Tooltip ▸* — *Selected*, *Nearest*, *Mixed*, *All* (see [Interactive navigation](#interactive-navigation));
   - *Y axis ▸* — *Left*, *Right* (see [Two Y axes](#two-y-axes)); *Locked*, a switch: its graph's padlock;
   - opened by a long-press on a label, also *Separate (linked)* (the entity taken out into its own graph, linked, as a double-click on its label), *Separate* (the same, the new graph in a group of its own), *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Cut* (the entity moved to another graph, as a drag — see [The graph menu, cut and paste](#the-graph-menu-cut-and-paste)), *Delete* (the entity removed from the card);
+- **Info** — opened by a long-press on a label: Home Assistant's dialog of the entity (see [Legend / entity labels](#legend--entity-labels));
 - **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for this entity alone, and *YAML ▸* (*Simplified*, *Complete*): its curve's entry (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml)) — in the info panel's curve menu too.
 
 When an entity is added, its display types show in bold the most fitting one — Enter right away adds it, the arrow keys first highlight it and then move through the other choices:
@@ -780,10 +781,10 @@ Dragged near the top or bottom edge of the screen, a graph or a curve scrolls th
 
 A long-press (or a right click) on the ⠿ zone of a graph opens its menu, titled with the graph's `title` — or, without one, with the first two words of each curve's name (a word: two letters or digits at least — the `:` of an attribute's curve, `salon : Current…`, is kept but not counted), each start once. It is one zone: a click there toggles the Y axis lock, a double-click takes the graph out of its block, a drag moves the graph, a long-press opens the menu — so that what a gesture does there is also in a menu:
 - **Add ▸** — an entity added to this graph: the same field as the card's *Add an entity* (its attributes ▸, a `*` pattern and Enter for every entity it shows), then the display types this graph can show it as. The graph takes it as a curve dragged onto it: one the graph already shows, or a state that isn't a number on a graph other than a timeline, is refused (⊜ struck out, greyed, its tooltip saying why); one shown in another graph is added as a second curve (⊜), as from the card's field; the menu widened while it's open;
-- **Display ▸** — open with the menu (*Behavior* for a graph of timelines): the display types that fit every entity of the graph, the one they all share in bold: chosen, every entity of the graph is shown that way, saved with each, and the graph stays one graph, in its place (three curves made a timeline: one timeline of three rows). Not shown for a graph of entities that can only be a timeline;
-- **Appearance ▸** — as in the curve menu (its color aside, but for a graph of arrows), for all the graph's curves at once: a switch on, or a value in bold, when all of them have it; and *Alignment ▸* (*Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [Rounding](#rounding));
+- **Display ▸** — open with the menu (*Behavior* when *Display* isn't shown): the display types that fit every entity of the graph, the one they all share in bold: chosen, every entity of the graph is shown that way, saved with each, and the graph stays one graph, in its place (three curves made a timeline: one timeline of three rows). Not shown when one of them can only be a timeline;
+- **Appearance ▸** — as in the curve menu (its color aside, but for a graph of arrows), for all the graph's curves at once: a switch on, or a value in bold, when all of them have it; and *Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [Rounding](#rounding));
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
-- **Behavior ▸** — *Tooltip ▸* and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete the graph* (a graph added from the card, as two clicks on its × button);
+- **Behavior ▸** — *Tooltip ▸*, *Cursor ▸* (see [The cursor line](#the-cursor-line)) and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete* (a graph added from the card, as two clicks on its × button);
 - **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
 - **Reset ▸** — *Keep my additions ▸*, *Initial configuration ▸*, as the [options menu's](#the-options-menu), for the graph's group only (the graphs it's shown in).
 
@@ -884,7 +885,7 @@ Not set, a curve's values are written for a person:
 
 A curve's value in the legend, beside its label, is written in its axis' multiple — the curves of an axis read alike.
 
-`siConversionFactor`, on an entity, imposes its multiple and wins over both: its values are multiplied by it on its Y axis (`1000`: W into mW, `0.001`: W into kW), however unusual the result — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs. A meter's curve, or one whose `unit` or `scale` is set, keeps its unit.
+`siConversionFactor`, on an entity or in `entityOptions`, imposes its multiple and wins over both: its values are multiplied by it on its Y axis (`1000`: W into mW, `0.001`: W into kW), however unusual the result — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs. A meter's curve, or one whose `unit` or `scale` is set, keeps its unit.
 
 ```yaml
 type: custom:history-explorer-card
@@ -1049,7 +1050,7 @@ A long-press — or a right click — opens a menu: on a curve's or a row's labe
 #### The options menu
 
 The ▾ button beside the entity selector opens the options menu, in submenus:
-- **Display ▸**, **Appearance ▸** (its color aside), **Interpolation ▸**, **Behavior ▸** (*Tooltip ▸*, *Y axis ▸*) — as in a graph's menu, for every curve of the card at once: the value all of them share in bold, a switch on when all of them show it; a choice in the card's menu, a graph's or a curve's applies to every curve it concerns, the last one made winning;
+- **Display ▸**, **Appearance ▸** (its color aside), **Interpolation ▸**, **Behavior ▸** (*Tooltip ▸*, *Cursor ▸*, *Y axis ▸*) — as in a graph's menu, for every curve of the card at once: the value all of them share in bold, a switch on when all of them show it; a choice in the card's menu, a graph's or a curve's applies to every curve it concerns, the last one made winning;
 - **Export ▸**:
   - *History* — the history of the entities shown, over the time window shown, as a CSV file (a floppy disk icon before it);
   - *Statistics ▸* — their statistics, with long-term statistics on, for the period chosen in its submenu: *5 min*, *Hour*, *Day*, *Week*, *Month* (see [Exporting data as CSV](#exporting-data-as-csv)), as a CSV file (a floppy disk icon before each);
@@ -1095,7 +1096,7 @@ Home Assistant's recorder keeps two kinds of statistics, for the entities with a
 - **What is exported** — the values the curves show: an attribute's curve exports the attribute's values, not its entity's state; a series without a value within the window is left out; a series' history begins with its state in force at the window's start;
 - **What is asked** — the card takes what it has loaded and asks Home Assistant only for the days it lacks — the history with its attributes (`exportAttributes`), all of it.
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="385">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="485">
 
 The CSV is set with these options, all optional:
 
@@ -1119,7 +1120,7 @@ A value missing leaves its cell empty (a value of 0 is written 0); a cell holdin
 
 #### Bar graphs for total increasing entities
 
-An entity that is a total (increasing, or net metering) — the energy, the water or the gas consumed, the rainfall, the data used on a network — is shown as bars, each the total of an interval: 10 minutes, an hour, a day, a week (from Monday) or a month, chosen on each graph at any time.
+An entity that is a total (increasing, or net metering) — the energy, the water or the gas consumed, the rainfall, the data used on a network — is shown as bars, each the total of an interval: 10 minutes, 30 minutes, an hour, a day, a week (from Monday) or a month, chosen on each graph at any time.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/bars-interval.png" alt="Rain by the hour and by 10 minutes, each graph with its interval" width="772">
 
@@ -1137,7 +1138,7 @@ entityOptions:
   sensor.rain_amount:
     type: bar
     color: '#3e95cd'
-    interval: 10m     # 10m, hourly, daily, weekly, monthly or raw
+    interval: 10m     # 10m, 30m, hourly, daily, weekly, monthly or raw
 ```
 
 An item of type `bar` can hold several entities, their bars side by side:
@@ -1245,7 +1246,7 @@ stateTextMode: raw    # the raw states
 | `lawn_mower` | `mowing` green, `docked` blue-grey, `paused` amber, `error` bright red |
 | `water_heater` | `eco` green, `heat_pump` blue, `electric` orange, `performance` deep orange, `gas` brown-orange, `high_demand` bright red, `off` red |
 | `sun` | `above_horizon` light blue, `below_horizon` dark blue |
-| `person`, `device_tracker` | `home` green, `arriving` light green, `leaving` orange, `away` light red, `not_home` red |
+| `person`, `device_tracker` | `home` green, `away` light red, `not_home` red; a person's `arriving` light green, `leaving` orange |
 | `weather` | `sunny` yellow, `partlycloudy` sky blue, `cloudy` grey-blue, `fog` taupe, `windy` aqua, `rainy` blue, `pouring` dark blue, `snowy` pale blue, `hail` lavender, `lightning` gold |
 | `automation` | `on` bright green |
 
@@ -2480,7 +2481,7 @@ Either way, an option set on an item or on the entity itself wins over `entityOp
 ### The same options at every level
 
 Every option below can be set at four levels: on the card (for everything in it), in `entityOptions`, on an item of `graphs:` (for its entities) and on an entity — and beside a `group:`, for its items (but `title`); the most specific one wins: **entity → item → `group:` → `entityOptions` → card**. Except:
-- **`type` and `name`** — an entity's only: on the card, `type` is the card's own and `name` mini-graph-card's title; on an item, `type` is the item's own and its `title` names it;
+- **`type`, `name` and `siConversionFactor`** — on an entity or in `entityOptions` only: on the card, `type` is the card's own and `name` mini-graph-card's title; on an item, `type` is the item's own and its `title` names it;
 - **`lineColor`** — an item's or the card's: a color by place in a graph.
 
 What a curve keeps:
@@ -2489,6 +2490,7 @@ What a curve keeps:
 - **The YAML's changes** — a curve of the YAML follows every later change of the YAML, at whatever level, option by option (see "Last one to speak wins" in [Persistence](#persistence)); a curve added from the card isn't the YAML's: a change of the YAML doesn't reach it.
 
 **The graph's own options**, set on an entity or in `entityOptions`, apply to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins:
+- **Its legend's place** — `legendPosition`;
 - **Y axes** — `ymin`, `ymax`, `yminRight`, `ymaxRight`, `yrange`, `yrangeRight`, `yScaleSteadiness`, `yScaleSteadinessRight`, `ystepSize`, `ylock`, `logarithmic`, `labelsLeft`, `labelsRight`, `alignment`, `yLabels`;
 - **The graph** — `stacked`, `barSpacing`, `height`, `showTimeLabels`, `showGrid`, `cursor.mode`, `cursor.types`, `tooltip.mode`;
 - **`height` on the card** — the height of every line and bar graph; `lineGraphHeight` / `barGraphHeight` set their own and win over it.
@@ -2559,7 +2561,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`group`** | **Default** not set<br>An element of `graphs` holding a list of its items, linked into one block, their plots lined up with each other. Its options are written beside `group:`, as an item's beside `entities:`, for its items; its `alignment` is the block's own, its items `justified` together unless one sets its own — see [Linked graphs](#linked-graphs) — *in `graphs` only* |
 | **`entity`** | **Default** none: required<br>The entity's id. `*` is a wildcard (`sensor.*`), `exclude` leaves matches out. An attribute can follow the id: `climate.salon.current_temperature` — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an entity's only* |
 | **`attribute`** | **Default** not set: the entity's state<br>One of the entity's attributes, drawn instead of its state, from the history only (Home Assistant keeps no statistics of attributes). A number is drawn as a curve, anything else as a timeline. `forecast.0.temperature` reads a sub-attribute, level by level — see [Attributes](#attributes) — *an entity's only* |
-| **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity's only* |
+| **`name`** | **Default** the entity's name<br>The curve's name, in the legend and the tooltip, instead of the entity's friendly name — *an entity and `entityOptions` only* |
 | **`nameMode`** | **Default** `auto`<br>The names shown: `full`, Home Assistant's (the device's and the entity's); `entity`, the entity's own; `device`, the device's; `auto`, the entity's own, the full one where two entities shown would have the same — see [Legend / entity labels](#legend--entity-labels) |
 | **`exclude`** | **Default** not set<br>Entities left out of a wildcard `entity:` (`sensor.*`, but not `*fridge*`): a string, a list, or `{entity: '...'}`. An item's `exclude` and an entity's combine — see [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs) — *an item and an entity only* |
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
@@ -2572,7 +2574,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`type`**<br>*`graph`* | **Default** the one that fits the entity — a timeline for a state that isn't a number, bars for a quantity that adds up, arrows for an angle, else a line<br>The graph type the entity is drawn as: `line` (a curve), `bar` (bars by interval, for a total that adds up), `timeline` (a row of colored states) or `arrowline` (compass arrows, for an angle). Without it, the type that fits the entity's state class and unit — see [Choosing an entity's display type](#choosing-an-entitys-display-type) — *an entity's only* |
+| **`type`**<br>*`graph`* | **Default** the one that fits the entity — a timeline for a state that isn't a number, bars for a quantity that adds up, arrows for an angle, else a line<br>The graph type the entity is drawn as: `line` (a curve), `bar` (bars by interval, for a total that adds up), `timeline` (a row of colored states) or `arrowline` (compass arrows, for an angle). Without it, the type that fits the entity's state class and unit — see [Choosing an entity's display type](#choosing-an-entitys-display-type) — *an entity and `entityOptions` only* |
 | **`lineMode`**<br>*`smoothing`* | **Default** `curves` in the YAML, `smart` added from the card<br>How the line joins the values: `curves`, a smooth curve (see `interpolation`); `lines`, straight segments; `stepped`, a step at each new value; `smart`, a curve, with a flat dashed line over a sensor's silences. `true` is `curves`, `false` is `lines` — see [Line modes](#line-modes) |
 | **`interpolation`** | **Default** `monotone`<br>The algorithm drawing a smooth curve, in the `curves` and `smart` modes: `monotone` (never overshoots), `steffen` (flat only at real peaks), `makima` (follows the local trend), `catmullrom` (the smoothest) or `bspline` (mini-graph-card's). `akima` is `makima` — see [Curve interpolation](#curve-interpolation) |
 | **`lineWidth`**<br>*`width`, `line_width`* | **Default** `2`<br>The width of the line, in px. Also set from the curve menu, *Appearance ▸ Width* — see [Line appearance](#line-appearance) |
@@ -2683,13 +2685,13 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`process`** | **Default** not set: the values as they are<br>A JavaScript expression applied to each value (`state`) before it's drawn: `state * 1.8 + 32` — see [Custom data processing functions](#custom-data-processing-functions) |
 | **`pointsPerHour`**<br>*`points_per_hour`* | **Default** not set: a point per column of pixels<br>A point per group of 1 / `pointsPerHour` hours (`2`: every half hour, `0.5`: every two hours), instead of one per column of pixels. Each group's value is given by `aggregateFunc` — see [Aggregation](#aggregation) |
 | **`groupBy`**<br>*`group_by`* | **Default** `interval`<br>What a point groups: `interval`, the groups of `pointsPerHour` (else a column of pixels); `hour`, an hour each; `date`, a day each — see [Aggregation](#aggregation) |
-| **`aggregateFunc`**<br>*`aggregate_func`* | **Default** `avg`<br>A group's value: `avg` (the mean, weighted by how long each value lasted), `median`, `min`, `max`, `first`, `last`, `sum`, `delta` (last minus first) or `diff` — see [Aggregation](#aggregation) |
+| **`aggregateFunc`**<br>*`aggregate_func`* | **Default** `avg`<br>A group's value: `avg` (the mean, weighted by how long each value lasted), `median`, `min`, `max`, `first`, `last`, `sum`, `delta` (highest minus lowest) or `diff` (last minus first) — see [Aggregation](#aggregation) |
 | **`statistics.enabled`** | **Default** `true`<br>`false`: the history only, without Home Assistant's long term statistics — a graph then stops where the history's retention ends — see [Long term statistics](#long-term-statistics) — *the card's only* |
 | **`statistics.period`** | **Default** `hour`<br>The period of the long term statistics loaded for a window too long for the history: `5minute`, `hour`, `day`, `week` or `month` — see [Long term statistics](#long-term-statistics) — *the card's only* |
 | **`statistics.force`** | **Default** `false`<br>`true`: the long term statistics only (the 5-minute ones included) — the history only for the last minutes, and for entities without statistics — see [Long term statistics](#long-term-statistics) — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: the graphs not refreshed as new values come in (at most every 2 s) — only at a reload, or every `refresh.interval` — see [Auto refresh](#auto-refresh) — *the card's only* |
 | **`refresh.interval`** | **Default** not set<br>The graphs refreshed every so many seconds, whatever comes in — see [Auto refresh](#auto-refresh) — *the card's only* |
-| **`siConversionFactor`** | **Default** not set: the multiple `siHarmonizeMultiple` gives<br>The factor the entity's values are multiplied by on its Y axis, imposing its multiple (`1000`: W into mW, `0.001`: W into kW), over `siHarmonizeMultiple` — see [Rounding](#rounding) — *an entity's only* |
+| **`siConversionFactor`** | **Default** not set: the multiple `siHarmonizeMultiple` gives<br>The factor the entity's values are multiplied by on its Y axis, imposing its multiple (`1000`: W into mW, `0.001`: W into kW), over `siHarmonizeMultiple` — see [Rounding](#rounding) — *an entity and `entityOptions` only* |
 | **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple of an SI unit its curves take on their Y axis: `graph`, one for the curves set so in the graph and its linked graphs, the best for the largest of their values; `none`, each curve its own, on its own Y axis. Also *Appearance ▸ SI multiples* in a graph's or the card's menu; a `siConversionFactor` wins over it — see [Rounding](#rounding) |
 | **`decimation`** | **Default** — (accepted, no effect)<br>Accepted, without effect: the card draws what the screen can show, one point per column of pixels — see [Data decimation](#data-decimation) |
 | **`statistics.mode` / `statistics.retention`** | **Default** —<br>Accepted, without effect: the card loads what the screen can show — see [Long term statistics](#long-term-statistics) — *the card's only* |
@@ -2745,7 +2747,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | Option | Description |
 |---|---|
 | **`gestures.longPress` / `gestures.longPressTouch`** | **Default** `500`<br>How long a press lasts to be a long press, in ms (200 to 2000): `longPress` with a mouse or a pen, `longPressTouch` with a finger. For every card and device; also set from *Global ▸* in the options menu — see [Gesture settings](#gesture-settings) — *the card's only* |
-| **`gestures.precision` / `gestures.precisionTouch`** | **Default** `gestures.precision`: `8`; `gestures.precisionTouch`: `12`<br>How far the pointer moves before it drags, and how near a label or a curve it picks it, in px (2 to 40): `precision` with a mouse or a pen, `precisionTouch` with a finger. For every card and device — see [Gesture settings](#gesture-settings) — *the card's only* |
+| **`gestures.precision` / `gestures.precisionTouch`** | **Default** `gestures.precision`: `8`; `gestures.precisionTouch`: `12`<br>How far the pointer moves before it drags, and how near a label or a curve it picks it, in px (4 to 20): `precision` with a mouse or a pen, `precisionTouch` with a finger. For every card and device — see [Gesture settings](#gesture-settings) — *the card's only* |
 | **`gestures.readingTimePerWord`** | **Default** `400`<br>How long a tooltip or a message stays up per word, in ms (100 to 1000), after 0.5 s. For every card and device — see [Gesture settings](#gesture-settings) — *the card's only* |
 
 ### Full configuration reference

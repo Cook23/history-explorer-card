@@ -13,261 +13,270 @@ uimode: null
 
 # List of pre-configured (or locked) graphs
 graphs:
-  # Pre-defined list of entities for the graph to display
-  entities:
-      # Each entity can be specified individually by name, or with wildcards
-    - entity: null
+  # A list: each element is an item (entities drawn together), or a `group:` of items linked into one block
+  # (`- group: [items]`, its options beside it) — see README_Full.md, "Linked graphs"
+  -
+    # Pre-defined list of entities for the graph to display
+    entities:
+        # Each entity can be specified individually by name, or with wildcards
+      - entity: sensor.outside_temperature
 
-      # Only relevant for a wildcard `entity:` pattern. Entities matching `entity:` that should still be
-      # excluded from the result. Accepts a single string, a list of strings, or the object form
-      # {entity: '...'} — wildcards allowed. Combines with (does not override) any `exclude` set at
-      # $.graphs.options for the same graph
-      exclude: null
+        # Only relevant for a wildcard `entity:` pattern. Entities matching `entity:` that should still be
+        # excluded from the result. Accepts a single string, a list of strings, or the object form
+        # {entity: '...'} — wildcards allowed. Combines with (does not override) any `exclude` set at
+        # $.graphs.options for the same graph
+        exclude: null
 
-      # One of the entity's attributes shown instead of its state (its history only: an attribute has
-      # no long-term statistics). A number is shown as a curve, anything else as a timeline; a number
-      # followed by a unit ('45.2 %') as that number in that unit — else in the unit Home Assistant shows
-      # it in (a thermostat's temperatures in your temperature unit, a light's brightness in %, converted
-      # from 0-255, a weather entity's wind_gust_speed in its wind_speed_unit) — else, for other
-      # integrations, an attribute X_unit for every attribute with X in its name — else set `unit:`. Also written as
-      # the entity followed by the attribute: `entity: climate.salon.current_temperature`. The same
-      # entity (or attribute) can be in several graphs: a curve in each
-      attribute: null
+        # One of the entity's attributes shown instead of its state (its history only: an attribute has
+        # no long-term statistics). A number is shown as a curve, anything else as a timeline; a number
+        # followed by a unit ('45.2 %') as that number in that unit — else in the unit Home Assistant shows
+        # it in (a thermostat's temperatures in your temperature unit, a light's brightness in %, converted
+        # from 0-255, a weather entity's wind_gust_speed in its wind_speed_unit) — else, for other
+        # integrations, an attribute X_unit for every attribute with X in its name — else set `unit:`. Also written as
+        # the entity followed by the attribute: `entity: climate.salon.current_temperature`. The same
+        # entity (or attribute) can be in several graphs: a curve in each
+        attribute: null
 
-      # Every option below is optional — shown here with its effective default (or 'null' where
-      # there is none). All of them can also be set for dynamically-added entities via `$.entityOptions`,
-      # or shared by every entity in this graph via `$.graphs.options` (most specific value always wins)
+        # Every option below is optional — shown here with its effective default (or 'null' where
+        # there is none). All of them can also be set for dynamically-added entities via `$.entityOptions`,
+        # or shared by every entity in this graph via `$.graphs.options` (most specific value always wins)
 
-      # Which type of graph this entity should be displayed as. See $.graphs.type below — same options,
-      # but per entity instead of per graph. By default, determined from the entity's state class/units
-      type: ? line, bar, arrowline, timeline
+        # Which type of graph this entity should be displayed as. See $.graphs.type below — same options,
+        # but per entity instead of per graph. By default, determined from the entity's state class/units
+        type: null
 
-      # Custom display name, overriding the entity's friendly name
-      name: null
+        # Custom display name, overriding the entity's friendly name
+        name: null
 
-      # Colour of the line/bar in the graph, defaults to automatically assigning a colour:
-      # a colour, thresholds ({ 0: blue, 20: red, default: grey }, or a list: [{ value: 0, color: blue }, ...],
-      # with `entity:` — and `attribute:` — on that entity's value), or an entity holding either (or one of its attributes: climate.salon.led_color)
-      color: null
+        # Colour of the line/bar in the graph, defaults to automatically assigning a colour:
+        # a colour, thresholds ({ 0: blue, 20: red, default: grey }, or a list: [{ value: 0, color: blue }, ...],
+        # with `entity:` — and `attribute:` — on that entity's value), or an entity holding either (or one of its attributes: climate.salon.led_color)
+        color: null
 
-      # Fill of the area under the line in the graph (a bar's area, a timeline's blocks) — default: light, false with a colour
-      # defined; a bar, a timeline: solid. false: none; fade: the colour fading out downwards; light (alias true): the colour,
-      # light; solid: the colour; a colour (not a timeline's) —
-      # or, as 'color', thresholds giving one (on the value, or with `entity:` on that entity's), or an entity holding one
-      fill: null
+        # Fill of the area under the line in the graph (a bar's area, a timeline's blocks) — default: light, false with a colour
+        # defined; a bar, a timeline: solid. false: none; fade: the colour fading out downwards; light (alias true): the colour,
+        # light; solid: the colour; a colour (not a timeline's) —
+        # or, as 'color', thresholds giving one (on the value, or with `entity:` on that entity's), or an entity holding one
+        fill: null
 
-      # An arrowline's arrows' length: not set, 80 % of their whole length; 0 to 100, that part of it (%); thresholds giving one, as 'color';
-      # an entity (or attribute) whose value gives it, its scale automatic (its largest value around the window: the whole length)
-      arrowLength: null
+        # An arrowline's arrows' length: not set, 80 % of their whole length; 0 to 100, that part of it (%); thresholds giving one, as 'color';
+        # an entity (or attribute) whose value gives it, its scale automatic (its largest value around the window: the whole length)
+        arrowLength: null
 
-      # The value of arrowLength's entity giving the whole length (no automatic scale); '~' and a value: at least that one
-      arrowMax: null
+        # The value of arrowLength's entity giving the whole length (no automatic scale); '~' and a value: at least that one
+        arrowMax: null
 
-      # An arrowline's arrows' direction, the mean of their zone: length, weighted by how long and by arrowLength's entity's value
-      # (by how long only without one); none, by how long only
-      arrowWeighting: length
+        # An arrowline's arrows' direction, the mean of their zone: length, weighted by how long and by arrowLength's entity's value
+        # (by how long only without one); none, by how long only
+        arrowWeighting: length
 
-      # The value now, in large, over the graph (the curve's colour and unit)
-      showState: false
+        # The value now, in large, over the graph (the curve's colour and unit)
+        showState: false
 
-      # min, average, max over the time window shown, over the graph (a name, a list, or true: all three;
-      # mini-graph-card's show.extrema: min and max, show.average: average)
-      showStats: null
+        # min, average, max over the time window shown, over the graph (a name, a list, or true: all three;
+        # mini-graph-card's show.extrema: min and max, show.average: average)
+        showStats: null
 
-      # False: its values over the graph in the text's colour instead of its own (mini-graph-card's
-      # state_adaptive_color)
-      stateAdaptiveColor: True
+        # False: its values over the graph in the text's colour instead of its own (mini-graph-card's
+        # state_adaptive_color)
+        stateAdaptiveColor: True
 
-      # Style of the line in the graph. Can be: points, shortlines, longlines, pointline, or default which is a solid line
-      # — or dashes and gaps in px, as CSS writes them ('10,5')
-      dashMode: "solid"
+        # Style of the line in the graph. Can be: points, shortlines, longlines, pointline, or solid (the default)
+        # — or dashes and gaps in px, as CSS writes them ('10,5')
+        dashMode: "solid"
 
-      # (line graph only) Line interpolation mode, otherwise defaults to the card's value at $.lineMode
-      lineMode: null
+        # (line graph only) Line interpolation mode, otherwise defaults to the card's value at $.lineMode
+        lineMode: null
 
-      # (curves and smart modes) Interpolation algorithm: monotone (default), steffen, makima or catmullrom.
-      # Otherwise defaults to the graph's, then $.entityOptions', then the card's value at $.interpolation
-      interpolation: null
+        # (curves and smart modes) Interpolation algorithm: monotone (default), steffen, makima, catmullrom or bspline.
+        # Otherwise defaults to the graph's, then $.entityOptions', then the card's value at $.interpolation
+        interpolation: null
 
-      # Line width, otherwise defaults to the card's value at $.lineWidth
-      lineWidth: null
+        # Line width, otherwise defaults to the card's value at $.lineWidth
+        lineWidth: null
 
-      # If true, hide this entity from the graph
-      hidden: False
-      # False: no label for this entity in the legend (mini-graph-card's show_legend), its curve drawn
-      legendVisible: True
+        # If true, hide this entity from the graph
+        hidden: False
+        # False: no label for this entity in the legend (mini-graph-card's show_legend), its curve drawn
+        legendVisible: True
 
-      # (line and bar entities) The Y axis of this curve: left (primary), right (secondary), or auto — by its
-      # unit: the second group of units of a graph goes on the right. Wins over the graph's, $.entityOptions' and the card's
-      yAxis: auto
+        # (line and bar entities) The Y axis of this curve: left (primary), right (secondary), or automatic — see
+        # $.yAxis. Wins over the graph's, $.entityOptions' and the card's
+        yAxis: auto-unit
 
-      # Can be used to scale this entity's value by the given factor
-      # Without `unit`, it only changes how the curve is drawn: the legend and tooltip show the real value.
-      # With `unit`, it's a conversion into that unit: the legend and tooltip show the converted value.
-      scale: 1.0
+        # Can be used to scale this entity's value by the given factor
+        # Without `unit`, it only changes how the curve is drawn: the legend and tooltip show the real value.
+        # With `unit`, it's a conversion into that unit: the legend and tooltip show the converted value.
+        scale: 1.0
 
-      # Unit conversion factor applied on top of `scale` when this entity is auto-grouped with others
-      # sharing compatible SI units (see $.combineSameUnits) — usually left to be calculated automatically
-      siConversionFactor: null
+        # The factor imposing the entity's multiple of an SI unit on its Y axis (0.001: W into kW), over
+        # $.siHarmonizeMultiple; not set, the multiple that one gives. On an entity or in $.entityOptions only
+        siConversionFactor: null
 
-      # Overrides the unit of measurement shown for this entity, instead of the one reported by HA
-      unit: null
+        # Overrides the unit of measurement shown for this entity, instead of the one reported by HA
+        unit: null
 
-      # (line graph and arrowline) If true, show a lighter min/max band around the mean curve (statistics or history: only where the curve comes from them);
-      # an arrowline's: a light sector of a disc each side of its arrows, to the lowest and highest direction of their zone (max: clockwise, min: anticlockwise)
-      showMinMax: False
+        # (line graph and arrowline) A lighter min/max band around the mean curve: all (alias true), max or min (its half above or below the curve), statistics or history (only where the curve comes from them), or false;
+        # an arrowline's: a light sector of a disc each side of its arrows, to the lowest and highest direction of their zone (max: clockwise, min: anticlockwise)
+        showMinMax: False
 
-      # (line graph only) If true, show permanent dots at each measurement point making up the line — the line
-      # width + 2 px wide (a number: their radius in px); hover: only the hovered one; false: none at all.
-      # A long-press near the curve shows or hides them
-      showPoints: hover
+        # (line graph only) If true, show permanent dots at each measurement point making up the line — the line
+        # width + 2 px wide (a number: their radius in px); hover: only the hovered one; false: none at all.
+        # A long-press near the curve shows or hides them
+        showPoints: hover
 
-      # The dots' diameter, in px; not set, the line width + 2
-      sizePoints: null
+        # The dots' diameter, in px; not set, the line width + 2
+        sizePoints: null
 
-      # (bar graph only) If true, this entity is treated as net-metering — its value can go down as
-      # well as up, rather than a decrease being interpreted as the state having been reset
-      netBars: False
+        # (bar graph only) If true, this entity is treated as net-metering — its value can go down as
+        # well as up, rather than a decrease being interpreted as the state having been reset
+        netBars: False
 
-      # Default interval that a bar graph containing this entity is summarised over. See $.graphs.options.interval
+        # Default interval that a bar graph containing this entity is summarised over. See $.graphs.options.interval
+        interval: "hourly"
+
+        # Can be used to define a custom JS expression to post-process the state data before it goes into the graph.
+        # Should be defined as a JS expression taking one argument called `state` containing the value of the data
+        # series at a given point
+        process: null
+
+        # Angles: drawn as a continuous curve across 0/360 (tooltip and Y axis labels show the real values).
+        # null/none = automatic (unit '°' unless its name says otherwise — an elevation… —, or state_class
+        # measurement_angle: period 360), false = never,
+        # a number or numeric string = the period, '2pi' = 2π. On an arrowline: a full turn of the
+        # arrows (360 without a period)
+        circular: null
+
+        # Turns on persistence for this entity's fields — a specific list (e.g. [color, groupId]), or 'entities'/'all'
+        # for every field, or 'none'. Local browser storage only, no cross-device sync. Falls back to the card-level
+        # setting when unset here. See $.enablePersistence for what this means and what it defaults to.
+        # (The 'order' category isn't available at entity level — it's card-only, see $.enablePersistence above)
+        enablePersistence: null
+
+        # Same as `enablePersistence` above, but also syncs across your other devices via your HA account.
+        # Where both cover the same field, this one always wins. See $.enableMultidevicePersistence
+        enableMultidevicePersistence: null
+
+    # Each graph can be given its own title, by default they will not have one
+    title: null
+
+    # Which type of graph should this be
+    # Available types are: line, bar, arrowline, timeline — null here: not set
+    # By default, type is determined by the entity's state class and units
+    type: null
+
+    # Additional options for the graph. Every option below acts as a shared default for every entity in
+    # this graph (an entity's own value, set directly under $.graphs.entities, always wins over it).
+    # They can also be set directly on the graph, next to `type:` and `entities:` (`options:` wins if both are set).
+    # Every option is accepted at every level — card, $.entityOptions, graph, entity — the most specific one
+    # winning: entity → graph → its group: → entityOptions → card. The options of the graph itself (height, stacked, ylock,
+    # ymin, ymax, ystepSize, showTimeLabels, showGrid, yLabels, alignment, legendPosition…), set on an entity or in entityOptions, apply to the graph the
+    # entity is shown in, the graph's own value winning
+    options:
+      # Height of the graph, in pixels. Defaults to being either `lineGraphHeight`, `barGraphHeight` or calculated, depending on graph type
+      height: null
+
+      # The default interval that bar graphs will be summarised over. Can be one of "10m", "30m", "hourly", "daily", "weekly", "monthly", or "raw" (drawn as curves).
       interval: "hourly"
 
-      # Can be used to define a custom JS expression to post-process the state data before it goes into the graph.
-      # Should be defined as a JS expression taking one argument called `state` containing the value of the data
-      # series at a given point
-      process: null
+      # Colour and unit of every entity of this graph without its own (see $.graphs.entities.color, unit)
+      color: null
+      unit: null
 
-      # Angles: drawn as a continuous curve across 0/360 (tooltip and Y axis labels show the real values).
-      # null/none = automatic (unit '°' or state_class measurement_angle: period 360), false = never,
-      # a number or numeric string = the period, '2pi' = 2π. On an arrowline: a full turn of the
-      # arrows (360 without a period)
-      circular: null
+      # Fill of the area under each line in this graph — see $.graphs.entities.fill
+      fill: null
 
-      # Turns on persistence for this entity's fields — a specific list (e.g. [color, groupId]), or 'entities'/'all'
-      # for every field, or 'none'. Local browser storage only, no cross-device sync. Falls back to the card-level
-      # setting when unset here. See $.enablePersistence for what this means and what it defaults to.
-      # (The 'order' category isn't available at entity level — it's card-only, see $.enablePersistence above)
-      enablePersistence: null
+      # Style of the line for every entity in this graph. Can be: points, shortlines, longlines, pointline, or solid (the default)
+      dashMode: "solid"
 
-      # Same as `enablePersistence` above, but also syncs across your other devices via your HA account.
-      # Where both cover the same field, this one always wins. See $.enableMultidevicePersistence
-      enableMultidevicePersistence: null
+      # (line graph only) Line interpolation mode for every entity in this graph
+      lineMode: null
 
-  # Each graph can be given its own title, by default they will not have one
-  title: undefined
+      # (curves and smart modes) Interpolation algorithm for every entity in this graph — see $.interpolation
+      interpolation: null
 
-  # Which type of graph should this be
-  # Available types are: line, bar, arrowline, timeline
-  # By default, type is determined by the entity's state class and units
-  type: ? line, bar, arrowline, timeline
+      # Line width for every entity in this graph, otherwise defaults to the card's value at $.lineWidth
+      lineWidth: null
 
-  # Additional options for the graph. Every option below acts as a shared default for every entity in
-  # this graph (an entity's own value, set directly under $.graphs.entities, always wins over it).
-  # They can also be set directly on the graph, next to `type:` and `entities:` (`options:` wins if both are set).
-  # Every option is accepted at every level — card, $.entityOptions, graph, entity — the most specific one
-  # winning: entity → graph → entityOptions → card. The options of the graph itself (height, stacked, ylock,
-  # ymin, ymax, ystepSize, showTimeLabels, showGrid, yLabels), set on an entity or in entityOptions, apply to the graph the
-  # entity is shown in, the graph's own value winning
-  options:
-    # Height of the graph, in pixels. Defaults to being either `lineGraphHeight`, `barGraphHeight` or calculated, depending on graph type
-    height: null
+      # (line graph only) The min/max band around the mean curve — see $.graphs.entities.showMinMax, for every entity in this graph
+      showMinMax: False
 
-    # The default interval that bar graphs will be summarised over. Can be one of "10m", "hourly", "daily", "weekly" or "monthly".
-    interval: "hourly"
+      # (bar graph only) If true, every entity in this graph is treated as net-metering — see $.graphs.entities.netBars above
+      netBars: False
 
-    # Colour and unit of every entity of this graph without its own (see $.graphs.entities.color, unit)
-    color: null
-    unit: null
+      # Only relevant for wildcard `entity:` patterns in this graph. Entities to exclude from every wildcard
+      # match in this graph. Same string/list/{entity: '...'} syntax as $.graphs.entities.exclude above —
+      # combines with (does not override) each entity's own `exclude`
+      exclude: null
 
-    # Fill colour of the area under each line in this graph, defaults to a lighter shade of each entity's own colour
-    fill: null
+      # (line graph only) The dots at the measurement points of every entity in this graph (unless overridden per
+      # entity — see $.graphs.entities above): true, all; hover, only the hovered one; false, none
+      showPoints: hover
 
-    # Style of the line for every entity in this graph. Can be: points, shortlines, longlines, pointline, or default which is a solid line
-    dashMode: "solid"
+      # If true, show the time labels on graph
+      showTimeLabels: True
 
-    # (line graph only) Line interpolation mode for every entity in this graph
-    lineMode: null
+      # False: no grid lines on the graph
+      showGrid: True
 
-    # (curves and smart modes) Interpolation algorithm for every entity in this graph — see $.interpolation
-    interpolation: null
+      # The Y labels: inside the plot, which then takes the whole width (no label area); outside, beside it; auto
+      # (the default), beside it, inside on a card narrower than 300 px
+      yLabels: auto
 
-    # Line width for every entity in this graph, otherwise defaults to the card's value at $.lineWidth
-    lineWidth: null
+      # The legend: top, over the plot; left, in a column left of the left Y axis' labels
+      legendPosition: top
 
-    # (line graph only) If true, show a lighter min/max band around the mean curve (statistics or history: only where the curve comes from them), for every entity in this graph
-    showMinMax: False
+      # For bar charts, this can be set to True to enable stacking the values
+      stacked: False
 
-    # (bar graph only) If true, every entity in this graph is treated as net-metering — see $.graphs.entities.netBars above
-    netBars: False
+      # For bar charts, the room between two bars, in px (mini-graph-card's bar_spacing); not set: a gap in
+      # proportion to each bar's interval
+      barSpacing: null
 
-    # Only relevant for wildcard `entity:` patterns in this graph. Entities to exclude from every wildcard
-    # match in this graph. Same string/list/{entity: '...'} syntax as $.graphs.entities.exclude above —
-    # combines with (does not override) each entity's own `exclude`
-    exclude: null
+      # The Y axis of this graph's curves, unless an entity sets its own: left (one axis, whatever their units),
+      # right, or automatic — see $.yAxis
+      yAxis: null
 
-    # (line graph only) The dots at the measurement points of every entity in this graph (unless overridden per
-    # entity — see $.graphs.entities above): true, all; hover, only the hovered one; false, none
-    showPoints: hover
+      # Minimum value of the Y-axis (initial bound — automatically calculated by default). With a ~ (~0), soft:
+      # the bound unless the values go below it
+      ymin: null
 
-    # If true, show the time labels on graph
-    showTimeLabels: True
+      # Maximum value of the Y-axis (initial bound — automatically calculated by default). ~ for a soft bound
+      ymax: null
 
-    # False: no grid lines on the graph
-    showGrid: True
+      # The right Y axis' own bounds (else ymin / ymax), the same way
+      yminRight: null
+      ymaxRight: null
 
-    # inside: the Y labels inside the plot, which then takes the whole width (no label area)
-    yLabels: null
+      # The smallest range the Y axis shows (the right one: yrangeRight), widened on the sides not fixed
+      yrange: null
+      yrangeRight: null
 
-    # For bar charts, this can be set to True to enable stacking the values
-    stacked: False
+      # The automatic Y axis' balance, in % (the right one: yScaleSteadinessRight): 0, what is shown first;
+      # 100, a steady scale first — the values shown fill at least 100 - yScaleSteadiness % of its height
+      yScaleSteadiness: 50
+      yScaleSteadinessRight: null
 
-    # For bar charts, the room between two bars, in px (mini-graph-card's bar_spacing); not set: a gap in
-    # proportion to each bar's interval
-    barSpacing: null
+      # A logarithmic Y axis (a line graph)
+      logarithmic: False
 
-    # The Y axis of this graph's curves, unless an entity sets its own: left (one axis, whatever their units),
-    # right, or auto — see $.yAxis
-    yAxis: null
+      # The left Y axis' labels (mini-graph-card's show_labels): True, False (none, the plot taking their room) or
+      # hover (shown while the pointer is over the graph; on a touch screen, for 3 s after a tap)
+      labelsLeft: True
 
-    # Minimum value of the Y-axis (initial bound — automatically calculated by default). With a ~ (~0), soft:
-    # the bound unless the values go below it
-    ymin: null
+      # The right Y axis' labels (show_labels_secondary), the same way
+      labelsRight: True
 
-    # Maximum value of the Y-axis (initial bound — automatically calculated by default). ~ for a soft bound
-    ymax: null
+      # The plot lined up with the other graphs': auto (the default: left, none on a card narrower than 300 px), none,
+      # left (its left side), or justified (both sides). The graphs of a block: justified together
+      alignment: auto
 
-    # The right Y axis' own bounds (else ymin / ymax), the same way
-    yminRight: null
-    ymaxRight: null
+      # Step size to display on the Y-axis (automatically calculated by default). See its aliases in README_Full.md
+      ystepSize: null
 
-    # The smallest range the Y axis shows (the right one: yrangeRight), widened on the sides not fixed
-    yrange: null
-    yrangeRight: null
-
-    # The automatic Y axis' balance, in % (the right one: yScaleSteadinessRight): 0, what is shown first;
-    # 100, a steady scale first — the values shown fill at least 100 - yScaleSteadiness % of its height
-    yScaleSteadiness: 50
-    yScaleSteadinessRight: null
-
-    # A logarithmic Y axis (a line graph)
-    logarithmic: False
-
-    # The left Y axis' labels (mini-graph-card's show_labels): True, False (none, the plot taking their room) or
-    # hover (shown while the pointer is over the graph; on a touch screen, for 3 s after a tap)
-    labelsLeft: True
-
-    # The right Y axis' labels (show_labels_secondary), the same way
-    labelsRight: True
-
-    # left (default), or justified: the room of a right Y axis kept when another graph of the card has one (the graphs' time lined up)
-    alignment: left
-
-    # Step size to display on the Y-axis (automatically calculated by default). See its aliases in README_Full.md
-    ystepSize: null
-
-    # If true, disables all interactive Y axis changes for this graph (pan, pinch zoom, Shift+drag) on every
-    # platform. `ymin`/`ymax` above still work as initial bounds alongside this
-    ylock: False
+      # If true, disables all interactive Y axis changes for this graph (pan, pinch zoom, Shift+drag) on every
+      # platform. `ymin`/`ymax` above still work as initial bounds alongside this
+      ylock: False
 
 
 # Dictionary of colour overrides for specified sensor states
@@ -285,7 +294,7 @@ entityOptions:
     # Which type of graph an entity matching this key should be displayed as when added. See $.graphs.type —
     # same options, applied here instead by entity/device-class/domain match. By default, determined from the
     # entity's state class/units
-    type: ? line, bar, arrowline, timeline
+    type: null
 
     # Custom display name, overriding the entity's friendly name
     name: null
@@ -296,7 +305,7 @@ entityOptions:
     # (line graph only) The dots at the measurement points: true, all; hover, only the hovered one; false, none
     showPoints: hover
 
-    # (line graph only) If true, show a lighter min/max band around the mean curve (statistics or history: only where the curve comes from them)
+    # (line graph only) The min/max band around the mean curve — see $.graphs.entities.showMinMax
     showMinMax: False
 
     # Can be used to define a custom JS expression to post-process the state data before it goes into the graph. Should be defined as a JS expression taking one argument called `state` containing the value of the data series at a given point.
@@ -309,10 +318,10 @@ entityOptions:
     # a colour, thresholds ({ 0: blue, 20: red, default: grey }, with `entity:` on that entity's value), or an entity holding either
     color: null
 
-    # Fill colour of the area under the line in the graph, defaults to a lighter shade of 'color'
+    # Fill of the area under the line in the graph — see $.graphs.entities.fill
     fill: null
 
-    # Style of the line in the graph. Can be: points, shortlines, longlines, pointline, or default which is a solid line
+    # Style of the line in the graph. Can be: points, shortlines, longlines, pointline, or solid (the default)
     dashMode: "solid"
 
     # Line width, otherwise defaults to the card's value at $.lineWidth
@@ -324,7 +333,7 @@ entityOptions:
     # (curves and smart modes) Interpolation algorithm — see $.interpolation
     interpolation: null
 
-    # (line and bar entities) The Y axis of the matching entities: left, right or auto — see $.yAxis
+    # (line and bar entities) The Y axis of the matching entities — see $.yAxis
     yAxis: null
 
     # Can be used to scale a specified entity's value by the given factor
@@ -332,8 +341,7 @@ entityOptions:
     # With `unit`, it's a conversion into that unit: the legend and tooltip show the converted value.
     scale: 1.0
 
-    # Unit conversion factor applied on top of `scale` when this entity is auto-grouped with others sharing
-    # compatible SI units (see $.combineSameUnits) — usually left to be calculated automatically
+    # The factor imposing the entity's multiple of an SI unit on its Y axis — see $.graphs.entities.siConversionFactor
     siConversionFactor: null
 
     # Overrides the unit of measurement shown for this entity, instead of the one reported by HA
@@ -391,6 +399,10 @@ tooltip:
   largeScreen: "mixed"
   smallScreen: "selected"
 
+  # With $.cursor.mode all: whether this graph's tooltip opens at the cursor line's time while the pointer is over
+  # another graph (all), or only on the graph pointed at (auto). Also on a graph, an entity or in entityOptions
+  mode: "auto"
+
   # The same by the card's room, winning over the screen's when set: in a card 600 px wide or more, and in a
   # narrower one or the info panel. No default: unset, the screen's applies
   # All four also settable in $.entityOptions, on a graph and on an entity, in their own tooltip: block
@@ -412,7 +424,8 @@ stateTextMode: "auto"
 # showMinMax and the tooltip), a timeline's states narrower than 2 pixels in a row merged ('multiple')
 
 # How many decimals the values are written with, in tool tips, labels and over the graph: set, exactly that
-# many (1: 20.0); not set, at most 2. Also on a graph, an entity or in entityOptions
+# many (1: 20.0); not set, 4 significant digits (3 decimals at most) and an SI prefix for an SI unit. Also on a
+# graph, an entity or in entityOptions
 rounding: null
 
 # What a click on a curve's value does (in the legend, over the graph): Home Assistant's actions — more-info
@@ -442,10 +455,21 @@ interpolation: "monotone"
 # Line width for lines in line graphs
 lineWidth: 2.0
 
-# The Y axis of every curve of the card: auto (the default — a line or bar graph with two groups of units shows
-# the second one on a Y axis on the right), left (one axis on every graph, whatever the units) or right.
+# The Y axis of every curve of the card: left (one axis on every graph, whatever the units), right, or automatic,
+# a second axis on the right: auto-unit (the default), when a line or bar graph holds several groups of units;
+# auto-scale, when a curve would be shown ten times higher on its own axis; auto, either.
 # A graph, $.entityOptions or an entity can set its own
-yAxis: auto
+yAxis: auto-unit
+
+# The multiple of an SI unit (W, kW) the curves take on their Y axis: graph, one for the curves of the graph and of
+# its linked graphs, the best for the largest of their values; none, each curve its own. Also on a graph, an entity
+# or in entityOptions
+siHarmonizeMultiple: graph
+
+# The names the curves are shown with: full, the device's and the entity's; entity, the entity's own; device, the
+# device's; auto, the entity's own, the full one where two entities shown would have the same. Also on a graph, an
+# entity or in entityOptions
+nameMode: auto
 
 # The options of every graph can also be set here, for every graph of the card (a graph, $.entityOptions or
 # an entity can still set their own): fill, ymin, ymax, ystepSize, ylock, stacked, showTimeLabels, showGrid,
@@ -457,16 +481,15 @@ yAxis: auto
 # showStateFor: first, showStatsFor: first, stateAdaptiveColor: false, showTimeLabels: false, showGrid: false, yLabels: inside, fill: fade, height: 150, lineWidth: 5,
 # lineMode: curves, interpolation: bspline, colorTransition: smooth, showName: true, showIcon: true,
 # alignHeader: default, fontSizeHeader: 14, showCurrentValues: false, legendVisible: auto, labelsLeft: hover,
-# labelsRight: hover)
+# labelsRight: hover, alignment: none)
 look: null
 
 # Default style of the line for every line graph on the card, unless overridden at the graph or entity level.
-# Can be: points, shortlines, longlines, pointline, or default which is a solid line
+# Can be: points, shortlines, longlines, pointline, or solid (the default)
 dashMode: "solid"
 
 # (line graph only) Default min/max statistical band setting for every line graph on the card, unless
-# overridden at the graph or entity level. Can be: True (everywhere), statistics or history (only where
-# the curve comes from them), or False to disable
+# overridden at the graph or entity level — see $.graphs.entities.showMinMax for its values
 showMinMax: False
 
 # Values (also on a graph, an entity or in entityOptions): valueFactor, the values shown and drawn multiplied
@@ -524,7 +547,8 @@ showIndicator: False
 # Aggregation (mini-graph-card's points_per_hour, group_by, aggregate_func), also on a graph,
 # an entity or in entityOptions: a point per group of time instead of one per column of pixels.
 # pointsPerHour: groups of 1 / pointsPerHour hours; groupBy: interval, hour or date; aggregateFunc: avg,
-# median, min, max, first, last, sum, delta or diff (avg: the mean weighted by how long each value lasted)
+# median, min, max, first, last, sum, delta (highest minus lowest) or diff (last minus first) — avg: the mean
+# weighted by how long each value lasted
 # pointsPerHour: 0.5
 # groupBy: date
 # aggregateFunc: max
@@ -538,7 +562,7 @@ showPoints: hover
 netBars: False
 
 # Default interval that every bar graph on the card is summarised over, unless overridden at the graph
-# or entity level. Can be one of "10m", "hourly", "daily", "weekly" or "monthly"
+# or entity level. Can be one of "10m", "30m", "hourly", "daily", "weekly", "monthly", or "raw" (drawn as curves)
 interval: "hourly"
 
 # By default, line graphs will interpolate curves over missing data. Enable this config option to show gaps for unavailable data 
@@ -560,16 +584,16 @@ axisAddMarginMax: False
 recordedEntitiesOnly: False
 
 # Which entities to show in the UI dropdown list. Can be provided as a string, or a list of strings, with wildcards. 
-filterEntities: undefined
+filterEntities: null
 
 # Entities to remove from the filterEntities result, applied after it. Same string/list/wildcard syntax. Useful for excluding a specific entity that would otherwise be matched by a broader filterEntities pattern.
-excludeFilterEntities: undefined
+excludeFilterEntities: null
 
 # Whether to combine all data series which use the same units, into the same graphs, when adding entities through the UI.
 combineSameUnits: False
 
 # The default time range to display in the card. Can specify in minutes, hours, days, weeks, months or years. Defaults to being in hours if no unit suffix is given.
-defaultTimeRange: '24'
+defaultTimeRange: '24h'
 
 # What the magnifying glass's elastic box zooms when the card opens: x (the time), y (the Y axis) or xy (both). Kept or not as the time range is.
 defaultMagnifierMode: 'xy'
@@ -578,10 +602,10 @@ defaultMagnifierMode: 'xy'
 # Not set: now, the window sliding with each new value. Lower case (1h): an hour after now — filled, then a step on.
 # Upper case (1D): snapped to the current hour, day, month or year. Negative (-1d): a day behind now, sliding.
 # Real time while the place of the new values is on screen; the window goes a time-axis graduation past the end at most.
-realTimeStep: undefined
+realTimeStep: null
 
 # The gesture thresholds — for every card and info panel of the page, and every device (the last one to speak,
-# this YAML or the options menu's All cards submenu, wins). Each kept within its bounds
+# this YAML or the options menu's Global submenu, wins). Each kept within its bounds
 gestures:
   # A press held this long (ms) is a long-press; a second press this soon after a release is a double-click
   # or a tap-then-drag; after a tap on a draggable zone, the page doesn't scroll from there for that long.
@@ -591,7 +615,7 @@ gestures:
   longPressTouch: 500
   # The pointer's precision (px): a pointer that moved further than this is dragging; a second press within
   # it of the first is at the same place; a label, a button or a curve within it of the pointer can be picked.
-  # Mouse and pen (2 to 40)
+  # Mouse and pen (4 to 20)
   precision: 8
   # The same, for a finger
   precisionTouch: 12
@@ -603,8 +627,8 @@ gestures:
 # history for every entity — a super-global setting shared by every History Explorer card on the page/HA
 # instance, not just this one. If several cards set this to different values, a conflict alert is shown
 # and the oldest conflicting registration is cleaned up automatically. Once set, the user's own choice
-# (via the menu toggle) is preserved across devices — only an actual YAML edit re-forces this default
-defaultInfoPanel: undefined
+# (the switch Global ▸ Enhanced native history of the options menu) is preserved across devices — only an actual YAML edit re-forces this default
+defaultInfoPanel: null
 
 # By default, nothing about this card's state persists across reloads — every graph, the time range, and
 # their display order always show exactly what YAML says. Two exceptions default to full persistence
@@ -614,12 +638,12 @@ defaultInfoPanel: undefined
 # Accepts 'range', 'entities', 'order', 'all' (every category), or 'none' (force off where something would
 # default on). 'order' controls the display order of graphs — card-level only, since a position only means
 # something relative to every other graph, not as a property of a single entity
-enablePersistence: undefined
+enablePersistence: null
 
 # Same as `enablePersistence` above, but also syncs the persisted value across your other devices via
 # your Home Assistant user account, instead of staying local to this browser/device only. Where both
 # options cover the same scope, this one always wins
-enableMultidevicePersistence: undefined
+enableMultidevicePersistence: null
 
 # Settings for the time ticks, the vertical lines in the background of the graph
 timeTicks:
@@ -628,7 +652,7 @@ timeTicks:
   density: 'high'
   # An override of the time tick density to set the density without adjusting tick density for the screen size.
   # Has the same options as $.timeTicks.density: low, medium, high, higher, highest
-  densityOverride: undefined
+  densityOverride: null
   # Whether to use the normal date format, or short date formats. Specify "short" for short date formats.
   dateFormat: 'normal'
 
@@ -650,7 +674,7 @@ refresh:
   # (on by default; set False to refresh only when the page is reloaded, or at the interval below)
   automatic: True
   # Here you can set the length of the interval (in seconds) after which to automatically refresh the graph data.
-  interval: undefined
+  interval: null
 
 # Settings related to the csv export functionality
 csv:
@@ -663,39 +687,38 @@ csv:
   # What period to summarise state values by in the statistics CSV file
   statisticsPeriod: 'hour'
   # If provided, format numbers with the specified locale. Can be whichever locales are accepted by Intl.NumberFormat
-  numberLocale: undefined
+  numberLocale: null
 
 # Settings related to long-term statistics support, and querying them for older data than the history data
 statistics:
   # Enabled by default, but you can use this setting to disable long term statistics.
   enabled: True
-  # The statistics of the whole window are loaded first; finer data only where it shows more: the 5-minute
-  # statistics for a column of pixels shorter than the period, the history for one shorter than 5 minutes
-  # (and always for the last minutes, after the 5-minute statistics). mode and retention: accepted, without effect
+  # The card loads what the screen can show, by how long a column of pixels lasts: the monthly to hourly
+  # statistics from an hour on, the 5-minute ones from 5 minutes on, else the history (always for the last minutes). mode and retention: accepted, without effect
   # Reporting period that statistics are averaged over. Can be 5minute, hour, day, week or month
   period: 'hour'
   # If set to true, graph will use long term statistics only (5-minute ones included), forgoing normal
   # history data (except the last minutes, and entities without statistics)
-  force: undefined
+  force: null
 
 # Settings related to the colours of the UI
 uiColors:
   # The background of the bar interval selector, at the top right of bar graphs (the close
   # button of user-added graphs is drawn in a box like the handle's)
   closeButton: '#0000001f'
-  # Color of the buttons. Page's '--primary-color' at 1f transparency
-  buttons: '#03a9f41f'
+  # Color of the buttons. Defaults to the page's '--primary-color' at 1f transparency
+  buttons: null
   # Background colour of the entity selector
-  selector: undefined
+  selector: null
   # Colour of the labels. Defaults to '#9b9b9b' if darkmode, '#333' otherwise.
-  labels: undefined
-  # Colour of the grid lines on the graph. Defaults to 'rgba(255, 255, 255, 0.1)'' if darkmode, 'rgba(0, 0, 0, 0.1)'' otherwise
-  gridLines: undefined
+  labels: null
+  # Colour of the grid lines on the graph. Defaults to 'rgba(255, 255, 255, 0.1)' if darkmode, 'rgba(0, 0, 0, 0.1)' otherwise
+  gridLines: null
   # Colour of the vline under the cursor. Defaults to the grid lines' colour if not specified
-  cursorLine: undefined
+  cursorLine: null
 
 # If you choose to enable history explorer graphs to override the default HA history info panel, config options here can be used to configure those graphs.
-# You will have to set the options here (which can be much the same as history explorer card options elsewhere in this config), then either click "Enable history info panel" on this card, or set $.defaultInfoPanel above, and all HA history info panels will be replaced with history explorer graphs
+# You will have to set the options here (which can be much the same as history explorer card options elsewhere in this config), then either turn on Global ▸ Enhanced native history in the options menu, or set $.defaultInfoPanel above, and all HA history info panels will be replaced with history explorer graphs
 infoPanel: {}
 
 # You can use these to configure where various UI elements of the card will be displayed, or hide them completely.
@@ -709,4 +732,4 @@ uiLayout:
   # Whether to switch the magnifiers + and - around on the interval selector
   invertZoom: False
   # If set to 'hide', the interval selector on total_increasing bar graphs will be hidden.
-  interval: undefined
+  interval: null
