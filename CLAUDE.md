@@ -44,13 +44,14 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     `INFO_PANEL_SWITCH_KEY`, `GESTURES_KEY`), and are the same for every card. Set by the
     user: "l'interrupteur du panneau d'info et les réglages de gestes est synchronisé pour
     tous les postes d'un utilisateur quel que soit les options de persistence".
-  - **`type` and `name` are set on an entity or in `entityOptions` only — never on a graph nor
-    on the card** (`history-options.js` `ENTITY_ONLY_KEYS`; every other option of an entity is
+  - **`type`, `name` and `siConversionFactor` are set on an entity or in `entityOptions` only —
+    never on a graph nor on the card** (`history-options.js` `ENTITY_ONLY_KEYS`; every other option of an entity is
     set at the four levels, by the one chain). The reasons, agreed by the user ("homogénéise
     tout sauf les cas particuliers qui ont une raison d'être des cas particuliers"): on the
     card, `type` is Home Assistant's (the card's type) and `name` mini-graph-card's (its graph's
     title); on a graph, `type` is the graph's own, written beside its `entities:`, and a `name`
-    would name every curve alike (its `title` names the graph). `lineColor` (a color by place
+    would name every curve alike (its `title` names the graph); `siConversionFactor` is an
+    entity's own factor, rarely set (its graph's multiple: `siHarmonizeMultiple`). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
   - **Under WebKit, a finger's or a pen's tap on the curves acts at its `singleclick`, not at its
     `click`** (`deps/chart-hec.js` `WEBKIT`, `tapAtSingleClick`: the tooltip, the point, the
@@ -78,7 +79,7 @@ Two kinds of values, by what they mean to the user:
   device's screen. A curve hidden (`hidden`) is hidden because, on this device at this
   moment, it hides what is behind it — not a configuration to sync: nobody adds a curve to
   hide it. The statistics export's period serves once, for the export done right away; shown
-  in bold next time it reminds which one was just made — no use on another device. Same for
+  in italic next time it reminds which one was just made — no use on another device. Same for
   the points shown, the tooltip behaviors, the Y axes' padlock. Losing them on this device
   because the page was refreshed (an internet connection problem) is unpleasant: they are
   kept on this device.
@@ -426,9 +427,9 @@ the version before, nor modelled on it.
 
 ## Every option may be at every level — set by the user, not negotiable
 
-Any option may be extended to every level — the card, `entityOptions`, a graph, an entity —
-even where its use is doubtful or none: the most precise one always wins (entity, then
-graph, then `entityOptions`, then the card). It's allowed, not a task: an option gets its
+Any option may be extended to every level — the card, `entityOptions`, a graph (and beside a
+`group:`), an entity — even where its use is doubtful or none: the most precise one always wins
+(entity, then graph, then its `group:`, then `entityOptions`, then the card). It's allowed, not a task: an option gets its
 full scope when it's touched or needed, never in a rework of all options. Never restrict an
 option's scope because it "seems logical".
 
@@ -554,7 +555,7 @@ circumstances where an `auto` already existed (`cursor.mode`, `tooltip.mode`,
 name. `auto` is the option's default; the other values are
 the user's choice (priority 1). A display that depends on the type of the variable (a number,
 a text, `circular`, its device, its unit) is entirely deterministic: not a circumstance of the
-display, no `auto` (a computation's result — see "a parameter's default" below). Keep this
+display, no `auto` (a computation's result — see "a parameter's default" above). Keep this
 logic homogeneous on every option (set by the user).
 
 Two rules with it (set by the user): **a doubt — keep things as they are**; and **no breaking
@@ -682,7 +683,8 @@ and any one to come):
   `_menuNeed` never widened a menu for its last line —, seen when Export ▸ Statistics ▸
   hid its line). That's why a section
   needing a wide submenu goes last: *Global* (the info panel's switch, the gesture
-  thresholds) is the last section of the options menu (*Export*, *Card*, *Global*).
+  thresholds) is the last section of the options menu (after *Export* and *Reset*; *Tests
+  (beta)*, set apart, under it).
 - **A menu really without room**, every other option used up: its lines' labels may be
   shortened (cut with '…').
 - **A click on a line of a menu closes the submenu another of its lines opened; a line with a

@@ -2309,7 +2309,7 @@ What each variable obeys, for its persistence on this device and on every device
 | The time range | `range` (either option) | `enableMultidevicePersistence: range` |
 | The magnifier's mode | `range` (either option) | `enableMultidevicePersistence: range` |
 | The graphs' order, the linked graphs' too | `order` (either option) | `enableMultidevicePersistence: order` |
-| Every option of a curve — `type`, `color`, `fill`, `lineMode`, `interpolation`, `width`, `alignment`, `siHarmonizeMultiple`, `siConversionFactor`, `pointsPerHour`… —, its `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
+| Every option of a curve — `type`, `color`, `fill`, `lineMode`, `interpolation`, `lineWidth`, `alignment`, `siHarmonizeMultiple`, `siConversionFactor`, `pointsPerHour`… —, its `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
 | A curve hidden (`hidden`), its points (`showPoints`), its tooltip behaviors, its graph's Y axes locked with their ranges (`yAxisLock`: the padlock, or a gesture on a Y axis) | `enablePersistence: entities` — a YAML entity: its own `enablePersistence` first | Never |
 | The info panel's switch, the gesture thresholds | Always | Always |
 | On a YAML curve in its YAML group (in one graph of it or several), an option no menu, gesture or control of the card sets — `siConversionFactor`, `unit`, `scale`, `process`, `name`… —, and on a card showing no menu (no entity selector, one graph, no legend), those of the menus too | Never: the YAML's, always | Never |
@@ -2394,7 +2394,7 @@ graphs:
 ```
 
 Protectable/coverable fields (`order` isn't one of them — it's card-level only, see [Enabling persistence](#enabling-persistence-enablepersistence--enablemultidevicepersistence)):
-- **Every option of a curve** — `type`, `interval`, `color`, `fill`, `dashMode`, `lineMode`, `interpolation`, `width`, `showPoints`, `sizePoints`, `showMinMax`, `hidden`, `yAxis`, `alignment`, `siHarmonizeMultiple`… — under its own name; on a YAML curve in its YAML group, one no action of the card sets (`name`, `unit`, `scale`, `siConversionFactor`…) is accepted with no effect (see [What is kept, and where](#what-is-kept-and-where));
+- **Every option of a curve** — `type`, `interval`, `color`, `fill`, `dashMode`, `lineMode`, `interpolation`, `lineWidth`, `showPoints`, `sizePoints`, `showMinMax`, `hidden`, `yAxis`, `alignment`, `siHarmonizeMultiple`… — under its own name; on a YAML curve in its YAML group, one no action of the card sets (`name`, `unit`, `scale`, `siConversionFactor`…) is accepted with no effect (see [What is kept, and where](#what-is-kept-and-where));
 - **Axes and tooltip** — `yAxisLock` (its graph's Y axes locked, with their ranges), `largeScreenTooltip`, `smallScreenTooltip`, `largeChartTooltip`, `smallChartTooltip` (the tooltip behaviors);
 - **Layout** — `groupId`.
 - **Never synced** — `hidden`, `showPoints`, the tooltip behaviors and `yAxisLock`: only `enablePersistence` keeps them, on this device;

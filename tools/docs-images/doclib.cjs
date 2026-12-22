@@ -75,12 +75,8 @@ async function openDoc(cfg, o = {}) {
             return path.join(OUT, name + '.png');
         },
         close: () => browser.close(),
-        // The entity selector's list opened and filtered by text — closed and opened again first:
-        // at its first opening, its height leaves its titles out
-        search: async text => {
-            await page.click('#b7_0'); await page.waitForTimeout(300); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-            await page.click('#b7_0'); await page.keyboard.type(text, { delay: 50 }); await page.waitForTimeout(700);
-        },
+        // The entity selector's list opened and filtered by text
+        search: async text => { await page.click('#b7_0'); await page.keyboard.type(text, { delay: 50 }); await page.waitForTimeout(700); },
         // The line named text in the entity selector's lists or their submenus (▸ left out; the last
         // one: the innermost): clicked, or hovered
         selLine: async (text, clickIt = true) => {

@@ -127,8 +127,9 @@ export class CardSelector
         return k;
     }
 
-    // Selector input_idx's list shown — ordered, its lines fitted, placed, opened (openMenu),
-    // filtered (_filterSelectorLines); one open: laid out again (its lines made again — see
+    // Selector input_idx's list shown — ordered, its lines fitted, placed and opened (openMenu)
+    // whole, its blocks titled — its height all its lines', whatever its field holds —, then
+    // filtered by its field's text (_filterSelectorLines); one open: laid out again (its lines made again — see
     // refreshEntityList)
     openSelectorList(input_idx)
     {
@@ -139,6 +140,7 @@ export class CardSelector
         // devices, the entities: the cascade, fitCascade) —, its lines fitted to it,
         // fitEntityLines; a menu's: see below)
         this._orderSelectorLines(input_idx);
+        this._filterSelectorLines(input_idx, '');
         if( !_isMenuSelector(input_idx) ) this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
         // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
         const inputRect = input.getBoundingClientRect();
@@ -161,7 +163,7 @@ export class CardSelector
         this.alignFieldText(input_idx);
         // (kept on its field — see followAnchor)
         this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.hideSelectorList(input_idx); });
-        this._filterSelectorLines(input_idx);
+        if( input.value ) this._filterSelectorLines(input_idx);
     }
 
     // Selector idx's list hidden
@@ -171,13 +173,12 @@ export class CardSelector
         if( dropdown ) dropdown.style.display = 'none';
     }
 
-    // Selector idx's list filtered by its field's text — at its opening, at each change of
-    // the text (never laid out again for it: entitySelectorEntered)
-    _filterSelectorLines(idx)
+    // Selector idx's list filtered by text (its field's; none: every line) — at its opening,
+    // at each change of its field's text (never laid out again for it: entitySelectorEntered)
+    _filterSelectorLines(idx, filter = this._this.querySelector(`#b7_${idx}`)?.value)
     {
-        const input = this._this.querySelector(`#b7_${idx}`), dropdown = this._this.querySelector(`#es_${idx}`);
-        if( !input || !dropdown ) return;
-        const filter = input.value;
+        const dropdown = this._this.querySelector(`#es_${idx}`);
+        if( filter === undefined || !dropdown ) return;
         const isWildcard = filter.indexOf('*') >= 0;
         const _matches = this.entityMatcher(filter);
         // (a group's line — a device, or an integration's entities without one — shown when

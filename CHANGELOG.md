@@ -4,6 +4,17 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.2.106] - 2026-12-22
+
+### Fixed
+- The entity selector's list too short the first time it opens, its sections' titles left out of its height
+- An entity's `enablePersistence` or `enableMultidevicePersistence` refusing `lineWidth` in its list of fields
+
+### Tests
+- The entity selector's list at its first opening, and its text erased
+- An entity's persistence by its options' names
+
+
 ## [v1.2.105] - 2026-12-21
 
 ### Added

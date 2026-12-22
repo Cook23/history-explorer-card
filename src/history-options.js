@@ -3,16 +3,16 @@
 
 import { normalizeColor, normalizeFill, normalizeIndirect, isColorSeries } from "./history-default-colors.js";
 
-// Curve interpolation algorithms (the `interpolation` option, for the curves and smart
-// line modes), each as the Interpolation submenu names it (not translated) — the first one is
-// the default; see hecSplineTangents in deps/chart-hec.js, and helpers.canvas.lineTo in
-// deps/Chart.js for bspline
 // The domains whose entities are on / off only — the entity selector's binary types — and those
 // of a list of choices — never a number, an option a digit or not (isTimelineState) — set by
 // the user
 export const BINARY_DOMAINS = ['binary_sensor', 'switch', 'input_boolean', 'light', 'fan', 'remote', 'siren'];
 export const CHOICE_DOMAINS = ['select', 'input_select'];
 
+// Curve interpolation algorithms (the `interpolation` option, for the curves and smart
+// line modes), each as the Interpolation submenu names it (not translated) — the first one is
+// the default; see hecSplineTangents in deps/chart-hec.js, and helpers.canvas.lineTo in
+// deps/Chart.js for bspline
 export const INTERPOLATION_LABELS = { monotone: 'Monotone', steffen: 'Steffen', makima: 'Makima', catmullrom: 'Catmull-Rom', bspline: 'B-spline' };
 export const INTERPOLATIONS = Object.keys(INTERPOLATION_LABELS);
 
@@ -579,6 +579,13 @@ export const BOUND_OPTIONS = Object.keys(OPTION_VALUES).filter(k => OPTION_VALUE
 export const INDIRECT_OPTIONS = ['color', 'fill', 'arrowLength'];
 // A curve's option kept on its entry under another name: YAML name → the entry's field
 export const CURVE_FIELD_OF = { lineWidth: 'width' };
+// The names an option's field on an entry is given by in the YAML: its option's, and that one's
+// synonyms → [name, …] (without the field's own)
+export function namesOfField(field)
+{
+    const _name = Object.keys(CURVE_FIELD_OF).find(k => CURVE_FIELD_OF[k] === field) ?? field;
+    return [_name, ...( OPTION_SYNONYMS[_name] ?? [] )].filter(n => n !== field);
+}
 // An entity's options the card sets for every entity (its look's too: fill)
 export const CARD_ENTITY_KEYS = [...ENTITY_OPTION_KEYS, 'fill'].filter(k => !ENTITY_ONLY_KEYS.includes(k));
 // The persistence options' categories (enablePersistence, enableMultidevicePersistence)
@@ -670,6 +677,12 @@ export const STATS_EXPORT_PERIODS = [
 ];
 export const barInterval = code => BAR_INTERVALS.find(i => i.code == code);
 
+// How the graphs of a block of linked graphs line up with each other, unless a graph of a YAML
+// group: sets its own alignment (card-timerange.js _axisRoom) — an exception agreed by the
+// user (CLAUDE.md, STANDARD): an alignment lines up the elements of one level only, a block
+// behaving as one graph
+export const GROUP_ALIGNMENT = 'justified';
+
 // Looks: a set of default options given at once with `look:` — the card's own options
 // still win, whatever their spelling (a look only gives defaults: it never changes what an
 // option means).
@@ -679,12 +692,6 @@ export const barInterval = code => BAR_INTERVALS.find(i => i.code == code);
 // fading out, a small graph, colors of thresholds blended from one to the next; a header
 // with the name on the left and the icon on the right; the legend's names without their
 // values, and only for several curves; the Y labels shown on a hover
-// How the graphs of a block of linked graphs line up with each other, unless a graph of a YAML
-// group: sets its own alignment (card-timerange.js _axisRoom) — an exception agreed by the
-// user (CLAUDE.md, STANDARD): an alignment lines up the elements of one level only, a block
-// behaving as one graph
-export const GROUP_ALIGNMENT = 'justified';
-
 const LOOKS = {
     mini: { header: 'hide', uiLayout: { toolbar: 'hide', selector: 'hide', interval: 'hide' }, showState: true,
             showStateFor: 'first', showStatsFor: 'first', stateAdaptiveColor: false,
