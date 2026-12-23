@@ -11,10 +11,10 @@
 
 ---
 
-> [!IMPORTANT]
-> **Performance — your help is welcome for its final debugging.** Working everything out again from the data each time is the safest, but the slowest; keeping the results of computations carries the risk of reusing results that are out of date. If you notice an abnormal lag after a command, or an abnormal behavior that seems due to something out of date being reused, please report it in the [discussions](https://github.com/Cook23/history-explorer-card/discussions) or in an [issue](https://github.com/Cook23/history-explorer-card/issues). A lag that seems unjustified after a command may come from the need to tell a click, a double click and a click and drag on the same object apart; it may also be the sign of a needless computation. Thank you for your help.
+> [!NOTE]
+> **Performance — your reports are welcome.** The card is stable; some commands may still be made faster. To save time, it keeps the results of some computations rather than working everything out again. If a command lags abnormally, or if what's shown seems out of date, please report it in the [discussions](https://github.com/Cook23/history-explorer-card/discussions) or in an [issue](https://github.com/Cook23/history-explorer-card/issues). A very short delay after a click is normal where a double click or a drag is possible too: the card waits to tell them apart.
 
-*Developed with Claude Code, which modifies, reviews and tests the card, and runs its automated tests in a real browser against a simulated Home Assistant, with mouse and touch input.*
+*Developed with Claude Code.*
 
 ---
 
