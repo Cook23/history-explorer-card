@@ -491,6 +491,25 @@ rendering, the best use of the room…): never hundreds of particular cases. An 
 is taken only when it comes from a general rule that doesn't complicate the code beyond
 reason; otherwise the particular case stays as it is.
 
+## Fixing is not removing; a breaking change is accepted by the user — set by the user, not negotiable
+
+- **Fixing a feature is never removing it**, even when the docs are not clear about it: an
+  imperfect feature that works is completed, not taken away. What the code does for the user
+  counts, not the docs' wording alone.
+- **A breaking change is always to be avoided, and must be accepted by the user in person**, told
+  beforehand and plainly what stops working or changes, and for whom — a "yes" given without that
+  information is not an acceptance.
+- **How serious it is**, the most serious first (set by the user) — said with the change, so that
+  the user judges it:
+  1. the default behavior changes: every card, nothing written in its YAML;
+  2. the behavior of a proper configuration changes: an option set as documented;
+  3. the behavior of a contradictory configuration changes: options saying opposite things (an
+     option and its former name set differently);
+  4. the behavior of a configuration that took advantage of a bug as if it were a feature
+     changes: the bug fixed.
+
+  The least serious is a breaking change all the same: told, and accepted.
+
 ## An example is a symptom — set by the user, not negotiable
 
 An example the user gives (a screenshot, a width, an entity, a case) is a symptom, never
