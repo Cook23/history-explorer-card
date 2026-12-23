@@ -12,7 +12,7 @@
 ---
 
 > [!NOTE]
-> **Performance** — the card balances keeping results (fast, but they may be out of date) and working them out again (safe, but slower). An abnormal lag, or something out of date shown? Please open an [issue](https://github.com/Cook23/history-explorer-card/issues).
+> **Performance** — the card balances keeping results (fast, but they may be out of date) and working them out again (safe, but slower). A 0.5 s delay after a click is normal where a double click is possible: the card waits to tell them apart. Any other lag, or something out of date shown? Please open an [issue](https://github.com/Cook23/history-explorer-card/issues).
 
 *Developed with Claude Code.*
 
