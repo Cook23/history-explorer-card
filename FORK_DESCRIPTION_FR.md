@@ -1,53 +1,76 @@
 # History Explorer Card (fork Cook23) — aperçu des fonctionnalités
 
-## Ajout et organisation des entités
+Ce que fait la carte, en bref. Pour l'utiliser : [README.md](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README.md) ; tous les détails : [README_Full.md](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md) (en anglais).
 
-Les entités peuvent être ajoutées via un sélecteur avec recherche — par type de donnée, puis appareil, puis entité, chacune avec sa valeur actuelle (son id dans une infobulle) —, ou définies statiquement en YAML — les deux peuvent être librement combinés sur la même carte. Les motifs avec wildcard (`sensor.*power*`) ajoutent toutes les entités correspondantes en une fois, triées par ordre alphabétique. Un symbole devant chaque entité dit si elle serait une nouvelle courbe (⊕) ou la deuxième d'une entité déjà affichée (⊜), avant que rien ne soit ajouté. Une entité peut aussi être affichée par ses attributs (la température mesurée d'un thermostat, sa consigne…) : `attribute:` en YAML, ou un sous-menu du sélecteur listant la valeur de l'entité puis ses attributs. Le menu d'un graphe ajoute une entité à ce graphe (*Ajouter ▸*).
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/hero.png" alt="La carte : deux températures, la pression et une chronologie sur un jour" width="924">
 
-Chaque entité ajoutée passe par ses types d'affichage — ligne (intelligente, courbe, droite ou escalier), histogramme, flèches de direction, ou chronologie — le type le plus adapté présélectionné, pour vérifier l'affichage avant que rien ne soit ajouté ; ils s'ouvrent même quand l'entité ne peut être affichée qu'en chronologie. Le menu de la courbe les change à tout moment ensuite, avec son apparence, son interpolation et son comportement.
+## Ajouter des entités
 
-Avec `combineSameUnits`, les entités ajoutées depuis l'interface avec des unités compatibles (y compris les préfixes SI comme W/kW) se combinent automatiquement sur le même graphe. Un graphe défini en YAML affiche toujours toutes ses entités ensemble, quelles que soient leurs unités — et il peut mélanger barres et courbes : les courbes sont tracées par-dessus les barres, ne sont jamais empilées, et gardent leur propre mode de tracé. Un graphe qui mélange deux groupes d'unités (une puissance et une température, des barres d'énergie et une courbe de puissance) a deux axes Y, à gauche et à droite, chacun avec sa propre échelle — `yAxis` place une entité du côté choisi, ou donne son propre axe à une courbe beaucoup plus petite. Des graphes peuvent être liés en un bloc, leurs tracés alignés, depuis le YAML (`group:`) ou depuis la carte.
+- **Sélecteur avec recherche** — par type de donnée, appareil, puis entité, chacune avec sa valeur actuelle
+- **Attributs** — la consigne d'un thermostat, le vent d'une météo…, affichés comme une entité
+- **Type d'affichage** — ligne, barres, flèches de direction ou chronologie, le plus adapté présélectionné
+- **YAML** — des graphes définis à l'avance, avec des motifs (`sensor.*power*`), et des entités ajoutées depuis la carte à côté
 
-## Édition interactive directement sur les graphes
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/adding-entities.png" alt="Ajouter une entité : son type, son appareil, l'entité" width="600">
 
-Un clic sur le nom d'une courbe ou d'une entité l'affiche ou la masque ; sur sa valeur, il ouvre le dialogue de l'entité. Un double-clic sur son étiquette la sort de son graphe vers le sien, *lié* au premier — une icône chaîne relie les deux graphes, ils se déplacent d'un bloc ; un clic sur la chaîne (ou un glisser de l'étiquette en retour) les fusionne à nouveau, un double-clic les délie. Changer le type d'affichage d'une courbe fonctionne de la même façon : une courbe qui ne peut pas partager son graphe passe dans un graphe lié, et y revient quand on lui rend son type. Un appui long ou un clic droit sur une légende ou une étiquette timeline/arrowline ouvre le menu de la courbe, en sous-menus — *Affichage*, *Apparence*, *Interpolation*, *Comportement* (*Séparer*, *Regrouper*, *Couper*, *Supprimer*…), *Exporter* — afin que chaque action d'un geste soit aussi dans un menu. Un appui long ou un clic droit sur la poignée d'un graphe ouvre le menu du graphe — une entité ajoutée, les mêmes sous-menus pour toutes ses courbes, couper, supprimer, réinitialiser — et *Couper*, d'un graphe ou d'une courbe, montre sur la poignée de chaque graphe où la coller : rien n'exige un glisser. Les étiquettes de courbe et d'entité peuvent être glissées pour les réordonner au sein d'un graphe, ou glissées vers un autre graphe pour les y déplacer (tout graphe ligne ou barres accepte une courbe, quelle que soit son unité, graphes YAML compris — un second groupe d'unités a son propre axe Y ; seul le type d'affichage peut refuser un dépôt, avec un retour visuel indiquant s'il est autorisé ; un dépôt n'est sauvegardé que si les deux graphes le sont), et des graphes entiers peuvent être glissés par une poignée pour les réordonner sur la carte. L'axe Y peut être glissé par ses étiquettes pour le faire défiler — chaque axe séparément quand un graphe en a deux — et zoomé avec Maj + molette ou par pincement, avec un clic sur le cadenas pour verrouiller la plage à sa vue actuelle. Maj + glisser déplace ensemble le temps et l'axe Y, et maintenir Alt affiche tous les échantillons des courbes.
+📖 [Adding entities](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#adding-entities)
 
-## Tactile, stylet et souris
+## Organiser les graphes
 
-Sur un téléphone ou une tablette, un balayage vers le haut ou le bas sur un graphe fait défiler la page, vers la gauche ou la droite il déplace le temps ; pour glisser une étiquette, un graphe ou l'axe Y, on le touche, puis on appuie à nouveau aussitôt et on glisse. Deux doigts zooment et déplacent le temps et l'axe Y.
+- **Barres et courbes** sur le même graphe
+- **Deux axes Y** — deux unités sur un graphe, ou une courbe beaucoup plus petite sur son propre axe
+- **Graphes liés** — déplacés d'un bloc, leurs tracés alignés
+- **Étiquettes et graphes à glisser** — pour les réordonner, ou passer une courbe dans un autre graphe
+- **Mêmes unités ensemble** — les entités ajoutées d'unités compatibles (W, kW) partagent un graphe (`combineSameUnits`)
 
-L'infobulle s'ouvre sur un clic ou un toucher près d'une courbe, pour cette courbe — plusieurs peuvent afficher la leur —, puis suit le pointeur de valeur en valeur ; sur un grand écran, survoler une valeur suffit. Son comportement (les courbes sélectionnées, la valeur la plus proche, les deux, toutes les courbes) se règle par taille d'écran, dans le YAML ou un menu. Un appui long près d'une courbe affiche ou masque ses points. Une étiquette, un bouton ou une courbe est choisi quand on le touche juste à côté, jamais à peu près entre deux. La durée d'un appui long et la précision d'un pointeur (la distance à partir de laquelle il glisse, et à laquelle il atteint une cible) se règlent, pour la souris ou le stylet et pour le doigt — pour une main moins sûre. La pointe d'un stylet fonctionne comme un doigt, et l'infobulle suit le stylet tenu au-dessus de l'écran, dans les navigateurs qui le signalent ; *Tests (bêta) ▸ Événements stylet*, dans le menu des options, montre ce qu'un navigateur ou une application signale d'un stylet, à envoyer en rapport.
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/two-y-axes.png" alt="Un graphe avec deux axes Y" width="600">
 
-## Apparence des lignes et statistiques
+📖 [Two Y axes](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#two-y-axes)
 
-Les courbes peuvent être tracées entre leurs valeurs par cinq algorithmes d'interpolation — `monotone` (par défaut), `steffen`, `makima`, `catmullrom` ou `bspline` (celui de mini-graph-card) — choisis avec l'option `interpolation` ou depuis le menu de la courbe.
+## Menus et gestes
 
-Le mode de ligne *intelligent* (`smart`) trace une courbe tant que le capteur envoie des valeurs à son rythme habituel, et une ligne plate en pointillé — la dernière valeur connue maintenue — pendant chaque silence, au lieu d'une longue courbe ou diagonale suggérant une évolution progressive qui n'a jamais eu lieu (la détection des silences de l'intégration [lowpass_dt](https://github.com/Cook23/lowpass_dt)).
+- **Un menu par courbe et par graphe** — un appui long ou un clic droit
+- **Rien n'exige un glisser** — chaque action d'un geste est aussi dans un menu, *Couper* et *Coller* compris
+- **Souris, doigt et stylet** — un balayage vers le haut ou le bas fait toujours défiler la page
+- **Axe Y** — glissé, zoomé, verrouillé par son cadenas
+- **Infobulles** — pour les courbes au choix, ou pour toutes
+- **Réglages de précision** — pour une main moins sûre
 
-Les angles — une direction de vent, par exemple — ne sautent pas d'un bord à l'autre du graphe à chaque passage par 0/360 : ils sont tracés comme une courbe continue autour de leur direction moyenne, tandis que l'infobulle et l'axe Y affichent toujours les valeurs réelles. Automatique pour les entités en `°` ou de classe d'état `measurement_angle`, réglable par entité avec `circular` (autre période, `2pi`, ou désactivé).
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/menu-curve.png" alt="Le menu d'une courbe" width="600">
 
-La couleur (`color`) d'une courbe ou de barres peut aussi venir d'une autre entité — un capteur ou un template qui contient une couleur — ou de seuils sur sa propre valeur ou sur la valeur ou les états d'une autre entité (`{ entity: sensor.heat_pump_mode, heat: red, cool: blue }`) : la courbe change alors de couleur au fil de son historique, point par point. Son remplissage — aucun, dégradé, clair ou plein — et la longueur des flèches de direction (la direction du vent, ses flèches aussi longues que le vent est rapide) se lisent de la même façon. Les trois se choisissent aussi depuis le menu de la courbe, *Apparence ▸ Couleur*, *Remplissage* ou *Longueur ▸ Entité* : une entité ou l'un de ses attributs, cherché comme dans le sélecteur d'entités, puis sa valeur telle quelle ou des seuils sur elle.
+📖 [Menus](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#menus)
 
-Les graphes en ligne prennent aussi en charge une bande statistique min/max ombrée (calculée soit à partir des statistiques long terme, soit de l'historique complet), des points à chaque mesure (aucun, celui survolé, tous), et des motifs de tirets personnalisés (y compris un tableau Canvas de tirets entièrement personnalisé, pas seulement les styles nommés intégrés). Les options d'affichage — couleur, remplissage, épaisseur de ligne, style de tirets, et plus — peuvent être définies par entité, ou ciblées sur toute une famille de capteurs à la fois avec `entityOptions` — par classe d'appareil ou domaine, ou, dans sa forme liste, par motif glob/wildcard (ex. `match: "sensor.*_power"`). Les graphes timeline disposent d'un large jeu de couleurs d'état par défaut couvrant la plupart des domaines Home Assistant (vert pour actif/bon état, rouge pour arrêté/armé/verrouillé, ambre pour une transition, gris pour inconnu), personnalisables état par état via `stateColors`.
+## Courbes et couleurs
 
-## Persistance et synchronisation multi-appareils
+- **Ligne intelligente** — un capteur silencieux tracé par une ligne plate en pointillé, pas par une pente qui n'a jamais eu lieu
+- **Angles** — une direction de vent tracée sans saut à 0/360
+- **Cinq interpolations** — `monotone`, `steffen`, `makima`, `catmullrom`, `bspline`
+- **Couleurs changeantes** — par seuils, ou d'après une autre entité (chauffage rouge, froid bleu)
+- **Bande min/max** et un point à chaque mesure
+- **Couleurs des états** — prêtes pour la plupart des domaines, chacune réglable
 
-Les entités ajoutées depuis la carte — et tous les changements interactifs qui leur sont faits : leur ordre, leur regroupement, leur type d'affichage, leur apparence, leur interpolation et l'intervalle des histogrammes — sont mémorisés automatiquement et synchronisés sur tous les appareils connectés au même compte Home Assistant, via le stockage utilisateur propre à HA ; ce qui n'est qu'un confort de lecture (une courbe masquée, ses points, son infobulle) reste sur l'appareil. Quelle que soit la source — le YAML, cet appareil, ou un autre — le dernier qui parle a raison : modifier le YAML l'applique, et un changement fait sur un appareil arrive sur les autres. Pour les entités définies en YAML, la persistance peut être activée ou désactivée champ par champ, afin qu'un tableau de bord puisse soit toujours revenir à ses valeurs YAML par défaut, soit mémoriser des ajustements utilisateur spécifiques, selon le besoin.
+📖 [Colors of curves and bars](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#colors-of-curves-and-bars)
 
-## Export et import
+## Conservé et synchronisé
 
-L'historique, les statistiques et la liste des entités s'exportent en CSV — ceux de la carte, d'un graphe ou d'une courbe —, et la configuration en YAML, avec les choix faits dans les menus ; les graphes d'un fichier YAML peuvent être ajoutés à la carte. *Réinitialiser* ramène la configuration du YAML, les ajouts faits depuis la carte gardés ou non.
+- **Entre appareils** — ce qui est ajouté et changé depuis la carte suit le compte Home Assistant
+- **Sur cet appareil seulement** — ce qui est un confort de lecture, comme une courbe masquée
+- **Graphes YAML** — ils reviennent à leur YAML à chaque rafraîchissement, sauf si garder les changements est permis
 
-## Remplacement de mini-graph-card
+📖 [What is kept, and where](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#what-is-kept-and-where)
 
-Le YAML d'une [mini-graph-card](https://github.com/kalkih/mini-graph-card) est lu tel quel : son `type` changé en `custom:history-explorer-card` et `look: mini` ajouté, son apparence est conservée, avec le défilement, le zoom et les menus de cette carte.
+## Export, import, réinitialisation
 
-## Remplacement du popup d'historique natif de Home Assistant
+- **CSV** — l'historique, les statistiques ou la liste des entités
+- **YAML** — la carte exportée avec les choix faits dans les menus, un fichier YAML importé
+- **Réinitialiser** — retour au YAML, les ajouts gardés ou non
 
-La carte peut se substituer entièrement au popup "plus d'infos" natif de Home Assistant — le popup de chaque entité bénéficie alors des mêmes capacités de pan/zoom/menu de type que la carte principale. Chargée comme module frontend, elle fonctionne sur toutes les pages de Home Assistant (Paramètres, Historique…), pas seulement après l'affichage d'un tableau de bord. Une option YAML permet d'activer ce comportement par défaut sur tout le tableau de bord, plutôt que de devoir l'activer manuellement pour chaque carte.
+## À la place d'autres cartes
 
-## Flexibilité de configuration
+- **mini-graph-card** — son YAML fonctionne : changer son `type`, et ajouter `look: mini` pour garder son apparence
+- **Popup d'historique de Home Assistant** — remplacé par cette carte, si on l'active
 
-Chaque option d'affichage peut être définie sur une entité, comme valeur par défaut d'un graphe entier, dans `entityOptions`, ou une seule fois pour toute la carte, la valeur la plus spécifique l'emportant toujours — et toutes les orthographes d'une option sont acceptées à tous les niveaux. Le filtrage des entités (`filterEntities`, `excludeFilterEntities`, et `exclude` par entité) accepte une simple chaîne, une liste de chaînes, ou une forme objet plus explicite, selon ce qui est le plus pratique dans chaque cas.
+## Options
 
-Un YAML mal formé — un `exclude:` de forme incorrecte, par exemple — est consigné dans la console et ignoré pour cette seule entrée, plutôt que de casser toute la carte.
+- **À tous les niveaux** — la carte, `entityOptions`, un graphe ou une entité : le plus précis l'emporte
+- **Une erreur dans le YAML** — signalée dans la console, sans casser la carte
