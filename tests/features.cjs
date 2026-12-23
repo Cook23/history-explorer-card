@@ -340,12 +340,14 @@ module.exports = async function()
         const chooser = t.page.waitForEvent('filechooser', { timeout: 5000 }), backup = t.page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
         await t.E(`el.querySelector('#eo_0_import').click()`);
         const f = path.join(os.tmpdir(), `hec-import-${Date.now()}.yaml`); fs.writeFileSync(f, yaml);
-        await ( await chooser ).setFiles(f); fs.unlinkSync(f);
+        await ( await chooser ).setFiles(f);
         r.backup = ( await backup )?.suggestedFilename() ?? null;
         // (the window shown once the file is read — the browser's time for it: waited for, 5 s at most)
         for( let i = 0; i < 50 && !await t.E(`!!el.querySelector('#hec_keep_shown')`); i++ ) await t.wait(100);
         await t.wait(500);
         r.window = await t.E(`!!el.querySelector('#hec_keep_shown')`);
+        // (the file gone only now: the browser reads it after it's chosen)
+        fs.unlinkSync(f);
         if( !r.window ) return JSON.stringify({ ...r, yaml: yaml.length, shown: await t.E(`document.body.innerText.slice(0, 300)`), errors: t.errors });
         r.graphs = await t.E(`el.instance.graphsInDisplayOrder().map(g=>g.type+':'+g.entities.map(e=>e.entity.split('.')[1]+(e.copy?'#'+e.copy:'')+(e.isStatic?'':'('+(e.lineMode??'')+(e.colorSet?','+e.color:'')+')')).join('+')).join(' / ')`);
         const key = `'history-explorer_card_' + el.instance.id`;

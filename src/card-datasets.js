@@ -641,7 +641,8 @@ export class CardDatasets
 
     // A group's value (func — aggregateFunc; none: avg): avg its mean, each value weighted by
     // how long it lasted (end: until when, within the group); min, max its lowest, highest
-    // (the statistics' own); median the middle of its values; first, last; sum their sum;
+    // (the statistics' own); median the middle of its values; first, last; sum the sum of those
+    // recorded in it (not the one in force at its start, carried: the group before's already);
     // delta its highest less its lowest; diff its last less its first. An hour of statistics
     // counts as one value, its mean
     _aggregate(func, group, end, min, max)
@@ -652,7 +653,10 @@ export class CardDatasets
             case 'max': return max;
             case 'first': return _ys[0];
             case 'last': return _ys[_ys.length - 1];
-            case 'sum': return _ys.reduce((a, b) => a + b, 0);
+            case 'sum': {
+                const _own = group.filter(v => !v.carried);
+                return ( _own.length ? _own : group ).reduce((a, v) => a + v.y, 0);
+            }
             case 'delta': return max - min;
             case 'diff': return _ys[_ys.length - 1] - _ys[0];
             case 'median': {
@@ -748,7 +752,7 @@ export class CardDatasets
             // compiles its statistics — see _lineSamples)
             const _prev = k > 0 ? _values[k - 1] : null;
             if( _prev && _prev.end > _t0 && !( k < _values.length && _values[k].t === _t0 ) )
-                group.push({ t: _t0, y: _prev.y, min: _prev.y, max: _prev.y, end: _prev.end });
+                group.push({ t: _t0, y: _prev.y, min: _prev.y, max: _prev.y, end: _prev.end, carried: true });
             for( let j = k; j < _values.length && _values[j].t < _te; j++ ) group.push(_values[j]);
             let y;
             if( group.length ) {

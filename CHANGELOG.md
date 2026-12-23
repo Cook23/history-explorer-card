@@ -13,10 +13,16 @@ Changelog for the HA History Explorer Card.
 - `labelsVisible: false` left the room of the timelines' names empty
 - The entity selector's list too short the first time it opens, its sections' titles left out of its height
 - An entity's `enablePersistence` or `enableMultidevicePersistence` refusing `lineWidth` in its list of fields
+- `aggregateFunc: sum` counting twice the last value of each group
+- *Import YAML*: a quote or a bracket left open read as a text cut short, or refused without its line
+- The alert of two cards setting `defaultInfoPanel` differently naming another parameter
 
 ### Tests
 - The entity selector's list at its first opening, and its text erased
 - An entity's persistence by its options' names
+- The options none tested: `labelsVisible`, `stateColorSeed`, `yrangeRight`, `yScaleSteadinessRight`, `timeTicks`, the CSV's formats, `infoPanel`
+- New suites: `yaml` (written and read back), `rare` (a YAML ill-formed in parts, `tapAction`, `aggregateFunc`, an angle's average…)
+- *Import YAML*: its file kept until it's read
 
 
 ## [v1.2.105] - 2026-12-21

@@ -18,7 +18,7 @@ const lang_en =
             "already_exists" : "Already in graph",
             "incompatible_type" : "Incompatible type",
             "add" : "Add",
-            "infopanel_conflict" : "YAML parameter infoPanelActive conflict:",
+            "infopanel_conflict" : "YAML parameter defaultInfoPanel conflict:",
             "new_version" : "new",
         }, 
         "menu" : {  
@@ -197,7 +197,7 @@ const lang_fr =
             "already_exists" : "Déjà dans un graphique",
             "incompatible_type" : "Type incompatible",
             "add" : "Ajouter",
-            "infopanel_conflict" : "Conflit du paramètre YAML infoPanelActive :",
+            "infopanel_conflict" : "Conflit du paramètre YAML defaultInfoPanel :",
             "new_version" : "nouveau",
         }, 
         "menu" : {  
@@ -376,7 +376,7 @@ const lang_de =
             "already_exists" : "Bereits im Diagramm",
             "incompatible_type" : "Inkompatibler Typ",
             "add" : "Hinzufügen",
-            "infopanel_conflict" : "Konflikt beim YAML-Parameter infoPanelActive:",
+            "infopanel_conflict" : "Konflikt beim YAML-Parameter defaultInfoPanel:",
             "new_version" : "neu",
         }, 
         "menu" : {  
@@ -555,7 +555,7 @@ const lang_es =
             "already_exists" : "Ya en un gráfico",
             "incompatible_type" : "Tipo incompatible",
             "add" : "Añadir",
-            "infopanel_conflict" : "Conflicto del parámetro YAML infoPanelActive:",
+            "infopanel_conflict" : "Conflicto del parámetro YAML defaultInfoPanel:",
             "new_version" : "nuevo",
         }, 
         "menu" : {  
@@ -734,7 +734,7 @@ const lang_nl =
             "already_exists" : "Al in een grafiek",
             "incompatible_type" : "Incompatibel type",
             "add" : "Toevoegen",
-            "infopanel_conflict" : "Conflict met de YAML-parameter infoPanelActive:",
+            "infopanel_conflict" : "Conflict met de YAML-parameter defaultInfoPanel:",
             "new_version" : "nieuw",
         }, 
         "menu" : {  
@@ -913,7 +913,7 @@ const lang_pl =
             "already_exists" : "Już na wykresie",
             "incompatible_type" : "Niezgodny typ",
             "add" : "Dodaj",
-            "infopanel_conflict" : "Konflikt parametru YAML infoPanelActive:",
+            "infopanel_conflict" : "Konflikt parametru YAML defaultInfoPanel:",
             "new_version" : "nowa",
         }, 
         "menu" : {  
@@ -1092,7 +1092,7 @@ const lang_sv =
             "already_exists" : "Redan i ett diagram",
             "incompatible_type" : "Inkompatibel typ",
             "add" : "Lägg till",
-            "infopanel_conflict" : "YAML-parameter infoPanelActive konflikt:",
+            "infopanel_conflict" : "YAML-parameter defaultInfoPanel konflikt:",
             "new_version" : "ny",
         },
         "menu": {
@@ -1271,7 +1271,7 @@ const lang_da =
             "already_exists" : "Allerede i et diagram",
             "incompatible_type" : "Inkompatibel type",
             "add" : "Tilføj",
-            "infopanel_conflict" : "YAML parameter infoPanelActive konflikt:",
+            "infopanel_conflict" : "YAML parameter defaultInfoPanel konflikt:",
             "new_version" : "ny",
         }, 
         "menu" : {  
@@ -1450,7 +1450,7 @@ const lang_sk =
             "already_exists" : "Už v grafe",
             "incompatible_type" : "Nekompatibilný typ",
             "add" : "Pridať",
-            "infopanel_conflict" : "Konflikt parametra YAML infoPanelActive:",
+            "infopanel_conflict" : "Konflikt parametra YAML defaultInfoPanel:",
             "new_version" : "nová",
         }, 
         "menu" : {  
@@ -1629,7 +1629,7 @@ const lang_ru =
             "already_exists" : "Уже в графике",
             "incompatible_type" : "Несовместимый тип",
             "add" : "Добавить",
-            "infopanel_conflict" : "Конфликт параметра YAML infoPanelActive:",
+            "infopanel_conflict" : "Конфликт параметра YAML defaultInfoPanel:",
             "new_version" : "новая",
         }, 
         "menu" : {  
