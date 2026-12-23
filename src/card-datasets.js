@@ -281,10 +281,7 @@ export class CardDatasets
                 _at = k - 1; _end = _from;
             }
             _at = ensureStart(_at, gap.ta, gap.y);
-            // (flat: the value of the point before it — the value held, ensureStart; or, the
-            // silence beginning within a column of pixels, the value drawn for that column)
-            out.splice(_at, 0, { x: _end, y: out[_at - 1].y, hecPlateauEnd: true, hecVirtual: true });
-            k = _at + 1;
+            k = this._insertPlateau(out, _at, _end, gap.y);
         }
 
         // Ongoing silence: from the last recorded value to the extension point at the end
@@ -296,6 +293,22 @@ export class CardDatasets
         }
 
         return out;
+    }
+
+    // A silence's plateau put in a curve's points out, before index at: flat until end at the
+    // value held y — the last one known, as lowpass_dt, never the mean of a column of pixels
+    // (or of a period of statistics) it begins in: the curve goes from that mean to the value
+    // held where the column ends; a column lasting until the plateau's end: nothing to show →
+    // the index after it (drawing only: no point of its own, hecVirtual)
+    _insertPlateau(out, at, end, y)
+    {
+        const p = out[at - 1], _points = [{ x: end, y, hecPlateauEnd: true, hecVirtual: true }];
+        if( p.y !== y ) {
+            if( !( p.columnTo < end ) ) return at;
+            _points.unshift({ x: p.columnTo, y, hecVirtual: true });
+        }
+        insertAll(out, at, _points);
+        return at + _points.length;
     }
 
     // The graphs' datasets from the history (result: each entity's, in the graphs' order) —
@@ -582,27 +595,27 @@ export class CardDatasets
             // their end)
             const _last = _values[_values.length - 1];
             s = this._applySilencePlateaus(s, _raw, _extended && !!_last && !_last.stat);
-            s = this._heldPlateaus(s, _values);
+            s = this._heldPlateaus(s, _values, _until);
         }
 
         return this._withGaps(s, _values, _gaps, _until);
     }
 
     // The statistics Home Assistant made up — a run of periods where the sensor sent nothing,
-    // held (see card-history.js heldRuns) — a silence too in smart mode: a plateau from the
-    // point drawn for it to the run's end, its value kept, without a band — nothing varies in
-    // a silence — (drawing only: no point of its own, hecVirtual) — unless the next point drawn is already past it
-    // (a run within a column of pixels)
-    _heldPlateaus(s, values)
+    // held (see card-history.js heldRuns) — a silence too in smart mode: a plateau at its value
+    // from the point drawn for it to the run's end, or the end of what's drawn (until), without
+    // a band — nothing varies in a silence — unless the next point drawn is already past it (a
+    // run within a column of pixels)
+    _heldPlateaus(s, values, until)
     {
         const out = s.slice();
         for( const v of values ) {
             if( !v.stat || !v.held ) continue;
-            const j = out.findIndex(p => msOf(p.x) >= v.end);
+            const _end = Math.min(v.end, until), j = out.findIndex(p => msOf(p.x) >= _end);
             if( j <= 0 ) continue;
             const p = out[j - 1];
             if( p.hecVirtual || ( p.columnTo ?? msOf(p.x) ) < v.t ) continue;
-            out.splice(j, 0, { x: v.end, y: p.y, hecPlateauEnd: true, hecVirtual: true });
+            this._insertPlateau(out, j, _end, v.y);
         }
         return out;
     }

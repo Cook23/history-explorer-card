@@ -4,6 +4,26 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.1] - 2026-12-23
+
+### Changed
+- Two Y axes: the right one's graduations are tied to the left one's, which don't change: spaced alike, several facing one of the left's, both 0 level when the left axis shows its own
+
+### Fixed
+- `lineMode: smart`: a silence's plateau at the mean of the column of pixels it began in, over a long time range — a power back to 0 shown at several kW until the next value; it holds the last value known, whatever the time range
+- *Export ▸ Statistics ▸ 5 min* greyed for an entity silent in its last hour, or whose 5-minute statistics the card doesn't draw: what Home Assistant has is exported
+- An export's line greyed though there might be something to export: only when it's certain that there's nothing
+- The former statistics of an entity without a state class any more, not offered to export
+- *Export ▸ Statistics ▸* missing with `statistics.enabled: false`, which only keeps the curves from being drawn from them
+- *Export ▸ Statistics ▸ Day*, *Week*, *Month* empty over a window shorter than the period: the one holding it exported
+- An export with nothing saved a file without data, one failed said nothing: a message says so
+
+### Tests
+- The right Y axis' graduations tied to the left one's, its 0 level with the left one's, for every range and at every height, the grid shown or not, locked and released
+- A silence's plateau at the last value, from the statistics and from the history, at every place in a column of pixels; over 3 to 60 days, from the history, the 5-minute and the hourly statistics; a window ending within a silence
+- The 5-minute statistics' export of a sensor silent for days, of a day without a value, and of one Home Assistant has none for; the export with `statistics.enabled: false`; an export failed, come empty, certain to be empty, still to come; one of an entity's former statistics; the day, week or month holding a window of a few hours
+- A sensor fast when it speaks, silent most of the time: drawn from its history, lighter than its 5-minute statistics
+
 ## [v1.3.0] - 2026-12-23
 
 ### Changed

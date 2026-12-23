@@ -64,6 +64,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
   - [Navigation](#navigation)
   - [Tooltip](#tooltip)
   - [Managing graphs](#managing-graphs)
+  - [Labels and values](#labels-and-values)
   - [Y axis](#y-axis)
   - [Menus](#menus)
   - [CSV export](#csv-export)
@@ -163,11 +164,13 @@ An attribute that is a number is shown as a curve, in the unit Home Assistant sh
 
 ### YAML export
 
-*Export ▸ YAML ▸* (the options menu ▾, a graph's or a curve's menu) copies the settings of the card, the graph (an item of `graphs:`) or the curve to the clipboard, the menus' choices included:
+*Export ▸ YAML ▸* (the options menu ▾, a graph's or a curve's menu) copies the settings of the card, the graph (an item of `graphs:`) or the curve to the clipboard and to a file, the menus' choices included:
 - *Simplified* — what differs from the defaults;
 - *Complete* — everything that applies.
 
 **In Home Assistant's card editor** — set the card up in the preview with its menus, export it from the options menu, and paste it in place of the editor's YAML.
+
+**Import YAML** — *Export ▸* of the options menu: the graphs of a YAML file added after the card's, the card's own YAML saved to a file first.
 
 📖 [Exporting the configuration as YAML](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#exporting-the-configuration-as-yaml)
 
@@ -220,7 +223,7 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 ### Navigation
 
 - **Pan and zoom** — drag left or right to pan. Zoom with the magnifiers − and +, Ctrl + the wheel, or a box drawn on the graph (drag up or down with a mouse, or turn the magnifying glass on). A long press on the glass chooses what its box zooms — the time, the Y axis or both; a double-click on the range gets the default range back.
-- **Date and real time** — `<` `>` move the window; a click on the date opens a calendar, a double-click goes back to the present. A window reaching the present follows it: the curves grow and slide.
+- **Date and real time** — `<` `>` move the window; a click on the date opens a calendar, a double-click goes back to the present. A window reaching the present follows it: the curves grow and slide, by themselves, every 2 s at most (`refresh`: at a fixed rate, or not — see [Auto refresh](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#auto-refresh)).
 - **Tooltip and points** — click near a curve to put it in the tooltip: it follows the pointer from value to value. Hover a curve to see its nearest point; a long press (or a right click) shows or hides all its points; **Alt** shows every curve's.
 - **Touch screen and pen** — a swipe up or down scrolls the page; a swipe left or right pans, as a tap then a drag does, then drags for a second after it; two fingers zoom (horizontally the time, vertically the Y axis) and pan. To drag a label, the ⠿ handle or the Y axis labels: tap, then press again right away and drag. A pen's tip works as a finger, its button (where the browser passes it on) as a right click.
 
@@ -244,6 +247,7 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 - **Double-click** — on a label, takes the curve out into its own graph, linked; on the chain icon, unlinks the graphs; on the ⠿ handle, takes the graph out of its group.
 - **Drag** — a label reorders the curves, or moves the curve onto another graph; the ⠿ handle reorders the graphs, or links one to another.
 - **Cut and paste** — *Cut* in a menu, then 📋 (into a graph) or ↓ / ↑ (a graph below or above) on the ⠿ zones.
+- **Delete** — the × at a graph's top right, for a graph added from the card: a first click turns it red, a second one deletes the graph; a curve, *Behavior ▸ Delete* in its menu.
 - **Linked graphs** — a block shown as one object, a chain icon 🔗 between its graphs, their plots lined up; in the YAML, `group:` in `graphs:`.
 
 ```yaml
@@ -252,13 +256,21 @@ combineSameUnits: true   # entities with compatible units (W and kW) added to th
 
 📖 [Interactive graph management](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#interactive-graph-management) · [Linked graphs](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#linked-graphs)
 
+### Labels and values
+
+- **Names** — the entity's own name, the device's or both (`nameMode`); a name cut short is shown in full on a hover or a click.
+- **Values** — written for a person: 4 significant digits, W or kW by their size, in the user's number format; `rounding` sets the decimals.
+- **Legend** — over the graph, in a column on its left (`legendPosition: left`), or none (`legendVisible: false`).
+
+📖 [Legend / entity labels](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#legend--entity-labels)
+
 ### Y axis
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/y-lock.png" alt="The Y axis padlock" width="532">
 
-- **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red).
+- **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red). It grows ahead of a spike, before a pan shows it; `yScaleSteadiness`: closer to the values, or steadier.
 - **Pan and zoom** — drag its labels to pan it; hold **Shift** to drag and zoom it on the graph.
-- **Two axes** — a second group of units goes on the right (`yAxis: auto-unit`, the default); `auto-scale`, a curve ten times higher on its own axis; `auto`, either; *Behavior ▸ Y axis* moves a curve to the other axis.
+- **Two axes** — a second group of units goes on the right (`yAxis: auto-unit`, the default); `auto-scale`, a curve ten times higher on its own axis; `auto`, either; *Behavior ▸ Y axis* moves a curve to the other axis. The left axis leads: the right one's graduations and its 0 follow it, so swapping the curves' sides changes how they are drawn.
 
 ```yaml
 graphs:
@@ -277,7 +289,7 @@ graphs:
 
 - **A curve's menu** — a long press (or a right click) on its label: *Display ▸* (its type), *Appearance ▸* (color, points, min/max band, fill, width, line style; an arrow's length), *Interpolation ▸*, *Behavior ▸* (tooltip, Y axis and its lock, separate — linked or not —, merge back, cut, delete), *Info* (its entity's dialog), *Export ▸* (its CSV, its YAML).
 - **A graph's menu** — a long press on its ⠿ zone: *Add ▸* (an entity added to that graph), the same for all its curves (*Export ▸* theirs), *Appearance ▸ Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: its plot lined up with the other graphs') and *SI multiples ▸*, *Behavior ▸* also *Cursor ▸* (the cursor line), *Link to* / *Unlink from the graph above*, *Take out of the group*, and *Cut* / *Delete* the graph; *Reset ▸*, for its group.
-- **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML, the import of a YAML), *Reset ▸* (keep my additions, the initial configuration), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
+- **The options menu** — the ▾ button beside the entity selector: the same for every curve of the card, *Export ▸* (CSV, YAML, the import of a YAML), *Reset ▸* (keep my additions, the initial configuration: confirmed, the card's YAML saved to a file first), *Global ▸* (the info panel's switch, the gesture settings), *Tests (beta) ▸* (diagnostics: pen events, performance).
 
 A choice made in a menu applies to every curve it concerns: the last one made wins, whatever its level.
 
@@ -298,7 +310,7 @@ gestures:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/menu-export.png" alt="The options menu, Export open" width="485">
 
-*Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities; *Entities list* their list (device, name, id, integration, classes, unit, state, type), *All entities list* every entity the selector lists:
+*Export ▸ History* or *Statistics ▸* (the options menu ▾, a graph's or a curve's menu) exports the values of the window shown as a CSV file — of the card's, the graph's or the curve's entities; *Entities list* their list (device, name, id, integration, classes, unit, state, type), *All entities list* every entity the selector lists. *Statistics* exports all those Home Assistant has, drawn by the card or not:
 
 ```yaml
 csv:
@@ -359,6 +371,8 @@ stateColors:           # by entity, device class, domain or state
   off: '#ff0000'
 ```
 
+States too short to be seen are merged into one *multiple* block: zoom in, and they appear.
+
 📖 [Timeline graphs](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#timeline-graphs)
 
 #### Compass arrows
@@ -376,6 +390,8 @@ entityOptions:
 ```
 
 In an arrow's menu, *Appearance ▸ Length ▸ Entity ▸*: an entity or attribute, then *Value* or *Thresholds ▸*, as for the color.
+
+`showMinMax` shows how far the direction turned around each arrow: a light sector on each side.
 
 📖 [Compass arrow graphs](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#compass-arrow-graphs)
 
@@ -441,6 +457,8 @@ statistics:
   enabled: true    # default
   period: hour     # 5minute, hour, day, week, month
 ```
+
+**Aggregation** — a point an hour, a day or as chosen, instead of one per column of pixels (`groupBy`, `pointsPerHour`): its mean, median, minimum, maximum, sum… (`aggregateFunc`).
 
 📖 [Long term statistics](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#long-term-statistics) · [Aggregation](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#aggregation)
 
@@ -652,11 +670,11 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`unit`** | **Default** the entity's own unit<br>The unit shown instead of the entity's — see *1 |
 | **`scale`** | **Default** `1`<br>The values multiplied by this factor — see *1 |
 | **`valueFactor`**<br>*`value_factor`* | **Default** `0`<br>The values multiplied by 10 to this power (`-3`: 400 W shown as 0.4) — see *1 |
-| **`process`** | **Default** not set: the values as they are<br>A JavaScript expression changing each value (`state`) before it's drawn |
+| **`process`** | **Default** not set: the values as they are<br>A JavaScript expression changing each value (`state`) before it's drawn — see [Custom data processing functions](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#custom-data-processing-functions) |
 | **`pointsPerHour`**<br>*`points_per_hour`* | **Default** not set: a point per column of pixels<br>Points per hour (`2`: one per half hour), instead of one per column of pixels |
 | **`groupBy`**<br>*`group_by`* | **Default** `interval`<br>A point per `interval` (see `pointsPerHour`), per `hour`, or per `date` (day) |
 | **`aggregateFunc`**<br>*`aggregate_func`* | **Default** `avg`<br>A group's value: `avg`, `median`, `min`, `max`, `first`, `last`, `sum`, `delta`, `diff` |
-| **`statistics.enabled`** | **Default** `true`<br>`false`: the history only, no long term statistics — *the card's only* |
+| **`statistics.enabled`** | **Default** `true`<br>`false`: the curves drawn from the history only, no statistics — *the card's only* |
 | **`statistics.period`** | **Default** `hour`<br>The long term statistics' period: `5minute`, `hour`, `day`, `week`, `month` — *the card's only* |
 | **`statistics.force`** | **Default** `false`<br>`true`: the statistics only, the history only for the last minutes — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: no refresh as new values come in — *the card's only* |

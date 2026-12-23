@@ -11,8 +11,11 @@ section.)
 
 1. **A question, a doubt, a "why": answer it, then stop** — no code, no test, no commit until the
    user's next instruction. The real reason, never one made up afterwards.
-2. **Code what is asked, exactly.** Anything else — a problem found, a case not covered, an
-   exception: say it and ask before coding.
+2. **Code what is asked, exactly — its subject only.** Anything else — a problem found in another
+   part, a case not covered, an exception: said apart, with what it changes and costs, and asked
+   before coding.
+   **Before proposing to change a logic, find where it's written** (here, `BRANCH.md`,
+   `ARCHITECTURE.md`, the code's comment) and tell the user which rule it changes.
 3. **Something missing** (data, a log, a screenshot, a configuration): ask the user for it — never
    imagined, nor deduced in its place.
 4. **What the user observes is a fact.** An idea it contradicts is wrong until proven otherwise.
@@ -56,6 +59,19 @@ section.)
   read the code it's about: a question its code answers (what `<` / `>` do, what Chart.js
   already gives the card…) is not asked — what it does is said, with the line. Only what the
   code can't tell is asked: the user's choice.
+- **A request changes its subject only** (set by the user: "cela ne doit pas se reproduire"). A
+  request about the export never changes how the curves are drawn. A problem seen on the way in
+  another part is another subject: said apart, plainly — what changes, in which part, what it
+  costs —, coded only once the user has agreed to that very change, in a build of its own. Never
+  slipped into a request's answer or build. (1.3.1b3: asked to export the 5-minute statistics,
+  Claude also changed which statistics the curves are drawn from — four times the rows on the
+  user's sensors.)
+- **A logic is never changed without its rule** (set by the user, tired of the same things broken
+  again and again): what the card does was mostly set by the user, and written — here, in
+  `BRANCH.md` (the cache, the loading), in `ARCHITECTURE.md`, in the code's comments. Before
+  proposing a change, find it, quote it to the user, say which rule changes and what it costs
+  (requests, rows, exactness), measured on real data. A test that fails then is right until the
+  user has changed the rule. An "OK" to a proposal that didn't say it is not an agreement.
 - **A name proves nothing.** A function's, a variable's or an option's name is not what it
   does: read its code before drawing anything from it — a misleading name steers the reading
   of the code it's in (`presentTime()` gave the end, not the present). A misleading name
@@ -267,6 +283,13 @@ another only through its public methods; each field of the state has one owner. 
 sessions broke these rules again and again by taking the shortest path — the user caught
 it each time. So:
 
+- **the simplest code wins** (set by the user): never a complex one to spare a request that costs
+  nothing;
+- **what is done seldom has its places, justified** (set by the user): after an update of the
+  card; at its opening; when it's opened or shown again — what Home Assistant's configuration may
+  have changed. Where, what and why: `ARCHITECTURE.md`, *What is done seldom*;
+- **the code's organization is logical** (set by the user): nothing scattered, unless scattering is
+  the more logical; when two logics conflict, the choice is justified, where it's made;
 - before writing code, say which part it belongs to and why; never put a behavior where it
   is quickest to write;
 - run `node tests/run.cjs lint architecture` after every change, before anything else;
@@ -409,6 +432,10 @@ the version before, nor modelled on it.
   YAML card, the YAML export as a help in Home Assistant's card editor, the sidebar panel, the
   info panel), *Usage* (the whole user interface), *Detailed configuration* (every parameter),
   *Options* (the table of options).
+- **Whatever README_Full.md describes is mentioned in README.md** (set by the user): README_Full
+  is reached by the README's links — what the README doesn't name, nobody looks for. A few words
+  are enough, very summed up, in the section whose link leads to the detail. Each change of
+  README_Full.md is checked against the README, in the same commit.
 - The table of contents is the list of the headings, each under its parent, with their own
   titles — one entry per section, every section listed but *Overview* and *📋 Version
   highlights*, no two entries to one place.
@@ -504,6 +531,57 @@ mini-graph-card is replaced in place: `type: custom:history-explorer-card` and `
   part, through its contracts, documented, tested, usable in this card's own syntax too.
 - For the UI, this card's gestures and actions stay.
 
+### Which source a curve is drawn from
+
+The goal (set by the user): **the best choice between speed and exactness** — in practice, the
+optimum of three things together: **the rows exchanged, the exactness, Home Assistant's load**. A
+change that improves one is judged on the other two. In this order:
+
+1. **A first pass, quick**: something about right, so that the user never waits in front of an
+   empty screen. It may use a coarser source than the final one.
+2. **A second pass, exact**: the best data there is, no more precise than what the screen shows.
+3. **Then the cache filled ahead, in the background** — predictive: what the user will most likely
+   want next, from adjoining periods:
+   - the period shown, for the curves outside the viewport (the user scrolls the page);
+   - the periods next to it, for the curves shown (the user pans the time);
+   - the periods next to it, for the curves outside the viewport (both).
+
+**A compromise, not a blind rule** (set by the user): the code already balances the three. Proven by
+measures, and kept: requests grouped are faster (the periods next to the window asked for every
+curve together, on the screen or not); Home Assistant's database (MariaDB) works on 4 requests at a
+time.
+It may be improved — nobody knows it's the best for every sensor, however often it speaks —, when
+something abnormal is found: measured first, never on a guess (5-minute statistics imagined
+faster than the history). Measured on the user's real month (37 sensors, windows of 7 days, the
+rows only): the card's choice 31,652 rows, the lightest possible 29,166; the history alone 43,999,
+the 5-minute statistics alone 74,592. The conclusion (set by the user): **a compromise is as good
+as another when they differ by a few percent** — left as it is —, above all when not everything can
+be simulated in real conditions: that's why the card has a performance test and its report (*Tests
+(beta) ▸ Performance*), run by the user on the real Home Assistant.
+
+Everything in the loading was built for it; its detail is in `BRANCH.md`, *Loading the window*.
+
+- **Two words, never mixed.** Statistics **exist** (Home Assistant has them): they're exported,
+  whatever the card draws. An entity with history has its 5-minute statistics too, and the other
+  way round: the two go together in Home Assistant — but for an attribute: none; and for
+  periods without statistics (a unit changed, a state class given later or gone: the former ones
+  kept). So an export is never greyed because the curve doesn't use its source —
+  only when it's certain that there's nothing, for good; in doubt (Home Assistant busy, restarting,
+  the connection lost), never. One with nothing says so, by the card's own short message
+  (`showMessage`, as an unread YAML's) — set by the user.
+  Statistics are **to be used**: their period suits what is shown and the
+  sensor. (The code and `BRANCH.md` say *valid* for *to be used*.)
+- **5-minute statistics are to be used only when both are true:**
+  - a column of pixels lasts 5 minutes at least — under it, the history is more exact;
+  - the sensor speaks more often than every 5 minutes. For a period without a new value, Home
+    Assistant copies the last one (min = mean = max): more rows than the history, less exact.
+- **Statistics longer than an hour** (day, week, month) are not kept by Home Assistant: it works
+  them out from the hourly ones at each request — no gain in its time, only in rows sent.
+
+The mistake not to make again (1.3.1b3, undone): a sensor fast when it speaks but silent most of the
+time (a car's charge) judged *to be used* from its fast hours. On the user's data, 7 days of four
+sensors: 1,949 rows of history, 8,064 of 5-minute statistics — 7,489 of them copies.
+
 ### Persistence — what is kept where, and why
 
 Two kinds of values, by what they mean to the user:
@@ -574,6 +652,25 @@ A user's choice is never purged (`KEPT_KEYS`). Every new key kept on this device
 the two lists (checked: `tests/architecture.cjs` `stored-keys`).
 
 README_Full's *What is kept, and where* tells the user what each value obeys.
+
+### Two Y axes: the right one's graduations tied to the left one's
+
+What the user wants, a quality to the eye: **the right graduations pleasantly spaced, and a link
+between the left ones and the right ones** ("je veux avoir une graduation droite espacée
+agréablement et où il y a un lien entre les graduations entre gauche et droite"). Never 7
+graduations on one side and 8 on the other, only the first and the last ones facing; never a
+right axis almost without graduations, for the rule to be kept; never 3/4 nor 4/3. The left axis
+never changes for it; the grid shown or not; labels never overlapping. How (Claude's, to get
+that: `deps/chart-hec.js` `gridTicks`): one right graduation every 1/2, 2/3, 1, 3/2 or 2 left
+ones, on round steps, three at least facing a left one (all, where the left axis has fewer);
+among those, the right curves the highest. (Nothing to do with `alignment`, between graphs.)
+**The left axis showing its 0 sets the place of the right one's 0** (set by the user: "pour l'œil
+le 0 gauche a un poids très fort, surtout quand il est sur l'axe des abscisses" — a right 0
+elsewhere isn't expected, very near it is worse): unless a parameter or the padlock imposes
+otherwise, or it can't be shown — the right curves not shown at all, or less than half as high as
+without this rule.
+The steps stay 1, 2, 5 × 10ⁿ, on both axes (set by the user: an oscilloscope's, proven by decades
+of use to look at curves); 2.5 measured: 2 to 4 points of height more, for labels less round.
 
 ### The card's room: the priorities
 

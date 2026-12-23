@@ -31,28 +31,30 @@ module.exports = async function()
     });
     // (the values a curve shows exported: an attribute's own — never its entity's state —, with
     // or without the entities' attributes)
-    await t.step('Export of a graph of attributes: its history counted (the attributes with values in the window, as their curves have them), the file their own values, a CSV by its type (text/csv: HA Companion names it .csv) — with the attributes asked too, the attributes shown still their own values', async () => {
+    await t.step('Export of a graph of attributes: its history counted (every attribute that may have a value in the window — in real time, its last minutes not told yet by Home Assistant; over a time all told, those with values only), the file their own values, a CSV by its type (text/csv: HA Companion names it .csv) — with the attributes asked too, the attributes shown still their own values', async () => {
         const r = await t.E(`(async()=>{ const I = el.instance, g = I.graphsInDisplayOrder()[0], file = async () => { captureSave(); I.exportFile(g.entities.map(e => e.entity)); for( let i = 0; i < 30 && !window.__saved; i++ ) await new Promise(r => setTimeout(r, 100)); return window.__saved?.text.split('\\r\\n') ?? []; };
             const _num = l => l.filter(x => /^\\d{4}-/.test(x) && !isNaN(Number(x.split(/[,;\\t]/).pop()))).length;
             const a = I.exportAvailability(g.entities.map(e => e.entity)).history, f = await file();
             const type = window.__saved?.type;
+            const past = (() => { const w = [I.startTime, I.endTime]; [I.startTime, I.endTime] = w.map(x => window.HXLocal_moment(x).subtract(3, 'hour').format()); const n = I.exportAvailability(g.entities.map(e => e.entity)).history; [I.startTime, I.endTime] = w; return n; })();
             I.pconfig.exportAttributes = true; const fa = await file(); I.pconfig.exportAttributes = false;
-            return { a, type, heads: f.filter(x => /^climate/.test(x)), num: _num(f), headsA: fa.filter(x => /^climate/.test(x)), numA: _num(fa) }; })()`);
-        return r.a === 1 && /^text\/csv/.test(r.type ?? '') && r.heads.join() === 'climate.salon.current_temperature' && r.num > 10
+            return { a, past, type, heads: f.filter(x => /^climate/.test(x)), num: _num(f), headsA: fa.filter(x => /^climate/.test(x)), numA: _num(fa) }; })()`);
+        return r.a >= 1 && r.past === 1 && /^text\/csv/.test(r.type ?? '') && r.heads.join() === 'climate.salon.current_temperature' && r.num > 10
             && r.headsA.join() === 'climate.salon.current_temperature' && r.numA > 10 ? true : JSON.stringify(r);
     });
     done(await t.close());
     // (an attribute without a value in the window — a constant, its value recorded before it —
-    // never counted, whatever the window's start in its day: right after midnight too)
+    // never exported, nor counted once that's certain, whatever the window's start in its day: right after midnight too)
     for( const [h, m] of [[0, 55], [12, 30]] ) {
         const d = new Date(); d.setUTCHours(h, m, 0, 0);
         t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'climate.salon', attribute: 'current_temperature', unit: '°C' }, { entity: 'climate.salon.temperature' }] }] }),
             { mock: { series: true }, height: 900, clock: d.toISOString() });
         await t.wait(2500);
-        await t.step(`Export at ${String(h).padStart(2, '0')}:${m}, the window starting then: only the attributes with values within its time counted and exported — never one whose value comes before it, the same day`, async () => {
+        await t.step(`Export at ${String(h).padStart(2, '0')}:${m}, the window starting then: only the attributes with values within its time exported — never one whose value comes before it, the same day —, and counted, once Home Assistant has told all of it`, async () => {
             const r = await t.E(`(async()=>{ const I = el.instance, g = I.graphs[0]; captureSave(); I.exportFile(g.entities.map(e => e.entity)); for( let i = 0; i < 30 && !window.__saved; i++ ) await new Promise(r => setTimeout(r, 100));
-                return { a: I.exportAvailability(g.entities.map(e => e.entity)).history, heads: ( window.__saved?.text.split('\\r\\n') ?? [] ).filter(x => /^climate/.test(x)) }; })()`);
-            return r.a === 1 && r.heads.join() === 'climate.salon.current_temperature' ? true : JSON.stringify(r);
+                const past = (() => { const w = [I.startTime, I.endTime]; [I.startTime, I.endTime] = w.map(x => window.HXLocal_moment(x).subtract(3, 'hour').format()); const n = I.exportAvailability(g.entities.map(e => e.entity)).history; [I.startTime, I.endTime] = w; return n; })();
+                return { a: I.exportAvailability(g.entities.map(e => e.entity)).history, past, heads: ( window.__saved?.text.split('\\r\\n') ?? [] ).filter(x => /^climate/.test(x)) }; })()`);
+            return r.a >= 1 && r.past === 1 && r.heads.join() === 'climate.salon.current_temperature' ? true : JSON.stringify(r);
         });
         done(await t.close());
     }

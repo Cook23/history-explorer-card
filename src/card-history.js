@@ -35,6 +35,8 @@ const YEAR_DAYS = YEAR_HOURS / 24, CACHE_MAX_DAYS = 2 * MAX_RANGE_YEARS * YEAR_D
 // statistics, the statistics of the period, the daily, weekly and monthly ones — from the finest
 const LAYER = { month: 'month', week: 'week', day: 'day', stats: 'stats', fine: 'fine', history: 'hist' };
 const LAYERS = ['hist', 'fine', 'stats', 'day', 'week', 'month'];
+// (those of the long-term statistics: one there, all of them)
+const LONG_LAYERS = ['stats', 'day', 'week', 'month'];
 // The revision of a track's rows (tr.rev): one more at each change of any of them — a stamp
 // never given twice, whatever the track (see knownRange)
 let _rowsRevision = 0;
@@ -57,8 +59,10 @@ const DRAW_GAP_MIN_MS = 100;
 // page is free, at most STALE_IDLE_WAIT_MS later; a gesture going on, looked at again every
 // STALE_GESTURE_WAIT_MS
 const STALE_IDLE_WAIT_MS = 500, STALE_GESTURE_WAIT_MS = 200;
+// Which statistics are drawn — set by the user (CLAUDE.md, Which source a curve is drawn from;
+// BRANCH.md, Phase 0): never changed without the user's agreement on the rule itself.
 // Statistics of a period shorter than an entity's own would make up values between its own
-// (a value held, drawn as twelve the same, then a step): told once a session, at the start, by
+// (a value held, drawn as twelve the same, then a step — more rows than its history, less exact): told once a session, at the start, by
 // probing its history (_probeFine) — its last PROBE_MS (short: a sensor flooding its history
 // costs little): its 5-minute statistics valid where PROBE_COUNT intervals between its values
 // there are each under FINE_GAP_MS (how often it speaks when it speaks, whatever its
@@ -67,7 +71,7 @@ const STALE_IDLE_WAIT_MS = 500, STALE_GESTURE_WAIT_MS = 200;
 // flooding — its last PROBE_LONG_MS: its hourly ones valid where PROBE_COUNT intervals there
 // are each under HOUR_GAP_MS — the daily, weekly and monthly ones always. Only the intervals
 // between two numbers count (an unavailable state and the value after it, a restart, tell
-// nothing of the sensor). Statistics not valid never used, drawn or exported (see
+// nothing of the sensor). Statistics not valid never used nor drawn — exported all the same (see
 // _relevant). SENSOR_GAPS: by entity, { fine, hour } — whether they're valid; PROBES: by
 // entity, its probe under way (a promise)
 const PROBE_MS = 3600e3, PROBE_LONG_MS = 24 * 3600e3, PROBE_COUNT = 5, FINE_GAP_MS = 4 * 60e3, HOUR_GAP_SHORT_MS = 15 * 60e3, HOUR_GAP_MS = 50 * 60e3;
@@ -465,11 +469,22 @@ export class CardHistory
     // not an attribute (no statistics); none when the statistics are off
     _statisticsIds()
     {
-        if( !this.statistics.enabled ) return [];
-        const ids = new Set();
-        for( const id of this.historyEntityIds() )
-            if( !seriesOf(id).attribute && this.stateOf(id)?.attributes?.state_class ) ids.add(id);
-        return [...ids];
+        return this.statistics.enabled ? [...this.historyEntityIds()].filter(id => !seriesOf(id).attribute && this.stateOf(id)?.attributes?.state_class) : [];
+    }
+
+    // The entities Home Assistant has statistics of (_statisticIds) — one without a state class
+    // any more too, its former ones kept —: asked with what seldom changes (see _background);
+    // not known, or the request failed: any may have some
+    _askStatisticIds()
+    {
+        this._hass.callWS({ type: 'recorder/list_statistic_ids' }).then(l => { this._statisticIds = new Set(l.map(x => x.statistic_id)); }, () => {});
+    }
+
+    // May Home Assistant have statistics of series id — never of an attribute —, whether the card
+    // draws them or not?
+    _mayHaveStatistics(id)
+    {
+        return !seriesOf(id).attribute && ( this._statisticIds?.has(id) ?? true );
     }
 
     // The angles among the series with statistics — circular (see circularPeriodOf) wherever
@@ -1343,10 +1358,15 @@ export class CardHistory
     _background(plans, t0, t1, G, side, size)
     {
         if( !this._backgroundFree() ) return;
-        // (the card shown again: the entities listed, the curves' names and its statistics probed
-        // again, at once — a verdict changed, its graphs drawn again, see _probeFine)
-        if( this._readAgain ) {
-            this._readAgain = false;
+        // (what seldom changes, read once the window has come — the one place for it, with what a
+        // new version of the card runs once, card-storage.js versionIsNew —: the card opened, or
+        // shown again — Home Assistant's configuration may have changed —, the entities with
+        // statistics; shown again, the entities listed, the curves' names and its statistics
+        // probed again too — a verdict changed, its graphs drawn again, see _probeFine)
+        const _opened = this._readAgain === undefined, _again = this._readAgain;
+        this._readAgain = false;
+        if( _opened || _again ) this._askStatisticIds();
+        if( _again ) {
             this.refreshEntityList();
             this.refreshCurveNames();
             const _ids = this._statisticsIds().filter(id => SENSOR_GAPS.has(id));
@@ -1434,14 +1454,6 @@ export class CardHistory
     // The CSV export: from the cache first, what it lacks asked to Home Assistant
     // --------------------------------------------------------------------------------------
 
-    // Whether entity id's statistics of a period are exported: the 5-minute ones only where
-    // valid for it (_relevant: never valid, they'd make up values between its own, which its
-    // history holds as long); the others wherever Home Assistant has them
-    _exportable(id, period)
-    {
-        return period !== FINE_PERIOD || this._relevant(id, PERIOD_MS[FINE_PERIOD]);
-    }
-
     // The cache layer and the kind of request of an export's source — 'history', or a
     // statistics period (STATS_EXPORT_PERIODS) —, none when the cache doesn't keep it (the
     // hourly statistics, statistics.period being a day)
@@ -1454,14 +1466,14 @@ export class CardHistory
 
     // The rows of a source over the window shown (see _exportSource), by entity, as Home
     // Assistant gives them — the history { lu, s(, a) }, the statistics { start, end, state,
-    // mean, min, max, sum } —: what the cache has, the days it lacks asked to Home Assistant
+    // mean, min, max, sum }, each period holding some of the window, the one it begins in too (a
+    // day over a few hours) —: what the cache has, the days it lacks asked to Home Assistant
     // (and kept there); with the attributes, or a source the cache doesn't keep, all asked;
     // the history loaded again meanwhile, asked again once (retried) → a promise of { id: rows }
     exportRows(source, ids, withAttributes = false, retried = false)
     {
-        // (an attribute: no statistics, Home Assistant keeps none; 5-minute statistics not valid
-        // for an entity — see _exportable —: none of them, they would make up values)
-        if( source !== 'history' ) ids = ids.filter(id => !seriesOf(id).attribute && this._exportable(id, source));
+        // (an attribute: no statistics, Home Assistant keeps none)
+        if( source !== 'history' ) ids = ids.filter(id => !seriesOf(id).attribute);
         const t0 = msOf(this.startTime), t1 = msOf(this.endTime), _src = this._exportSource(source);
         if( !ids.length ) return Promise.resolve({});
         // (in the order asked: the graphs')
@@ -1474,7 +1486,7 @@ export class CardHistory
                           .then(([a, b]) => _ordered({ ...a, ...b }));
         }
         if( !this._cacheReady() || !_src )
-            return ( source === 'history' ? this.historyCall(ids, moment(t0), moment(t1)) : this._askHA(this.statisticsRequest(ids, moment(t0), moment(t1), source)) ).then(_ordered);
+            return ( source === 'history' ? this.historyCall(ids, moment(t0), moment(t1)) : this._askHA(this.statisticsRequest(ids, ...this._periodsOver(source, t0, t1).map(x => moment(x)), source)) ).then(_ordered);
         const _gen = this._loadGen;
         // (what each entity lacks over the window asked — see _askSpan —, what's under way waited for)
         const _waits = ( _src.kind === 'history' ? this._histUnits(ids) : ids.map(id => [id]) ).map(u => this._askSpan(_src.kind, _src.kind === 'history' ? u : u[0], t0, t1));
@@ -1505,7 +1517,7 @@ export class CardHistory
                     if( _before && _in[0].lu * 1000 !== t0 ) _in.unshift({ lu: t0 / 1000, s: _before.state });
                     out[id] = _in;
                 } else {
-                    const _in = rows.filter(x => msOf(x.last_changed) >= t0 && msOf(x.last_changed) < t1)
+                    const _in = _all.slice(Math.max(0, rowIndex(_all, t0) - 1), rowIndex(_all, t1)).filter(x => msOf(x.statistics.end) > t0)
                                     .map(x => ({ start: msOf(x.last_changed), end: msOf(x.statistics.end), ...( x.statistics.raw ?? { mean: x.statistics.mean, min: x.statistics.min, max: x.statistics.max } ) }));
                     if( _in.length ) out[id] = _in;
                 }
@@ -1514,42 +1526,51 @@ export class CardHistory
         });
     }
 
-    // What the window has, at least in part, for each export (ids: the series exported — an
-    // entity's state, an attribute):
+    // What the window may have, at least in part, for each export (ids: the series exported — an
+    // entity's state, an attribute) — nothing only where it's certain (_never):
     // { history: n, periods: { period: n }, statistics: n — the entities with data —, cached:
     // { period: true when the cache holds it over the whole window for every one of them } }.
     // From what the cache knows, and Home Assistant's recorder: its hourly, daily, weekly and
     // monthly statistics come from the same long-term statistics (one known, all known); its
-    // 5-minute statistics are kept as long as its history (one known, the other too, for an
-    // entity with statistics); an entity without statistics (no state class, an attribute, an
-    // angle) has none. What isn't known yet is probed in the background (_probeExports)
+    // 5-minute statistics are kept as long as its history; an entity without statistics (not
+    // in Home Assistant's list, an attribute) has none. Whether the card draws them (_relevant,
+    // statistics.enabled) changes nothing: what Home Assistant has is exported. A doubt
+    // is counted: not known yet — probed in the background (_probeExports; statistics off: never
+    // asked but by an export) —, a request failed
     exportAvailability(ids)
     {
         const out = { history: 0, statistics: 0, periods: Object.fromEntries(STATS_EXPORT_PERIODS.map(p => [p.period, 0])), cached: {} };
         if( !this._cacheReady() ) return out;
-        const _stats = new Set(this._statisticsIds());
         for( const id of ids ) {
-            const a = this._availability(id, _stats.has(id));
-            if( a.short ) out.history++;
-            // (a period counted only where exported for it: see _exportable)
-            const _fine = a.short && _stats.has(id) && this._exportable(id, '5minute'), _long = ['hour', 'day', 'week', 'month'].filter(p => a.long && this._exportable(id, p));
-            if( _fine ) out.periods['5minute']++;
-            for( const p of _long ) out.periods[p]++;
-            if( _fine || _long.length ) out.statistics++;
+            const a = this._availability(id, this._mayHaveStatistics(id));
+            if( a.history ) out.history++;
+            if( a.fine ) out.periods[FINE_PERIOD]++;
+            if( a.long ) for( const p of ['hour', 'day', 'week', 'month'] ) out.periods[p]++;
+            if( a.fine || a.long ) out.statistics++;
         }
         for( const p of STATS_EXPORT_PERIODS.map(x => x.period) ) {
-            const _src = this._exportSource(p), _with = ids.filter(id => _stats.has(id) && this._exportable(id, p));
+            const _src = this._exportSource(p), _with = ids.filter(id => this._mayHaveStatistics(id));
             out.cached[p] = !!_src && out.periods[p] > 0 && _with.every(id => !this._lacking(_src.layer, id, msOf(this.startTime), msOf(this.endTime), false).length);
         }
         return out;
     }
 
-    // Has entity id's window data of the short-term family — its history, its
-    // 5-minute statistics (stats: it has statistics) — and of the long-term one, at least in
-    // part? { short, long, shortKnown, longKnown } — has: a value within the window's time — a
-    // row of the history there (not the state in force repeated, see withoutRepeats), a period
-    // of statistics beginning there: what its export holds —, not only around it; known: some
-    // layer of it asked there
+    // Is it certain that entity id has nothing in a layer over the window, nor ever will? All of
+    // that time answered for good (a span's upto: an answer coming, a period not compiled yet, a
+    // request failed — Home Assistant busy, restarting, the connection lost —: no), nothing in
+    // it, and Home Assistant having given something of that layer at another time — else its
+    // empty answer may be a trouble of its own
+    _never(layer, id)
+    {
+        const tr = this._track(layer, id), t0 = msOf(this.startTime), t1 = msOf(this.endTime);
+        if( !tr?.rows.some(x => !x.live) || outside(t0, t1, tr.spans.filter(known).map(s => [s.a, Math.min(s.b, s.upto ?? s.at)])).length ) return false;
+        return !withoutRepeats(tr.rows.slice(Math.max(0, rowIndex(tr.rows, t0) - 1), rowIndex(tr.rows, t1))).some(x => x.statistics ? msOf(x.statistics.end) > t0 : msOf(x.last_changed) >= t0);
+    }
+
+    // May entity id's window have its history, its 5-minute statistics (stats: it has
+    // statistics), its long-term ones, at least in part (_never)? { history, fine, long,
+    // shortKnown, longKnown } — known: a layer of it asked there tells (the history without a
+    // value: nothing of the 5-minute statistics, Home Assistant compiles a silence's too)
     _availability(id, stats)
     {
         // (a layer loaded and empty tells only when its period can end within the window: a
@@ -1573,8 +1594,9 @@ export class CardHistory
                 if( _asked(l) ) known = true;
             }
             return { known, has }; };
-        const _short = _of(stats ? ['hist', 'fine'] : ['hist']), _long = stats ? _of(['stats', 'day', 'week', 'month']) : { known: true, has: false };
-        return { short: _short.has, long: _long.has, shortKnown: _short.known, longKnown: _long.known };
+        const _none = { known: true, has: false }, _hist = _of(['hist']), _fine = stats ? _of(['fine']) : _none, _long = stats ? _of(LONG_LAYERS) : _none;
+        return { history: !this._never('hist', id), fine: stats && !this._never('fine', id), long: stats && !LONG_LAYERS.some(l => this._never(l, id)),
+                 shortKnown: _hist.has || ( stats ? _fine : _hist ).known, longKnown: _long.known };
     }
 
     // What the exports can't tell yet (see exportAvailability), probed in the background, for

@@ -591,6 +591,21 @@ module.exports = async function()
         const r = await exportLines(true);
         return /5 min \(1\)(?!\+)/.test(r) && /Hour \(1\)\+/.test(r) && /Day \(1\)/.test(r) && /Month \(1\)/.test(r) ? true : r;
     });
+    await t.step('a window of 3 hours, 40 days ago: the day, the week and the month holding it exported, one row each; the hours it touches, the first begun before it too', async () => {
+        await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.E(`el.instance.moveTimeWindow(Math.floor(Date.now() / 86400e3) * 86400e3 - 40 * 86400e3 + 9.2 * 3600e3)`); await t.wait(1500);
+        const r = await t.E(`(async()=>{ const I = el.instance, id = 'sensor.power', t0 = +new Date(I.startTime), t1 = +new Date(I.endTime), out = { t0, t1 };
+            // (the calendar's periods as Home Assistant gives them — the mock's are its own —: the one before too)
+            for( const p of ['day', 'week', 'month'] ) {
+                const [b, c] = I._periodsOver(p, t0, t1), [a] = I._periodsOver(p, b - 1, b - 1), row = (x, y) => ({ last_changed: x, state: 1, statistics: { end: y, min: 1, mean: 1, max: 1 } });
+                I._mergeLayer(p, id, [row(a, b), row(b, c)], a, c, Date.now());
+                out['of ' + p] = [b, c];
+            }
+            for( const p of ['hour', 'day', 'week', 'month'] ) out[p] = ( ( await I.exportRows(p, [id]) )[id] ?? [] ).map(x => [+x.start, +x.end]);
+            return out; })()`);
+        await t.E(`el.instance.today()`); await t.E(`el.instance.setTimeRangeFromString('24h', true)`); await t.wait(1500);
+        return ['day', 'week', 'month'].every(p => JSON.stringify(r[p]) === JSON.stringify([r['of ' + p]]))
+            && r.hour.length === 4 && r.hour[0][0] < r.t0 && r.hour[0][1] > r.t0 && r.hour[3][0] < r.t1 ? true : JSON.stringify(r);
+    });
     await t.step('a graph of timelines: Export ▸ Statistics (0), greyed — nothing happens on a click', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, g = I.graphs.find(g => g.type === 'timeline'); return I.exportAvailability(g.entities.map(e => e.entity)); })()`);
         return r.statistics === 0 && r.history === 1 ? true : JSON.stringify(r);
@@ -609,6 +624,96 @@ module.exports = async function()
         for( let i = 0; i < 30 && !(await t.E('__saved')); i++ ) await t.wait(100);
         const r = await t.E(`({ asked: __ws.filter(w => w.period === 'hour').length - ${n0}, name: __saved?.name, rows: __saved?.text.split('\\n').filter(l => /^\\d{4}-/.test(l)).length })`);
         return r.asked >= 1 && /^Statistics 1 h - /.test(r.name ?? '') && r.rows >= 20 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    // ── The export doesn't depend on what the card draws: a sensor silent in its last hours (a
+    // car parked) has its 5-minute statistics exported; a day where it said
+    // nothing too (Home Assistant compiles a silence's); none given: still offered, a doubt ──
+    for( const [what, more, fine] of [['Home Assistant has them', {}, 1], ['Home Assistant gives none', { statsUntil: { 'sensor.ev': 24 * 60 } }, 0]] ) {
+        const rows = [[80 * 86400, '0']];
+        for( let k = 0; k < 120; k++ ) rows.push([5 * 86400 - k * 60, String(16 + ( k % 5 ) / 10)]);
+        rows.push([5 * 86400 - 7200, '0']);
+        t = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.ev' }] }] }),
+            { mock: { states: { 'sensor.ev': { state: 0, unit: 'kW', state_class: 'measurement' } }, rows: { 'sensor.ev': rows }, ...more } });
+        await t.wait(4000);
+        const counts = `(()=>{ const I = el.instance, a = I.exportAvailability(['sensor.ev']); return { fine: a.periods['5minute'], history: a.history }; })()`;
+        await t.step(`a sensor silent for days, a charge in the window, ${what}: Export ▸ Statistics ▸ 5 min offered, ${ fine ? 'exported' : 'nothing exported, still offered: nothing tells that it never will be' }`, async () => {
+            const before = await t.E(counts), n = await t.E(`el.instance.exportRows('5minute', ['sensor.ev']).then(r => r['sensor.ev']?.length ?? 0)`), after = await t.E(counts);
+            return before.fine === 1 && before.history === 1 && ( n > 1000 ) === !!fine && after.fine === 1 && after.history === 1 ? true : JSON.stringify({ before, n, after });
+        });
+        if( fine ) await t.step('the last day alone, nothing said there: its 5-minute statistics offered and exported', async () => {
+            await t.E(`el.instance.setTimeRangeFromString('24h', true)`);
+            for( let i = 0; i < 40 && !( await t.E(counts) ).fine; i++ ) await t.wait(250);
+            const a = await t.E(counts), n = await t.E(`el.instance.exportRows('5minute', ['sensor.ev']).then(r => r['sensor.ev']?.length ?? 0)`);
+            return a.fine === 1 && n > 250 ? true : JSON.stringify({ a, n });
+        });
+        done(await t.close());
+    }
+
+    // ── An export greyed only when it's certain (set by the user: "dans le doute on ne grise
+    // pas") — its statistics stopped 3 days ago, Home Assistant having given those before —, never
+    // while it may come or after a failure; an export with nothing, or failed: a message, no file ──
+    {
+        const NOW = Date.parse('2026-11-14T12:00:00Z'), rows = [];
+        for( let k = 0; k < 10 * 144; k++ ) rows.push([k * 600 + 30, String(20 + ( k % 7 ))]);
+        t = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.stopped' }] }] }),
+            { mock: { states: { 'sensor.stopped': { state: 20, unit: '°C', state_class: 'measurement' } }, rows: { 'sensor.stopped': rows }, statsUntil: { 'sensor.stopped': 72 } }, clock: new Date(NOW).toISOString(), timezone: 'UTC' });
+        await t.wait(3000);
+        await t.E(`(()=>{ const I = el.instance, m = I.showMessage.bind(I); window.__said = null; I.showMessage = (s, ...a) => { __said = s; m(s, ...a); }; })()`);
+        const fine = () => t.E(`el.instance.exportAvailability(['sensor.stopped']).periods['5minute']`);
+        // (12 hours, begun `ago` hours before now)
+        const at = async ago => { await t.E(`el.instance.setTimeRangeFromString('12h', true)`); await t.E(`el.instance.moveTimeWindow(${NOW} - ${ago} * 3600e3)`); await t.wait(1500); };
+        const exported = async () => { await t.E('captureSave()'); await t.E(`(__said = null, el.instance.exportStatistics('5minute', undefined, { clientX: 100, clientY: 100 }))`);
+            for( let i = 0; i < 40 && !( await t.E('!!( __saved || __said )') ); i++ ) await t.wait(100);
+            return t.E(`({ file: !!__saved, said: __said, spinner: !!document.querySelector('body > div > svg circle[stroke-opacity]') })`); };
+        await at(48);
+        await t.step('an export failed (Home Assistant busy, restarting): a message says so, no file, the line still offered', async () => {
+            await t.E(`(el.instance.cache.layers.fine.delete('sensor.stopped'), MOCK.fail = ['recorder/statistics_during_period'], 0)`);
+            const r = await exported(), after = await fine(); await t.E('(MOCK.fail = [], 0)');
+            return !r.file && r.said === 'Export failed, try again' && !r.spinner && after === 1 ? true : JSON.stringify({ r, after });
+        });
+        await t.step('an export come empty: a message says so, no file; Home Assistant never having given any: a doubt, still offered', async () => {
+            await t.E(`el.instance.cache.layers.fine.delete('sensor.stopped')`);
+            const r = await exported(), after = await fine();
+            return !r.file && r.said === 'No data for this period' && !r.spinner && after === 1 ? true : JSON.stringify({ r, after });
+        });
+        await t.step('the days before given, that time answered for good, with nothing: greyed, certain', async () => {
+            await t.E(`el.instance._askSpan('fine', 'sensor.stopped', ${NOW} - 144 * 3600e3, ${NOW} - 30 * 3600e3).then(() => 0)`); await t.wait(500);
+            const r = await fine();
+            return r === 0 ? true : String(r);
+        });
+        await t.step('the last 12 hours, asked with nothing too: what comes may still come — offered', async () => {
+            await at(12); await exported();
+            const r = await fine();
+            return r === 1 ? true : String(r);
+        });
+        done(await t.close());
+    }
+
+    t = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.former' }, { entity: 'sensor.never' }] }] }),
+        { mock: { states: { 'sensor.former': { state: 5, unit: 'W' }, 'sensor.never': { state: 6, unit: 'W' } }, series: true, statsUntil: { 'sensor.former': 48 } } });
+    await t.wait(3000);
+    await t.step('an entity without a state class any more, Home Assistant keeping its former statistics: offered and exported; one that never had any: not counted; Home Assistant\'s list asked once', async () => {
+        const r = await t.E(`(async()=>{ const I = el.instance, n = id => I.exportAvailability([id]).periods.hour, rows = await I.exportRows('hour', ['sensor.former']);
+            return { former: n('sensor.former'), never: n('sensor.never'), rows: rows['sensor.former']?.length ?? 0, asked: __ws.filter(w => w.type === 'recorder/list_statistic_ids').length }; })()`);
+        return r.former === 1 && r.never === 0 && r.rows > 100 && r.asked === 1 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    t = await openCard(card({ defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, historyStep: 60 } });
+    await t.wait(3000);
+    await t.step('statistics.enabled: false: no statistics asked nor drawn; Export ▸ Statistics ▸ there, each period offered, its file saved — the curve still from the history', async () => {
+        const n0 = await t.E(`__ws.filter(w => w.type === 'recorder/statistics_during_period').length`), menu = await exportLines(false), periods = await exportLines(true);
+        const files = [];
+        for( const p of ['5minute', 'hour'] ) {
+            await t.E('captureSave()'); await t.E(`el.instance.exportStatistics('${p}')`);
+            for( let i = 0; i < 30 && !(await t.E('__saved')); i++ ) await t.wait(100);
+            files.push(await t.E(`__saved?.text.split('\\n').filter(l => /^\\d{4}-/.test(l)).length ?? 0`));
+        }
+        await t.E('el.instance.generateGraphDataFromCache()');
+        const drawn = await t.E(`graphAt(0).chart.data.datasets[0].data.filter(p => p.statistics).length`);
+        return n0 === 0 && /Statistics \(1\) ▸/.test(menu) && /5 min \(1\)/.test(periods) && /Hour \(1\)/.test(periods) && files[0] > 250 && files[1] >= 22 && drawn === 0 ? true : JSON.stringify({ n0, menu, periods, files, drawn });
     });
     done(await t.close());
 

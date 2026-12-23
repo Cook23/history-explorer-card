@@ -32,6 +32,8 @@ const draw = f => `(()=>{
              back: d.findIndex((p, i) => i > 0 && t(p) < t(d[i - 1])),
              plateaus: d.filter(p => p.hecPlateauEnd).length,
              wrong: d.filter((p, i) => i > 0 && p.hecPlateauEnd && p.y !== d[i - 1].y).map(p => p.y),
+             // (each plateau: the value it holds)
+             held: d.filter((p, i) => i > 0 && p.hecPlateauEnd).map(p => p.y),
              endPlateau: !!d[d.length - 1]?.hecPlateauEnd };
 })()`;
 // (rows every step ms from t0 to t1, each value v(t))
@@ -82,7 +84,56 @@ module.exports = async function()
             return [{ layer: 'hist', slot: 1, rows: rows.filter(r => r.last_changed < day(0)) }, { layer: 'hist', slot: 0, rows: rows.filter(r => r.last_changed >= day(0)) }]; }`));
         return r.n > 20 && r.back === -1 && r.wrong.length === 0 ? true : JSON.stringify(r);
     });
+
+    // (a car charging 2 hours, 17 — its last 5 minutes the end of it, 6 —, then 0 for some 10
+    // hours: each charge begun 5 minutes further in a column of pixels than the one before)
+    const charges = `const T = day(5), P = 300e3, at = t => { const k = Math.round(( t - T ) / P) % 145; return k < 24 ? 17 + ( k % 5 ) / 10 : k === 24 ? 6 : 0; };`;
+    const byDay = `(rows, layer) => [5, 4, 3, 2, 1, 0].map(slot => ({ layer, slot, rows: rows.filter(r => r.last_changed >= day(slot) && ( !slot || r.last_changed < day(slot - 1) )) }))`;
+    await t.step('a silence after statistics grouped in a column of pixels (its last values before it, and the first held, in the column\'s mean), at every place in a column: each plateau holds the last value, 0 — never the column\'s mean', async () => {
+        const r = await t.E(draw(`(day, now, H, S) => { const every = ${every}; ${charges}
+            // (as Home Assistant's own rows: a silence, its periods all of the value held — heldRuns)
+            const raw = (t, v) => { const x = S(t, v); x.statistics.raw = { mean: v }; return x; };
+            return ( ${byDay} )(every(T, now - 20 * 60e3, P, at, raw), 'fine'); }`));
+        return r.source === 'fine' && r.back === -1 && r.wrong.length === 0 && r.held.length >= 8 && r.held.every(y => y === 0) ? true : JSON.stringify(r);
+    });
+    await t.step('a window in the past, ending within such a silence: its plateau holds 0 until the window\'s end', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, P = 300e3, T = Date.now() - 10 * 86400e3, v = (k, y, st) => ({ t: T + k * P, y, stat: true, end: T + ( k + 1 ) * P, period: P, ...st });
+            const until = T + 60 * P, s = [{ x: T + P, y: 8, columnFrom: T, columnTo: T + 2 * P }, { x: until, y: 0 }];
+            return I._heldPlateaus(s, [v(0, 16), v(1, 0, { held: true, end: T + 90 * P })], until).map(p => [( p.x - T ) / P, p.y, !!p.hecPlateauEnd]); })()`);
+        return JSON.stringify(r) === '[[1,8,false],[2,0,false],[60,0,true],[60,0,false]]' ? true : JSON.stringify(r);
+    });
+    await t.step('the same from the history, a value every 5 minutes, then a single 0: each plateau holds 0', async () => {
+        const r = await t.E(draw(`(day, now, H, S) => { const every = ${every}; ${charges}
+            const rows = every(T, now, P, at, H);
+            return ( ${byDay} )(rows.filter((r, k) => !k || r.state !== rows[k - 1].state), 'hist'); }`));
+        return r.back === -1 && r.wrong.length === 0 && r.held.length >= 8 && r.held.every(y => y === 0) ? true : JSON.stringify(r);
+    });
     done(await t.close());
+
+    // ── The same through the whole card, Home Assistant compiling its statistics itself: a car
+    // charging 2 hours at some 17 kW, stopped at any second of a 5-minute period — that period's
+    // own mean between 17 and 0 —, then 0, silent; whatever the time range and the source ──
+    {
+        const NOW = Date.parse('2026-12-23T01:00:00Z'), H = 3600e3, rows = [[100 * 86400, '0']];
+        for( let a = NOW - 70 * 86400e3; a + 2 * H < NOW; a += 37 * H + 7 * 60e3 + 41e3 ) {
+            let x = a;
+            for( let k = 0; x < a + 2 * H; x += 60e3, k++ ) rows.push([( NOW - x ) / 1000, ( 16.5 + ( k * 7 % 10 ) / 20 ).toFixed(2)]);
+            rows.push([( NOW - x ) / 1000, '0']);
+        }
+        for( const [what, fail, ranges] of [['statistics', ['history/history_during_period'], ['7d', '30d', '60d']], ['history', [], ['3d', '7d', '10d']]] ) {
+            t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '1d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.ev', lineMode: 'smart' }] }] },
+                { mock: { states: { 'sensor.ev': { state: 0, unit: 'kW', state_class: 'measurement' } }, rows: { 'sensor.ev': rows }, fail }, clock: new Date(NOW).toISOString(), timezone: 'UTC' });
+            for( const range of ranges ) {
+                await t.E(`el.instance.setTimeRangeFromString('${range}', true)`); await t.wait(4000);
+                await t.step(`a charge ended within a 5-minute period, over ${range}, from the ${what}${ what === 'history' ? '' : range === '60d' ? ' (hourly)' : ' (5 minutes)' }: every plateau at 0, the value after it`, async () => {
+                    const r = await t.E(`(()=>{ const d = graphAt(0).chart.data.datasets[0].data.filter(p => p.y != null);
+                        return { period: Math.max(0, ...d.map(p => p.statisticsPeriod ?? 0)) / 60e3, held: d.filter(p => p.hecPlateauEnd).map(p => Math.round(p.y * 100) / 100) }; })()`);
+                    return r.period === ( what === 'history' ? 0 : range === '60d' ? 60 : 5 ) && r.held.length >= 2 && r.held.every(y => y === 0) ? true : JSON.stringify(r);
+                });
+            }
+            done(await t.close());
+        }
+    }
 
     // ── A day: drawn from the history ──
     t = await openCard(card('24h'), { height: 900, mock: { series: true, fail: FAIL } });

@@ -1971,7 +1971,7 @@ export class CardMenus
     }
 
     // An options submenu's lines (path: see _menuOf): a section's, for every curve of the
-    // card; the exports (the statistics with the long-term statistics on — ▸ their periods); the tests; the card's actions
+    // card; the exports (the statistics ▸ their periods); the tests; the card's actions
     // (▸: each confirmed first in a submenu over it — Confirm or Cancel, Cancel marked); the
     // info panel's switch and the gesture thresholds, as they are
     _optionsSubmenuLines(i, path)
@@ -2033,35 +2033,37 @@ export class CardMenus
 
     // The Export submenu of menu m — the options menu's (every curve), a graph's, a curve's: ids,
     // their series; scope, what its YAML is (see CardYaml.yamlText) —, level null: its history
-    // and ▸ its statistics (with the long-term statistics on) — files (_FILE_ICON) —, ▸ its YAML
+    // and ▸ its statistics — files (_FILE_ICON) —, ▸ its YAML
     // (copied: _CLIPBOARD_ICON); level 'stats': their periods — each exported for ids, over the
     // window shown; level 'yaml': simplified, complete — the message saying it's copied where
     // the line was. Each file line says how many of them have data there, at least in part
-    // (greyed, none: see exportAvailability); a period the cache holds over the whole window in
+    // (greyed, certain that none has: see exportAvailability); a period the cache holds over the whole window in
     // bold, the one chosen last time in italic. Then the list of their entities — the card's:
     // of every entity the selector lists too — a file (exportEntities), how many said
     _exportLines(m, level, ids, scope)
     {
         const a = this.exportAvailability(ids), _n = (label, n) => `${label} (${n})`;
+        // (where the line was: a message about its export there, the menu closed)
+        const _at = line => { const r = line.getBoundingClientRect(); m.close(); return { clientX: r.left, clientY: r.top + r.height / 2 }; };
         if( level === 'stats' )
             return STATS_EXPORT_PERIODS.map(p => ({ id: `${m.prefix}_stats_${p.period}`, label: _n(i18n(`ui.interval.${p.label}`), a.periods[p.period]),
                                                     marked: p.period === this.exportStatsPeriod(), markedItalic: true, strong: a.cached[p.period], disabled: !a.periods[p.period],
-                                                    choose: () => { m.close(); this.exportStatistics(p.period, ids); } }));
+                                                    choose: line => this.exportStatistics(p.period, ids, _at(line)) }));
         if( level === 'yaml' )
             return [['simple', false], ['full', true]].map(([k, full]) => ({ id: `${m.prefix}_yaml_${k}`, label: i18n(`ui.menu.export_yaml_${k}`),
-                choose: line => { const r = line.getBoundingClientRect(); m.close(); this.exportYaml(scope, full, { clientX: r.left, clientY: r.top + r.height / 2 }); } }));
+                choose: line => this.exportYaml(scope, full, _at(line)) }));
         // (the entities' lists: its own — the card's: every one the selector lists too)
         const _lists = [['export_entities', [...new Set(ids.map(id => seriesOf(id).entity))]],
                         ...( scope.kind === 'card' ? [['export_all_entities', this.listedEntities()]] : [] )];
-        return [{ id: `${m.prefix}_csv`, lead: _FILE_ICON, label: _n(i18n('ui.menu.export_csv'), a.history), disabled: !a.history, choose: () => { m.close(); this.exportFile(ids); } },
-                ...( this.statistics?.enabled ? [{ ...this._submenuLine(m, `${m.prefix}_stats`, _n(i18n('ui.menu.export_stats'), a.statistics), ['export', 'stats']), lead: _FILE_ICON, disabled: !a.statistics }] : [] ),
+        return [{ id: `${m.prefix}_csv`, lead: _FILE_ICON, label: _n(i18n('ui.menu.export_csv'), a.history), disabled: !a.history, choose: line => this.exportFile(ids, _at(line)) },
+                { ...this._submenuLine(m, `${m.prefix}_stats`, _n(i18n('ui.menu.export_stats'), a.statistics), ['export', 'stats']), lead: _FILE_ICON, disabled: !a.statistics },
                 ..._lists.map(([k, l]) => ({ id: `${m.prefix}_${k}`, lead: _FILE_ICON, label: _n(i18n(`ui.menu.${k}`), l.length), disabled: !l.length,
                                              choose: () => { m.close(); this.exportEntities(l); } })),
                 // (its YAML: to a file and to the clipboard, both)
                 { ...this._submenuLine(m, `${m.prefix}_yaml`, i18n('ui.menu.export_yaml'), ['export', 'yaml']), lead: _FILE_ICON + _CLIPBOARD_ICON },
                 // (the card's: a YAML file imported, last — its curves added to the card's)
                 ...( scope.kind === 'card' ? [{ id: `${m.prefix}_import`, lead: _FILE_ICON, label: i18n('ui.menu.import_yaml'),
-                    choose: line => { const r = line.getBoundingClientRect(); m.close(); this.importYaml({ clientX: r.left, clientY: r.top + r.height / 2 }); } }] : [] )];
+                    choose: line => this.importYaml(_at(line)) }] : [] )];
     }
 
     // The options menus open, as they are now (the info panel switched on another device)

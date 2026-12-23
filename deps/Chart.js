@@ -7482,12 +7482,13 @@
             me.afterTickToLabelConversion();
 
             // Optionally remove first and last label (Alex) — (fork) only those off the grid:
-            // an axis' range set by hand (the Y lock, _hecLockedRange) ends where it ends, its labels there any
+            // an axis' range set by hand (the Y lock, _hecLockedRange), or whose ticks are tied to another
+            // axis' (_hecBareEnds: Chart.hecAxisTicks's o.grid), ends where it ends, its labels there any
             // value ('12.37'); a bound on the grid, a multiple of the step between the labels
             // inside, keeps its label (a logarithmic axis, whose step varies: both removed)
-            if( me._hecLockedRange() ) {
+            if( me._hecLockedRange() || me._hecBareEnds ) {
                 var _v = me.ticksAsNumbers || [];
-                var _step = me.options.type !== 'logarithmic' && _v.length > 2 ? Math.abs(_v[2] - _v[1]) : 0;
+                var _step = me.options.type !== 'logarithmic' && me._hecStep || 0;
                 var _offGrid = function (v) { var q = v / _step; return !_step || typeof v !== 'number' || Math.abs(q - Math.round(q)) > 1e-6; };
                 if( _offGrid(_v[0]) ) labels[0] = ' ';
                 if( _offGrid(_v[_v.length - 1]) ) labels[labels.length - 1] = ' ';
@@ -13232,8 +13233,9 @@
             // data's. The step applied kept (_hecStep), told once the layout is done
             // (ticks.hecTicksApplied)
             var _hec = Chart.hecAxisTicks ? Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
-              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, bareEnds: tickOpts.hecBareEnds }, maxTicks, me.min, me.max) : null;
+              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, maxTicks, me.min, me.max) : null;
             var ticks = me.ticks = _hec || Ticks.generators.linear(numericGeneratorOptions, me);
+            me._hecBareEnds = !!( _hec && _hec.bareEnds );
             me._hecStep = _hec ? _hec.step : numericGeneratorOptions.stepSize > 0 ? numericGeneratorOptions.stepSize
               : ticks.length > 2 ? +( ticks[ticks.length - 2] - ticks[ticks.length - 3] ).toPrecision(12) : undefined;
 

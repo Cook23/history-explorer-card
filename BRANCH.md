@@ -76,7 +76,8 @@ keep none for an entity (an answer beginning well after its start, or empty for 
 an hour before it was asked — nearer, its first rows may not be written yet: the recorder's
 retention, the entity created later) — an attribute, told by its entity's history.
 
-- **Phase 0 — probes,** once a session per entity with statistics, all of them in one request,
+- **Phase 0 — probes** (the goal and the words: `CLAUDE.md`, *Which source a curve is drawn
+  from* — *valid* here means *to be used*, never that the statistics exist), once a session per entity with statistics, all of them in one request,
   nothing else asked meanwhile:
   - their history's last hour asked — the verdict from Home Assistant's answer itself, never from
     the cache (a load started again meanwhile empties it) (short: a sensor flooding its history — 1000 values an
@@ -91,9 +92,9 @@ retention, the entity created later) — an attribute, told by its entity's hist
     it, a restart, tell nothing of the sensor);
   - the daily, weekly and monthly ones always valid;
   - the verdict holds for the session (a day on this device, a new version of the card
-    purging it); 5-minute statistics it makes invalid are never asked, drawn or exported;
+    purging it); 5-minute statistics it makes invalid are never asked nor drawn;
     hourly ones it makes invalid are drawn only where the history isn't kept (past the
-    recorder's retention), the history first wherever it is — always exported.
+    recorder's retention), the history first wherever it is; both exported wherever Home Assistant has them.
 - **Phase 1 — the coarse source,** one request per entity — the heavy ones (Home Assistant reads
   every hourly row, whatever the period): each drawn as it comes, Home Assistant's workers all
   busy (may not exist); a short part (200 periods at most: a day, a side, the hours not

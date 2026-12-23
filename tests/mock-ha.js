@@ -207,7 +207,8 @@ function statistics(d){
   const kept=P<3600e3&&MOCK.historyDays ? Date.now()-MOCK.historyDays*86400e3 : -Infinity;
   const t0=Math.max(Date.parse(d.start_time), kept), t1=Math.min(Date.parse(d.end_time), Date.now()-(MOCK.statsLag??600)*1000), r={};
   for(const e of d.statistic_ids){
-    const sc=STATES[e]?.attributes.state_class;
+    // (statistics stopped — statsUntil —, its state class gone since: its former ones)
+    const sc=STATES[e]?.attributes.state_class ?? (MOCK.statsUntil?.[e]!==undefined ? 'measurement' : undefined);
     // (MOCK.statsFrom: an entity's statistics only for its last days — its unit just changed)
     const from=MOCK.statsFrom?.[e]!==undefined ? Date.now()-MOCK.statsFrom[e]*86400e3 : -Infinity;
     // (MOCK.statsUntil: an entity's statistics stopping that many hours ago — no valid number since)
@@ -287,6 +288,7 @@ function mkHass(){ return {
     // card's: window.__mockSpent, [when, ms])
     const spent=f=>{ const t=performance.now(), v=f(); (window.__mockSpent=window.__mockSpent||[]).push([t, performance.now()-t]); return v; };
     if(d.type==='history/history_during_period') return MOCK.cost ? costed(MOCK.cost.history, spent(()=>historyOf(d))) : later(MOCK.historyDelay, ()=>Promise.resolve(wire(historyOf(d))));
+    if(d.type==='recorder/list_statistic_ids') return Promise.resolve(Object.keys(STATES).filter(e=>(STATES[e].attributes.state_class||MOCK.statsUntil?.[e]!==undefined)&&!(MOCK.noStatistics||[]).includes(e)).map(e=>({statistic_id:e})));
     if(d.type==='recorder/statistics_during_period') return MOCK.cost ? costed(MOCK.cost.statistics, spent(()=>statistics(d))) : later(MOCK.historyDelay, ()=>Promise.resolve(wire(statistics(d))));
     if(d.type==='hardware/info') return MOCK.system ? Promise.resolve({hardware:[{name:'Raspberry Pi 5', board:{hassio_board_id:'rpi5-64', model:'5'}}]}) : Promise.reject(new Error('unknown command'));
     if(d.type==='frontend/get_user_data') return later(MOCK.userDataDelay, ()=>window.__getUD(d.key).then(v=>({value:v})));

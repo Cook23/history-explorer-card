@@ -854,8 +854,10 @@
   // that near an imposed side left out — but on o.bareEnds (the Y lock's range: its sides
   // are edges, their own labels shown only on the step's grid — see Chart.js's end labels):
   // every multiple of the step between them, as near them as it may be, a label disappearing
-  // only when its value leaves the axis. → the ticks, ascending, their step (.step); null
-  // without values (the stock rule)
+  // only when its value leaves the axis. o.grid (another axis' { min, max, step }: _hecGrid):
+  // the ticks tied to its own (gridTicks), where round ones can — a free side then an edge
+  // where no tick falls on it (.bareEnds). → the ticks, ascending, their step (.step);
+  // null without values (the stock rule)
   var _def = function(v) { return typeof v === 'number' && isFinite(v); };
 
   // A scale's range set by the Y lock or a gesture on it (_hecSetYRanges): its chart's
@@ -905,6 +907,16 @@
     return { lo: lo, hi: hi, fixLo: fixLo, fixHi: fixHi };
   };
 
+  // The axis whose ticks this scale's are to fall on (ticks.hecGridOf: its id): { min, max, step }
+  // as it was just laid out — the left ones are, before the right ones —; undefined: none
+  Chart.Scale.prototype._hecGrid = function() {
+    var g = this.chart && this.chart.scales[this.options.ticks.hecGridOf];
+    return g && g._hecStep > 0 ? { min: g.min, max: g.max, step: g._hecStep } : undefined;
+  };
+
+  // (one tick every p / q of another axis' ones, [p, q]: see hecAxisTicks's gridTicks)
+  var TIED = [[1, 1], [1, 2], [2, 1], [2, 3], [3, 2]];
+
   Chart.hecAxisTicks = function(o, maxTicks, dataLo, dataHi) {
     var _s = Chart.hecAxisSides(o, dataLo, dataHi);
     if( !_s ) return null;
@@ -943,21 +955,85 @@
       ticks.step = s;
       return ticks.every(isFinite) ? ticks : null;
     };
-    // (the step given, its multiples read as decimals)
-    if( o.stepSize > 0 ) {
-      var _r = ticksOf(o.stepSize, function(k) { return k * o.stepSize === 0 ? 0 : parseFloat(( k * o.stepSize ).toPrecision(15)); });
-      if( _r ) return _r;
-    }
-    // (else the smallest round one: k × f × 10^e, the double nearest that decimal)
+    // (a step given, its multiples read as decimals: tried(step, multiples)'s ticks)
+    var given = function(tried) { return o.stepSize > 0 ? tried(o.stepSize, function(k) { return k * o.stepSize === 0 ? 0 : parseFloat(( k * o.stepSize ).toPrecision(15)); }) : null; };
+    // (the round ones, from the smallest — k × f × 10^e, the double nearest that decimal —: the
+    // first tried gives ticks for)
     var at = function(f, e) { return function(k) { var m = k * f; return Math.abs(m) < 1e21 ? Number(m + 'e' + e) : m * Math.pow(10, e); }; };
-    for( var e = Math.floor(Math.log10(( hi - lo ) / ( mt - 1 ))) - 1; e < 400; e++ )
-      for( var i = 0; i < 3; i++ ) {
-        var f = [1, 2, 5][i], _s = at(f, e)(1);
-        if( !( _s > 0 ) || !isFinite(_s) ) continue;
-        var _t2 = ticksOf(_s, at(f, e));
-        if( _t2 ) return _t2;
+    var round = function(tried) {
+      for( var e = Math.floor(Math.log10(( hi - lo ) / ( mt - 1 ))) - 1; e < 400; e++ )
+        for( var i = 0; i < 3; i++ ) {
+          var f = [1, 2, 5][i], _s = at(f, e)(1);
+          if( !( _s > 0 ) || !isFinite(_s) ) continue;
+          var _t2 = tried(_s, at(f, e));
+          if( _t2 ) return _t2;
+        }
+      return null;
+    };
+    var _whole = function(x) { return Math.abs(x - Math.round(x)) < 1e-6; };
+    // The ticks tied to another axis' ones (g: o.grid) — null: none can (set by the user: ticks
+    // pleasantly spaced, a link between the two axes' seen at a glance). One tick every p / q of
+    // the other axis' (TIED): from half as far apart to twice, one facing at every third one at
+    // the furthest, on either axis; three of them facing at least — not the two ends alone —,
+    // all where the other axis has fewer
+    var gridTicks = function(g) {
+      var G = g.max - g.min, N = Math.round(G / g.step);
+      // (both sides imposed — the Y lock's range —: the smallest step whose ticks are)
+      if( fixLo && fixHi ) {
+        var T = hi - lo, at0 = [];
+        for( var i0 = Math.ceil(g.min / g.step - 1e-6); i0 * g.step <= g.max + G * 1e-6; i0++ ) at0.push(lo + ( i0 * g.step - g.min ) / G * T);
+        var on = function(s, mk) {
+          var tied = TIED.some(function(r) { return Math.abs(s / T * G / g.step - r[0] / r[1]) < 1e-6; });
+          return tied && at0.filter(function(v) { return _whole(v / s); }).length >= Math.min(3, at0.length) ? ticksOf(s, mk) : null;
+        };
+        return o.stepSize > 0 ? given(on) : T > 0 ? _until(on, T) : null;
       }
-    return null;
+      if( !_whole(G / g.step) || !_whole(g.min / g.step) ) return null;
+      // (the step s: each p / q tried — the axis N × s × q / p high, its low side on a multiple
+      // of s / p, on one of s where it can (an imposed side: always); never across 0 when the
+      // values, their margin with them, don't cross it —, the labels not overlapping; the axis
+      // the least high kept: the curves as large as possible. k0, where given: 0 on the other
+      // axis' k0-th line)
+      var least = Math.min(3, N + 1);
+      var search = function(k0) {
+        var best = null, zero = k0 !== undefined;
+        var fit = function(s, mk) {
+          if( best && s * ( least - 1 ) >= best.high ) return best;
+          var needLo = !fixLo && o.marginMin ? s / 2 : 0, needHi = !fixHi && o.marginMax ? s / 2 : 0, tol = s * 1e-9;
+          TIED.forEach(function(r) {
+            var p = r[0], q = r[1], high = N * s * q / p;
+            if( N * q / p > mt - 1 + 1e-9 || high < hi - lo - tol || best && high >= best.high * ( 1 - 1e-9 ) ) return;
+            var at = function(j) { return mk(j) / p; }, jb = null, off = Infinity;
+            var top = Math.floor(( lo - needLo + tol ) * p / s);
+            if( zero && -k0 * q > top ) return;
+            for( var j = zero ? -k0 * q : top; at(j) + high >= hi + needHi - tol; j-- ) {
+              var a = at(j), b = a + high, facing = 0;
+              if( zero ? j < -k0 * q : lo >= needLo && a < -tol ) break;
+              if( !zero && hi <= -needHi && b > tol ) continue;
+              if( fixLo && ( j % p || Math.abs(a - lo) > tol ) || fixHi && ( !_whole(b / s) || Math.abs(b - hi) > tol ) ) continue;
+              for( var i = 0; i <= N; i++ ) if( ( j + i * q ) % p === 0 ) facing++;
+              if( facing < least ) continue;
+              var d = Math.abs(( a + b ) - ( lo + hi )) + ( j % p ? 4 * high : 0 );
+              if( d < off ) { off = d; jb = j; }
+            }
+            if( jb === null ) return;
+            best = []; best.step = s; best.high = high; best.bareEnds = true;
+            if( jb % p ) best.push(at(jb));
+            for( var k = Math.ceil(jb / p), kb = Math.floor(jb / p + N * q / p + 1e-9); k <= kb; k++ ) best.push(mk(k) || 0);
+            if( !_whole(jb / p + N * q / p) ) best.push(at(jb) + high);
+          });
+          return null;
+        };
+        return ( o.stepSize > 0 ? given(fit) : _until(fit, 10 * ( hi - lo )) ) || best;
+      };
+      // (the other axis showing its 0: this one's 0 level with it — set by the user: the eye
+      // expects no other —, unless its curves can't be shown so, or less than half as high)
+      var free = search(), level = g.min <= 0 && g.max >= 0 ? search(Math.round(-g.min / g.step)) : null;
+      return level && ( !free || level.high <= 2 * free.high * ( 1 + 1e-9 ) ) ? level : free;
+    };
+    // (the round steps up to one)
+    var _until = function(tried, last) { var r = round(function(s, mk) { return s > last ? [] : tried(s, mk); }); return r && r.length ? r : null; };
+    return o.grid && gridTicks(o.grid) || given(ticksOf) || round(ticksOf);
   };
 
   // The tightest round axis holding lo to hi within maxTicks (hecAxisTicks, free on both sides)

@@ -69,8 +69,9 @@ class CSVExporter {
     }
 
     // The series ids — the values curves show: an entity's state, an attribute —, over the
-    // window shown
-    exportFile(cardstate, ids)
+    // window shown; no file — nothing came, or the request failed —: a message at `at`
+    // ({ clientX, clientY }) saying which
+    exportFile(cardstate, ids, at)
     {
         this.separator = cardstate.pconfig.exportSeparator;
         this.window = [cardstate.startTime, cardstate.endTime];
@@ -84,7 +85,9 @@ class CSVExporter {
         // (a spinner over the page while it's made)
         this.overlay ??= spinOverlay();
         document.body.appendChild(this.overlay);
-        this._request(cardstate, l).then(this.exportCallback.bind(this), this.exportFailed.bind(this));
+        const _none = key => { document.body.removeChild(this.overlay); cardstate.showMessage(i18n(key), at?.clientX, at?.clientY); };
+        this._request(cardstate, l).then(r => Object.values(r).some(x => x.length) ? this.exportCallback(r) : _none('ui.menu.export_none'),
+                                         e => { console.error('history-explorer-card: CSV export failed', e); _none('ui.menu.export_failed'); });
     }
 
     // The numbers' format (exportNumberLocale), or null: as they are
@@ -106,12 +109,6 @@ class CSVExporter {
         saveFile(data, 'text/csv', `${this.source} - ${fileTime(t0)}${_end}.csv`);
     }
 
-    exportFailed(error)
-    {
-        document.body.removeChild(this.overlay);
-        console.error('history-explorer-card: CSV export failed', error);
-    }
-
 }
 
 
@@ -121,11 +118,11 @@ class CSVExporter {
 
 export class HistoryCSVExporter extends CSVExporter {
 
-    exportFile(cardstate, ids)
+    exportFile(cardstate, ids, at)
     {
         this.saveAttributes = cardstate.pconfig.exportAttributes;
         this._hass = cardstate._hass;
-        super.exportFile(cardstate, ids);
+        super.exportFile(cardstate, ids, at);
     }
 
     // (from the cache first, what it lacks asked to Home Assistant — with the attributes, all)
@@ -197,10 +194,10 @@ export class HistoryCSVExporter extends CSVExporter {
 export class StatisticsCSVExporter extends CSVExporter {
 
     // (period: the one chosen in the menu — STATS_EXPORT_PERIODS)
-    exportFile(cardstate, ids, period)
+    exportFile(cardstate, ids, at, period)
     {
         this.period = period;
-        super.exportFile(cardstate, ids);
+        super.exportFile(cardstate, ids, at);
     }
 
     // (from the cache first, what it lacks asked to Home Assistant)

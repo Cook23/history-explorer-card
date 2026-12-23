@@ -666,7 +666,9 @@ export class CardCharts
 
     // A Y axis, left or right (the right one only for a line or bar graph with a second
     // group of units — see _assignYAxes): the same bounds and step (ymin, ymax, ystepSize)
-    // for both, its own unit and circular labels; the grid is the left axis'.
+    // for both, its own unit and circular labels; the grid is the left axis' — the right one's
+    // ticks are tied to the left one's, grid shown or not (set by the user: the left never changes
+    // for it, the right adapts; Chart.js ticks.hecGridOf).
     // curvesOnly: a margin may be added below and above (axisAddMarginMin / Max)
     _chartYAxis(id, graphtype, datasets, config, curvesOnly, auto)
     {
@@ -725,6 +727,7 @@ export class CardCharts
                 // state_map's 1 is its own)
                 ...( _map ? {} : { hecTicksApplied: ({ step }) => this._stepApplied(config, step) } ),
                 period: _period,
+                ...( _right && !_map ? { hecGridOf: LEFT_Y_AXIS } : {} ),
                 // (its numbers as the user writes them: 12 345,6 — history-units.js localNumber)
                 hecFormat: (v, decimals) => localNumber(v, this.numberLocale(), decimals, true),
                 // (a state_map's labels, at their places; nothing between them)

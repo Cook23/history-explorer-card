@@ -240,6 +240,51 @@ module.exports = async function()
             return !r.length ? true : JSON.stringify(r.slice(0, 4));
         });
         done(await t.close());
+        // ── Two Y axes: the right one's graduations tied to the left one's, the grid shown or not (set by the user) ──
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '3h', statistics: { enabled: false },
+            graphs: H.map((h, k) => ({ type: 'line', height: h, showGrid: k % 2 === 0, entities: [{ entity: 'sensor.power' }, { entity: 'sensor.temp' }] })) },
+            { height: 3400, mock: { series: true, states: { 'sensor.temp': { state: 21.7, unit: '°C', state_class: 'measurement' } } } });
+        await t.wait(2500);
+        // (each graph: as its axes are drawn, in px — are three labelled right graduations, at
+        // least, facing a left one — all where it has fewer —, spaced from half as far to twice?)
+        const onGrid = `el.instance.graphs.map(g => { const s = g.chart.scales, vis = a => a && a.ticksAsNumbers.filter((v, i) => String(a.ticks[i]).trim() !== ''), px = a => vis(a).map(v => a.getPixelForValue(v)).sort((a, b) => a - b), L = px(s['y-axis-0']), R = s['y-axis-1'] ? px(s['y-axis-1']) : [];
+            const n = L.filter(y => R.some(z => Math.abs(y - z) < 0.6)).length, k = ( R[1] - R[0] ) / ( L[1] - L[0] );
+            return { h: Math.round(s['y-axis-0'].height), L: vis(s['y-axis-0']), R: vis(s['y-axis-1']), ok: n >= Math.min(3, L.length) && k > 0.49 && k < 2.01 }; })`;
+        await t.step('two Y axes, graphs 60 to 600 px high, the grid shown or not: the right one\'s graduations tied to the left one\'s — spaced alike, three at least facing —; the left one graduated as if it were alone', async () => {
+            const r = await t.E(onGrid), alone = await t.E(`el.instance.graphs.map(g => { const s = g.chart.scales['y-axis-0'], k = s.options.ticks; return window.HXLocal_Chart.hecAxisTicks({ dataMin: k.dataMin, dataMax: k.dataMax, min: k.min, max: k.max, minRange: k.hecMinRange }, Math.max(2, Math.min(11, Math.ceil(s.height / 24))), s._hecDataLimits.min, s._hecDataLimits.max); })`);
+            const same = r.every((x, i) => JSON.stringify(x.L.slice().sort((a, b) => a - b)) === JSON.stringify(alone[i]));
+            return r.every(x => x.ok) && same ? true : JSON.stringify({ r: r.filter(x => !x.ok), same });
+        });
+        await t.step('any two ranges, 3 to 11 graduations at most: one right graduation every 1/2, 2/3, 1, 3/2 or 2 left ones, three at least facing (all where the left has fewer); the values and their margins held, no labels overlapping; the same once locked', async () => {
+            const r = await t.E(`(()=>{ const f = window.HXLocal_Chart.hecAxisTicks, bad = []; let seed = 1; const R = () => ( seed = seed * 16807 % 2147483647 ) / 2147483647, whole = x => Math.abs(x - Math.round(x)) < 1e-6;
+                for( const mt of [3, 5, 7, 9, 11] ) for( let i = 0; i < 600; i++ ) {
+                    const l0 = ( R() - 0.3 ) * 30, L = f({ dataMin: l0, dataMax: l0 + 10 ** ( R() * 2 ) }, mt), g = { min: L[0], max: L[L.length - 1], step: L.step }, N = L.length - 1;
+                    const c = R(), lo = c < 0.4 ? 0 : ( R() - 0.4 ) * 100, hi = lo + 10 ** ( R() * 3 ), m = c > 0.9, t = f({ dataMin: lo, dataMax: hi, marginMin: m, marginMax: m, grid: g }, mt);
+                    const a = t[0], b = t[t.length - 1], H = b - a, s = t.step, on = t.filter(v => whole(v / s)), k = s / H * N, e = H * 1e-6, room = m ? s / 2 : 0;
+                    const ok = [1 / 2, 2 / 3, 1, 3 / 2, 2].some(x => Math.abs(x - k) < 1e-6) && on.filter(v => whole(( v - a ) / H * N)).length >= Math.min(3, N + 1) && a <= lo - room + e && b >= hi + room - e && ( m || lo < 0 || a >= -e || g.min < 0 )
+                        && s / H >= 1 / ( mt - 1 ) - 1e-6 && JSON.stringify([...f({ min: a, max: b, bareEnds: true, grid: g }, mt)]) === JSON.stringify([...t]);
+                    if( !ok ) bad.push({ mt, g, lo, hi, m, t: [...t] });
+                }
+                return bad; })()`);
+            return !r.length ? true : JSON.stringify(r.slice(0, 3));
+        });
+        await t.step('the left axis showing its 0: the right one\'s level with it — the left one from 0, across 0 —; not when the right curves would be less than half as high, or couldn\'t be shown (values under 0, the left axis from 0), nor when an imposed bound says otherwise', async () => {
+            const r = await t.E(`(()=>{ const f = window.HXLocal_Chart.hecAxisTicks, out = [];
+                for( const [left, o, want] of [[[0, 10, 2], { dataMin: 18, dataMax: 37 }, true], [[0, 10, 2], { dataMin: 30, dataMax: 37 }, false], [[0, 10, 2], { dataMin: -2, dataMax: 37 }, false], [[0, 10, 2], { min: 10, dataMax: 37 }, false],
+                    [[-5, 20, 5], { dataMin: 0, dataMax: 163 }, true], [[-5, 20, 5], { dataMin: 20, dataMax: 163 }, true], [[-10, 10, 5], { dataMin: 2, dataMax: 100 }, true], [[-30, 10, 10], { dataMin: 0, dataMax: 100 }, false], [[-10, 0, 2], { dataMin: -37, dataMax: -18 }, true]] ) {
+                    const [min, max, step] = left, t = f({ ...o, grid: { min, max, step } }, 10), level = Math.abs(( 0 - t[0] ) / ( t[t.length - 1] - t[0] ) - ( 0 - min ) / ( max - min )) < 1e-6;
+                    if( level !== want ) out.push({ left, o, t: [...t] });
+                }
+                return out; })()`);
+            return !r.length ? true : JSON.stringify(r);
+        });
+        await t.step('locked: the same graduations; released: again', async () => {
+            const a = JSON.stringify(await t.E(onGrid));
+            await t.E(`el.instance.graphs.forEach(g => { g.chart.hecSetYAxisLocked(true); g.chart.update(); })`); const b = JSON.stringify(await t.E(onGrid));
+            await t.E(`el.instance.graphs.forEach(g => { g.chart.hecSetYAxisLocked(false); g.chart.update(); })`); const c = JSON.stringify(await t.E(onGrid));
+            return a === b && a === c ? true : JSON.stringify({ a, b, c }).slice(0, 900);
+        });
+        done(await t.close());
         // (ystepSize 5 on graphs 60 to 600 px high)
         t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '3h', statistics: { enabled: false }, yScaleSteadiness: 0,
             graphs: H.map(h => ({ type: 'line', title: 'g' + h, height: h, ystepSize: 5, entities: [{ entity: 'sensor.power' }] })) },
@@ -446,15 +491,39 @@ module.exports = async function()
     // nor its hourly statistics used ──
     t = await openCard(card('7d', { statistics: { enabled: true } }), { height: 900, mock: { series: true, historyStep: 10800 } });
     await t.wait(5000);
-    await t.step('a value every 3 hours: neither its 5-minute nor its hourly statistics drawn — its history drawn where kept —; its 5-minute ones never counted in Export ▸ Statistics ▸ nor exported, its hourly ones always (Home Assistant has them)', async () => {
+    await t.step('a value every 3 hours: neither its 5-minute nor its hourly statistics drawn — its history drawn where kept —; both counted in Export ▸ Statistics ▸ and exported all the same (Home Assistant has them)', async () => {
         const r = await t.E(`(async()=>{ const I = el.instance, id = 'sensor.power', t0 = Date.parse(I.startTime);
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x);
             const d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null && x(p) >= t0);
             const a = I.exportAvailability([id]), rows = await I.exportRows('hour', [id]), fine = await I.exportRows('5minute', [id]);
             return { finer: d.filter(p => p.statistics && p.statisticsPeriod <= 3600e3).length, n: d.length, periods: a.periods, hour: Object.keys(rows).length, fine: Object.keys(fine).length }; })()`);
-        return r.n > 0 && r.finer === 0 && r.periods['5minute'] === 0 && r.periods.hour === 1 && r.periods.day === 1 && r.hour === 1 && r.fine === 0 ? true : JSON.stringify(r);
+        return r.n > 0 && r.finer === 0 && r.periods['5minute'] === 1 && r.periods.hour === 1 && r.periods.day === 1 && r.hour === 1 && r.fine === 1 ? true : JSON.stringify(r);
     });
     done(await t.close());
+
+    // ── A sensor fast when it speaks, silent most of the time (a car: two hours of charge, then
+    // nothing for days), the page opened during a silence: drawn from its history — fewer rows
+    // than its 5-minute statistics (a silence's all copies of its last value), and exact ──
+    // (the rule set by the user: BRANCH.md, Phase 0 — a charge the day before changes nothing)
+    {
+        const rows = [[80 * 86400, '0']];
+        for( const ago of [130, 82, 34, 10] ) {
+            for( let k = 0; k < 120; k++ ) rows.push([ago * 3600 - k * 60, String(1000 + k)]);
+            rows.push([ago * 3600 - 7200, '0']);
+        }
+        t = await openCard(card('7d', { statistics: { enabled: true } }, { entities: [{ entity: 'sensor.ev' }] }),
+            { height: 900, mock: { states: { 'sensor.ev': { state: 0, unit: 'W', state_class: 'measurement' } }, rows: { 'sensor.ev': rows } } });
+        await t.wait(6000);
+        await t.step('a sensor fast when it speaks, silent most of the time, the page opened in a silence, 7 days: drawn from its history, its 5-minute statistics never asked — still exported', async () => {
+            const r = await t.E(`(async()=>{ const I = el.instance, id = 'sensor.ev', t0 = Date.parse(I.startTime), x = p => +new Date(p.x), d = graphAt(0).chart.data.datasets[0].data.filter(p => p.y !== null && x(p) >= t0);
+                const asked = __ws.filter(w => w.period === '5minute' && Date.parse(w.end ?? w.end_time) - Date.parse(w.start ?? w.start_time) > 86400e3).length;
+                const drawn = d.filter(p => p.statisticsPeriod === 300e3).length, history = I.cache.layers.hist.get(id).rows.filter(r => +r.last_changed >= t0).length;
+                const fine = (await I.exportRows('5minute', [id]))[id]?.length ?? 0;
+                return { used: I._relevant(id, 300e3), asked, drawn, history, fine }; })()`);
+            return !r.used && !r.asked && r.drawn === 0 && r.fine > r.history && r.history > 400 ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
 
     // ── Few values in the last hour: its last 24 probed — its hourly statistics valid only
     // with 5 intervals under 50 minutes there ──

@@ -496,13 +496,14 @@ export class CardToolbar
     // Toolbar menu entries
     // --------------------------------------------------------------------------------------
 
-    // The history of series ids exported — a curve's, a graph's, every graph's (by default)
-    exportFile(ids = seriesOfGraphs(this.graphs))
+    // The history of series ids exported — a curve's, a graph's, every graph's (by default) —,
+    // a message at `at` ({ clientX, clientY }) when there's no file (history-csv-exporter.js)
+    exportFile(ids = seriesOfGraphs(this.graphs), at)
     {
         this.menuSetVisibility(0, false);
         this.menuSetVisibility(1, false);
 
-        this.csvExporter.exportFile(this, ids);
+        this.csvExporter.exportFile(this, ids, at);
     }
 
     // The list of entities ids — what the entity selector knows of each, now — exported to a
@@ -570,14 +571,14 @@ export class CardToolbar
 
     // The statistics of series ids — a curve's, a graph's, every graph's (by default) —
     // exported for period (STATS_EXPORT_PERIODS — the menu's by default), the period kept as
-    // the menu's (setExportStatsPeriod)
-    exportStatistics(period = this.exportStatsPeriod(), ids = seriesOfGraphs(this.graphs))
+    // the menu's (setExportStatsPeriod); at: see exportFile
+    exportStatistics(period = this.exportStatsPeriod(), ids = seriesOfGraphs(this.graphs), at)
     {
         this.menuSetVisibility(0, false);
         this.menuSetVisibility(1, false);
 
         this.setExportStatsPeriod(period);
-        this.statsExporter.exportFile(this, ids, period);
+        this.statsExporter.exportFile(this, ids, at, period);
     }
 
     // The statistics export menu's period: the one chosen there, else the YAML's
