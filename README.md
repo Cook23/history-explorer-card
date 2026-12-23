@@ -12,7 +12,7 @@
 ---
 
 > [!NOTE]
-> **Performance — your reports are welcome.** The card is stable; some commands may still be made faster. To save time, it keeps the results of some computations rather than working everything out again. If a command lags abnormally, or if what's shown seems out of date, please report it in the [discussions](https://github.com/Cook23/history-explorer-card/discussions) or in an [issue](https://github.com/Cook23/history-explorer-card/issues). A very short delay after a click is normal where a double click or a drag is possible too: the card waits to tell them apart.
+> **Performance** — the card balances keeping results (fast, but they may be out of date) and working them out again (safe, but slower). An abnormal lag, or something out of date shown? Please open an [issue](https://github.com/Cook23/history-explorer-card/issues).
 
 *Developed with Claude Code.*
 
