@@ -1,4 +1,4 @@
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge)](https://www.home-assistant.io/integrations/marketplace/)
 [![GitHub release](https://img.shields.io/github/v/release/Cook23/history-explorer-card?style=for-the-badge)](https://github.com/Cook23/history-explorer-card/releases)
 [![GitHub stars](https://img.shields.io/github/stars/Cook23/history-explorer-card?style=for-the-badge)](https://github.com/Cook23/history-explorer-card/stargazers)
 
@@ -22,7 +22,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
 ## Table of contents
 
 - [Install](#install)
-  - [Marketplace (HACS)](#marketplace-hacs)
+  - [Marketplace (recommended)](#marketplace-recommended)
   - [Manual install](#manual-install)
 - [Quick configuration](#quick-configuration)
   - [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)
@@ -126,24 +126,24 @@ A highly interactive way to view the history of the entities in Home Assistant: 
 
 ## Install
 
-### Marketplace (HACS)
+### Marketplace (recommended)
 
-Home Assistant 2026.11 or later; on an older version, [HACS](https://hacs.xyz): *HACS › ⋮ › Custom repositories*, the same link, type *Dashboard*.
-
-- **Marketplace** — *Settings › Marketplace*; the first time, accept its warning.
-- **Add from link** (top right) — **GitHub link**: `https://github.com/Cook23/history-explorer-card`, then **Add**. The first time, Home Assistant asks to connect GitHub: enter the code it shows on GitHub, approve.
-- **Install** — select *history-explorer-card* in the list (type *Dashboard*), then **Install**, and **Install** again.
-- **Reload** — reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*.
-- **Card** — edit a dashboard, **+ Add card**, search *History Explorer Card*.
+1. *Settings › Marketplace*; the first time, accept its warning
+2. **Add from link** (top right): `https://github.com/Cook23/history-explorer-card`. The first time, Home Assistant asks to connect GitHub
+3. Select *history-explorer-card* in the list, then **Install**
+4. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*
+5. Edit a dashboard, **+ Add card**, search *History Explorer Card*
 
 The card's dashboard resource is added by itself (resources managed in YAML: the install dialog shows the one to add), and its new versions are shown as updates.
 
+Before Home Assistant 2026.11, the Marketplace is HACS: *HACS › ⋮ › Custom repositories*, the same link, type *Dashboard*.
+
 ### Manual install
 
-- **Copy** — `history-explorer-card.js` (from the [releases](https://github.com/Cook23/history-explorer-card/releases)) into the `config/www` folder.
-- **Resource** — *Settings › Dashboards › ⋮ › Resources › Add resource*: **URL** `/local/history-explorer-card.js`, **Resource type** *JavaScript module*, then **Create** (see Home Assistant's [Registering resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources)).
-- **Reload** — reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*.
-- **Card** — edit a dashboard, **+ Add card**, search *History Explorer Card*.
+1. Copy `history-explorer-card.js` (from the [releases](https://github.com/Cook23/history-explorer-card/releases)) into the `config/www` folder
+2. *Settings › Dashboards › ⋮ › Resources › Add resource*: **URL** `/local/history-explorer-card.js`, **Resource type** *JavaScript module*, then **Create** (see Home Assistant's [Registering resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources))
+3. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*
+4. Edit a dashboard, **+ Add card**, search *History Explorer Card*
 
 ---
 
@@ -424,7 +424,7 @@ Restart Home Assistant, then reload the page.
 - the browser runs a file only once per URL: with the same URL as the resource, the card's file is loaded once; with another one, it's loaded twice — harmless (the card is made for it), only heavier;
 - with the tag, the browser fetches the new version after an update; without it, it may keep using a copy from its cache for the info panel until the page is fully reloaded.
 
-After each card update through HACS, copy the resource's URL into `extra_module_url` again.
+After each card update, copy the resource's URL into `extra_module_url` again.
 
 #### What the info panel supports
 
