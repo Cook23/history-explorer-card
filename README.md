@@ -52,6 +52,8 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 ## Table of contents
 
 - [Install](#install)
+  - [Marketplace (recommended)](#marketplace-recommended)
+  - [Manual install](#manual-install)
 - [Quick configuration](#quick-configuration)
   - [YAML graphs](#yaml-graphs)
   - [YAML export](#yaml-export)
@@ -93,10 +95,21 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## Install
 
-- **Marketplace** (recommended) — *Settings › Marketplace › Add from link*, `https://github.com/Cook23/history-explorer-card`, then **Install**. Before Home Assistant 2026.11, the Marketplace is HACS.
-- **Manually** — copy `history-explorer-card.js` into `config/www`, then add the resource `/local/history-explorer-card.js` (*Settings › Dashboards › ⋮ › Resources*, type JavaScript module).
+### Marketplace (recommended)
 
-Then reload the page (in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*) and add the card from *+ Add card*: *History Explorer Card*.
+1. *Settings › Marketplace*; the first time, accept its warning
+2. **Add from link** (top right): `https://github.com/Cook23/history-explorer-card`. The first time, Home Assistant asks to connect GitHub
+3. Select *history-explorer-card* in the list, then **Install**
+4. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*
+5. Edit a dashboard, **+ Add card**, search *History Explorer Card*
+
+Before Home Assistant 2026.11, the Marketplace is HACS: *HACS › ⋮ › Custom repositories*, the same link, type *Dashboard*.
+
+### Manual install
+
+1. Copy `history-explorer-card.js` (from the [releases](https://github.com/Cook23/history-explorer-card/releases)) into the `config/www` folder
+2. *Settings › Dashboards › ⋮ › Resources › Add resource*: **URL** `/local/history-explorer-card.js`, **Resource type** *JavaScript module*, then **Create**
+3. Reload the page and add the card, as above (steps 4 and 5)
 
 📖 [Install](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#install)
 
