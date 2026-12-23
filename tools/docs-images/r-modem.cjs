@@ -1,18 +1,15 @@
-// Adding entities: "modem" typed in the entity field, the matching entities listed, the
-// third one picked with the keyboard, an annotation
+// Adding entities: "modem" typed in the entity field, the types of data matching, one open on
+// its device, the device on its entities, one under the pointer
 const { openDoc, union } = require('./doclib.cjs');
 const { modem } = require('./scenes.cjs');
 if( process.argv[2] && process.argv[2] !== 'adding-entities' ) process.exit(0);
 (async () => {
-    const d = await openDoc(modem.cfg, { states: modem.states, rows: modem.rows, clock: modem.clock, width: 900, height: 900 });
+    const d = await openDoc(modem.cfg, { states: modem.states, rows: modem.rows, devices: modem.devices, clock: modem.clock, width: 900, height: 900 });
     await d.wait(1000);
-    await d.page.click('#b7_0'); await d.page.keyboard.type('modem', { delay: 60 }); await d.wait(800);
-    const list = await d.rect('#es_0');
-    for( let k = 0; k < 3; k++ ) { await d.page.keyboard.press('ArrowDown'); await d.wait(120); }
-    await d.wait(400);
-    const f = await d.rect('#b7_0');
-    await d.annotate([{ arrow: [f.x + f.width + 150, f.y + 150, list.x + list.width + 12, list.y + 40] },
-                      { text: 'Add an entity to the history', x: f.x + f.width + 60, y: f.y + 175 }]);
-    console.log('adding-entities', await d.shot('adding-entities', union(await d.card(), list), 12), d.errors.join(' | '));
+    await d.search('modem');
+    await d.selLine('Signal strength'); await d.selLine('Modem'); await d.selLine('Signal strength (64 %)', false);
+    await d.wait(3000);   // (its tooltip, over the lists, faded out)
+    const boxes = await d.E(`[...el.querySelectorAll('[id^=es_0]')].filter(b=>b.offsetParent && getComputedStyle(b).position==='absolute').map(b=>{ const r=b.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height}; })`);
+    console.log('adding-entities', await d.shot('adding-entities', union(await d.card(), ...boxes), 12), d.errors.join(' | '));
     await d.close();
 })();

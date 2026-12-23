@@ -170,7 +170,7 @@ function attributesAt(id,t){
 }
 // (no end_time: until now, as Home Assistant; with no_attributes false, each row with its
 // attributes — a)
-function history(d){
+function historyOf(d){
   // (nothing after now: Home Assistant has no future)
   const t0=Date.parse(d.start_time)/1000, t1=Math.min(d.end_time ? Date.parse(d.end_time)/1000 : Infinity, Date.now()/1000), r={};
   // (d.compiling: the statistics compiled when the history was still there — no retention)
@@ -219,7 +219,7 @@ function statistics(d){
         // (as Home Assistant compiles them — sensor/recorder.py: the history's states over
         // the period, the one in force at its start included; the mean weighted by how long
         // each lasted, from the start to the end; their min and max)
-        const h=(history({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(t+P).toISOString(), no_attributes:true, compiling:true})[e]||[])
+        const h=(historyOf({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(t+P).toISOString(), no_attributes:true, compiling:true})[e]||[])
           .map(x=>({t:x.lu*1000, v:Number(x.s)})).filter(x=>!isNaN(x.v));
         if(!h.length) continue;
         let acc=0; h.forEach((x,i)=>{ acc+=x.v*((i+1<h.length?h[i+1].t:t+P)-x.t); });
@@ -229,7 +229,7 @@ function statistics(d){
         // (an angle, as Home Assistant compiles it — sensor/recorder.py DEFAULT_STATISTICS: its
         // mean alone, circular — the mean of the unit vectors, each weighted by how long —, no min
         // nor max)
-        const h=(history({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(t+P).toISOString(), no_attributes:true, compiling:true})[e]||[])
+        const h=(historyOf({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(t+P).toISOString(), no_attributes:true, compiling:true})[e]||[])
           .map(x=>({t:x.lu*1000, v:Number(x.s)})).filter(x=>!isNaN(x.v));
         if(!h.length) continue;
         let sx=0, sy=0; h.forEach((x,i)=>{ const w=(i+1<h.length?h[i+1].t:t+P)-x.t; sx+=w*Math.cos(x.v*Math.PI/180); sy+=w*Math.sin(x.v*Math.PI/180); });
@@ -286,7 +286,7 @@ function mkHass(){ return {
     // (and what working out the answer took the page — Home Assistant's server work, not the
     // card's: window.__mockSpent, [when, ms])
     const spent=f=>{ const t=performance.now(), v=f(); (window.__mockSpent=window.__mockSpent||[]).push([t, performance.now()-t]); return v; };
-    if(d.type==='history/history_during_period') return MOCK.cost ? costed(MOCK.cost.history, spent(()=>history(d))) : later(MOCK.historyDelay, ()=>Promise.resolve(wire(history(d))));
+    if(d.type==='history/history_during_period') return MOCK.cost ? costed(MOCK.cost.history, spent(()=>historyOf(d))) : later(MOCK.historyDelay, ()=>Promise.resolve(wire(historyOf(d))));
     if(d.type==='recorder/statistics_during_period') return MOCK.cost ? costed(MOCK.cost.statistics, spent(()=>statistics(d))) : later(MOCK.historyDelay, ()=>Promise.resolve(wire(statistics(d))));
     if(d.type==='hardware/info') return MOCK.system ? Promise.resolve({hardware:[{name:'Raspberry Pi 5', board:{hassio_board_id:'rpi5-64', model:'5'}}]}) : Promise.reject(new Error('unknown command'));
     if(d.type==='frontend/get_user_data') return later(MOCK.userDataDelay, ()=>window.__getUD(d.key).then(v=>({value:v})));

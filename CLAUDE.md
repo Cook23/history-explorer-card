@@ -1,18 +1,20 @@
 # history-explorer-card — notes for Claude sessions
 
-Two lines are maintained: `v1.2-dev` (1.2, the repository's default branch and the line
+Two lines are maintained: `v1.3-dev` (1.3, the repository's default branch and the line
 released now — its history explorer part stable, its mini-graph-card part in beta —, split
 into several `src/card-*.js` files) and `v1.1-legacy` (1.1.x, the former `main`, renamed).
+1.3 goes on from `v1.2-dev` (1.2, last release 1.2.105). The user's reason for the new number:
+the code is stable, its phase of constant evolution is over.
 Read `BRANCH.md` on the branch you work on first. Tests: `yarn test`.
 Work branches for pull requests: `claude/v1.1-legacy-port` (from `v1.1-legacy`) and
-`claude/v1.2-dev-port` (from `v1.2-dev`) — always these two, never a new one, whatever name a
+`claude/v1.3-dev-port` (from `v1.3-dev`) — always these two, never a new one, whatever name a
 session is given; each reset to its line after a merge.
 The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1.1-legacy`
 (never a raw file's link), as long as no branch is named `main` again.
 
 ## STANDARD. EVERYTHING IS STANDARD. — set by the user, not negotiable
 
-**There is no special case in this code: that is the whole point of version 1.2.**
+**There is no special case in this code: that is the whole point of versions 1.2 and 1.3.**
 
 - Every option, setting, menu, choice, persisted value, default and list works **the same way
   as the others of its kind** — same storage, same persistence rules, same defaults, same
@@ -44,13 +46,14 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     `INFO_PANEL_SWITCH_KEY`, `GESTURES_KEY`), and are the same for every card. Set by the
     user: "l'interrupteur du panneau d'info et les réglages de gestes est synchronisé pour
     tous les postes d'un utilisateur quel que soit les options de persistence".
-  - **`type` and `name` are set on an entity or in `entityOptions` only — never on a graph nor
-    on the card** (`history-options.js` `ENTITY_ONLY_KEYS`; every other option of an entity is
+  - **`type`, `name` and `siConversionFactor` are set on an entity or in `entityOptions` only —
+    never on a graph nor on the card** (`history-options.js` `ENTITY_ONLY_KEYS`; every other option of an entity is
     set at the four levels, by the one chain). The reasons, agreed by the user ("homogénéise
     tout sauf les cas particuliers qui ont une raison d'être des cas particuliers"): on the
     card, `type` is Home Assistant's (the card's type) and `name` mini-graph-card's (its graph's
     title); on a graph, `type` is the graph's own, written beside its `entities:`, and a `name`
-    would name every curve alike (its `title` names the graph). `lineColor` (a color by place
+    would name every curve alike (its `title` names the graph); `siConversionFactor` is an
+    entity's own factor, rarely set (its graph's multiple: `siHarmonizeMultiple`). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
   - **Under WebKit, a finger's or a pen's tap on the curves acts at its `singleclick`, not at its
     `click`** (`deps/chart-hec.js` `WEBKIT`, `tapAtSingleClick`: the tooltip, the point, the
@@ -78,7 +81,7 @@ Two kinds of values, by what they mean to the user:
   device's screen. A curve hidden (`hidden`) is hidden because, on this device at this
   moment, it hides what is behind it — not a configuration to sync: nobody adds a curve to
   hide it. The statistics export's period serves once, for the export done right away; shown
-  in bold next time it reminds which one was just made — no use on another device. Same for
+  in italic next time it reminds which one was just made — no use on another device. Same for
   the points shown, the tooltip behaviors, the Y axes' padlock. Losing them on this device
   because the page was refreshed (an internet connection problem) is unpleasant: they are
   kept on this device.
@@ -173,13 +176,13 @@ README_Full's *What is kept, and where* tells the user what each value obeys.
 - **Never without being asked:** a PR, a merge — and a commit or a push anywhere but the work
   branches.
 - **THE WORK BRANCH IS THE WORKING FOLDER** — set by the user, said again and again, not
-  negotiable. `claude/v1.2-dev-port` (and `claude/v1.1-legacy-port`) is where Claude works, the
+  negotiable. `claude/v1.3-dev-port` (and `claude/v1.1-legacy-port`) is where Claude works, the
   user's test bench: never a release, nothing there is published. So:
   - every change compiled is **committed and pushed there at once — before its tests**, without
     asking, without waiting for anything: compiled → committed → pushed → tested. The user tests
     from it on their devices;
   - never ask "shall I commit / push" for it, never hold a build back "until the tests pass";
-  - the tests, the full suite and every check guard **the merge into the line** (`v1.2-dev`,
+  - the tests, the full suite and every check guard **the merge into the line** (`v1.3-dev`,
     `v1.1-legacy`) — never a commit or a push to the work branch;
   - its version is Claude's to manage, without asking: the last release + 1 with a build number
     (`1.2.94b1`, `b2`… — one more at each build pushed), in `package.json`, `src/version.js`, the
@@ -250,7 +253,7 @@ README_Full's *What is kept, and where* tells the user what each value obeys.
 - **The CHANGELOG's section is the version's number** (`## [v1.2.53] - 2026-10-30`), released or not — never
   `[Unreleased]`. Whether a version is released is on GitHub (its releases), not in the files.
 - **Build numbers** (`1.2.53b1`, `b2`…) only in Claude's working copy, the work branches
-  (`claude/v1.1-legacy-port`, `claude/v1.2-dev-port`) and discussions with the user — never
+  (`claude/v1.1-legacy-port`, `claude/v1.3-dev-port`) and discussions with the user — never
   merged: not in `package.json`, `src/version.js`, the built `history-explorer-card.js`, the
   CHANGELOG, the docs or a code comment of what is merged into the line, nor in a PR title (the
   squash merge's title).
@@ -303,7 +306,7 @@ graph, the entity selector's preview):**
    through its handling of the moves (Chart.js `handleEvent`), ending through the same
    `Chart.hecUi.penHover`. `tests/pen.cjs` simulates each of these browsers.
 
-## Architecture (1.2) — set by the user, not negotiable
+## Architecture (1.3) — set by the user, not negotiable
 
 Read `ARCHITECTURE.md` before changing any code, and keep to it: the card gives data and
 decisions, Chart.js draws and detects gestures; the inputs (gestures, menus, selector,
@@ -398,7 +401,7 @@ the CHANGELOG is the traceability:
 | Document | What it says |
 |---|---|
 | README.md, README_Full.md | How to use the card **as it is now**. Never what changed, when, or what it was before: no version number, no "(1.2.25)", "since 1.2.23", "now", "no longer", "was", "is ignored since". An option kept only for compatibility is described as it is today ("accepted, no effect"), without its history. |
-| "📋 Version highlights" (README.md, before the table of contents, formatted as lowpass_dt's — the only place in a README naming versions; README_Full links to it, it is never deleted) | **When each important feature appeared, usable.** One line per important feature, at the one version where it first worked and could be used — never a range of versions. Not the versions before it (not usable yet), not the ones after it (refinements, more options, bug fixes, polish: the feature didn't really change). A version of bug fixes and refinements only has no line at all. Only the versions of its own branch (1.1 on `v1.1-legacy`, 1.2 on `v1.2-dev`, never mixed). |
+| "📋 Version highlights" (README.md, before the table of contents, formatted as lowpass_dt's — the only place in a README naming versions; README_Full links to it, it is never deleted) | **When each important feature appeared, usable.** One line per important feature, at the one version where it first worked and could be used — never a range of versions. Not the versions before it (not usable yet), not the ones after it (refinements, more options, bug fixes, polish: the feature didn't really change). A version of bug fixes and refinements only has no line at all. Only the versions of its own branch (1.1 on `v1.1-legacy`; 1.2 then 1.3, which goes on from it, on `v1.3-dev`; never mixed). |
 | CHANGELOG.md | **Everything the code does differently, version by version**: every change, fix, refinement — the full traceability. Never the documentation's updates (README.md, README_Full.md, `deps/*.md`, full-reference-config.yaml, images…): no `### Docs` section, no line about a doc (set by the user). |
 | The release notes | What the version's CHANGELOG section says, without its Tests lines, **and** its documentation's updates — the only place they are told. **Reasonable and readable** (set by the user): never a copy of the CHANGELOG — several documents are made for several roles, not to copy one onto another — one short line per change, as the user sees it, no code names, its issue linked; the documentation one line per file, naming the sections changed. |
 
@@ -426,9 +429,9 @@ the version before, nor modelled on it.
 
 ## Every option may be at every level — set by the user, not negotiable
 
-Any option may be extended to every level — the card, `entityOptions`, a graph, an entity —
-even where its use is doubtful or none: the most precise one always wins (entity, then
-graph, then `entityOptions`, then the card). It's allowed, not a task: an option gets its
+Any option may be extended to every level — the card, `entityOptions`, a graph (and beside a
+`group:`), an entity — even where its use is doubtful or none: the most precise one always wins
+(entity, then graph, then its `group:`, then `entityOptions`, then the card). It's allowed, not a task: an option gets its
 full scope when it's touched or needed, never in a rework of all options. Never restrict an
 option's scope because it "seems logical".
 
@@ -489,6 +492,25 @@ A clean code and a clean architecture are priority goals, above every other goal
 rendering, the best use of the room…): never hundreds of particular cases. An improvement
 is taken only when it comes from a general rule that doesn't complicate the code beyond
 reason; otherwise the particular case stays as it is.
+
+## Fixing is not removing; a breaking change is accepted by the user — set by the user, not negotiable
+
+- **Fixing a feature is never removing it**, even when the docs are not clear about it: an
+  imperfect feature that works is completed, not taken away. What the code does for the user
+  counts, not the docs' wording alone.
+- **A breaking change is always to be avoided, and must be accepted by the user in person**, told
+  beforehand and plainly what stops working or changes, and for whom — a "yes" given without that
+  information is not an acceptance.
+- **How serious it is**, the most serious first (set by the user) — said with the change, so that
+  the user judges it:
+  1. the default behavior changes: every card, nothing written in its YAML;
+  2. the behavior of a proper configuration changes: an option set as documented;
+  3. the behavior of a contradictory configuration changes: options saying opposite things (an
+     option and its former name set differently);
+  4. the behavior of a configuration that took advantage of a bug as if it were a feature
+     changes: the bug fixed.
+
+  The least serious is a breaking change all the same: told, and accepted.
 
 ## An example is a symptom — set by the user, not negotiable
 
@@ -554,7 +576,7 @@ circumstances where an `auto` already existed (`cursor.mode`, `tooltip.mode`,
 name. `auto` is the option's default; the other values are
 the user's choice (priority 1). A display that depends on the type of the variable (a number,
 a text, `circular`, its device, its unit) is entirely deterministic: not a circumstance of the
-display, no `auto` (a computation's result — see "a parameter's default" below). Keep this
+display, no `auto` (a computation's result — see "a parameter's default" above). Keep this
 logic homogeneous on every option (set by the user).
 
 Two rules with it (set by the user): **a doubt — keep things as they are**; and **no breaking
@@ -682,7 +704,8 @@ and any one to come):
   `_menuNeed` never widened a menu for its last line —, seen when Export ▸ Statistics ▸
   hid its line). That's why a section
   needing a wide submenu goes last: *Global* (the info panel's switch, the gesture
-  thresholds) is the last section of the options menu (*Export*, *Card*, *Global*).
+  thresholds) is the last section of the options menu (after *Export* and *Reset*; *Tests
+  (beta)*, set apart, under it).
 - **A menu really without room**, every other option used up: its lines' labels may be
   shortened (cut with '…').
 - **A click on a line of a menu closes the submenu another of its lines opened; a line with a
@@ -780,9 +803,9 @@ that session (or to the user), not made from here.
 
 ### 1. `circular` option values — must stay identical
 
-| card (1.1: `src/history-explorer-card.js`, 1.2: `src/card-datasets.js`) | lowpass_dt |
+| card (1.1: `src/history-explorer-card.js`, 1.3: `src/card-datasets.js`) | lowpass_dt |
 |---|---|
-| `_circularPeriod` (1.2: parsing in `history-options.js` `OPTION_VALUES.circular`, auto-detection in `card-datasets.js` `circularPeriodOf`) | `config.py` (parsing), `sensor.py` `_resolve_auto_circular` (auto-detection) |
+| `_circularPeriod` (1.3: parsing in `history-options.js` `OPTION_VALUES.circular`, auto-detection in `card-datasets.js` `circularPeriodOf`) | `config.py` (parsing), `sensor.py` `_resolve_auto_circular` (auto-detection) |
 
 - absent / `null` / `none` (trimmed, any case): automatic — state class `measurement_angle`
   gives a period of 360; a unit of exactly `°` (not `°C`/`°F`) too, unless the entity's name
@@ -829,9 +852,9 @@ Decided by the user about the silence detection:
 - `state_reported` is not listened to: a sensor repeating the same value is most likely
   dead, and treating it as silent is right.
 
-### 3. Attribute units and angles (1.2 only: `src/history-series.js`, `src/card-datasets.js`)
+### 3. Attribute units and angles (1.3 only: `src/history-series.js`, `src/card-datasets.js`)
 
-| card 1.2 | lowpass_dt |
+| card 1.3 | lowpass_dt |
 |---|---|
 | `history-series.js`: `attributeValue`, `_seriesValue`, `attributeUnitOf`, `WEATHER_UNITS`, `DOMAIN_UNITS`, `TEMPERATURE_ATTRIBUTES`, `isDirectionAttribute`, `attributeAt`, `_leafName`, `attributeLabel`; `card-datasets.js` `circularPeriodOf` | `attributes.py` |
 
@@ -854,7 +877,7 @@ Decided by the user about the silence detection:
 
 ### 4. The mean of a circular value — Home Assistant is the reference, set by the user
 
-| card 1.2 | Home Assistant | lowpass_dt |
+| card 1.3 | Home Assistant | lowpass_dt |
 |---|---|---|
 | every mean of an angle: a column's point and its min/max (`card-datasets.js`), the average over a graph (`showStats`), an arrowline's arrow (`deps/timeline.js`), the turn an angle's curve is shown in (`card-datasets.js` `_unwrapCircular`, given to `Chart.hecCircular.place`, which works out none) — the one rule in `history-stats.js` `circularMean` | `sensor/recorder.py` `_time_weighted_circular_mean`, `recorder/statistics.py` `weighted_circular_mean` (its statistics of a `measurement_angle`) | `filter.py` `update_from_source` — the same rule (its weights its EMA's: each value's duration times exp(−age / tau)), checked by its session against Home Assistant's `weighted_circular_mean` |
 
@@ -871,7 +894,7 @@ sum (`mean_weight`) — exact; the card, given only their means, weights them by
 
 ### 5. A lowpass_dt entity, its source and its entity_id — the card reads what lowpass_dt writes
 
-| card 1.2 | lowpass_dt |
+| card 1.3 | lowpass_dt |
 |---|---|
 | `history-series.js` `slugOf`; `card-config.js` `infoTargets` (a curve's *Info ▸*) | `config.py` `slugify_name`; `sensor.py` (its `entity_id`, its `source` attribute), `publisher.py` |
 

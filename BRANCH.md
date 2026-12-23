@@ -1,15 +1,17 @@
-# Branch: v1.2-dev
+# Branch: v1.3-dev
 
-This branch contains version 1.2 — the repository's default branch, the line released now.
+This branch contains version 1.3 — the repository's default branch, the line released now. It goes
+on from 1.2 (`v1.2-dev`, ended at 1.2.105), whose code is stable: its phase of constant evolution
+is over.
 
 DO NOT assume that code or architecture from v1.1-legacy (the 1.1 line) still applies.
 This branch is allowed to contain breaking architectural changes.
 How the code is organized, and the rules that keep its parts apart: see
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## The constraint of 1.2: clean code
+## The constraint of 1.3: clean code
 
-1.2 is a complete rewrite whose whole purpose is a clean program. Every change, features
+1.3 goes on from 1.2, a complete rewrite whose whole purpose is a clean program. Every change, features
 and fixes alike, must keep it so:
 - each piece of code in its own layer and module, as ARCHITECTURE.md sets them — gestures
   and what Chart.js can decide alone in `deps/chart-hec.js` / `deps/Chart.js`, what they
@@ -159,13 +161,13 @@ retention, the entity created later) — an attribute, told by its entity's hist
 
 ## Planned
 
-1.2-only features, to do when the time comes (each one a reason for a 1.2 release).
+1.3-only features, to do when the time comes (each one a reason for a 1.3 release).
 
 None at the moment.
 
 ## Planned, once the 1.1 line is dropped
 
-Not before 1.2 is the only line maintained: these changes are too large to port to 1.1.
+Not before 1.3 is the only line maintained: these changes are too large to port to 1.1.
 
 None at the moment.
 

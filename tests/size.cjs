@@ -1,7 +1,7 @@
 // The built card's size against the last release's — set by the user: a size growing is a sign
 // to look at, a warning (never a failure) past SIZE_WARN of it: is the growth justified (a new
 // function), or patches piled on patches, particular cases instead of a general rule? The last
-// release: the highest tag v1.2.* of the repository (git), its history-explorer-card.js
+// release: the highest version tag of the repository (git), its history-explorer-card.js
 const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +14,7 @@ module.exports = async function()
     const now = fs.statSync(path.join(root, 'history-explorer-card.js')).size;
     let tag, then;
     try {
-        tag = execSync('git tag --sort=-v:refname', { cwd: root }).toString().split('\n').find(t => /^v1\.2\.\d+$/.test(t));
+        tag = execSync('git tag --sort=-v:refname', { cwd: root }).toString().split('\n').find(t => /^v\d+\.\d+\.\d+$/.test(t));
         then = tag && execSync(`git show ${tag}:history-explorer-card.js`, { cwd: root, maxBuffer: 1 << 26 }).length;
     } catch( e ) {}
     if( !then ) { console.log('  ⚠ size: no release found to compare with (git tags not fetched?)'); return { passed: 0, failed: 0 }; }

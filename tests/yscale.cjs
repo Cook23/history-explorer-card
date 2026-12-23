@@ -341,6 +341,16 @@ module.exports = async function()
     });
     done(await t.close());
 
+    t = await openCard(card('3h', { yScaleSteadiness: 0, yScaleSteadinessRight: 100 }, { entities: [{ entity: 'sensor.power', unit: 'W', yAxis: 'left' }, { entity: 'sensor.tank', unit: 'W', yAxis: 'right' }] }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
+    await t.wait(1500);
+    await t.step('yScaleSteadinessRight: 100 beside yScaleSteadiness: 0 — the same values on both axes: the left one on what is shown, the right one grown towards the spike before it shows', async () => {
+        await t.E(draw(SPIKE).replace("id = 'sensor.power'", "id = 'sensor.tank'"));
+        await t.E(draw(SPIKE));
+        const r = await t.E(`(()=>{ const s = el.instance.graphs[0].chart.scales; return { left: s['y-axis-0'].max, right: s['y-axis-1'].max, hi: axis().hi }; })()`);
+        return r.left >= r.hi && r.left < 10843 && r.right > r.left ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     t = await openCard(card('3h', { yScaleSteadiness: 0 }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
     await t.step('yScaleSteadiness: 0 — what is shown, at every frame: tightened while a gesture still moves the window', async () => {

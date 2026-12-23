@@ -6,7 +6,7 @@
 import { i18n } from "./languages.js";
 import { keyOf, repairedGroupIds, inYamlGroup, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
-import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf } from "./history-options.js";
+import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField } from "./history-options.js";
 import { Version } from "./version.js";
 
 // --------------------------------------------------------------------------------------
@@ -963,8 +963,10 @@ export class CardStorage
     resolveEntityPersistenceFields(value, option)
     {
         if( value === undefined || value === null ) return undefined;
-        const _arr = listOf(option, [...this._entityPersistenceFields(), 'all', 'none'], { synonyms: { all: ['entities'] } })(value);
-        return this.normalizePersistenceCategories(_arr, this._entityPersistenceFields(), option);
+        // (a field by its option's names — lineWidth: width —, as everywhere in the YAML)
+        const _fields = this._entityPersistenceFields();
+        const _arr = listOf(option, [..._fields, 'all', 'none'], { synonyms: { all: ['entities'], ...Object.fromEntries(_fields.map(f => [f, namesOfField(f)])) } })(value);
+        return this.normalizePersistenceCategories(_arr, _fields, option);
     }
 
     // Resolves the display order of a set of entity ids — static or dynamic — following the

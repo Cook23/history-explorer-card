@@ -11,14 +11,14 @@ node tools/docs-images/render.cjs menu-graph # only the scenes named
 
 The images are written to `tools/docs-images/out/` (not committed), named as the READMEs
 link them. They are stored on each line's branch, in `images/screenshots/`: copy the ones
-changed there. The READMEs of 1.2 link to
-`https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/…` — a
+changed there. The READMEs of 1.3 link to
+`https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/…` — a
 file's raw link never follows a renamed branch (`main`, now `v1.1-legacy`).
 
 | File | What it renders |
 |---|---|
 | `page.html` | The page: the mocked Home Assistant with only the docs' entities, Home Assistant's state names, its `ha-card` with its header, the tests' probes (`legendPt`, `moPt`…) |
-| `doclib.cjs` | `openDoc` (a page with the card: entities, histories as `[seconds ago, state]`, clock, width, dark theme), `shot`, `annotate` (red arrows and notes), `compose` (images put together), the data generators |
+| `doclib.cjs` | `openDoc` (a page with the card: entities, histories as `[seconds ago, state]`, clock, devices, width, dark theme), `search` and `selLine` (the entity selector filtered, a line of its lists clicked or hovered), `shot`, `annotate` (red arrows and notes), `compose` (images put together), the data generators |
 | `scenes.cjs` | The card of the READMEs' top (`home`) and the modem's scene, shared by several scripts |
 | `r-hero.cjs` | `hero` |
 | `r-modem.cjs` | `adding-entities` |

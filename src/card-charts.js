@@ -693,8 +693,9 @@ export class CardCharts
         const _log = config.logarithmic && graphtype == 'line' && !_period && !_map;
         // (its labels — labelsLeft / labelsRight, mini-graph-card's show.labels(_secondary):
         // false, none, the plot taking their room; hover, shown while the pointer is over the
-        // graph — Chart.js ticks.hecShowOnHover)
-        const _shown = ( graphtype == 'line' || graphtype == 'bar' ) ? config?.[_right ? 'labelsRight' : 'labelsLeft'] : true;
+        // graph — Chart.js ticks.hecShowOnHover; a timeline's or an arrowline's rows' names:
+        // labelsVisible)
+        const _shown = ( graphtype == 'line' || graphtype == 'bar' ) ? config?.[_right ? 'labelsRight' : 'labelsLeft'] : !!this.pconfig.labelsVisible;
         // (the values its automatic sides hold — those without a fixed bound —: ticks.dataMin,
         // ticks.dataMax, given before each drawing — a curve's or a bar's axis: redrawChart)
         if( ( _fixedLo === undefined || _fixedHi === undefined ) && ( graphtype == 'line' || graphtype == 'bar' ) && !_map )

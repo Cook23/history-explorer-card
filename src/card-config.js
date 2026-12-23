@@ -126,7 +126,6 @@ export class CardConfig
         P.realTimeStep =           c.realTimeStep ?? undefined;
         P.defaultMagnifierMode =   c.defaultMagnifierMode ?? D.defaultMagnifierMode;
         P.timeTickDensity =        c.timeTicks?.density ?? D.timeTicks.density;
-        P.timeTickOverride =       c.timeTicks?.densityOverride ?? undefined;
         P.timeTickShortDate =      c.timeTicks?.dateFormat === 'short';
         // (on by default since 1.1.49: `automatic: false` turns it off)
         P.refreshEnabled =         c.refresh?.automatic ?? D.refresh.automatic;

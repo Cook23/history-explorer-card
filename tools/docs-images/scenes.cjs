@@ -47,14 +47,15 @@ const modem = {
     states: {
         'sensor.modem_signal_rsrp': ent('sensor.modem_signal_rsrp', 'Modem signal RSRP', 'dBm', -87, { state_class: 'measurement', device_class: 'signal_strength' }),
         'sensor.modem_network_mode': ent('sensor.modem_network_mode', 'Modem network mode', null, 'LTE'),
-        'sensor.modem_signal_strength': ent('sensor.modem_signal_strength', 'Modem signal strength', '%', 64, { state_class: 'measurement' }),
+        'sensor.modem_signal_strength': ent('sensor.modem_signal_strength', 'Modem signal strength', '%', 64, { state_class: 'measurement', device_class: 'signal_strength' }),
         'sensor.modem_status': ent('sensor.modem_status', 'Modem status', null, 'connected'),
-        'sensor.modem_uptime': ent('sensor.modem_uptime', 'Modem uptime', 'h', 12.4, { state_class: 'measurement' }),
+        'sensor.modem_uptime': ent('sensor.modem_uptime', 'Modem uptime', 'h', 12.4, { state_class: 'measurement', device_class: 'duration' }),
     },
     rows: {
         'sensor.modem_signal_rsrp': numeric(2 * DAY, 600, t => t < 38.3 * H ? -72 + (Math.random() < 0.12 ? 4 + 6 * Math.random() : 0) : -87.5, { noise: 2.2, seed: 11, digits: 0 }),
         'sensor.modem_network_mode': states(2 * DAY, [[0, 'WCDMA'], [38.3 * H, 'LTE']]),
     },
+    devices: { Modem: ['sensor.modem_signal_rsrp', 'sensor.modem_network_mode', 'sensor.modem_signal_strength', 'sensor.modem_status', 'sensor.modem_uptime'] },
     clock: '2025-12-23T12:00:00Z',
     cfg: {
         type: 'custom:history-explorer-card', header: 'History explorer', defaultTimeRange: '2d',

@@ -401,6 +401,10 @@ module.exports = async function()
                                     ['entityOptions', { entityOptions: { 'sensor.power': { tooltip: { behavior: 'nearest' } } } }]] )
             levels.push(where + ':' + (await read(cfg)).tip);
         t = await openCard(card({}), { mock: { series: true } });
+        await t.step('an entity\'s persistence: its fields named as its options — lineWidth, a synonym —, never refused', async () => {
+            const r = await t.E(`(()=>{ const f=v=>[...el.instance.resolveEntityPersistenceFields(v, 'enablePersistence')].sort().join(); return [f(['lineWidth']), f(['width']), f(['line_width', 'color', 'show_points']), f('entities').length > 100]; })()`);
+            return JSON.stringify(r) === JSON.stringify(['width', 'width', 'color,showPoints,width', true]) ? true : JSON.stringify(r);
+        });
         await t.step('the base names and their synonyms: tooltipSize, tooltipShowDuration, showTooltipColorsLine/Timeline, largeScreenTooltip — tooltip.size…, tooltip.largeScreen; timeTickDensity — timeTicks.density; uiColors.gridlines, cursorline — gridLines, cursorLine; enable_persistence, enable_multidevice_persistence — enablePersistence…: the same values, the base name winning; tooltip.behavior / largeScreen on a graph, an entity, in entityOptions', async () => {
             const same = JSON.stringify(base) === JSON.stringify(old);
             const wins = both.size === 'slim' && both.tip === 'all' && both.density === 'low' && both.grid === base.grid && both.local === 'range';

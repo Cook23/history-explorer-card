@@ -23,8 +23,9 @@ export const defaultColors = [
 // A curve's automatic color, by what it measures — its device class (Home Assistant's, the
 // same in every language), else its unit's (UNIT_CLASSES): its class's usual color first,
 // then colors clearly told apart from it and from each other, for the next curves of its
-// class in a graph; the palette (defaultColors) only once they're all taken, or for a curve
-// of no class
+// class in a group of linked graphs; the palette (defaultColors) only once they're all taken,
+// or for a curve of no class; the palette's all taken too, a curve keeps the color it was
+// given first (card-graphs.js autoColor, _freeColorIn): two curves then share it
 // --------------------------------------------------------------------------------------
 
 // (the lists several classes share, each written once)

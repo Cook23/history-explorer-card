@@ -85,6 +85,18 @@ module.exports = async function() {
   const box5 = sel => t5.E(`(()=>{ const e=el.querySelector('${sel}'); if(!e || e.style.display==='none') return null; const r=e.getBoundingClientRect();
       return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), scrolls: e.scrollHeight > e.clientHeight + 1 }; })()`);
   const view5 = async (w, h) => { await t5.E(`document.body.style.width='${w}px'`); await t5.page.setViewportSize({ width: w, height: h }); await t5.wait(600); };
+  await t5.step('the entity selector\'s list at its first opening, room enough: as high as all its lines and its blocks\' titles — nothing to scroll —; opened with a text in its field, then the text erased: the same', async () => {
+    const whole = () => t5.E(`(()=>{ const e=el.querySelector('#es_0'); return { h: e.clientHeight, all: e.scrollHeight, titles: [...e.children].filter(a=>a.dataset.title!==undefined).length, half: innerHeight / 2 }; })()`);
+    await t5.page.click('#b7_0'); await t5.wait(400);
+    const first = await whole();
+    await t5.E(`(()=>{ const I=el.instance; I.closeSelector(0); document.activeElement?.blur(); const i=el.querySelector('#b7_0'); i.value='pow'; })()`); await t5.wait(200);
+    await t5.page.click('#b7_0'); await t5.wait(300); const kept = await whole();
+    await t5.page.fill('#b7_0', ''); await t5.wait(300);
+    const again = await whole();
+    await t5.page.keyboard.press('Escape'); await t5.wait(300);
+    const ok = w => w.titles > 0 && ( w.all <= w.h + 1 || w.h >= w.half - 4 );
+    return ok(first) && kept.all < first.all && ok(again) && again.h === first.h ? true : JSON.stringify({ first, kept, again });
+  });
   await t5.step('the range menu open, the window lowered (its height alone): shorter, inside it, scrolling; raised again: as high as before', async () => {
     await t5.E(`el.querySelector('#by_0').click()`); await t5.wait(500);
     const tall = await box5('#ey_0');

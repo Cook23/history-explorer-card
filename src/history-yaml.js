@@ -104,18 +104,20 @@ function _keyColon(t)
     return -1;
 }
 
-// (a scalar or a flow value written on one line)
+// (a scalar or a flow value written on one line — what opens it, a quote or a bracket, closed at
+// its end, or it isn't read)
 function _inline(t, line)
 {
     t = t.trim();
-    if( t.startsWith('"') ) return JSON.parse(t);
-    if( t.startsWith("'") ) return t.slice(1, -1).replaceAll("''", "'");
+    const _refused = () => { throw new Error(`line ${line}: not read (${t[0]})`); };
+    if( t.startsWith('"') ) try { return JSON.parse(t); } catch { _refused(); }
+    if( t.startsWith("'") ) return /^'(''|[^'])*'$/.test(t) ? t.slice(1, -1).replaceAll("''", "'") : _refused();
+    if( ( t[0] === '[' && !t.endsWith(']') ) || ( t[0] === '{' && !t.endsWith('}') ) || /^[|>&*!]/.test(t) ) _refused();
     if( t.startsWith('[') ) return _splitFlow(t.slice(1, -1)).map(x => _inline(x, line));
     if( t.startsWith('{') ) return Object.fromEntries(_splitFlow(t.slice(1, -1)).map(x => {
         const k = _keyColon(x);
         return k < 0 ? [_inline(x, line), null] : [_inline(x.slice(0, k), line), _inline(x.slice(k + 1), line)];
     }));
-    if( /^[|>&*!]/.test(t) ) throw new Error(`line ${line}: not read (${t[0]})`);
     return _plain(t);
 }
 
