@@ -1,18 +1,115 @@
 # history-explorer-card — notes for Claude sessions
 
-Two lines are maintained: `v1.3-dev` (1.3, the repository's default branch and the line
-released now — its history explorer part stable, its mini-graph-card part in beta —, split
-into several `src/card-*.js` files) and `v1.1-legacy` (1.1.x, the former `main`, renamed).
-1.3 goes on from `v1.2-dev` (1.2, last release 1.2.105). The user's reason for the new number:
-the code is stable, its phase of constant evolution is over.
-Read `BRANCH.md` on the branch you work on first. Tests: `yarn test`.
-Work branches for pull requests: `claude/v1.1-legacy-port` (from `v1.1-legacy`) and
-`claude/v1.3-dev-port` (from `v1.3-dev`) — always these two, never a new one, whatever name a
-session is given; each reset to its line after a merge.
-The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1.1-legacy`
-(never a raw file's link), as long as no branch is named `main` again.
+Every rule here is set by the user and not negotiable, unless it says otherwise. Read
+`BRANCH.md` first, and `ARCHITECTURE.md` before changing any code. A new rule goes in the part of
+its subject, never at the end; one that is often broken, in *At each message* too.
 
-## STANDARD. EVERYTHING IS STANDARD. — set by the user, not negotiable
+## At each message — the rules most often broken
+
+(Shown again to Claude at each message of the user: `.claude/settings.json`, a hook reading this
+section.)
+
+1. **A question, a doubt, a "why": answer it, then stop** — no code, no test, no commit until the
+   user's next instruction. The real reason, never one made up afterwards.
+2. **Code what is asked, exactly.** Anything else — a problem found, a case not covered, an
+   exception: say it and ask before coding.
+3. **Something missing** (data, a log, a screenshot, a configuration): ask the user for it — never
+   imagined, nor deduced in its place.
+4. **What the user observes is a fact.** An idea it contradicts is wrong until proven otherwise.
+5. **No special case, no patch**: the general cause, the general rule. Everything is standard.
+6. **A breaking change** is avoided; told beforehand and plainly, accepted by the user.
+7. **Compiled → committed → pushed to the work branch → tested**, at once, without asking. A merge,
+   a PR, the full suite: only when the user asks.
+8. **A text is as short as its subject**, in the role of its document.
+
+## Contents
+
+1. [Working with the user](#1-working-with-the-user) — questions, instructions, facts, texts
+2. [Changing the code](#2-changing-the-code) — standard, fixes, tests, architecture
+3. [Branches, versions, releases](#3-branches-versions-releases)
+4. [Documents](#4-documents) — each one's role, the READMEs' structure
+5. [How the card behaves](#5-how-the-card-behaves) — options, persistence, room, menus, pointing, time
+6. [References](#6-references) — the user's Home Assistant, lowpass_dt
+
+## 1. Working with the user
+
+### Questions, doubts, interruptions
+
+- **A question or a doubt about what is being done** ("why", "who asked for that"), or an
+  interruption: answering it comes first, before continuing anything. Answer it and stop —
+  no code, no test, no commit until the user gives the next instruction.
+- **A "why" gets the real reason — never one made up afterwards** (set by the user). Asked
+  why something was done or proposed, give the reason there actually was; if there was none
+  (added without thinking, a mistake), say so plainly. Never build a plausible justification
+  after the fact: the user may believe it and be misled. Once a justification is shown wrong,
+  say it was wrong — don't defend it with another.
+- **After an interruption by the user** (a command stopped, a request interrupted): check
+  what was interrupted and clean it up, or finish it — a file written in part, a probe or
+  scratch file left in the repository, a process still running —, never leave it behind.
+
+### What is asked
+
+- **Code what is asked, exactly.** A problem detected, something to correct, a case the
+  instruction doesn't cover (a device, a pointer, a condition, an exception): say it and ask
+  before coding it — never decide it alone, even when it looks obvious.
+- **Read the code before asking.** Before a question on how the card behaves or what to do,
+  read the code it's about: a question its code answers (what `<` / `>` do, what Chart.js
+  already gives the card…) is not asked — what it does is said, with the line. Only what the
+  code can't tell is asked: the user's choice.
+- **A name proves nothing.** A function's, a variable's or an option's name is not what it
+  does: read its code before drawing anything from it — a misleading name steers the reading
+  of the code it's in (`presentTime()` gave the end, not the present). A misleading name
+  found: say it and propose to rename it.
+- **An instruction unclear:** reformulate it and wait for the answer — don't interpret.
+- **An instruction too summarized** to be coded as is: say so and ask the user to detail it, before
+  coding.
+
+### Words have a meaning
+
+Read the user's words as they are, with their nuance: a possibility is not an obligation
+("may" is not "must"), an example is not a rule, a guideline is not a mandate to push to
+the extreme. Past sessions turned "can" into "must" and a guideline into a rework of
+everything — the user had to correct it each time. Do what is asked, at the scale asked;
+when the scale is unclear, ask.
+
+An imperative and a goal are told apart by their words. An imperative ("don't reserve room")
+is an obligation: kept always; a problem that seems to have no solution within it is
+discussed with the user before any code. A goal ("use the room as well as possible") is a
+guideline to tend to: never turn it into an absolute rule. A display especially is a
+compromise, made as well as the room allows: what renders best at every size without
+complicating the code too much — not a rule applied whatever the cost. In that compromise the functional goal
+comes before the accessory functions: the card is there to show curves; the controls,
+their boxes and everything around them take only the room the curves can spare.
+
+### Facts
+
+- **Something missing to understand or to check** (data, a log, a screenshot, a configuration):
+  ask the user for it rather than imagine it.
+- **What the user observes is a fact, not a hypothesis.** The user sees the card, the device,
+  the browser; Claude doesn't. What the user says they saw weighs as much as a screenshot.
+  Past sessions kept their own idea against the user's repeated observations, until a
+  screenshot stopped them — a tunnel effect (fixation on one explanation, the facts that
+  don't fit it set aside). So:
+  - an observation of the user's that contradicts Claude's idea: the idea is wrong until
+    proven otherwise — drop it, or ask a question that names the contradiction; never go on
+    as if it hadn't been said;
+  - "it has nothing to do with it", said once: stop that track — don't bring it back in
+    another form;
+  - the user can be wrong too, or caught in a tunnel of their own: then say so plainly,
+    with the fact that contradicts them (a test, a measure, a line of code), and let them
+    decide — never bend what they said to make it fit.
+
+### A text written in the user's name
+
+- **A text written in the user's name** (a bug report, an answer to a user, release notes,
+  a comment): built from the user's own words. Before showing it, check every statement
+  against what the user said or a result both have seen; what can't be traced to them is
+  removed, or shown as Claude's own. Never make a case look like another one (a known bug,
+  a reproduction) to make it more convincing.
+
+## 2. Changing the code
+
+### STANDARD. EVERYTHING IS STANDARD.
 
 **There is no special case in this code: that is the whole point of versions 1.2 and 1.3.**
 
@@ -72,7 +169,342 @@ The 1.1 docs still link to `blob/main/`: GitHub redirects those web links to `v1
     ensemble solide de graphes … un seul bloc"; and on a small screen room is precious: only
     what needs it is lined up, only with what it needs.
 
-## Persistence — what is kept where, and why — set by the user, not negotiable
+### No patch for a special case
+
+A special case that looks like a problem (an old saved state, compatibility with a former
+version…) is reported to the user, and decided together — never handled on one's own by a
+patch. A compatibility problem at a version change happens once; ugly code stays forever.
+Keep the code clean.
+
+A clean code and a clean architecture are priority goals, above every other goal (a
+rendering, the best use of the room…): never hundreds of particular cases. An improvement
+is taken only when it comes from a general rule that doesn't complicate the code beyond
+reason; otherwise the particular case stays as it is.
+
+### An example is a symptom
+
+An example the user gives (a screenshot, a width, an entity, a case) is a symptom, never
+the thing to fix. Never patch for it: no value tuned to it, no special case, no test built
+around it. Search globally for the general cause it shows — which rule, in which part,
+produces it for every case — explain that cause to the user, and propose the general rule
+that fixes it. The example then only checks that the rule holds.
+
+### Fixing is not removing; a breaking change is accepted by the user
+
+- **Fixing a feature is never removing it**, even when the docs are not clear about it: an
+  imperfect feature that works is completed, not taken away. What the code does for the user
+  counts, not the docs' wording alone.
+- **A breaking change is always to be avoided, and must be accepted by the user in person**, told
+  beforehand and plainly what stops working or changes, and for whom — a "yes" given without that
+  information is not an acceptance.
+- **How serious it is**, the most serious first (set by the user) — said with the change, so that
+  the user judges it:
+  1. the default behavior changes: every card, nothing written in its YAML;
+  2. the behavior of a proper configuration changes: an option set as documented;
+  3. the behavior of a contradictory configuration changes: options saying opposite things (an
+     option and its former name set differently);
+  4. the behavior of a configuration that took advantage of a bug as if it were a feature
+     changes: the bug fixed.
+
+  The least serious is a breaking change all the same: told, and accepted.
+
+### Tests
+
+- `yarn test`; one suite or several: `node tests/run.cjs <suites>`.
+- **The full suite:** only when the user says the modifications are finished, or asks for it —
+  never during modifications, never on your own initiative. Meanwhile, targeted tests only.
+- **Each real failed test** (a fault of the code, not a test to adapt to a behavior the user
+  asked for): search the code for the similar cases — the same mistake elsewhere — and report
+  them, before or with the fix.
+- **A failed test is never made to pass by a patch** (set by the user: "un échec d'un test
+  impose une réflexion sur la logique, pas un patch pour faire marcher le cas particulier du
+  test" — a patch silences the test and hides the fault: it kills what tests are for). Before
+  any fix, written and shown to the user:
+  1. the state that made it fail;
+  2. why that state exists;
+  3. which general rule is wrong or missing.
+  No answer to 2: no fix — search further. Never make the code tolerate the state that fails
+  (a guard, a fallback, `?? []`) without knowing why it exists.
+
+### The logic is the cake, the tests the cherry
+
+A test is built on one example or a few — that is normal —, so a test never validates a logic:
+the reasoning does. The code's robustness comes from its logic, its standardization and its
+generality — the cake; the tests are the cherry on it. A change is right because its rule is
+general and logical, checked by reasoning over every case it covers; its tests passing only
+confirm it on their examples.
+
+### A bad configuration met by chance is a gift
+
+A bad configuration that appears by chance (a stale saved value, an absurd YAML, a strange
+entity) and makes a bug show is a gift: never fix the problem by making the bad configuration
+go away. Thank chance; fix the bug; test that the bug is gone — "ugly, but right": the bad
+configuration still there, the result right —; only then is the bad configuration corrected.
+The rule above says it already, for an example and for a failed test (each a symptom of a
+general fault, never a special case to silence — else the test is useless).
+
+The episode (1.2.103): `siConversionFactor` values saved on the user's curves by older versions
+(`1000`, `0.001` — never set in the YAML) made a graph's Y axis graduated in mW titled "kW"
+(15 kW drawn as 15 000 000 "kW"), the tooltip right. Claude proposed to ignore the saved values
+(the bad configuration gone, the bug hidden) — refused. The bug was the axis: its graduations
+and its title worked out by two pieces of code (the factor applied to the values, the unit
+worked out without it). The rules set then by the user:
+- an axis is graduated in one unit, and that unit is the one its title shows — one source;
+- a curve's `siConversionFactor` imposes its unit (its own converted by the factor): honoured,
+  however absurd — ugly, but right;
+- never two multiples of one SI unit (mW, kW) on one axis — worse than two units: the curves of
+  one quantity compared on one scale, their places false. Different units on one axis: as they
+  are (their titles listed). Automatically: all in the best multiple (9999.99), else on the
+  two axes, else squashed curves — right; imposed multiples of one unit: each its own axis,
+  more than two: the graph split into several.
+
+### Architecture
+
+Read `ARCHITECTURE.md` before changing any code, and keep to it: the card gives data and
+decisions, Chart.js draws and detects gestures; the inputs (gestures, menus, selector,
+toolbar) ask `card-operations.js`, never change what's shown themselves; each part talks to
+another only through its public methods; each field of the state has one owner. Past
+sessions broke these rules again and again by taking the shortest path — the user caught
+it each time. So:
+
+- before writing code, say which part it belongs to and why; never put a behavior where it
+  is quickest to write;
+- run `node tests/run.cjs lint architecture` after every change, before anything else;
+- never add an exception to `tests/architecture.cjs`, nor loosen a rule, without the
+  user's explicit approval — ask, giving the reason;
+- a deviation the test can't see, found by reading: fix it, and add a rule that catches
+  its kind;
+- factor code out: always when it's reused (one implementation, rule 3); to split a long
+  function, only when it reads better split — when groups of its own function can be
+  isolated, each with a name saying what it does. Never for its size alone: the one
+  question is "is it more readable factored out?".
+- **a parameter set at a level goes down to every level below; its default doesn't** (set by
+  the user): a level that doesn't set it takes its default. In general an option's default is
+  the same at every level — the logic stays even, easy to understand —, but that is not an
+  obligation: a default that differs by level is allowed when it is justified, agreed by the
+  user (an exception, see STANDARD above), and written in the READMEs where the option is.
+- **a parameter's default** (`ARCHITECTURE.md` rule 9 — said by the user again and again):
+  what a parameter (a YAML option mostly, a setting) takes when it isn't given. The
+  obligation: every one is written once, all in the same place, the table of its family —
+  `OPTION_DEFAULTS`, `GESTURE_SETTINGS`, the default colors (`history-default-colors.js`).
+  So, logically, it isn't found again where the parameter is read or used. Not concerned:
+  what is the result of a computation (the line mode from the type, `circular` from the
+  unit, `hour24` from the language, an entity's icon from its device class), and a module's
+  fallback — there only to protect that module's inputs (`scale ?? 1`). Words: a **parameter** is an input (an
+  option, a setting); a **variable** is what the code computes or holds — never mix them.
+  Never "value" ("valeur") on its own, in a discussion with the user above all: nobody knows
+  what it is. Name it — a parameter, its default, a variable, a sensor's state.
+- a list of names written once, as a named constant (`ARCHITECTURE.md` rule 3) — a list of
+  options in `history-options.js`, with the others; never a list written by hand where it's
+  used, nor the same list written twice (checked: `lists-once`, `option-lists`).
+
+## 3. Branches, versions, releases
+
+### The branches
+
+| Branch | What it is |
+|---|---|
+| `v1.3-dev` | The line released now, the repository's default branch: 1.3 — its history explorer part stable, its mini-graph-card part in beta —, split into several `src/card-*.js` files. It goes on from `v1.2-dev` (1.2, last release 1.2.105); the user's reason for the new number: the code is stable, its phase of constant evolution is over. |
+| `v1.1-legacy` | The other line maintained: 1.1.x, the former `main`, renamed. Its docs still link to `blob/main/`: GitHub redirects those web links (never a raw file's link), as long as no branch is named `main` again. |
+| `claude/v1.3-dev-port`, `claude/v1.1-legacy-port` | The work branches, from each line — always these two, never a new one, whatever name a session is given; each reset to its line after a merge. |
+
+### THE WORK BRANCH IS THE WORKING FOLDER
+
+(Said again and again by the user.) It is where Claude works, the user's test bench: never a
+release, nothing there is published.
+
+- Every change compiled is **committed and pushed there at once — before its tests**, without
+  asking, without waiting for anything: compiled → committed → pushed → tested. The user tests
+  from it on their devices.
+- Never ask "shall I commit / push" for it, never hold a build back "until the tests pass"; no
+  history rewritten there for that.
+- The tests, the full suite and every check guard **the merge into the line** — never a commit or
+  a push to the work branch.
+- **Never without being asked:** a PR, a merge — and a commit or a push anywhere but the work
+  branches.
+
+### The version number
+
+- **It is in the source and shown on the card** (`History explorer v1.2.53`), so as to be sure
+  which version is running despite the browser's cache: a wrong number there is a wrong version
+  for the user. It is written in `package.json`, `src/version.js`, the built
+  `history-explorer-card.js` and the CHANGELOG (`## [v1.2.53] - 2026-10-30`, released or not — never
+  `[Unreleased]`: whether a version is released is on GitHub, not in the files).
+- **It is the last release's + 1**, past any dead version (`1.2.52` released → `1.2.53`). Several
+  merges can carry it, until the user releases it; a released number is never carried again.
+- **It is the software's and its docs'.** A merge that touches neither the source nor the docs —
+  only Claude's own files (`CLAUDE.md`, `BRANCH.md`, `.claude/`) — keeps the version as it is,
+  released or not.
+- **On the work branch, a build number** (`1.2.94b1`, `b2`… — one more at each build pushed),
+  Claude's to manage without asking: in `package.json`, `src/version.js`, the built file and the
+  commit's title. Only there, in Claude's working copy and in discussions with the user — never in
+  the line: not in those files, the CHANGELOG, the docs, a code comment, nor a PR title (the squash
+  merge's title).
+- **A dead version.** The user says when a version is dead (GitHub sometimes fails a release): it
+  is meant never to have existed. The version goes to the next number everywhere it's written —
+  the CHANGELOG's section too, and the docs if they name it —, and a new merge is made. On GitHub
+  it shows as a discrepancy: the last tag exists, its release doesn't. Seen without the user having
+  said so: ask them whether that version is dead, before merging.
+
+### A merge, a release
+
+- **A release publishes the merged files as they are**: the user releases the line's branch, under
+  the version it carries. So every merge must be publishable as is — its version number, CHANGELOG
+  and docs final, nothing left to fix at the release.
+- **Before a merge**: the last release and the dead versions checked on GitHub (its releases, its
+  tags); the documentation's review (part 4); the build number removed (`1.2.94b4` → `1.2.94`),
+  rebuilt, committed on the work branch, then merged.
+- **After a merge not released yet**, the work branch goes on with the same version and the next
+  build number, as if nothing had been merged (`1.2.94` merged from `1.2.94b4`: the next build is
+  `1.2.94b5`); a new merge carries `1.2.94` again.
+- **Once the user releases it**, the next build is the next version's first: `1.2.95b1`.
+
+## 4. Documents
+
+### A README is not a changelog
+
+(Said more than ten times by the user.)
+
+Three documents, three roles — never mixed. The README answers the user's needs: "how do I use
+the product" (the README itself) and "oh, that's new, I must try it" (its version highlights);
+the CHANGELOG is the traceability:
+
+| Document | What it says |
+|---|---|
+| README.md, README_Full.md | How to use the card **as it is now**. Never what changed, when, or what it was before: no version number, no "(1.2.25)", "since 1.2.23", "now", "no longer", "was", "is ignored since". An option kept only for compatibility is described as it is today ("accepted, no effect"), without its history. |
+| "📋 Version highlights" (README.md, before the table of contents, formatted as lowpass_dt's — the only place in a README naming versions; README_Full links to it, it is never deleted) | **When each important feature appeared, usable.** One line per important feature, at the one version where it first worked and could be used — never a range of versions. Not the versions before it (not usable yet), not the ones after it (refinements, more options, bug fixes, polish: the feature didn't really change). A version of bug fixes and refinements only has no line at all. Only the versions of its own branch (1.1 on `v1.1-legacy`; 1.2 then 1.3, which goes on from it, on `v1.3-dev`; never mixed). |
+| CHANGELOG.md | **Everything the code does differently, version by version**: every change, fix, refinement — the full traceability. Never the documentation's updates (README.md, README_Full.md, `deps/*.md`, full-reference-config.yaml, images…): no `### Docs` section, no line about a doc (set by the user). |
+| The release notes | What the version's CHANGELOG section says, without its Tests lines, **and** its documentation's updates — the only place they are told. **Reasonable and readable** (set by the user): never a copy of the CHANGELOG — several documents are made for several roles, not to copy one onto another — one short line per change, as the user sees it, no code names, its issue linked; the documentation one line per file, naming the sections changed. |
+
+Before adding a version to the highlights, ask: does it bring an important feature that
+wasn't usable before? If it only improves, extends or fixes one already there — no line.
+Before any README edit, check the whole file against this rule.
+
+**Before each merge, the documentation's review** (set by the user: each version's lines more
+verbose than the last, modelled on the ones before, which had drifted already):
+`node tests/docs-review.cjs` lists every line of CHANGELOG.md, README.md and README_Full.md
+added or changed since the last release, the most loaded first (length, asides, code names,
+what it was, a copy of another document). An alert, never a pass or a fail: each line listed
+is read again with its question — *can I say the same thing, with the same meaning, without
+useless details?* —, and rewritten whenever the answer is yes. Its signals' limits are fixed
+in it, never taken from the lines before.
+
+**How the drift happens** (seen by the user, measured on the CHANGELOG): a version of a few
+plain fixes has little to say, so its lines get filled with details to make up volume — the
+mechanism, the cause, what it was, the code's names (1.2.61: 9 lines of 430 characters on
+average; 1.2.79: 33 lines of 197). The next version takes that as its model, and the usual
+level of detail rises a notch each time (some 200 to 250 characters a line around 1.2.58,
+250 to 370 by 1.2.90–1.2.95). So: **a line is as long as its change, never as long as a
+version should look** — a version of two fixes is two short lines; never written to match
+the version before, nor modelled on it.
+
+### README structure
+
+- The header holds the title, the links (README_Full, FORK_DESCRIPTION) and the disclaimer,
+  nothing else.
+- **The plan** — README.md makes it, README_Full.md follows it (each of its sections in the
+  part where README.md's section linking to it is): the header; *Overview* (the presentation:
+  its sentence and its picture); *📋 Version highlights* (README.md only, summed up as much as
+  possible); the table of contents; then the parts — *Install*, *Quick configuration* (a basic
+  YAML card, the YAML export as a help in Home Assistant's card editor, the sidebar panel, the
+  info panel), *Usage* (the whole user interface), *Detailed configuration* (every parameter),
+  *Options* (the table of options).
+- The table of contents is the list of the headings, each under its parent, with their own
+  titles — one entry per section, every section listed but *Overview* and *📋 Version
+  highlights*, no two entries to one place.
+- Each paragraph goes in the section of its subject (a color in Colors, an axis in the Y
+  axis section, a mini-graph-card option in mini-graph-card compatibility…), never where
+  it was convenient to add it.
+- After a README edit, check every link and every table-of-contents entry against the
+  anchors of GitHub's rendering (`gh api repos/…/contents/README.md?ref=<branch>` with
+  `Accept: application/vnd.github.html`).
+
+## 5. How the card behaves
+
+### Every option may be at every level
+
+Any option may be extended to every level — the card, `entityOptions`, a graph (and beside a
+`group:`), an entity — even where its use is doubtful or none: the most precise one always wins
+(entity, then graph, then its `group:`, then `entityOptions`, then the card). It's allowed, not a task: an option gets its
+full scope when it's touched or needed, never in a rework of all options. Never restrict an
+option's scope because it "seems logical".
+
+### The user's actions are checked, the YAML is free
+
+Two kinds of inputs, two logics:
+
+- **An action of the user on the card** (a menu, a gesture, the selector) is checked so as
+  never to lead to an absurd situation. Example: a width chosen in *Appearance ▸ Width*
+  raises a `sizePoints` smaller than that width + 2 px (`card-operations.js` `setCurvesLook`)
+  — dots never hidden by their own line.
+- **A YAML parameter** is configuration, out of the user's reach from the card: it's free,
+  with less checking, and may give an absurd configuration (a `sizePoints` smaller than the
+  line's width: dots hidden by it). It's never corrected behind the YAML's back. The only
+  "check" on the YAML: sensible defaults, so that the card works well out of the box; past
+  them, the configuration is free.
+
+This is the rule, not an exception: never add a silent correction of a YAML configuration,
+and never report one as missing in a review.
+
+Free, but not silent — set by the user ("même règle partout. casse ignorée. écartée avec un
+avertissement console. … un avertissement aux configurations absurdes"):
+- **An option whose values form a list**: one parser for all (`history-options.js` `oneOf`,
+  `listOf`) — case and spaces ignored, synonyms kept; an unknown value is left out (the
+  option's default applies), with a console warning.
+- **An absurd configuration met** (e.g. a `sizePoints` under its line's width): kept as the
+  YAML says, with a console warning. Absurd cases are not searched for: each one is added
+  when met, and said to the user before being coded.
+- **Every warning about the configuration** goes through `history-options.js`
+  `configWarning(option, value, problem)` — one form (`history-explorer-card: option: value —
+  problem`), each said once; never a `console.warn` of its own.
+
+### mini-graph-card — the product's direction
+
+history-explorer-card is one versatile product: its YAML is read in its own syntax or in
+[mini-graph-card](https://github.com/kalkih/mini-graph-card)'s, indifferently, so that a
+mini-graph-card is replaced in place: `type: custom:history-explorer-card` and `look: mini`.
+
+- **The main goal:** a mini-graph-card's YAML works, with a similar look, and every
+  capability of this card in addition. Small differences after the migration don't
+  matter much; details of the look are dealt with later.
+- **Not a clone (said twice by the user).** Compatible with mini-graph-card — its YAML
+  works — and a similar look: similar, not identical. A logical improvement over what
+  mini-graph-card does is welcome and needs no special care (its `avg` taken as the
+  time-weighted mean rather than the plain mean of the values recorded; its groups on a
+  fixed grid of time rather than one sliding with the present). Never copy one of its
+  behaviours only to be identical to it.
+- **No separate mode, no translation layer.** Every mini-graph-card option is an option of
+  this card, valid with or without `look: mini`: a name meaning the same as one of ours is
+  an alias of it, in the card's existing synonym mechanism (`history-options.js`), at the
+  same levels; its structured forms (`show:`, root `entities`, `color_thresholds`…) are read
+  by the card natively, as its own options.
+- **Aliases, never conversions.** A mini-graph-card name is an alias of one of our names; a
+  mini-graph-card value is an alias of one of our values (`y_axis: secondary` is
+  `yAxis: right`), or a value our option accepts in addition, with the same meaning. Never
+  convert a value, never rescale, never change what a parameter means. An option with no
+  exact equivalent (`value_factor`…) is a function to add under its own name.
+- **A conversion that would remain** is described in the migration doc, never done in the
+  code. The aim is none.
+- An aspect that is unclear: ask the user.
+- **`look: mini` only switches defaults** — mini-graph-card's look instead of ours. It
+  never changes what an option means: an option means one thing, whatever the look (an
+  option whose meaning would depend on the look is an ergonomic nightmare). A name that
+  means something else on each side is a conflict to settle once for all, not by the look.
+  If it has to change an aspect no parameter sets, a parameter is missing: add it to the
+  card (usable without `look`), and `look: mini` only gives its default.
+- **`look: mini` is never necessary (set by the user).** It switches every default at once,
+  nothing more: the same card is obtained without it by setting each YAML option concerned,
+  one by one. That is the logic of this compatibility: history-explorer-card is enriched
+  with what it lacks (a parameter of its own), and `look: mini` is only a shortcut to
+  mini-graph-card's defaults. No code reads `look` but `withLook` (history-options.js), which
+  only merges `LOOKS.mini` under the card's own options; every key of `LOOKS.mini` is an
+  option of the card, documented.
+- **A mini-graph-card function this card lacks is added to it**, mini-graph-card's code
+  (MIT) taken as the example, and becomes a function of this card like any other: in its
+  part, through its contracts, documented, tested, usable in this card's own syntax too.
+- For the UI, this card's gestures and actions stay.
+
+### Persistence — what is kept where, and why
 
 Two kinds of values, by what they mean to the user:
 
@@ -143,416 +575,7 @@ the two lists (checked: `tests/architecture.cjs` `stored-keys`).
 
 README_Full's *What is kept, and where* tells the user what each value obeys.
 
-## How to work — set by the user, not negotiable
-
-- **Code what is asked, exactly.** A problem detected, something to correct, a case the
-  instruction doesn't cover (a device, a pointer, a condition, an exception): say it and ask
-  before coding it — never decide it alone, even when it looks obvious.
-- **Read the code before asking.** Before a question on how the card behaves or what to do,
-  read the code it's about: a question its code answers (what `<` / `>` do, what Chart.js
-  already gives the card…) is not asked — what it does is said, with the line. Only what the
-  code can't tell is asked: the user's choice.
-- **A name proves nothing.** A function's, a variable's or an option's name is not what it
-  does: read its code before drawing anything from it — a misleading name steers the reading
-  of the code it's in (`presentTime()` gave the end, not the present). A misleading name
-  found: say it and propose to rename it.
-- **An instruction unclear:** reformulate it and wait for the answer — don't interpret.
-- **An instruction too summarized** to be coded as is: say so and ask the user to detail it, before
-  coding.
-- **The full suite:** only when the user says the modifications are finished, or asks for it —
-  never during modifications, never on your own initiative. Meanwhile, targeted tests only.
-- **Each real failed test** (a fault of the code, not a test to adapt to a behavior the user
-  asked for): search the code for the similar cases — the same mistake elsewhere — and report
-  them, before or with the fix.
-- **A failed test is never made to pass by a patch** (set by the user: "un échec d'un test
-  impose une réflexion sur la logique, pas un patch pour faire marcher le cas particulier du
-  test" — a patch silences the test and hides the fault: it kills what tests are for). Before
-  any fix, written and shown to the user:
-  1. the state that made it fail;
-  2. why that state exists;
-  3. which general rule is wrong or missing.
-  No answer to 2: no fix — search further. Never make the code tolerate the state that fails
-  (a guard, a fallback, `?? []`) without knowing why it exists.
-- **Never without being asked:** a PR, a merge — and a commit or a push anywhere but the work
-  branches.
-- **THE WORK BRANCH IS THE WORKING FOLDER** — set by the user, said again and again, not
-  negotiable. `claude/v1.3-dev-port` (and `claude/v1.1-legacy-port`) is where Claude works, the
-  user's test bench: never a release, nothing there is published. So:
-  - every change compiled is **committed and pushed there at once — before its tests**, without
-    asking, without waiting for anything: compiled → committed → pushed → tested. The user tests
-    from it on their devices;
-  - never ask "shall I commit / push" for it, never hold a build back "until the tests pass";
-  - the tests, the full suite and every check guard **the merge into the line** (`v1.3-dev`,
-    `v1.1-legacy`) — never a commit or a push to the work branch;
-  - its version is Claude's to manage, without asking: the last release + 1 with a build number
-    (`1.2.94b1`, `b2`… — one more at each build pushed), in `package.json`, `src/version.js`, the
-    built file and the commit's title (see Versions);
-  - **before merging into the line, the build number is removed** (`1.2.94b4` → `1.2.94`) —
-    in `package.json`, `src/version.js` and the built file, rebuilt —, committed on the work
-    branch, then merged: never a `bN` in the line. The number merged is checked against GitHub
-    first (the last release + 1, past any dead version — see Versions);
-  - **after a merge not released yet**, the work branch goes on with the same version and the
-    next build number, as if nothing had been merged (`1.2.94` merged from `1.2.94b4`, not
-    released: the next build is `1.2.94b5`); a new merge carries `1.2.94` again;
-  - **once the user releases it** (a release on GitHub), the work branch's next build is the next
-    version's first: `1.2.95b1`.
-- **A question or a doubt about what is being done** ("why", "who asked for that"), or an
-  interruption: answering it comes first, before continuing anything. Answer it and stop —
-  no code, no test, no commit until the user gives the next instruction.
-- **A "why" gets the real reason — never one made up afterwards** (set by the user). Asked
-  why something was done or proposed, give the reason there actually was; if there was none
-  (added without thinking, a mistake), say so plainly. Never build a plausible justification
-  after the fact: the user may believe it and be misled. Once a justification is shown wrong,
-  say it was wrong — don't defend it with another.
-- **After an interruption by the user** (a command stopped, a request interrupted): check
-  what was interrupted and clean it up, or finish it — a file written in part, a probe or
-  scratch file left in the repository, a process still running —, never leave it behind.
-- **What the user observes is a fact, not a hypothesis.** The user sees the card, the device,
-  the browser; Claude doesn't. What the user says they saw weighs as much as a screenshot.
-  Past sessions kept their own idea against the user's repeated observations, until a
-  screenshot stopped them — a tunnel effect (fixation on one explanation, the facts that
-  don't fit it set aside). So:
-  - an observation of the user's that contradicts Claude's idea: the idea is wrong until
-    proven otherwise — drop it, or ask a question that names the contradiction; never go on
-    as if it hadn't been said;
-  - "it has nothing to do with it", said once: stop that track — don't bring it back in
-    another form;
-  - the user can be wrong too, or caught in a tunnel of their own: then say so plainly,
-    with the fact that contradicts them (a test, a measure, a line of code), and let them
-    decide — never bend what they said to make it fit.
-- **A text written in the user's name** (a bug report, an answer to a user, release notes,
-  a comment): built from the user's own words. Before showing it, check every statement
-  against what the user said or a result both have seen; what can't be traced to them is
-  removed, or shown as Claude's own. Never make a case look like another one (a known bug,
-  a reproduction) to make it more convincing.
-
-## Versions — set by the user, not negotiable
-
-- **The version is in the source and shown on the card.** Its number is written in the source
-  (and so in the built file) and shown in the card's title (`History explorer v1.2.53`), so as
-  to be sure which version is running despite the browser's cache. A wrong number there is a
-  wrong version for the user.
-- **A release publishes the merged files as they are.** The user releases the line's branch,
-  under the version it carries; the release changes nothing in the files. So every merge must
-  be publishable as is: its version number, CHANGELOG and docs final — no build number, no
-  `[Unreleased]`, nothing left to fix at the release.
-- **The version is the software's and its docs'.** A merge that touches neither the source nor
-  the docs — only Claude's own files (`CLAUDE.md`, `BRANCH.md`) — keeps the version as it is,
-  released or not.
-- **The version number is the last release's + 1.** Before each merge, check on GitHub which
-  version was released last (its releases) and which versions are dead (its tags: a tag
-  without a release); the version merged — everywhere it's written: `package.json`, the source `src/version.js`, the built `history-explorer-card.js` and
-  the CHANGELOG — must be the last release + 1, past any dead version (`1.2.52` released → `1.2.53`). Several merges can carry
-  it, until the user releases it. A released number is never carried again.
-- **A dead version.** The user says when a version is dead (GitHub sometimes fails a release):
-  the version goes to the next number — everywhere it's written (`package.json`, the source `src/version.js`, the built `history-explorer-card.js`), the CHANGELOG (its section takes
-  the new number), the docs if they name it — and a new merge is made; the dead one is meant
-  never to have existed. On GitHub it shows as a discrepancy: the last tag exists, its release
-  doesn't. Seeing that discrepancy without the user having said so: ask them whether that
-  version is dead, before merging.
-- **The CHANGELOG's section is the version's number** (`## [v1.2.53] - 2026-10-30`), released or not — never
-  `[Unreleased]`. Whether a version is released is on GitHub (its releases), not in the files.
-- **Build numbers** (`1.2.53b1`, `b2`…) only in Claude's working copy, the work branches
-  (`claude/v1.1-legacy-port`, `claude/v1.3-dev-port`) and discussions with the user — never
-  merged: not in `package.json`, `src/version.js`, the built `history-explorer-card.js`, the
-  CHANGELOG, the docs or a code comment of what is merged into the line, nor in a PR title (the
-  squash merge's title).
-- **The work branches are the working repository** (set by the user, said several times): a
-  build is pushed there for the user to test it (its built `history-explorer-card.js`, its
-  build number in it and in its commits' titles) — no history rewritten there for that.
-
-## Pointer events — what the browsers send (measured on the user's tablet), set by the user
-
-What the browsers send, as measured (*Tests (beta) ▸ Pen events*, a Samsung SM-X716B tablet
-under Android 16, its S Pen, a finger; Chrome 156 and 158 beta, Firefox, Samsung Internet):
-
-- **Chrome stable 156**: no hover event at all for the pen — a Chrome bug, reported
-  ([issue 579057746](https://issues.chromium.org/issues/579057746)). Samsung Internet sends them.
-- **Chrome beta 158**: the pen's hover moves as `pointerrawupdate` then `pointermove` of type
-  `pen` (its own `pointerId`, tilt, `buttons` 0, pressure 0), each followed by a `mousemove`;
-  but its `pointerover` / `pointerenter` / `pointerout` / `pointerleave` of type `mouse`
-  (`pointerId` 1, no tilt) — the type of an entry or a leaving is not the pen's.
-- **Firefox**: the pen's hover as a mouse — pointer events of type `mouse` (`mozInputSource`
-  1), each followed by its mouse event; a contact as `touch`.
-- **The media queries lie**: `hover: none`, `any-hover: none` on that tablet, though the pen
-  hovers (Firefox: `any-hover: hover`).
-- **A pen going out of range sends nothing**: no leaving, no last move — it just stops. Back in
-  range, it sends moves again, but no new entry. A leaving may come much later (seen 1.9 s
-  after the last move), or not at all.
-- **A hovering pen is never still** (the hand trembles): nearly still, it still sends a move
-  every ~130 ms, its tilt changing; moving, every ~16–20 ms.
-- **Entries and leavings are computed by the browser**, from the pointer's last known place:
-  when the page moves under a pointer that is still, or gone — a scroll, a layout change —, it
-  sends `pointerover` / `pointerenter` / `pointerout` / `pointerleave` (and their mouse
-  events) with no move at all. They prove nothing about a pointer being there.
-- **Mouse events are compatibility copies** of the pointer events (`mousemove` after each
-  `pointermove`…), without the pointer's type.
-
-**How the card reads them — one rule, everywhere (the graph, the magnifiers, the values over a
-graph, the entity selector's preview):**
-
-1. **A hover starts only on a sign that a pointer is there**: a move (`pointermove`), or a
-   contact (`pointerdown`) for a finger, which has no hover. Never on an entry alone.
-2. **It ends on any sign that it's gone**: a leaving, a cancel (`pointercancel`), or a pen
-   silent for 0.5 s (`PEN_HOVER_TIMEOUT` — as if it had left; moving again, it hovers again).
-   Ending wrongly costs nothing (the next move starts it again); starting wrongly leaves
-   something shown with no pointer there.
-3. **A pointer's type is read on its moves and contacts only** — never on an entry or a
-   leaving. A pen is known only by `pointerType: "pen"`; reported as `mouse` or `touch`, it is
-   treated as such: the card can't tell, and never guesses.
-4. **Pointer events only** — not their mouse copies; never `@media (hover)` nor `:hover` (they
-   follow the primary pointer, a tablet's pen left out).
-5. **In one place**: an element's hover through `Chart.hecUi.hover(el, start, end)`; a chart's
-   through its handling of the moves (Chart.js `handleEvent`), ending through the same
-   `Chart.hecUi.penHover`. `tests/pen.cjs` simulates each of these browsers.
-
-## Architecture (1.3) — set by the user, not negotiable
-
-Read `ARCHITECTURE.md` before changing any code, and keep to it: the card gives data and
-decisions, Chart.js draws and detects gestures; the inputs (gestures, menus, selector,
-toolbar) ask `card-operations.js`, never change what's shown themselves; each part talks to
-another only through its public methods; each field of the state has one owner. Past
-sessions broke these rules again and again by taking the shortest path — the user caught
-it each time. So:
-
-- before writing code, say which part it belongs to and why; never put a behavior where it
-  is quickest to write;
-- run `node tests/run.cjs lint architecture` after every change, before anything else;
-- never add an exception to `tests/architecture.cjs`, nor loosen a rule, without the
-  user's explicit approval — ask, giving the reason;
-- a deviation the test can't see, found by reading: fix it, and add a rule that catches
-  its kind;
-- factor code out: always when it's reused (one implementation, rule 3); to split a long
-  function, only when it reads better split — when groups of its own function can be
-  isolated, each with a name saying what it does. Never for its size alone: the one
-  question is "is it more readable factored out?".
-- **a parameter set at a level goes down to every level below; its default doesn't** (set by
-  the user): a level that doesn't set it takes its default. In general an option's default is
-  the same at every level — the logic stays even, easy to understand —, but that is not an
-  obligation: a default that differs by level is allowed when it is justified, agreed by the
-  user (an exception, see STANDARD above), and written in the READMEs where the option is.
-- **a parameter's default** (`ARCHITECTURE.md` rule 9 — said by the user again and again):
-  what a parameter (a YAML option mostly, a setting) takes when it isn't given. The
-  obligation: every one is written once, all in the same place, the table of its family —
-  `OPTION_DEFAULTS`, `GESTURE_SETTINGS`, the default colors (`history-default-colors.js`).
-  So, logically, it isn't found again where the parameter is read or used. Not concerned:
-  what is the result of a computation (the line mode from the type, `circular` from the
-  unit, `hour24` from the language, an entity's icon from its device class), and a module's
-  fallback — there only to protect that module's inputs (`scale ?? 1`). Words: a **parameter** is an input (an
-  option, a setting); a **variable** is what the code computes or holds — never mix them.
-  Never "value" ("valeur") on its own, in a discussion with the user above all: nobody knows
-  what it is. Name it — a parameter, its default, a variable, a sensor's state.
-- a list of names written once, as a named constant (`ARCHITECTURE.md` rule 3) — a list of
-  options in `history-options.js`, with the others; never a list written by hand where it's
-  used, nor the same list written twice (checked: `lists-once`, `option-lists`).
-
-## mini-graph-card — the product's direction, set by the user, not negotiable
-
-history-explorer-card is one versatile product: its YAML is read in its own syntax or in
-[mini-graph-card](https://github.com/kalkih/mini-graph-card)'s, indifferently, so that a
-mini-graph-card is replaced in place: `type: custom:history-explorer-card` and `look: mini`.
-
-- **The main goal:** a mini-graph-card's YAML works, with a similar look, and every
-  capability of this card in addition. Small differences after the migration don't
-  matter much; details of the look are dealt with later.
-- **Not a clone (said twice by the user).** Compatible with mini-graph-card — its YAML
-  works — and a similar look: similar, not identical. A logical improvement over what
-  mini-graph-card does is welcome and needs no special care (its `avg` taken as the
-  time-weighted mean rather than the plain mean of the values recorded; its groups on a
-  fixed grid of time rather than one sliding with the present). Never copy one of its
-  behaviours only to be identical to it.
-- **No separate mode, no translation layer.** Every mini-graph-card option is an option of
-  this card, valid with or without `look: mini`: a name meaning the same as one of ours is
-  an alias of it, in the card's existing synonym mechanism (`history-options.js`), at the
-  same levels; its structured forms (`show:`, root `entities`, `color_thresholds`…) are read
-  by the card natively, as its own options.
-- **Aliases, never conversions.** A mini-graph-card name is an alias of one of our names; a
-  mini-graph-card value is an alias of one of our values (`y_axis: secondary` is
-  `yAxis: right`), or a value our option accepts in addition, with the same meaning. Never
-  convert a value, never rescale, never change what a parameter means. An option with no
-  exact equivalent (`value_factor`…) is a function to add under its own name.
-- **A conversion that would remain** is described in the migration doc, never done in the
-  code. The aim is none.
-- An aspect that is unclear: ask the user.
-- **`look: mini` only switches defaults** — mini-graph-card's look instead of ours. It
-  never changes what an option means: an option means one thing, whatever the look (an
-  option whose meaning would depend on the look is an ergonomic nightmare). A name that
-  means something else on each side is a conflict to settle once for all, not by the look.
-  If it has to change an aspect no parameter sets, a parameter is missing: add it to the
-  card (usable without `look`), and `look: mini` only gives its default.
-- **`look: mini` is never necessary (set by the user).** It switches every default at once,
-  nothing more: the same card is obtained without it by setting each YAML option concerned,
-  one by one. That is the logic of this compatibility: history-explorer-card is enriched
-  with what it lacks (a parameter of its own), and `look: mini` is only a shortcut to
-  mini-graph-card's defaults. No code reads `look` but `withLook` (history-options.js), which
-  only merges `LOOKS.mini` under the card's own options; every key of `LOOKS.mini` is an
-  option of the card, documented.
-- **A mini-graph-card function this card lacks is added to it**, mini-graph-card's code
-  (MIT) taken as the example, and becomes a function of this card like any other: in its
-  part, through its contracts, documented, tested, usable in this card's own syntax too.
-- For the UI, this card's gestures and actions stay.
-
-## A README is not a changelog — set by the user, not negotiable (said more than ten times)
-
-Three documents, three roles — never mixed. The README answers the user's needs: "how do I use
-the product" (the README itself) and "oh, that's new, I must try it" (its version highlights);
-the CHANGELOG is the traceability:
-
-| Document | What it says |
-|---|---|
-| README.md, README_Full.md | How to use the card **as it is now**. Never what changed, when, or what it was before: no version number, no "(1.2.25)", "since 1.2.23", "now", "no longer", "was", "is ignored since". An option kept only for compatibility is described as it is today ("accepted, no effect"), without its history. |
-| "📋 Version highlights" (README.md, before the table of contents, formatted as lowpass_dt's — the only place in a README naming versions; README_Full links to it, it is never deleted) | **When each important feature appeared, usable.** One line per important feature, at the one version where it first worked and could be used — never a range of versions. Not the versions before it (not usable yet), not the ones after it (refinements, more options, bug fixes, polish: the feature didn't really change). A version of bug fixes and refinements only has no line at all. Only the versions of its own branch (1.1 on `v1.1-legacy`; 1.2 then 1.3, which goes on from it, on `v1.3-dev`; never mixed). |
-| CHANGELOG.md | **Everything the code does differently, version by version**: every change, fix, refinement — the full traceability. Never the documentation's updates (README.md, README_Full.md, `deps/*.md`, full-reference-config.yaml, images…): no `### Docs` section, no line about a doc (set by the user). |
-| The release notes | What the version's CHANGELOG section says, without its Tests lines, **and** its documentation's updates — the only place they are told. **Reasonable and readable** (set by the user): never a copy of the CHANGELOG — several documents are made for several roles, not to copy one onto another — one short line per change, as the user sees it, no code names, its issue linked; the documentation one line per file, naming the sections changed. |
-
-Before adding a version to the highlights, ask: does it bring an important feature that
-wasn't usable before? If it only improves, extends or fixes one already there — no line.
-Before any README edit, check the whole file against this rule.
-
-**Before each merge, the documentation's review** (set by the user: each version's lines more
-verbose than the last, modelled on the ones before, which had drifted already):
-`node tests/docs-review.cjs` lists every line of CHANGELOG.md, README.md and README_Full.md
-added or changed since the last release, the most loaded first (length, asides, code names,
-what it was, a copy of another document). An alert, never a pass or a fail: each line listed
-is read again with its question — *can I say the same thing, with the same meaning, without
-useless details?* —, and rewritten whenever the answer is yes. Its signals' limits are fixed
-in it, never taken from the lines before.
-
-**How the drift happens** (seen by the user, measured on the CHANGELOG): a version of a few
-plain fixes has little to say, so its lines get filled with details to make up volume — the
-mechanism, the cause, what it was, the code's names (1.2.61: 9 lines of 430 characters on
-average; 1.2.79: 33 lines of 197). The next version takes that as its model, and the usual
-level of detail rises a notch each time (some 200 to 250 characters a line around 1.2.58,
-250 to 370 by 1.2.90–1.2.95). So: **a line is as long as its change, never as long as a
-version should look** — a version of two fixes is two short lines; never written to match
-the version before, nor modelled on it.
-
-## Every option may be at every level — set by the user, not negotiable
-
-Any option may be extended to every level — the card, `entityOptions`, a graph (and beside a
-`group:`), an entity — even where its use is doubtful or none: the most precise one always wins
-(entity, then graph, then its `group:`, then `entityOptions`, then the card). It's allowed, not a task: an option gets its
-full scope when it's touched or needed, never in a rework of all options. Never restrict an
-option's scope because it "seems logical".
-
-## Words have a meaning — set by the user, not negotiable
-
-Read the user's words as they are, with their nuance: a possibility is not an obligation
-("may" is not "must"), an example is not a rule, a guideline is not a mandate to push to
-the extreme. Past sessions turned "can" into "must" and a guideline into a rework of
-everything — the user had to correct it each time. Do what is asked, at the scale asked;
-when the scale is unclear, ask.
-
-An imperative and a goal are told apart by their words. An imperative ("don't reserve room")
-is an obligation: kept always; a problem that seems to have no solution within it is
-discussed with the user before any code. A goal ("use the room as well as possible") is a
-guideline to tend to: never turn it into an absolute rule. A display especially is a
-compromise, made as well as the room allows: what renders best at every size without
-complicating the code too much — not a rule applied whatever the cost. In that compromise the functional goal
-comes before the accessory functions: the card is there to show curves; the controls,
-their boxes and everything around them take only the room the curves can spare.
-
-## The user's actions are checked, the YAML is free — set by the user, not negotiable
-
-Two kinds of inputs, two logics:
-
-- **An action of the user on the card** (a menu, a gesture, the selector) is checked so as
-  never to lead to an absurd situation. Example: a width chosen in *Appearance ▸ Width*
-  raises a `sizePoints` smaller than that width + 2 px (`card-operations.js` `setCurvesLook`)
-  — dots never hidden by their own line.
-- **A YAML parameter** is configuration, out of the user's reach from the card: it's free,
-  with less checking, and may give an absurd configuration (a `sizePoints` smaller than the
-  line's width: dots hidden by it). It's never corrected behind the YAML's back. The only
-  "check" on the YAML: sensible defaults, so that the card works well out of the box; past
-  them, the configuration is free.
-
-This is the rule, not an exception: never add a silent correction of a YAML configuration,
-and never report one as missing in a review.
-
-Free, but not silent — set by the user ("même règle partout. casse ignorée. écartée avec un
-avertissement console. … un avertissement aux configurations absurdes"):
-- **An option whose values form a list**: one parser for all (`history-options.js` `oneOf`,
-  `listOf`) — case and spaces ignored, synonyms kept; an unknown value is left out (the
-  option's default applies), with a console warning.
-- **An absurd configuration met** (e.g. a `sizePoints` under its line's width): kept as the
-  YAML says, with a console warning. Absurd cases are not searched for: each one is added
-  when met, and said to the user before being coded.
-- **Every warning about the configuration** goes through `history-options.js`
-  `configWarning(option, value, problem)` — one form (`history-explorer-card: option: value —
-  problem`), each said once; never a `console.warn` of its own.
-
-## No patch for a special case — set by the user, not negotiable
-
-A special case that looks like a problem (an old saved state, compatibility with a former
-version…) is reported to the user, and decided together — never handled on one's own by a
-patch. A compatibility problem at a version change happens once; ugly code stays forever.
-Keep the code clean.
-
-A clean code and a clean architecture are priority goals, above every other goal (a
-rendering, the best use of the room…): never hundreds of particular cases. An improvement
-is taken only when it comes from a general rule that doesn't complicate the code beyond
-reason; otherwise the particular case stays as it is.
-
-## Fixing is not removing; a breaking change is accepted by the user — set by the user, not negotiable
-
-- **Fixing a feature is never removing it**, even when the docs are not clear about it: an
-  imperfect feature that works is completed, not taken away. What the code does for the user
-  counts, not the docs' wording alone.
-- **A breaking change is always to be avoided, and must be accepted by the user in person**, told
-  beforehand and plainly what stops working or changes, and for whom — a "yes" given without that
-  information is not an acceptance.
-- **How serious it is**, the most serious first (set by the user) — said with the change, so that
-  the user judges it:
-  1. the default behavior changes: every card, nothing written in its YAML;
-  2. the behavior of a proper configuration changes: an option set as documented;
-  3. the behavior of a contradictory configuration changes: options saying opposite things (an
-     option and its former name set differently);
-  4. the behavior of a configuration that took advantage of a bug as if it were a feature
-     changes: the bug fixed.
-
-  The least serious is a breaking change all the same: told, and accepted.
-
-## An example is a symptom — set by the user, not negotiable
-
-An example the user gives (a screenshot, a width, an entity, a case) is a symptom, never
-the thing to fix. Never patch for it: no value tuned to it, no special case, no test built
-around it. Search globally for the general cause it shows — which rule, in which part,
-produces it for every case — explain that cause to the user, and propose the general rule
-that fixes it. The example then only checks that the rule holds.
-
-## A bad configuration met by chance is a gift — set by the user, not negotiable
-
-A bad configuration that appears by chance (a stale saved value, an absurd YAML, a strange
-entity) and makes a bug show is a gift: never fix the problem by making the bad configuration
-go away. Thank chance; fix the bug; test that the bug is gone — "ugly, but right": the bad
-configuration still there, the result right —; only then is the bad configuration corrected.
-The rule above says it already, for an example and for a failed test (each a symptom of a
-general fault, never a special case to silence — else the test is useless).
-
-The episode (1.2.103): `siConversionFactor` values saved on the user's curves by older versions
-(`1000`, `0.001` — never set in the YAML) made a graph's Y axis graduated in mW titled "kW"
-(15 kW drawn as 15 000 000 "kW"), the tooltip right. Claude proposed to ignore the saved values
-(the bad configuration gone, the bug hidden) — refused. The bug was the axis: its graduations
-and its title worked out by two pieces of code (the factor applied to the values, the unit
-worked out without it). The rules set then by the user:
-- an axis is graduated in one unit, and that unit is the one its title shows — one source;
-- a curve's `siConversionFactor` imposes its unit (its own converted by the factor): honoured,
-  however absurd — ugly, but right;
-- never two multiples of one SI unit (mW, kW) on one axis — worse than two units: the curves of
-  one quantity compared on one scale, their places false. Different units on one axis: as they
-  are (their titles listed). Automatically: all in the best multiple (9999.99), else on the
-  two axes, else squashed curves — right; imposed multiples of one unit: each its own axis,
-  more than two: the graph split into several.
-
-## The logic is the cake, the tests the cherry — set by the user, not negotiable
-
-A test is built on one example or a few — that is normal —, so a test never validates a logic:
-the reasoning does. The code's robustness comes from its logic, its standardization and its
-generality — the cake; the tests are the cherry on it. A change is right because its rule is
-general and logical, checked by reasoning over every case it covers; its tests passing only
-confirm it on their examples.
-
-## The card's room: the priorities — set by the user, not negotiable
+### The card's room: the priorities
 
 The general rule: the best use of the room, the functional interests first ("on cherche la
 meilleure utilisation de l'espace en priorisant les intérêts fonctionnels"). In this order:
@@ -582,7 +605,7 @@ logic homogeneous on every option (set by the user).
 Two rules with it (set by the user): **a doubt — keep things as they are**; and **no breaking
 change for its own sake**.
 
-## Floating icons — set by the user
+### Floating icons
 
 The floating icons (the handle, the padlock, the chain, the close button) never reserve room
 (an obligation).
@@ -600,7 +623,60 @@ compromise: ¼ × max(…) would do if ½ took too much room.
 Never propose to reserve room for them: on a small screen room is short, and the card is
 there to show curves, not boxes of buttons.
 
-## Curve or point, nearest-smart or nearest, X and Y or X only — set by the user, not negotiable
+### Menus: a cascade, always visible
+
+- **A menu line's text as short as its neighbours'** (set by the user): never much longer than
+  the others of its menu — the shortest words that say it, in every language (*All with
+  tooltips*, *Tous avec infobulle*, not *All graphs, with tooltips*). A new line or a translation:
+  compared with its menu's lines first.
+
+How every menu is designed (the curve menu, a graph's, the info panel's, the options menu,
+and any one to come):
+- A menu has sections (*Display*, *Appearance*…), each line ▸ opening its submenu, and a
+  submenu's line ▸ its own, at any depth — the selector's sub-attributes too. A submenu never replaces the content of the menu
+  it comes from: it opens **over** it, right-aligned on it, level with its line — there is
+  no room beside it.
+- **If possible, the submenu fits within the menu that calls it, hiding nothing** (that menu
+  widened so that its lines stay readable beside the submenu — the last line's too).
+  Otherwise, the rules below.
+- The cascade of calling menus always shows: a submenu is narrower than its calling menu,
+  leaving 2 or 3 characters of each line visible — with the room there is: the line was
+  read just before, its start is enough to recognize it and click it to change submenu. A
+  menu fully hidden by its submenu is a dead end. (A guideline on how much shows, not a
+  minimum to push.)
+- The only exception: a submenu opened from the **last** line of its menu may be as wide as
+  that menu **when it needs it** (no room otherwise) — unfolding from that last line, it hides
+  no other line. "May": never because it's the last line alone — a narrow submenu on a last
+  line leaves its line readable like any other (the code didn't apply this from 1.2.16 on —
+  `_menuNeed` never widened a menu for its last line —, seen when Export ▸ Statistics ▸
+  hid its line). That's why a section
+  needing a wide submenu goes last: *Global* (the info panel's switch, the gesture
+  thresholds) is the last section of the options menu (after *Export* and *Reset*; *Tests
+  (beta)*, set apart, under it).
+- **A menu really without room**, every other option used up: its lines' labels may be
+  shortened (cut with '…').
+- **A click on a line of a menu closes the submenu another of its lines opened; a line with a
+  submenu then opens its own.** Not a special case: every line, every menu.
+- **A switch acts by a click on the switch itself** — never by a click on its line's name
+  (that click only closes the submenu another line opened: a switch it covered shows again).
+  The keyboard (Enter on the line) toggles it.
+- A menu follows what opened it (its line for a submenu; a label, a ⠿ zone, a field, a
+  button for a menu) — the page, a dialog or its parent menu scrolled. Its display zone: the
+  screen less what covers it (a sticky toolbar, Home Assistant's header) for a menu; for a
+  submenu, its parent menu's box above (it never goes above it), the page's display zone
+  below (it may go below its parent, not past the page's bottom, a sticky bottom toolbar,
+  Home Assistant's). What goes past it is masked — cut there, not closed. It closes once
+  **its own first line** is wholly out of its zone (the page's for a menu, its parent's box
+  for a submenu), by the top or the bottom: its first line is level with its opener,
+  scrolls with it, always the same height — the condition depends on the menu alone, the
+  same for every menu —, and the line of margin keeps a submenu opened from its parent's
+  first or last line from closing at the least scroll.
+- One model for every menu and submenu, one code path (filled from what is true now, opened,
+  refreshed after a choice, keyboard, focus, the close delay): a menu never behaves
+  differently from another. Standardize and homogenize — never code a menu "the simplest
+  way" beside the common model.
+
+### Curve or point, nearest-smart or nearest, X and Y or X only
 
 Three pairs of notions, never mixed. Mixing them caused regressions (see below).
 
@@ -676,81 +752,67 @@ are in `tests/points.cjs`:
 - `all` beyond the margin in X;
 - the stepped plateau.
 
-## Menus: a cascade, always visible — set by the user, not negotiable
+### Pointer events — what the browsers send (measured on the user's tablet)
 
-- **A menu line's text as short as its neighbours'** (set by the user): never much longer than
-  the others of its menu — the shortest words that say it, in every language (*All with
-  tooltips*, *Tous avec infobulle*, not *All graphs, with tooltips*). A new line or a translation:
-  compared with its menu's lines first.
+What the browsers send, as measured (*Tests (beta) ▸ Pen events*, a Samsung SM-X716B tablet
+under Android 16, its S Pen, a finger; Chrome 156 and 158 beta, Firefox, Samsung Internet):
 
-How every menu is designed (the curve menu, a graph's, the info panel's, the options menu,
-and any one to come):
-- A menu has sections (*Display*, *Appearance*…), each line ▸ opening its submenu, and a
-  submenu's line ▸ its own, at any depth — the selector's sub-attributes too. A submenu never replaces the content of the menu
-  it comes from: it opens **over** it, right-aligned on it, level with its line — there is
-  no room beside it.
-- **If possible, the submenu fits within the menu that calls it, hiding nothing** (that menu
-  widened so that its lines stay readable beside the submenu — the last line's too).
-  Otherwise, the rules below.
-- The cascade of calling menus always shows: a submenu is narrower than its calling menu,
-  leaving 2 or 3 characters of each line visible — with the room there is: the line was
-  read just before, its start is enough to recognize it and click it to change submenu. A
-  menu fully hidden by its submenu is a dead end. (A guideline on how much shows, not a
-  minimum to push.)
-- The only exception: a submenu opened from the **last** line of its menu may be as wide as
-  that menu **when it needs it** (no room otherwise) — unfolding from that last line, it hides
-  no other line. "May": never because it's the last line alone — a narrow submenu on a last
-  line leaves its line readable like any other (the code didn't apply this from 1.2.16 on —
-  `_menuNeed` never widened a menu for its last line —, seen when Export ▸ Statistics ▸
-  hid its line). That's why a section
-  needing a wide submenu goes last: *Global* (the info panel's switch, the gesture
-  thresholds) is the last section of the options menu (after *Export* and *Reset*; *Tests
-  (beta)*, set apart, under it).
-- **A menu really without room**, every other option used up: its lines' labels may be
-  shortened (cut with '…').
-- **A click on a line of a menu closes the submenu another of its lines opened; a line with a
-  submenu then opens its own.** Not a special case: every line, every menu.
-- **A switch acts by a click on the switch itself** — never by a click on its line's name
-  (that click only closes the submenu another line opened: a switch it covered shows again).
-  The keyboard (Enter on the line) toggles it.
-- A menu follows what opened it (its line for a submenu; a label, a ⠿ zone, a field, a
-  button for a menu) — the page, a dialog or its parent menu scrolled. Its display zone: the
-  screen less what covers it (a sticky toolbar, Home Assistant's header) for a menu; for a
-  submenu, its parent menu's box above (it never goes above it), the page's display zone
-  below (it may go below its parent, not past the page's bottom, a sticky bottom toolbar,
-  Home Assistant's). What goes past it is masked — cut there, not closed. It closes once
-  **its own first line** is wholly out of its zone (the page's for a menu, its parent's box
-  for a submenu), by the top or the bottom: its first line is level with its opener,
-  scrolls with it, always the same height — the condition depends on the menu alone, the
-  same for every menu —, and the line of margin keeps a submenu opened from its parent's
-  first or last line from closing at the least scroll.
-- One model for every menu and submenu, one code path (filled from what is true now, opened,
-  refreshed after a choice, keyboard, focus, the close delay): a menu never behaves
-  differently from another. Standardize and homogenize — never code a menu "the simplest
-  way" beside the common model.
+- **Chrome stable 156**: no hover event at all for the pen — a Chrome bug, reported
+  ([issue 579057746](https://issues.chromium.org/issues/579057746)). Samsung Internet sends them.
+- **Chrome beta 158**: the pen's hover moves as `pointerrawupdate` then `pointermove` of type
+  `pen` (its own `pointerId`, tilt, `buttons` 0, pressure 0), each followed by a `mousemove`;
+  but its `pointerover` / `pointerenter` / `pointerout` / `pointerleave` of type `mouse`
+  (`pointerId` 1, no tilt) — the type of an entry or a leaving is not the pen's.
+- **Firefox**: the pen's hover as a mouse — pointer events of type `mouse` (`mozInputSource`
+  1), each followed by its mouse event; a contact as `touch`.
+- **The media queries lie**: `hover: none`, `any-hover: none` on that tablet, though the pen
+  hovers (Firefox: `any-hover: hover`).
+- **A pen going out of range sends nothing**: no leaving, no last move — it just stops. Back in
+  range, it sends moves again, but no new entry. A leaving may come much later (seen 1.9 s
+  after the last move), or not at all.
+- **A hovering pen is never still** (the hand trembles): nearly still, it still sends a move
+  every ~130 ms, its tilt changing; moving, every ~16–20 ms.
+- **Entries and leavings are computed by the browser**, from the pointer's last known place:
+  when the page moves under a pointer that is still, or gone — a scroll, a layout change —, it
+  sends `pointerover` / `pointerenter` / `pointerout` / `pointerleave` (and their mouse
+  events) with no move at all. They prove nothing about a pointer being there.
+- **Mouse events are compatibility copies** of the pointer events (`mousemove` after each
+  `pointermove`…), without the pointer's type.
 
-## README structure — set by the user
+**How the card reads them — one rule, everywhere (the graph, the magnifiers, the values over a
+graph, the entity selector's preview):**
 
-- The header holds the title, the links (README_Full, FORK_DESCRIPTION) and the disclaimer,
-  nothing else.
-- **The plan** — README.md makes it, README_Full.md follows it (each of its sections in the
-  part where README.md's section linking to it is): the header; *Overview* (the presentation:
-  its sentence and its picture); *📋 Version highlights* (README.md only, summed up as much as
-  possible); the table of contents; then the parts — *Install*, *Quick configuration* (a basic
-  YAML card, the YAML export as a help in Home Assistant's card editor, the sidebar panel, the
-  info panel), *Usage* (the whole user interface), *Detailed configuration* (every parameter),
-  *Options* (the table of options).
-- The table of contents is the list of the headings, each under its parent, with their own
-  titles — one entry per section, every section listed but *Overview* and *📋 Version
-  highlights*, no two entries to one place.
-- Each paragraph goes in the section of its subject (a color in Colors, an axis in the Y
-  axis section, a mini-graph-card option in mini-graph-card compatibility…), never where
-  it was convenient to add it.
-- After a README edit, check every link and every table-of-contents entry against the
-  anchors of GitHub's rendering (`gh api repos/…/contents/README.md?ref=<branch>` with
-  `Accept: application/vnd.github.html`).
+1. **A hover starts only on a sign that a pointer is there**: a move (`pointermove`), or a
+   contact (`pointerdown`) for a finger, which has no hover. Never on an entry alone.
+2. **It ends on any sign that it's gone**: a leaving, a cancel (`pointercancel`), or a pen
+   silent for 0.5 s (`PEN_HOVER_TIMEOUT` — as if it had left; moving again, it hovers again).
+   Ending wrongly costs nothing (the next move starts it again); starting wrongly leaves
+   something shown with no pointer there.
+3. **A pointer's type is read on its moves and contacts only** — never on an entry or a
+   leaving. A pen is known only by `pointerType: "pen"`; reported as `mouse` or `touch`, it is
+   treated as such: the card can't tell, and never guesses.
+4. **Pointer events only** — not their mouse copies; never `@media (hover)` nor `:hover` (they
+   follow the primary pointer, a tablet's pen left out).
+5. **In one place**: an element's hover through `Chart.hecUi.hover(el, start, end)`; a chart's
+   through its handling of the moves (Chart.js `handleEvent`), ending through the same
+   `Chart.hecUi.penHover`. `tests/pen.cjs` simulates each of these browsers.
 
-## The user's Home Assistant — facts, said by the user
+### Time
+
+- **Timestamps are in UTC**, and UTC is kept everywhere, up to as close to the display as
+  possible: the local time (and its summer / winter jumps) only where it is shown.
+- **Home Assistant is the source of truth for the time**, but its time can jump forward or
+  backward (an NTP update, for example). Such a jump is handled as well as possible; holes (its
+  time jumping forward) and overwritten data (its time jumping backward) are accepted.
+- A hole shown is not a problem. A jump backward must not give an ugly display: the end of the
+  data is overwritten — the samples after the new one's time dropped, the new one kept —, with
+  an error logged in the console when more than one sample is dropped. A jump backward should
+  be a few hundred ms at most: only the last sample should be overwritten by the new one
+  received with a timestamp that jumped back.
+
+## 6. References
+
+### The user's Home Assistant — facts, said by the user
 
 - Its recorder keeps **90 days of history** (and the 5-minute statistics as long): past that,
   the hourly, daily, weekly and monthly statistics only. Simulate with `historyDays: 90`.
@@ -773,20 +835,7 @@ and any one to come):
   Chrome (Home Assistant's frame and the card's title shown) —, then appears all at once; the
   data isn't downloaded again (the cache kept).
 
-## Time — set by the user, not negotiable
-
-- **Timestamps are in UTC**, and UTC is kept everywhere, up to as close to the display as
-  possible: the local time (and its summer / winter jumps) only where it is shown.
-- **Home Assistant is the source of truth for the time**, but its time can jump forward or
-  backward (an NTP update, for example). Such a jump is handled as well as possible; holes (its
-  time jumping forward) and overwritten data (its time jumping backward) are accepted.
-- A hole shown is not a problem. A jump backward must not give an ugly display: the end of the
-  data is overwritten — the samples after the new one's time dropped, the new one kept —, with
-  an error logged in the console when more than one sample is dropped. A jump backward should
-  be a few hundred ms at most: only the last sample should be overwritten by the new one
-  received with a timestamp that jumped back.
-
-## Shared logic with lowpass_dt
+### Shared logic with lowpass_dt
 
 [Cook23/lowpass_dt](https://github.com/Cook23/lowpass_dt) (a Home Assistant integration,
 Python) is a different project by the same author. The card applies five of its rules
@@ -801,7 +850,7 @@ Rule set by the user: each session manages its own repository's code. A session 
 modifies the other repository's code. A code change needed on the other side is passed to
 that session (or to the user), not made from here.
 
-### 1. `circular` option values — must stay identical
+#### 1. `circular` option values — must stay identical
 
 | card (1.1: `src/history-explorer-card.js`, 1.3: `src/card-datasets.js`) | lowpass_dt |
 |---|---|
@@ -818,7 +867,7 @@ that session (or to the user), not made from here.
 - a number or numeric string: that period; `2pi` (any case, all spaces removed): 2π;
 - anything else (including `true`), or a period ≤ 0 or non-finite: off, with a warning.
 
-### 2. Silence detection (`lineMode: smart`) — same rule, with known, deliberate differences
+#### 2. Silence detection (`lineMode: smart`) — same rule, with known, deliberate differences
 
 | card (same files as above) | lowpass_dt |
 |---|---|
@@ -852,7 +901,7 @@ Decided by the user about the silence detection:
 - `state_reported` is not listened to: a sensor repeating the same value is most likely
   dead, and treating it as silent is right.
 
-### 3. Attribute units and angles (1.3 only: `src/history-series.js`, `src/card-datasets.js`)
+#### 3. Attribute units and angles (1.3 only: `src/history-series.js`, `src/card-datasets.js`)
 
 | card 1.3 | lowpass_dt |
 |---|---|
@@ -875,7 +924,7 @@ Decided by the user about the silence detection:
 - lowpass_dt also derives a device class and a state class for its attribute sources; the
   card doesn't need them.
 
-### 4. The mean of a circular value — Home Assistant is the reference, set by the user
+#### 4. The mean of a circular value — Home Assistant is the reference, set by the user
 
 | card 1.3 | Home Assistant | lowpass_dt |
 |---|---|---|
@@ -892,7 +941,7 @@ difference `wrap(x − m)`, `wrap(d) = ((d + P/2) mod P) − P/2` (Home Assistan
 an angle). Home Assistant combines periods by each one's mean weighted by the length of its
 sum (`mean_weight`) — exact; the card, given only their means, weights them by how long.
 
-### 5. A lowpass_dt entity, its source and its entity_id — the card reads what lowpass_dt writes
+#### 5. A lowpass_dt entity, its source and its entity_id — the card reads what lowpass_dt writes
 
 | card 1.3 | lowpass_dt |
 |---|---|
@@ -910,4 +959,3 @@ sum (`mean_weight`) — exact; the card, given only their means, weights them by
   object_id>` — the card finds it by taking `_` + slug(attribute) off the entity_id.
 - The slug: lowercased, every character neither a letter nor a digit (Python's `isalnum`, the
   card's `\p{L}\p{N}`) a `_`, none doubled nor at an end.
-

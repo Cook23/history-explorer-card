@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sed -n '/^## At each message/,/^## Contents/{/^## Contents/!p}' \"$CLAUDE_PROJECT_DIR/CLAUDE.md\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
