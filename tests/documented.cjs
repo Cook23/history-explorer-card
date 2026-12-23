@@ -567,5 +567,52 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── The timelines' names and automatic colors, the time labels, the CSV's formats, a right
+    // axis' smallest range, the info panel's own options: the same card with them, and without ──
+    {
+        const base = { type: 'custom:history-explorer-card', defaultTimeRange: '7d', statistics: { enabled: false },
+            graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.rain' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }, { entity: 'binary_sensor.b' }] }] };
+        const set = { labelsVisible: false, stateColorSeed: 42, yrangeRight: 500, timeTicks: { densityOverride: 'highest', dateFormat: 'short' },
+            csv: { separator: ';', timeFormat: 'DD/MM/YYYY HH:mm', numberLocale: 'de-DE' }, defaultInfoPanel: true, infoPanel: { lineMode: 'lines', rounding: 3 } };
+        const read = async cfg => {
+            const t = await openCard(cfg, { height: 1200, mock: { series: true }, clock: '2026-11-20T12:00:00Z' });
+            await t.wait(1500);
+            const r = await t.E(`(async()=>{ const I = el.instance, of = k => I.graphs.find(g => g.type === k).chart, l = of('line'), tl = of('timeline'), x = l.scales['x-axis-0'], y = l.scales['y-axis-1'];
+                captureSave(); I.exportFile(['sensor.power']); for( let i = 0; i < 50 && !window.__saved; i++ ) await new Promise(r => setTimeout(r, 100));
+                // (the time labels side by side: the room between two, less what each takes)
+                const ctx = l.ctx; ctx.save(); ctx.font = '12px ' + ( x.options.ticks.fontFamily ?? 'sans-serif' );
+                const w = x.ticks.map(s => ctx.measureText(String(s)).width), px = x.ticks.map((s, i) => x.getPixelForTick(i)); ctx.restore();
+                return { names: tl.data.labels, left: tl.chartArea.left, color: I.getStateColor('sensor', undefined, 'sensor.zz', 'weird'), right: y.max - y.min, labels: x.ticks.map(String),
+                         gap: Math.min(...px.slice(1).map((p, i) => p - px[i] - ( w[i] + w[i + 1] ) / 2)), row: window.__saved?.text.split('\\r\\n')[2], head: window.__saved?.text.split('\\r\\n')[0],
+                         panel: JSON.parse(localStorage.getItem('history-explorer-info-panel') ?? 'null') }; })()`);
+            return { t, r };
+        };
+        const [a, b] = await Promise.all([read(base), read({ ...base, ...set })]), t = b.t;
+        await t.step('labelsVisible: false — no names left of the timelines\' rows; beside a graph with a Y axis, lined up with it', async () =>
+            JSON.stringify([a.r.names, b.r.names]) === '[["door a","door b"],["",""]]' && a.r.left === b.r.left ? true : JSON.stringify([a.r.names, b.r.names, a.r.left, b.r.left]));
+        await t.step('stateColorSeed: another number, another automatic color for a state without its own', async () => a.r.color && b.r.color && a.r.color !== b.r.color ? true : JSON.stringify([a.r.color, b.r.color]));
+        await t.step('yrangeRight: the right Y axis\' range at least that', async () => a.r.right < 500 && b.r.right >= 500 ? true : JSON.stringify([a.r.right, b.r.right]));
+        await t.step('timeTicks.densityOverride (density\'s other name): more time labels than the card\'s width gives, still side by side; dateFormat: short — a day by its number', async () =>
+            b.r.labels.length > 2 * a.r.labels.length && b.r.gap > 0 && a.r.labels.some(s => /^Nov \d+$/.test(s)) && b.r.labels.some(s => /^\d+$/.test(s)) && !b.r.labels.some(s => /Nov/.test(s)) ? true : JSON.stringify([a.r.labels, b.r.labels, b.r.gap]));
+        await t.step('csv.separator, csv.timeFormat, csv.numberLocale: the CSV\'s columns, times and numbers so written', async () =>
+            /^2026-11-\d\d \d\d:\d\d:\d\d,\d+\.\d+$/.test(a.r.row) && /^\d\d\/11\/2026 \d\d:\d\d;\d+,\d+$/.test(b.r.row) && b.r.head.includes(';') ? true : JSON.stringify([a.r.row, b.r.row, b.r.head]));
+        await t.step('defaultInfoPanel: true, infoPanel: the info panel on, its options given to it', async () =>
+            a.r.panel === null && b.r.panel?.enabled === true && JSON.stringify(b.r.panel.config) === JSON.stringify(set.infoPanel) ? true : JSON.stringify([a.r.panel, b.r.panel]));
+        done(await a.t.close()); done(await t.close());
+
+        const rows = { type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+            graphs: [{ type: 'timeline', entities: [{ entity: 'binary_sensor.a' }, { entity: 'binary_sensor.b' }] }, { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }] };
+        const [c, d] = await Promise.all([rows, { ...rows, labelsVisible: false }].map(x => openCard(x, { mock: { series: true } })));
+        await d.step('labelsVisible: false, no graph with a Y axis beside: the names\' room given to the timeline\'s and the arrowline\'s plots', async () => {
+            const left = t => t.E(`[0, 1].map(gi => Math.round(graphAt(gi).chart.chartArea.left))`), r = [await left(c), await left(d)];
+            return JSON.stringify(r) === '[[65,65],[0,0]]' ? true : JSON.stringify(r);
+        });
+        await d.step('timeTicks.density: auto, the default — low, medium, then high as the card is wider; one set, itself at any width', async () => {
+            const r = await d.E(`(()=>{ const I = el.instance, P = I.pconfig, at = () => [400, 1000, 1500].map(w => I.computeTickDensity(w)), a = [P.timeTickDensity, ...at()]; P.timeTickDensity = 'higher'; const b = at(); P.timeTickDensity = 'auto'; return [a, b]; })()`);
+            return JSON.stringify(r) === '[["auto",4,3,2],[1,1,1]]' ? true : JSON.stringify(r);
+        });
+        done(await c.close()); done(await d.close());
+    }
+
     return { passed, failed };
 };

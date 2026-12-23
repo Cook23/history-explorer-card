@@ -164,7 +164,7 @@ const BLOCK_SYNONYMS = {
                  showColorsTimeline: ['showTooltipColorsTimeline'] },
     timeTicks: { density: ['timeTickDensity'] },
 };
-const BLOCK_KEY_SYNONYMS = { uiColors: { cursorLine: ['cursorline'], gridLines: ['gridlines'] } };
+const BLOCK_KEY_SYNONYMS = { uiColors: { cursorLine: ['cursorline'], gridLines: ['gridlines'] }, timeTicks: { density: ['densityOverride'] } };
 // A curve's tooltip options (tooltip.largeScreen, smallScreen, largeChart, smallChart,
 // behavior — at every level): the names the card keeps them under (a curve's
 // largeScreenTooltip, smallScreenTooltip, largeChartTooltip, smallChartTooltip: what's saved
@@ -198,8 +198,8 @@ const STATE_TEXT_MODES = ['auto', 'raw', 'hide'];
 // alone unless another series has the same — then the full one (see card-config.js nameOf)
 const NAME_MODES = ['full', 'entity', 'device', 'auto'];
 const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
-// (a density's level: the steps it allows between two time labels, the most first — see
-// card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
+// (a density's level: the steps it allows between two time labels, the most first — auto: by the
+// card's width, see card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
 // history-explorer-card.js)
 export const TICK_DENSITIES = { low: 4, medium: 3, high: 2, higher: 1, highest: 0 };
 const HA_PERIODS = ['5minute', 'hour', 'day', 'week', 'month'];
@@ -208,7 +208,7 @@ const BLOCK_VALUES = {
     tooltip   : { size: oneOf('tooltip.size', ['full', 'compact', 'slim', 'auto']), stateTextMode: oneOf('tooltip.stateTextMode', STATE_TEXT_MODES),
                   mode: oneOf('tooltip.mode', ['auto', 'all']) },
     cursor    : { mode: oneOf('cursor.mode', ['auto', 'all', 'hide']), types: listOf('cursor.types', [...GRAPH_TYPES, 'all']) },
-    timeTicks : { density: oneOf('timeTicks.density', Object.keys(TICK_DENSITIES)), densityOverride: oneOf('timeTicks.densityOverride', Object.keys(TICK_DENSITIES)),
+    timeTicks : { density: oneOf('timeTicks.density', ['auto', ...Object.keys(TICK_DENSITIES)]),
                   dateFormat: oneOf('timeTicks.dateFormat', ['normal', 'short']) },
     statistics: { period: oneOf('statistics.period', HA_PERIODS), mode: oneOf('statistics.mode', ['mean', 'min', 'max']) },
     csv       : { statisticsPeriod: oneOf('csv.statisticsPeriod', HA_PERIODS) },
@@ -525,7 +525,7 @@ export const OPTION_DEFAULTS = {
     // pointed at only — see card-charts.js cursorLineOf)
     cursorMode: 'auto', cursorTypes: ['timeline'], tooltipMode: 'auto',
     tooltip: { showColorsLine: true, showColorsTimeline: true, size: 'auto', showDuration: false, showLabel: true },
-    timeTicks: { density: 'high' },
+    timeTicks: { density: 'auto' },
     refresh: { automatic: true },
     csv: { separator: ',', timeFormat: 'YYYY-MM-DD HH:mm:ss', statisticsPeriod: 'hour' },
     statistics: { enabled: true, mode: 'mean', period: 'hour' },

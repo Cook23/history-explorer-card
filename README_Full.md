@@ -2198,8 +2198,8 @@ uiLayout:
 
 ```yaml
 type: custom:history-explorer-card
-labelsVisible: false   # no entity names left of the timelines' rows
-labelAreaWidth: 10     # the width of the label area in pixels, default is 65
+labelsVisible: false   # no entity names left of the timelines' rows, their room given to the plot
+labelAreaWidth: 90     # the width of the label area in pixels, default is 65
 ```
 
 #### Graph sizes
@@ -2260,18 +2260,15 @@ hour24: true
 
 #### Changing the horizontal time tick density
 
-By default, the time ticks' density is automatic, by the screen's width. Whatever the density, the time labels always fit side by side: when they wouldn't, the step between two grows (two hours instead of one, a week instead of a day, two months instead of one…) until they do. It's a compromise between looking good (no clipping), being readable on every screen, from a phone to a wall-sized 8k TV, and taste: the default suits most cases; `timeTicks` sets another density.
+By default, the time ticks' density is automatic, by the card's width. Whatever the density, the time labels always fit side by side: when they wouldn't, the step between two grows (two hours instead of one, a week instead of a day, two months instead of one…) until they do. It's a compromise between looking good (no clipping), being readable on every screen, from a phone to a wall-sized 8k TV, and taste: the default suits most cases; `timeTicks` sets another density.
 
 The year of the window's left end is shown in bold, in the margin left of the plot, on the line of the time labels — on every graph that shows its time labels and has room for it there (none when its Y labels are inside the plot, as on a narrow card). When the axis already shows that year at its left end (a window ticked by month starting on 1 January), the margin shows none.
 
 ```yaml
 timeTicks:
 
-  # the highest density, lowered by the card's width — default 'high'
-  density: 'high'             # low, medium, high, higher, highest
-
-  # the density, whatever the card's width
-  densityOverride: 'highest'  # low, medium, high, higher, highest
+  # the density: auto (the default), by the card's width, or the one chosen, whatever that width
+  density: 'highest'          # auto, low, medium, high, higher, highest
 
   # shorter dates on the time ticks, more room for a high density
   dateFormat: 'short'         # normal (default) or short
@@ -2281,15 +2278,15 @@ Example with no `timeTicks` and everything set to automatic defaults:
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/tick-density-auto.png" alt="Time ticks, automatic density" width="632">
 
-Using `densityOverride` at `higher`, leaving the date format at normal:
+Using `density` at `higher`, leaving the date format at normal:
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/tick-density-higher.png" alt="Time ticks, densityOverride: higher" width="632">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/tick-density-higher.png" alt="Time ticks, density: higher" width="632">
 
 And same as above but setting the dateFormat to short:
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/tick-density-short.png" alt="Time ticks, densityOverride: higher, dateFormat: short" width="632">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.2-dev/images/screenshots/tick-density-short.png" alt="Time ticks, density: higher, dateFormat: short" width="632">
 
-With `densityOverride`, the density no longer follows the card's or the screen's width: the labels can overlap.
+`densityOverride` is another name of `density`.
 
 ### Persistence
 
@@ -2604,7 +2601,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`height`** | **Default** `lineGraphHeight` (250), `barGraphHeight` (150)<br>The graph's height, in px. On the card: the height of every line and bar graph — `lineGraphHeight` and `barGraphHeight` win over it — see [Graph sizes](#graph-sizes) |
 | **`showGrid`** | **Default** `true`<br>`false`: no grid lines in the graph's plot |
 | **`showTimeLabels`** | **Default** `true`<br>`false`: no time labels under the graph — the plot takes their room, below and on its sides |
-| **`labelsVisible`** | **Default** `true`<br>`false`: no entity names left of the timelines' rows — the rows take the whole width — see [Timeline graphs](#timeline-graphs) — *the card's only* |
+| **`labelsVisible`** | **Default** `true`<br>`false`: no entity names left of the timelines' and arrowlines' rows — the plot takes their room, unless it's lined up with a graph that has a Y axis there (`alignment`) — see [Timeline graphs](#timeline-graphs) — *the card's only* |
 
 #### Color options
 
@@ -2726,8 +2723,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`uiColors.closeButton`** | **Default** `#0000001f`<br>The background of the bar graphs' interval selector — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`cursor.mode`** | **Default** `auto`<br>The cursor line, the vertical line following the pointer: on the graph pointed at (`auto`), on every graph in `all` at once, at the same time (`all`), or none (`hide`) — see [The cursor line](#the-cursor-line) |
 | **`cursor.types`** | **Default** `[timeline]`<br>The graph types the cursor line follows the pointer over: `line`, `bar`, `timeline`, `arrowline`, or `all` — see [The cursor line](#the-cursor-line) |
-| **`timeTicks.density`**<br>*`timeTickDensity`* | **Default** `high`<br>The time labels' highest density: `low`, `medium`, `high`, `higher` or `highest` — fewer where the card is too narrow for them to fit side by side — see [Changing the horizontal time tick density](#changing-the-horizontal-time-tick-density) — *the card's only* |
-| **`timeTicks.densityOverride`** | **Default** not set<br>The time labels' density, whatever the card's width: `low`, `medium`, `high`, `higher` or `highest` — unlike `timeTicks.density`, never lowered — see [Changing the horizontal time tick density](#changing-the-horizontal-time-tick-density) — *the card's only* |
+| **`timeTicks.density`**<br>*`timeTicks.densityOverride`, `timeTickDensity`* | **Default** `auto`<br>The time labels' density: `auto`, by the card's width; `low`, `medium`, `high`, `higher` or `highest`, whatever that width — fewer where the labels don't fit side by side — see [Changing the horizontal time tick density](#changing-the-horizontal-time-tick-density) — *the card's only* |
 | **`timeTicks.dateFormat`** | **Default** `normal`<br>`short`: the dates under the graphs written in short form — see [Changing the horizontal time tick density](#changing-the-horizontal-time-tick-density) — *the card's only* |
 | **`defaultInfoPanel`** | **Default** not set: the menu's switch<br>`true`: the card replaces the history graph of Home Assistant's more info popup, for every card of the page; `false`: Home Assistant's own. The switch *Global ▸ Enhanced native history* still changes it — see [Enabling the info panel](#enabling-the-info-panel) — *the card's only* |
 | **`infoPanel`** | **Default** not set<br>The info panel's own options — the card's options, for the graph shown in the more info popup — see [Info panel — replacing the HA more info popup](#info-panel--replacing-the-ha-more-info-popup) — *the card's only* |

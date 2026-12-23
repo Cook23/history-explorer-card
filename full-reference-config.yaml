@@ -359,7 +359,8 @@ entityOptions:
 # Width of the Y-axis label area on the left side of the graph
 labelAreaWidth: 65
 
-# Whether to show the names left of the timelines' rows (the Y axes' labels: labelsLeft, labelsRight)
+# Whether to show the names left of the timelines' rows, else their room given to the plot (the Y axes' labels:
+# labelsLeft, labelsRight)
 labelsVisible: True
 
 # Whether to display the list of entity labels at the top of the graph; auto: only for a graph of several labels
@@ -647,12 +648,9 @@ enableMultidevicePersistence: null
 
 # Settings for the time ticks, the vertical lines in the background of the graph
 timeTicks:
-  # The maximum density of time ticks, while allowing the actual density to be determined by the width of the graph on the display
-  # Can be: low, medium, high, higher, highest
-  density: 'high'
-  # An override of the time tick density to set the density without adjusting tick density for the screen size.
-  # Has the same options as $.timeTicks.density: low, medium, high, higher, highest
-  densityOverride: null
+  # The density of time ticks: auto (the default), by the card's width, or low, medium, high, higher, highest,
+  # whatever that width — fewer where their labels don't fit side by side
+  density: 'auto'
   # Whether to use the normal date format, or short date formats. Specify "short" for short date formats.
   dateFormat: 'normal'
 

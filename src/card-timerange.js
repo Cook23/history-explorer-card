@@ -7,7 +7,7 @@ import { maxOf } from "./history-arrays.js";
 import { paintMagnifier } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { i18n } from "./languages.js";
-import { ZOOM_BOX_MODES, OPTION_DEFAULTS, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
+import { ZOOM_BOX_MODES, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -361,14 +361,13 @@ export class CardTimeRange
     // Time ticks and step size
     // --------------------------------------------------------------------------------------
 
+    // The time labels' density (TICK_DENSITIES' level) on a card width px wide: timeTicks.density,
+    // auto: by that width — the step it asks for, a longer one where its labels don't fit side by
+    // side (Chart.js: see timeTickStep)
     computeTickDensity(width)
     {
-        // (not set: the default density)
-        const _density = k => TICK_DENSITIES[k] ?? TICK_DENSITIES[OPTION_DEFAULTS.timeTicks.density];
-        if( this.pconfig.timeTickOverride === undefined )
-            return Math.max(( width < 650 ) ? 4 : ( width < 1100 ) ? 3 : ( width < 1300 ) ? 2 : ( width < 1900 ) ? 1 : 0, _density(this.pconfig.timeTickDensity));
-        else
-            return _density(this.pconfig.timeTickOverride);
+        const _auto = width < 650 ? 'low' : width < 1100 ? 'medium' : 'high';
+        return TICK_DENSITIES[this.pconfig.timeTickDensity] ?? TICK_DENSITIES[_auto];
     }
 
     // The time axis' step asked for the range now set — the step Chart.js drew the one before

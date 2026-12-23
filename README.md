@@ -447,7 +447,7 @@ uiLayout:
 cursor:
   mode: all            # the vertical line following the pointer: auto, all, hide
 timeTicks:
-  density: high        # low, medium, high, higher, highest
+  density: high        # auto (default), low, medium, high, higher, highest
 ```
 
 **A narrow card** — under 300 px wide, it stays readable, as mini-graph-card does: the toolbar on several lines, the Y labels inside the plot, smaller text, shortened names, a slim tooltip.
@@ -552,7 +552,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`height`** | **Default** `lineGraphHeight` (250), `barGraphHeight` (150)<br>The graph's height, in px — see *2 and *3 |
 | **`showGrid`** | **Default** `true`<br>`false`: no grid lines — see *2 |
 | **`showTimeLabels`** | **Default** `true`<br>`false`: no time labels under the graph — see *2 |
-| **`labelsVisible`** | **Default** `true`<br>`false`: no names left of a timeline's rows — *the card's only* |
+| **`labelsVisible`** | **Default** `true`<br>`false`: no names left of a timeline's rows, their room given to the plot — *the card's only* |
 
 *1 — `circular`: automatic for an angle (unit `°` but an elevation…, state class `measurement_angle`, an attribute named as a direction); `false` off; a number the period; `2pi` 2π. On an arrowline: a full turn of the arrows.
 
@@ -686,8 +686,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`uiColors.closeButton`** | **Default** `#0000001f`<br>The bar interval selector's background — *the card's only* |
 | **`cursor.mode`** | **Default** `auto`<br>The cursor line: on the graph pointed at (`auto`), on every graph in `all` at once (`all`), none (`hide`) — see *2 |
 | **`cursor.types`** | **Default** `[timeline]`<br>The graph types the cursor line follows the pointer over, `all` for every type — see *2 |
-| **`timeTicks.density`**<br>*`timeTickDensity`* | **Default** `high`<br>How many time labels: `low`, `medium`, `high`, `higher`, `highest` — *the card's only* |
-| **`timeTicks.densityOverride`** | **Default** not set<br>The time labels' density whatever the card's width: `low` … `highest` — *the card's only* |
+| **`timeTicks.density`**<br>*`timeTicks.densityOverride`, `timeTickDensity`* | **Default** `auto`: by the card's width<br>How many time labels: `low`, `medium`, `high`, `higher`, `highest`, as many as fit side by side at most — *the card's only* |
 | **`timeTicks.dateFormat`** | **Default** `normal`<br>`short`: shorter dates under the graphs — *the card's only* |
 | **`defaultInfoPanel`** | **Default** not set: the menu's switch<br>`true`: the card replaces the history of Home Assistant's more info popup — *the card's only* |
 | **`infoPanel`** | **Default** not set<br>The info panel's own options, as the card's — *the card's only* |

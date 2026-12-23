@@ -168,6 +168,15 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The panel's own options (the card's infoPanel:) ──
+    t = await openCard({}, { page: 'panel.html', panel: { lineMode: 'stepped', lineWidth: 4, height: 180 }, mock: { series: true }, height: 800 });
+    await t.E(`openPanel('sensor.power')`); await t.wait(2500);
+    await t.step('its own options, as the card\'s: the line mode, the line\'s width', async () => {
+        const r = await t.E(`(()=>{ const I = inst(), g = I.graphs[0], d = g.chart.data.datasets[0]; return { mode: I.lineModeOf(g.entities[0]), width: d.borderWidth }; })()`);
+        return r.mode === 'stepped' && r.width === 4 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     // ── The graph within the dialog: never wider than it, 2 px from its right edge, a right axis' unit whole (#341) ──
     t = await openCard({}, { page: 'panel.html', panel: { entityOptions: { 'sensor.power': { yAxis: 'right' } } }, mock: { series: true }, height: 800 });
     await t.E(`document.body.style.width='600px'`); await t.E(`openPanel('sensor.power')`); await t.wait(2500);

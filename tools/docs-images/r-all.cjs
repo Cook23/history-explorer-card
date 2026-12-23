@@ -196,13 +196,13 @@ const scenes = {
 
     'tick-density-higher': {
         width: 620, clock: '2025-08-23T12:00:00Z', states: windStates, rows: { 'sensor.wind_gusts': W2.gust.map(([a, v]) => [a, (v * 2).toFixed(1)]), 'sensor.wind_speed_average': W2.avg },
-        cfg: { type: 'custom:history-explorer-card', ...plain, defaultTimeRange: '14d', lineGraphHeight: 150, timeTicks: { densityOverride: 'higher' },
+        cfg: { type: 'custom:history-explorer-card', ...plain, defaultTimeRange: '14d', lineGraphHeight: 150, timeTicks: { density: 'higher' },
                graphs: [{ type: 'line', entities: [{ entity: 'sensor.wind_gusts', color: '#3e95cd', lineMode: 'stepped' }, { entity: 'sensor.wind_speed_average', color: '#8bc34a' }] }] },
     },
 
     'tick-density-short': {
         width: 620, clock: '2025-08-23T12:00:00Z', states: windStates, rows: { 'sensor.wind_gusts': W2.gust.map(([a, v]) => [a, (v * 2).toFixed(1)]), 'sensor.wind_speed_average': W2.avg },
-        cfg: { type: 'custom:history-explorer-card', ...plain, defaultTimeRange: '14d', lineGraphHeight: 150, timeTicks: { densityOverride: 'higher', dateFormat: 'short' },
+        cfg: { type: 'custom:history-explorer-card', ...plain, defaultTimeRange: '14d', lineGraphHeight: 150, timeTicks: { density: 'higher', dateFormat: 'short' },
                graphs: [{ type: 'line', entities: [{ entity: 'sensor.wind_gusts', color: '#3e95cd', lineMode: 'stepped' }, { entity: 'sensor.wind_speed_average', color: '#8bc34a' }] }] },
     },
 

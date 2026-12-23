@@ -4,9 +4,13 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
-## [v1.2.106] - 2026-12-22
+## [v1.2.106] - 2026-12-23
+
+### Changed
+- `timeTicks.density` by default `auto`, as many time labels as before; `high`, `higher` and `highest` followed whatever the card's width; `densityOverride` another name of it
 
 ### Fixed
+- `labelsVisible: false` left the room of the timelines' names empty
 - The entity selector's list too short the first time it opens, its sections' titles left out of its height
 - An entity's `enablePersistence` or `enableMultidevicePersistence` refusing `lineWidth` in its list of fields
 
