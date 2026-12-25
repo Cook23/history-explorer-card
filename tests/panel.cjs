@@ -202,7 +202,7 @@ module.exports = async function()
         await size(280, 270); at.verySmall = await look();
         await t.E(`P.remove(); openPanel('sensor.power')`); await t.wait(2500); at.openedVerySmall = await look();
         await size(1000, 600); at.back = await look();
-        return JSON.stringify(at) === JSON.stringify({ normal: '60 5 250 along', small: '46 4 266 above', verySmall: '4 4 250 ', openedVerySmall: '4 4 250 ', back: '60 5 250 along' }) ? true : JSON.stringify(at);
+        return JSON.stringify(at) === JSON.stringify({ normal: '53 5 250 along', small: '39 4 266 above', verySmall: '4 4 250 ', openedVerySmall: '4 4 250 ', back: '53 5 250 along' }) ? true : JSON.stringify(at);
     });
     done(await t.close());
 

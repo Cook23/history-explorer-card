@@ -2225,6 +2225,7 @@ import { wrap } from "../src/history-stats.js";
     if (!sl.display || o.hecLabelsAbove) return room + side - 1;
     ctx.save();
     ctx.font = _fontOf(sl);
+    ctx.textBaseline = 'alphabetic';
     var unit = ctx.measureText(sl.labelString).actualBoundingBoxAscent;
     ctx.restore();
     return room - unit - 2;
