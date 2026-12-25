@@ -89,18 +89,22 @@ const SI_PREFIXES = { 'm': 1e-3, '': 1, 'k': 1e3, 'M': 1e6 };
 // The units a prefix applies to (SI_PREFIXES, steps of 1000): the SI ones the card meets — an
 // imperial or unknown unit as it is; a prefix not a step of 1000 (hPa) as it is
 const SI_BASE_UNITS = ['W', 'Wh', 'VA', 'VAh', 'var', 'varh', 'V', 'A', 'Hz', 'J', 'g', 'm', 'L', 'Pa', 'B', 'lx'];
+// Those whose multiples have names of their own, by prefix: 1000 ppm are 1 ‰
+const NAMED_UNITS = { ppm: { '': 'ppm', 'k': '‰' } };
+// The name of base's multiple of prefix p; undefined: none
+const _unitNamed = (p, base) => base in NAMED_UNITS ? NAMED_UNITS[base][p] : p + base;
 export const HUMAN_MAX = 9999.99, MEASURE_DIGITS = 4, TOTAL_DIGITS = 7;
 // (the prefixes, the smallest first)
 const _PREFIX_ORDER = Object.keys(SI_PREFIXES).sort((a, b) => SI_PREFIXES[a] - SI_PREFIXES[b]);
 
 // Unit as an SI unit and its prefix → { base, prefix, factor }, null when it isn't one
-// (SI_BASE_UNITS — 'min' isn't m + 'in', nor 'mph' m + 'ph')
+// (SI_BASE_UNITS, NAMED_UNITS — 'min' isn't m + 'in', nor 'mph' m + 'ph')
 export function siUnitOf(unit)
 {
     if( typeof unit !== 'string' || !unit ) return null;
     for( const p of _PREFIX_ORDER ) {
-        const _base = unit.slice(p.length);
-        if( unit.startsWith(p) && SI_BASE_UNITS.includes(_base) ) return { base: _base, prefix: p, factor: SI_PREFIXES[p] };
+        const _base = Object.keys(NAMED_UNITS).find(b => NAMED_UNITS[b][p] === unit) ?? unit.slice(p.length);
+        if( _unitNamed(p, _base) === unit && ( _base in NAMED_UNITS || SI_BASE_UNITS.includes(_base) ) ) return { base: _base, prefix: p, factor: SI_PREFIXES[p] };
     }
     return null;
 }
@@ -111,8 +115,8 @@ export function siUnitOf(unit)
 function unitOfFactor(unit, factor)
 {
     const si = siUnitOf(unit), _to = si && factor ? si.factor / factor : NaN;
-    const p = _PREFIX_ORDER.find(q => Math.abs(SI_PREFIXES[q] / _to - 1) < 1e-9);
-    return p === undefined ? null : { unit: p + si.base, factor: SI_PREFIXES[p] };
+    const p = _PREFIX_ORDER.find(q => Math.abs(SI_PREFIXES[q] / _to - 1) < 1e-9 && _unitNamed(q, si.base));
+    return p === undefined ? null : { unit: _unitNamed(p, si.base), factor: SI_PREFIXES[p] };
 }
 
 // The unit a curve's values are in on its Y axis when its siConversionFactor imposes one (factor):
@@ -129,12 +133,12 @@ const MAX_DECIMALS = 3;
 // its multiples (W, kW, MW), a submultiple only when Home Assistant gives the value in it
 // (natives: the prefixes of the units it gives — mm, a rain's; never mWh, 0.3 W rather than
 // 300 mW)
-const _shownPrefixes = natives => _PREFIX_ORDER.filter(p => SI_PREFIXES[p] >= 1 || natives.includes(p));
+const _shownPrefixes = (natives, base) => _PREFIX_ORDER.filter(p => ( SI_PREFIXES[p] >= 1 || natives.includes(p) ) && _unitNamed(p, base));
 
-// The prefix a value usually as large as usual (absolute, in its SI base) is written with: the
+// The prefix a value usually as large as usual (absolute, in its SI base, base) is written with: the
 // smallest shown (_shownPrefixes of natives) keeping it at most HUMAN_MAX, else the largest
-const _humanPrefix = (usual, natives) => {
-    const _ps = _shownPrefixes(natives);
+const _humanPrefix = (usual, natives, base) => {
+    const _ps = _shownPrefixes(natives, base);
     return _ps.find(p => Math.abs(usual) / SI_PREFIXES[p] <= HUMAN_MAX) ?? _ps[_ps.length - 1];
 };
 
@@ -158,8 +162,8 @@ export function humanValues(vs, unit, digits, usual, nl)
 {
     const si = siUnitOf(unit);
     if( !si || !isFinite(usual) ) return { texts: vs.map(x => significant(x, digits, nl)), unit, prefix: null };
-    const p = _humanPrefix(usual * si.factor, [si.prefix]);
-    return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits, nl)), unit: p + si.base, prefix: p };
+    const p = _humanPrefix(usual * si.factor, [si.prefix], si.base);
+    return { texts: vs.map(x => significant(x * si.factor / SI_PREFIXES[p], digits, nl)), unit: _unitNamed(p, si.base), prefix: p };
 }
 
 // Whether two curves can share one Y axis — each { unit: the one its values are in, imposed:
@@ -311,6 +315,6 @@ export function unitsLabel(units)
 // submultiple only when one of them is in it) → { unit, prefix, factor: from the base to it }
 export function axisUnit(units, usual)
 {
-    const _si = units.map(siUnitOf), p = _humanPrefix(isFinite(usual) ? usual : 0, _si.map(s => s.prefix));
-    return { unit: p + _si[0].base, prefix: p, factor: SI_PREFIXES[p] };
+    const _si = units.map(siUnitOf), p = _humanPrefix(isFinite(usual) ? usual : 0, _si.map(s => s.prefix), _si[0].base);
+    return { unit: _unitNamed(p, _si[0].base), prefix: p, factor: SI_PREFIXES[p] };
 }
