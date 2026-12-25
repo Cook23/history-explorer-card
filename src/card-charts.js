@@ -6,7 +6,7 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF, Y_AXIS_SIDES, Y_AXIS_AUTO, isCurveType, isRowType } from "./history-options.js";
-import { numberOf, siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, withUnit, isNumber } from "./history-units.js";
+import { numberOf, siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, groupSeparator, withUnit, isNumber } from "./history-units.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
 import { chooseYAxis, rangeIndex, axisValue } from "./card-yscale.js";
 import { seriesOf, seriesOfGraphs, domainOf, HOUR_MS, DAY_MS } from "./history-series.js";
@@ -47,8 +47,9 @@ const SMALL_SCREEN_PX = 640;
 // title's own margin at 1400 px: in line with it (set by the user; 8 px on a tablet in portrait)
 const EDGE_PX = 4, EDGE_WIDER_PX = 560, EDGE_GROWTH = 1 / 70, TITLE_EDGE_PX = 16;
 // The Y labels' column, by where they are drawn (yLabelsPlace; labelAreaWidth: auto), px: beside the
-// plot, their unit along them; beside it, their unit above. Room for '-10 000'
-const LABEL_AREA_PX = { outside: 55, above: 42, inside: 0 };
+// plot, their unit along them; beside it, their unit above. Room for '-9 999' (a value's
+// largest number, but in a unit without multiples: on several lines — Chart.js hecGroupSeparator)
+const LABEL_AREA_PX = { outside: 48, above: 35, inside: 0 };
 // The row of the units above a plot, that of a timeline's or arrowline's name above its band (px)
 const LABELS_ABOVE_PX = 16;
 // A Y axis' marks, from the plot to its labels (px)
@@ -755,8 +756,9 @@ export class CardCharts
                 ...( _right && !_map ? { hecGridOf: LEFT_Y_AXIS } : {} ),
                 // (its numbers as the user writes them: 12 345,6 — history-units.js localNumber)
                 hecFormat: (v, decimals) => localNumber(v, this.numberLocale(), decimals, true),
-                // (a state_map's labels, at their places; nothing between them)
-                ...( _map ? { callback: v => Number.isInteger(v) ? ( _map[v]?.label ?? '' ) : '' } : {} ),
+                // (a state_map's labels, at their places; nothing between them — else numbers, one
+                // too wide cut between its thousands)
+                ...( _map ? { callback: v => Number.isInteger(v) ? ( _map[v]?.label ?? '' ) : '' } : { hecGroupSeparator: groupSeparator(this.numberLocale()) } ),
                 ..._fit.ticks,
                 display: _shown !== false,
                 hecShowOnHover: _shown === 'hover'

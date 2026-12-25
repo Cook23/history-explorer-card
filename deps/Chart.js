@@ -5034,7 +5034,7 @@
                 // specifically. Idempotent: a label that already arrived pre-wrapped —
                 // as an array, or as a string containing a newline — is left exactly as
                 // given; this only ever wraps a plain single-line string that doesn't fit.
-                if (!_names) label = Chart.hecWrapLabel(context, label, me.width - 8);
+                if (!_names) label = Chart.hecTickLines(me, context, label);
 
                 if (helpers.isArray(label)) {
                   var lineHeight = tickFont.size * 1.2;
@@ -8851,7 +8851,8 @@
             // Common base implementation to handle ticks.min, ticks.max, ticks.beginAtZero
             this.handleTickRangeOptions();
           },
-          getTickLimit: function () {
+          // (fork) lines: the lines of its labels (Chart.hecTickLines)
+          getTickLimit: function (lines) {
             var maxTicks;
             var me = this;
             var tickOpts = me.options.ticks;
@@ -8866,7 +8867,7 @@
               // boxes there — handleMargins), taken off once its ticks are made
               var _pad = tickOpts.display && me.options.display ? tickFontSize / 2 : 0, _m = me.margins || {};
               var _len = me.height - Math.max(_pad - ( _m.top || 0 ), 0) - Math.max(_pad - ( _m.bottom || 0 ), 0);
-              maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / (2 * tickFontSize)));
+              maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / ((1 + (lines || 1)) * tickFontSize)));
             }
 
             return maxTicks;
@@ -9024,8 +9025,11 @@
             // parameters — dataMin / dataMax, min / max, stepSize —, a side given neither its
             // data's. The step applied kept (_hecStep), told once the layout is done
             // (ticks.hecTicksApplied)
-            var _hec = Chart.hecAxisTicks ? Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
-              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, maxTicks, me.min, me.max) : null;
+            // — fewer when a label takes several lines (Chart.hecTickLinesMax)
+            var _ticksOf = function (limit) { return Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
+              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, limit, me.min, me.max); };
+            var _hec = _ticksOf(maxTicks), _lines = _hec ? Chart.hecTickLinesMax(me, _hec) : 1;
+            if (_lines > 1) _hec = _ticksOf(Math.max(2, me.getTickLimit(_lines)));
             var ticks = me.ticks = _hec || Ticks.generators.linear(numericGeneratorOptions, me);
             me._hecBareEnds = !!( _hec && _hec.bareEnds );
             me._hecStep = _hec ? _hec.step : numericGeneratorOptions.stepSize > 0 ? numericGeneratorOptions.stepSize

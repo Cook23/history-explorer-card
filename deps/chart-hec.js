@@ -558,7 +558,7 @@ import { wrap } from "../src/history-stats.js";
     if (to.display === false) return 0;
     ctx.save();
     ctx.font = _fontOf(to);
-    (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
+    (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) [].concat(Chart.hecTickLines(ys, ctx, String(t))).forEach(function (l) { tw = Math.max(tw, ctx.measureText(l).width); }); });
     ctx.restore();
     return tw + helpers.valueOrDefault(to.padding, 0);
   };
@@ -2195,6 +2195,49 @@ import { wrap } from "../src/history-stats.js";
       else break;
     }
     return [label.substring(0, _split), label.substring(_split)];
+  };
+
+  // A Y axis' label as drawn (ctx: in its font), on several lines when too wide: a number
+  // (ticks.hecGroupSeparator: what separates its thousands) cut there only, whole without one;
+  // another as any label (Chart.hecWrapLabel)
+  Chart.hecTickLines = function (ys, ctx, label) {
+    var sep = ys.options.ticks.hecGroupSeparator;
+    if (typeof sep !== 'string') return Chart.hecWrapLabel(ctx, label, ys.width - 8);
+    var room = _hecNumberRoom(ys, ctx);
+    if (!sep || typeof label !== 'string' || ctx.measureText(label).width <= room) return label;
+    var lines = [], shown = sep.trim();
+    label.split(sep).forEach(function (part) {
+      var last = lines[lines.length - 1];
+      if (last !== undefined && ctx.measureText(last + sep + part).width <= room) lines[lines.length - 1] = last + sep + part;
+      else { if (last !== undefined) lines[lines.length - 1] = last + shown; lines.push(part); }
+    });
+    return lines.length > 1 ? lines : label;
+  };
+
+  // The room of a Y axis' number: from its mark to its unit along the axis, a little apart; no
+  // unit there, to the chart's edge. Inside the plot, no limit
+  function _hecNumberRoom(ys, ctx) {
+    var o = ys.options, sl = o.scaleLabel || {}, side = ((ys.chart.options.layout || {}).padding || {})[o.position] || 0;
+    if (o.ticks.mirror) return Infinity;
+    var room = (typeof o.hecWidth === 'number' ? o.hecWidth : ys.width) - (o.gridLines.tickMarkLength || 0) - (o.ticks.padding || 0);
+    if (!sl.display || o.hecLabelsAbove) return room + side - 1;
+    ctx.save();
+    ctx.font = _fontOf(sl);
+    var unit = ctx.measureText(sl.labelString).actualBoundingBoxAscent;
+    ctx.restore();
+    return room - unit - 2;
+  }
+
+  // The lines the ticks' labels take at most (ticks: their values, their step .step)
+  Chart.hecTickLinesMax = function (ys, ticks) {
+    var t = ys.options.ticks, ctx = ys.ctx;
+    if (!t.hecGroupSeparator || !t.hecFormat || t.display === false) return 1;
+    var step = (ticks.step || 1) / (t.hecMultiple || 1), decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    ctx.save();
+    ctx.font = _fontOf(t);
+    var n = Math.max.apply(null, ys._hecShownTicks(ticks).map(function (v) { return [].concat(Chart.hecTickLines(ys, ctx, t.hecFormat(v, decimals))).length; }));
+    ctx.restore();
+    return n;
   };
 
   // (a row's name as its Y axis draws it, in the column of the Y labels: on two lines when too

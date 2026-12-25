@@ -4,6 +4,15 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.4] - 2026-12-25
+
+### Changed
+- The Y labels' column 7 px narrower: 48 px, 35 px on a small screen
+- Lux with their multiple, as W and kW: 70 klx rather than 70 000 lx
+
+### Fixed
+- A Y axis' number too wide, cut anywhere (`120,0` / `00`): now between its thousands only, with fewer graduations
+
 ## [v1.3.3] - 2026-12-25
 
 ### Changed

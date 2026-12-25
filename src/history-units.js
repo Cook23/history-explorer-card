@@ -26,7 +26,14 @@ const _numberFormats = new Map();
 // `decimals` decimals at most (fixed: exactly that many)
 export function localNumber(x, nl, decimals, fixed = false)
 {
-    if( !isFinite(x) ) return String(x);
+    return isFinite(x) ? _numberFormat(nl, decimals, fixed).format(x) : String(x);
+}
+
+// What separates the thousands of a number written so ('' : nothing)
+export const groupSeparator = nl => _numberFormat(nl, 0, true).formatToParts(1234567).find(p => p.type === 'group')?.value ?? '';
+
+function _numberFormat(nl, decimals, fixed)
+{
     const _key = JSON.stringify([nl?.locales, nl?.grouping, decimals, fixed]);
     let f = _numberFormats.get(_key);
     if( !f ) {
@@ -34,7 +41,7 @@ export function localNumber(x, nl, decimals, fixed = false)
         try { f = new Intl.NumberFormat(nl?.locales, o); } catch { f = new Intl.NumberFormat(undefined, o); }
         _numberFormats.set(_key, f);
     }
-    return f.format(x);
+    return f;
 }
 
 // A number's text with its unit after it, a space between — none: the text alone
@@ -81,7 +88,7 @@ const SI_PREFIXES = { 'm': 1e-3, '': 1, 'k': 1e3, 'M': 1e6 };
 
 // The units a prefix applies to (SI_PREFIXES, steps of 1000): the SI ones the card meets — an
 // imperial or unknown unit as it is; a prefix not a step of 1000 (hPa) as it is
-const SI_BASE_UNITS = ['W', 'Wh', 'VA', 'VAh', 'var', 'varh', 'V', 'A', 'Hz', 'J', 'g', 'm', 'L', 'Pa', 'B'];
+const SI_BASE_UNITS = ['W', 'Wh', 'VA', 'VAh', 'var', 'varh', 'V', 'A', 'Hz', 'J', 'g', 'm', 'L', 'Pa', 'B', 'lx'];
 export const HUMAN_MAX = 9999.99, MEASURE_DIGITS = 4, TOTAL_DIGITS = 7;
 // (the prefixes, the smallest first)
 const _PREFIX_ORDER = Object.keys(SI_PREFIXES).sort((a, b) => SI_PREFIXES[a] - SI_PREFIXES[b]);
