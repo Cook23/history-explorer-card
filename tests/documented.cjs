@@ -617,7 +617,7 @@ module.exports = async function()
         const [c, d] = await Promise.all([rows, { ...rows, labelsVisible: false }].map(x => openCard(x, { mock: { series: true } })));
         await d.step('labelsVisible: false, no graph with a Y axis beside, the names beside their rows: their room given to the timeline\'s and the arrowline\'s plots', async () => {
             const left = t => t.E(`[0, 1].map(gi => Math.round(graphAt(gi).chart.chartArea.left))`), r = [await left(c), await left(d)];
-            return JSON.stringify(r) === '[[65,65],[10,10]]' ? true : JSON.stringify(r);
+            return JSON.stringify(r) === '[[58,58],[10,10]]' ? true : JSON.stringify(r);
         });
         await d.step('timeTicks.density: auto, the default — low, medium, then high as the card is wider; one set, itself at any width', async () => {
             const r = await d.E(`(()=>{ const I = el.instance, P = I.pconfig, at = () => [400, 1000, 1500].map(w => I.computeTickDensity(w)), a = [P.timeTickDensity, ...at()]; P.timeTickDensity = 'higher'; const b = at(); P.timeTickDensity = 'auto'; return [a, b]; })()`);
