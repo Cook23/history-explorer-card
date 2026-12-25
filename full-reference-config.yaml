@@ -353,7 +353,7 @@ entityOptions:
     # Default interval of the graph created when a user adds this entity. See $.graphs.options.interval
     interval: "hourly"
 
-# Width of the Y-axis label area beside the graph, in px (auto: 55, 42 with their unit above)
+# Width of the Y-axis label area beside the graph, in px (auto: 48, 35 with their unit above)
 labelAreaWidth: auto
 
 # Whether to show the names left of the timelines' rows, else their room given to the plot (the Y axes' labels:

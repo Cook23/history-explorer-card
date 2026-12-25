@@ -2205,12 +2205,14 @@ import { wrap } from "../src/history-stats.js";
     if (typeof sep !== 'string') return Chart.hecWrapLabel(ctx, label, ys.width - 8);
     var room = _hecNumberRoom(ys, ctx);
     if (!sep || typeof label !== 'string' || ctx.measureText(label).width <= room) return label;
-    var lines = [], shown = sep.trim();
-    label.split(sep).forEach(function (part) {
-      var last = lines[lines.length - 1];
-      if (last !== undefined && ctx.measureText(last + sep + part).width <= room) lines[lines.length - 1] = last + sep + part;
-      else { if (last !== undefined) lines[lines.length - 1] = last + shown; lines.push(part); }
+    // (each group with the separator after it, a space's not shown at a line's end)
+    var lines = [];
+    label.split(sep).map(function (part, i, all) { return i < all.length - 1 ? part + sep : part; }).forEach(function (part) {
+      var last = lines.length - 1;
+      if (last >= 0 && ctx.measureText((lines[last] + part).trim()).width <= room) lines[last] += part;
+      else lines.push(part);
     });
+    lines = lines.map(function (l) { return l.trim(); });
     return lines.length > 1 ? lines : label;
   };
 

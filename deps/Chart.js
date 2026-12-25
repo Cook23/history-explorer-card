@@ -5039,6 +5039,11 @@
                 if (helpers.isArray(label)) {
                   var lineHeight = tickFont.size * 1.2;
                   var yStart = -((label.length - 1) * lineHeight) / 2;
+                  // (fork) a Y axis' number on several lines: within the axis, its first line at its
+                  // top end's level, its last one at its bottom end's
+                  if (!isHorizontal && typeof optionTicks.hecGroupSeparator === 'string') {
+                    yStart = Math.min(Math.max(yStart, me.top - itemToDraw.labelY), me.bottom - itemToDraw.labelY - (label.length - 1) * lineHeight);
+                  }
                   for (var i = 0; i < label.length; ++i) {
                     // We just make sure the multiline element is a string here..
                     context.fillText('' + label[i], 0, yStart + i * lineHeight);
@@ -8851,7 +8856,8 @@
             // Common base implementation to handle ticks.min, ticks.max, ticks.beginAtZero
             this.handleTickRangeOptions();
           },
-          // (fork) lines: the lines of its labels (Chart.hecTickLines)
+          // (fork) lines: the lines of its labels (Chart.hecTickLines) — the end ones' all on one
+          // side of their tick, the next ones' half on it: 1.5 (lines - 1) + 1 lines of 1.2 times the font
           getTickLimit: function (lines) {
             var maxTicks;
             var me = this;
@@ -8867,7 +8873,7 @@
               // boxes there — handleMargins), taken off once its ticks are made
               var _pad = tickOpts.display && me.options.display ? tickFontSize / 2 : 0, _m = me.margins || {};
               var _len = me.height - Math.max(_pad - ( _m.top || 0 ), 0) - Math.max(_pad - ( _m.bottom || 0 ), 0);
-              maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / ((1 + (lines || 1)) * tickFontSize)));
+              maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / (Math.max(2, 1.8 * (lines || 1) - 0.6) * tickFontSize)));
             }
 
             return maxTicks;
