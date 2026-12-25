@@ -9034,8 +9034,9 @@
             // — fewer when a label takes several lines (Chart.hecTickLinesMax)
             var _ticksOf = function (limit) { return Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
               minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, limit, me.min, me.max); };
-            var _hec = _ticksOf(maxTicks), _lines = _hec ? Chart.hecTickLinesMax(me, _hec) : 1;
-            if (_lines > 1) _hec = _ticksOf(Math.max(2, me.getTickLimit(_lines)));
+            // (a wider step may bring a larger number, on more lines: until they fit)
+            var _hec = _ticksOf(maxTicks);
+            for (var _room = 1, _lines; _hec && (_lines = Chart.hecTickLinesMax(me, _hec)) > _room; _room = _lines) _hec = _ticksOf(Math.max(2, me.getTickLimit(_lines)));
             var ticks = me.ticks = _hec || Ticks.generators.linear(numericGeneratorOptions, me);
             me._hecBareEnds = !!( _hec && _hec.bareEnds );
             me._hecStep = _hec ? _hec.step : numericGeneratorOptions.stepSize > 0 ? numericGeneratorOptions.stepSize

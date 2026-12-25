@@ -176,11 +176,11 @@ module.exports = async function()
     // ── Numbers too wide for their column: on several lines, cut between their thousands only ──
     {
         const st = (state, unit) => ({ state, unit, state_class: 'measurement' });
-        const states = { 'sensor.lux': st(70000, 'lx'), 'sensor.count': st(70000, 'ppm'), 'sensor.big': st(-6000000, 'ppm'), 'sensor.power5': st(5000, 'W'), 'sensor.fine': st(12.345, 'ppm') };
+        const states = { 'sensor.lux': st(70000, 'lx'), 'sensor.count': st(70000, 'steps'), 'sensor.big': st(-6000000, 'steps'), 'sensor.co2': st(20000, 'ppm'), 'sensor.power5': st(5000, 'W'), 'sensor.fine': st(12.345, 'steps') };
         for( const yLabels of ['outside', 'above'] ) {
             t = await openCard(card({ yLabels, graphs: Object.keys(states).flatMap(entity => [100, 250].map(height => ({ type: 'line', height, entities: [{ entity }] }))) }), { height: 3000, mock: { series: true, states } });
             await t.wait(800);
-            await t.step(`${yLabels} — numbers of 5 to 8 figures: each line whole thousands, never two numbers over each other, nor past the axis' ends, the card's edge, on their unit; one that fits on one line`, async () => {
+            await t.step(`${yLabels} — numbers of 5 to 8 figures: each line whole thousands, never two numbers over each other, nor past the axis' ends, the card's edge, on their unit; one that fits on one line; lux in klx, ppm in ‰`, async () => {
                 const r = await t.E(`el.instance.graphsInDisplayOrder().map(g => { const c = g.chart, s = c.scales[c.options.scales.yAxes[0].id], x = c.ctx, k = c.currentDevicePixelRatio, out = [], was = x.fillText;
                     x.fillText = function(l, X, Y) { const m = x.getTransform(), w = x.measureText(l).width; if( Math.abs(m.b) < 1e-6 && x.textAlign === 'right' && m.e / k + X <= c.chartArea.left && l !== String(new Date(el.instance.startTime).getFullYear()) && /^-?[\\d,.]+$/.test(l) ) out.push({ l: String(l), x0: m.e / k + X - w, y: m.f / k + Y }); return was.apply(x, arguments); };
                     c.draw(); delete x.fillText; out.sort((a, b) => a.y - b.y);
@@ -190,7 +190,7 @@ module.exports = async function()
                     return joined !== want || g.out.some((o, i) => o.x0 < g.edge || o.y < g.top - 1 || o.y > g.bottom + 1 || ( i && o.y - g.out[i - 1].y < 12 ) || !/^(-?\d{1,3}(,\d{3})*(\.\d+)?|\d{3}(,\d{3})*),?$/.test(o.l));
                 });
                 const lines = id => r.filter(g => g.id === id).map(g => g.out.length / g.ticks.length);
-                return !bad.length && lines('sensor.count').every(n => n > 1) && lines('sensor.power5').every(n => n === 1) && r.filter(g => g.id === 'sensor.lux').every(g => g.unit === 'klx') ? true : JSON.stringify(bad.length ? bad : r).slice(0, 1500);
+                return !bad.length && lines('sensor.count').every(n => n > 1) && lines('sensor.power5').every(n => n === 1) && r.filter(g => g.id === 'sensor.lux').every(g => g.unit === 'klx') && r.filter(g => g.id === 'sensor.co2').every(g => g.unit === '‰') ? true : JSON.stringify(bad.length ? bad : r).slice(0, 1500);
             });
             done(await t.close());
         }
