@@ -2216,19 +2216,19 @@ import { wrap } from "../src/history-stats.js";
     return lines.length > 1 ? lines : label;
   };
 
-  // The room of a Y axis' number: from its mark to its unit along the axis, a little apart; no
+  // The room of a Y axis' number: from its mark to its unit along the axis, 1 px apart; no
   // unit there, to the chart's edge. Inside the plot, no limit
   function _hecNumberRoom(ys, ctx) {
     var o = ys.options, sl = o.scaleLabel || {}, side = ((ys.chart.options.layout || {}).padding || {})[o.position] || 0;
     if (o.ticks.mirror) return Infinity;
     var room = (typeof o.hecWidth === 'number' ? o.hecWidth : ys.width) - (o.gridLines.tickMarkLength || 0) - (o.ticks.padding || 0);
-    if (!sl.display || o.hecLabelsAbove) return room + side - 1;
+    if (!sl.display || o.hecLabelsAbove) return room + side;
     ctx.save();
     ctx.font = _fontOf(sl);
     ctx.textBaseline = 'alphabetic';
     var unit = ctx.measureText(sl.labelString).actualBoundingBoxAscent;
     ctx.restore();
-    return room - unit - 2;
+    return room - unit - 1;
   }
 
   // The lines the ticks' labels take at most (ticks: their values, their step .step)
