@@ -1357,13 +1357,15 @@ import { wrap } from "../src/history-stats.js";
     g.addColorStop(1, hecColorWithAlpha(color, 0));
     return g;
   }
+  // (a bar's too, as it's drawn: Rectangle.draw)
+  helpers.hecFading = _fading;
   // A legend label's dot fill (usePointStyle, see the legend's drawLegendBox): as the curve
   // is filled — its min/max band's color (showMinMax: its line's at MINMAX_BAND_ALPHA); else
   // its own fill color (a fading fill's, kept by hecFillFade); none otherwise. lineColor,
   // fillColor: the dataset's, as the legend shows them (the last ones)
   Chart.hecLegendFill = function (dataset, lineColor, fillColor) {
     if (dataset.showMinMax) return hecColorWithAlpha(lineColor, MINMAX_BAND_ALPHA);
-    var f = dataset.hecFillFade ? dataset.hecFillColor : fillColor;
+    var f = dataset.hecFillFade && dataset.hecFillColor || fillColor;
     return typeof f === 'string' ? f : null;
   };
   Chart.plugins.register({
@@ -1475,8 +1477,9 @@ import { wrap } from "../src/history-stats.js";
     afterLayout: function (chart) {
       var _a = chart.chartArea;
       if (!_a || !(_a.bottom > _a.top)) return;
-      chart.data.datasets.forEach(function (dataset) {
-        if (!dataset.hecFillFade) return;
+      chart.data.datasets.forEach(function (dataset, i) {
+        // (a bar's: as it's drawn — Rectangle.draw)
+        if (!dataset.hecFillFade || chart.getDatasetMeta(i).type === 'bar') return;
         // (its own fill color kept for its legend label's dot: Chart.hecLegendFill)
         if (typeof dataset.backgroundColor === 'string') dataset.hecFillColor = dataset.backgroundColor;
         dataset.backgroundColor = _fading(chart.ctx, _a, dataset.borderColor);

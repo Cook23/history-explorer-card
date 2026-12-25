@@ -522,6 +522,9 @@ export function parseFillValue(v)
     return f === undefined || typeof f === 'string' && isColorSeries(f) ? null : ( typeof f === 'object' && f !== null ) ? f : { color: f };
 }
 
+// The opacity of a light fill, as the palette's fills
+const LIGHT_FILL_OPACITY = 0.15;
+
 // A fill that fills nothing
 export const NO_FILL = 'rgba(0,0,0,0)';
 
@@ -537,10 +540,15 @@ export function fillKept(fill)
 export function fillValue(fill, color)
 {
     if( fill === false ) return NO_FILL;
-    if( fill !== true && fill !== 'light' ) return fill;
+    return fill === true || fill === 'light' ? translucent(color, LIGHT_FILL_OPACITY) : fill;
+}
+
+// A color (in its one form) at an opacity; black at it for one that can't be read
+export function translucent(color, opacity)
+{
     const c = colorSpec(color)?.color;
     const _c = c ? window.HXLocal_Chart?.helpers?.color(c) : null;
-    return _c?.valid ? _c.alpha(0.15).rgbString() : 'rgba(0,0,0,0.15)';
+    return _c?.valid ? _c.alpha(opacity).rgbString() : `rgba(0,0,0,${opacity})`;
 }
 
 // Whether thresholds can be blended from one to the next (colorTransition: smooth): number

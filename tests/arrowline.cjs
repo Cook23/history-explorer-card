@@ -129,13 +129,12 @@ module.exports = async function()
         });
         const r = await t.close(); passed += r.passed; failed += r.failed;
     }
-    // ── fill: solid ignored on an arrowline (it would hide the arrows): its default instead ──
+    // ── fill: light and solid on an arrowline: both transparent (solid would hide the arrows) ──
     {
-        const t = await openCard(card([{ entity: 'sensor.wind', fill: 'solid' }, { entity: 'sensor.wind', color: '#ff0000', fill: 'solid' }]));
-        await t.step('fill: solid ignored on an arrowline — the arrows\' band light (its color not defined), none (its color defined)', async () => {
+        const t = await openCard(card([{ entity: 'sensor.wind', fill: 'light' }, { entity: 'sensor.wind', color: '#ff0000', fill: 'solid' }]));
+        await t.step('fill on an arrowline — light: the arrows\' band at 10 %; solid: at 20 %', async () => {
             const r = await t.E(`[0,1].map(i=>{ const d=graphAt(i).chart.data.datasets[0]; return [d.arrowColor, d.arrowBackground]; })`);
-            const light = c => /rgba\(.*0\.15\)/.test(c ?? '');
-            return light(r[0][1]) && r[0][1] !== r[0][0] && /rgba\(0,\s*0,\s*0,\s*0\)/.test(r[1][1]) ? true : JSON.stringify(r);
+            return /rgba\(.*0\.1\)/.test(r[0][1]) && /rgba\(255,\s*0,\s*0,\s*0\.2\)/.test(r[1][1]) ? true : JSON.stringify(r);
         });
         const r = await t.close(); passed += r.passed; failed += r.failed;
     }

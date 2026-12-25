@@ -154,7 +154,8 @@ function valueAt(id,t){
   t=Math.min(t,T0);
   const v=STATES[id].attributes.values; if(v) return v[(_cycle(t,v.length)+Math.max(0,v.indexOf(INIT[id])))%v.length];
   if(!isNum(id)){ const s=INIT[id] ?? 'on'; return _cycle(t,2) ? ( s==='on' ? 'off' : s==='off' ? 'on' : 'off' ) : s; }
-  if(STATES[id].attributes.state_class==='total_increasing') return (base(id)+t/36000%1000).toFixed(2);
+  // (a total: 1 every 10 h, reset every 1000 — 395 days before the page opened, whatever the date)
+  if(STATES[id].attributes.state_class==='total_increasing') return (base(id)+(((t-T0)/36000+950)%1000+1000)%1000).toFixed(2);
   return (base(id)*(1+0.5*Math.sin((t-T0)/3600))).toFixed(2);
 }
 // The attributes of entity id at time t (s): current_temperature a sine, humidity a sine

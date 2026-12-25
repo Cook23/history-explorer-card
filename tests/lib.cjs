@@ -36,7 +36,9 @@ async function openCard(cfg, opts = {})
     if( opts.init ) init += opts.init;
     if( opts.scrollRoom ) init += `document.addEventListener("DOMContentLoaded",()=>{ const s=document.createElement("div"); s.style.height="${opts.scrollRoom}px"; document.body.appendChild(s); });`;
     await page.addInitScript(init);
-    if( opts.clock ) { await page.clock.install({ time: new Date(opts.clock) }); await page.clock.resume(); }
+    // (run.cjs at=: the suites' time, unless a test sets its own)
+    const _clock = opts.clock ?? ( process.env.HEC_AT ? Date.now() : null );
+    if( _clock ) { await page.clock.install({ time: new Date(_clock).getTime() }); await page.clock.resume(); }
     await page.goto(pageUrl(opts.page || 'page.html'));
     await page.waitForTimeout(2500);
     const cdp = opts.touch ? await ctx.newCDPSession(page) : null;

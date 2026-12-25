@@ -2,7 +2,7 @@
 // shown — line modes (smart, stepped...), bars by interval, circular values, timelines.
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
-import { parseColorValue, parseFillValue, fillValue, NO_FILL, colorForValue, isColorSeries, isBlendable, blendedColorForValue } from "./history-default-colors.js";
+import { parseColorValue, parseFillValue, fillValue, translucent, NO_FILL, colorForValue, isColorSeries, isBlendable, blendedColorForValue } from "./history-default-colors.js";
 import { seriesId, seriesOf, isDirectionAttribute, isNotDirectionName, msOf, HOUR_MS, DAY_MS } from "./history-series.js";
 import { barColumns, RAW_INTERVAL, STATE_NOT_LISTED, minMaxBand, INDIRECT_OPTIONS, isCurveType } from "./history-options.js";
 import { heldValues, groupValues, withEmptyGroups, groupOf, DIFFERENCES, meanOf, wrapDiff, wrap, inTurn } from "./history-stats.js";
@@ -18,6 +18,10 @@ const ARROW_SCALE_STEADY = 0.5;
 // The room between two arrows of an arrowline, in px — each arrow the mean of that zone
 // (Chart.js, deps/timeline.js: the dataset's arrowSpacing; the length's scale, arrowLengthMax)
 const ARROW_SPACING_PX = 30;
+
+// The opacities of an arrowline's light and solid fills — its own, an exception set by the user: the
+// arrows are drawn over it in the same color, a solid one would hide them
+const ARROW_FILLS = { light: 0.1, solid: 0.2 };
 
 const Chart = window.HXLocal_Chart;
 const moment = window.HXLocal_moment;
@@ -125,13 +129,13 @@ export class CardDatasets
     // its color varying or not —: light, its color light; solid, its color; fade, { fade: c } (its color
     // fading out downwards); a color: that one — in color c when its color varies (varies: its
     // transparency only) —; undefined for none: false, a color that shows nothing, a bar entity's drawn as
-    // a raw curve (interval 4: not filled like a bar). An arrowline's solid ignored — it would hide the
-    // arrows —, its default instead (light; none with its color defined)
+    // a raw curve (interval 4: not filled like a bar). An arrowline's light and solid at their own
+    // opacities (ARROW_FILLS)
     fillStyle(e, kind, f, c, varies)
     {
-        if( kind === 'arrowline' && f === 'solid' ) f = e.colorSet ? false : 'light';
         if( f === undefined || f === false || ( kind === 'line' && e.type === 'bar' ) ) return undefined;
         if( f === 'fade' ) return { fade: c };
+        if( kind === 'arrowline' && ARROW_FILLS[f] ) return translucent(c, ARROW_FILLS[f]);
         if( f === 'solid' ) return c;
         const _f = fillValue(f, c);
         if( !varies ) return _f;
@@ -278,13 +282,13 @@ export class CardDatasets
         for( const gap of gaps ) {
             while( k < out.length && tOf(out[k]) < gap.tb ) k++;
             if( k === 0 || k >= out.length ) continue;
-            // (the point drawn before the value ending the silence already past the plateau's
-            // end: the column of pixels holding that value — its point drawn at the middle of
-            // the time its values cover, the silence's last part included. The plateau ends
+            // (the point drawn before the value ending the silence is the column of pixels holding
+            // that value — its point drawn at the middle of the time its values cover, the
+            // silence's last part included —, or already past the plateau's end. The plateau ends
             // where that column begins; a silence within a column — it begins before the
             // silence does —: nothing to show, a point put there would go back in time)
             let _at = k, _end = gap.tb - gap.lead;
-            if( tOf(out[k - 1]) >= _end ) {
+            if( out[k - 1].columnTo > gap.tb || tOf(out[k - 1]) >= _end ) {
                 const _from = out[k - 1].columnFrom;
                 if( _from == null || _from <= gap.ta ) continue;
                 _at = k - 1; _end = _from;
@@ -374,7 +378,8 @@ export class CardDatasets
                             s = this._barSamples(g, e, held.values, w);
                             // (each bar's own, when they vary)
                             const _looks = _look ? s.map(p => _look(p.x, p.y)) : [];
-                            if( _looks.length ) Object.assign(_dataset, { borderColor: _looks.map(l => l.color), backgroundColor: _looks.map(l => this.fillAsColor(l.fill)) });
+                            if( _looks.length ) Object.assign(_dataset, { borderColor: _looks.map(l => l.color), backgroundColor: _looks.map(l => this.fillAsColor(l.fill)),
+                                hecFillFade: _looks.map(l => typeof l.fill === 'object') });
                         } else {
                             const _len = this._arrowLengths(g, e, colorHistory);
                             s = this._arrowColumns(e, held.values, w, g.chart.hecPlotWidth(), _len);
@@ -596,7 +601,9 @@ export class CardDatasets
     _barGroups(g)
     {
         const I = barColumns(g), length = moment.duration(...I.length);
-        return { start: t => moment(t).startOf(I.start).valueOf(), next: t => moment(t).add(length).valueOf(), length };
+        // (10 or 30 minutes: counted from the hour's start)
+        const start = t => { const s = moment(t).startOf(I.start).valueOf(); return I.start === 'hour' ? s + Math.floor(( t - s ) / length) * length : s; };
+        return { start, next: t => moment(t).add(length).valueOf(), length };
     }
 
     // A bar entity's bars, from its values (heldValues'): each interval of the graph (10 minutes, an

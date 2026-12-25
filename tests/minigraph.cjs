@@ -115,7 +115,7 @@ module.exports = async function()
         const p = await t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[0].chart, b=c.legend.legendHitBoxes[${i}], it=c.legend.legendItems[${i}], r=c.canvas.getBoundingClientRect(), ctx=c.ctx;
             ctx.save(); ctx.font=c._hecLegendFont(); const v=ctx.measureText(it.hecValue).width; ctx.restore();
             return { x: r.left+b.left+b.width-v/2, y: r.top+b.top+b.height/2 }; })()`);
-        await t.page.mouse.click(p.x, p.y); await t.wait(500);
+        await t.page.mouse.click(p.x, p.y); await t.wait(800);
     };
     t = await openCard(card({ tap_action: { action: 'none' }, graphs: [{ type: 'line', entities: [
         { entity: 'sensor.power' },

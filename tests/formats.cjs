@@ -23,7 +23,7 @@ module.exports = async function()
     const look = () => t.E(`el.instance.graphsInDisplayOrder().map(g => { const c = g.chart, x = c.ctx, a = c.chartArea, units = [], was = x.fillText, k = c.currentDevicePixelRatio, m0 = c._hecControlSymbolsAt(), X = c._hecCloseButtonRect();
         x.fillText = function(s, X, Y) { const m = x.getTransform(), w = x.measureText(s).width; if( ['°C', 'W'].includes(String(s)) ) units.push({ s, across: Math.abs(m.b) < 1e-6, mid: ( m.e + X * m.a ) / k, y: ( m.f + Y * m.d ) / k, w }); return was.apply(this, arguments); };
         c.draw(); delete x.fillText;
-        return { type: g.type, left: a.left, right: c.width - a.right, top: a.top, width: c.width, h: g.graphHeight, canvas: c.height, units, handle: m0.handle.x, names: c._hecRowNames()?.map(n => n.text), widths: c.options.scales.yAxes.map(y => y.hecWidth) }; })`);
+        return { type: g.type, left: a.left, right: c.width - a.right, top: a.top, legend: Math.max(...( c.legend?.legendHitBoxes ?? [] ).filter(b => b.width > 0).map(b => b.top + b.height / 2)), width: c.width, h: g.graphHeight, canvas: c.height, units, handle: m0.handle.x, names: c._hecRowNames()?.map(n => n.text), widths: c.options.scales.yAxes.map(y => y.hecWidth) }; })`);
     const edges = () => t.E(`(()=>{ const c = document.querySelector('#maincard') ?? el.querySelector('#maincard'), r = c.getBoundingClientRect(), d = el.querySelector('#dl_0').getBoundingClientRect(), e = el.querySelector('#dr_0').getBoundingClientRect(); return [d.left - r.left, r.right - e.right]; })()`);
     const near = (a, b, e = 1.5) => Math.abs(a - b) <= e;
 
@@ -46,10 +46,10 @@ module.exports = async function()
             return l.left === edge + col && l.right === edge + col && l.units.length === 2 && l.units.every(u => !u.across) && near(l.handle, edge) && e.every(x => near(x, edge))
                 && l.h === 250 && r.names.length === 1 && r.left === l.left && tl.names.length === 2 && tl.right === edge ? true : JSON.stringify({ l, r, tl, e });
         });
-    await t.step('small — a window 400 px wide: the units above their axes, across, centred on their line, clear of the first graduation; 42 px columns, the graph 16 px higher', async () => {
+    await t.step('small — a window 400 px wide: the units above their axes, across, centred on their line, a line above the first graduation and one under the legend; 42 px columns, the graph 16 px higher', async () => {
         await size(400, 390); const [l] = await look();
         const at = [l.left, l.width - l.right];
-        return l.left === 46 && l.right === 46 && l.units.length === 2 && l.units.every((u, i) => u.across && near(u.mid, at[i]) && u.y + 6 <= l.top - 4 && u.y - 6 >= l.top - 17) && l.h === 266 && near(l.canvas, 266) ? true : JSON.stringify(l);
+        return l.left === 46 && l.right === 46 && l.units.length === 2 && l.units.every((u, i) => u.across && near(u.mid, at[i]) && near(u.y, l.top - 14, 1) && near(u.y - l.legend, 18, 1)) && l.h === 266 && near(l.canvas, 266) ? true : JSON.stringify(l);
     });
     await t.step('very small — a card 200 px wide, in a large window: the labels in the plot, as wide as the card but its margins, no unit; back to normal: as before', async () => {
         await size(1000, 200); const [l, r] = await look();

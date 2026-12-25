@@ -165,9 +165,10 @@ module.exports = async function()
         return { x: r.left+b.left+b.width-v/2, y: r.top+b.top+b.height/2 }; })()`);
     const hidden = i => t.E(`!!graphAt(0).chart.data.datasets[${i}].hidden`);
     await t.step('a click on a legend label\'s value: its entity\'s dialog, the curve still shown; on its name: the curve hidden', async () => {
-        const v = await valueOf(1); await t.page.mouse.click(v.x, v.y); await t.wait(500);
+        // (a label's click acts once it's known not to be a double-click: 500 ms)
+        const v = await valueOf(1); await t.page.mouse.click(v.x, v.y); await t.wait(800);
         const onValue = await mi(), h1 = await hidden(1);
-        const n = await labelAt(1, 0.4); await t.page.mouse.click(n.x, n.y); await t.wait(500);
+        const n = await labelAt(1, 0.4); await t.page.mouse.click(n.x, n.y); await t.wait(800);
         const onName = await mi(), h2 = await hidden(1);
         return onValue.join() === 'sensor.rain' && !h1 && !onName.length && h2 ? true : JSON.stringify({ onValue, h1, onName, h2 });
     });
@@ -234,7 +235,7 @@ module.exports = async function()
             return JSON.stringify(r) === JSON.stringify(want) ? true : JSON.stringify(r);
         });
         await t.step('a click on an attribute\'s value: its entity\'s dialog, as Info ▸ Entity — never the attribute (Home Assistant\'s dialog shows it unavailable)', async () => {
-            const v = await valueOf(4); await t.page.mouse.click(v.x, v.y); await t.wait(500);
+            const v = await valueOf(4); await t.page.mouse.click(v.x, v.y); await t.wait(800);
             const r = await t.E('__mi.splice(0)');
             return r.join() === 'climate.salon' ? true : JSON.stringify(r);
         });

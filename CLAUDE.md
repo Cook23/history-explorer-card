@@ -188,6 +188,9 @@ their boxes and everything around them take only the room the curves can spare.
     qu'entre éléments de même niveau" — "un groupe de graphes liés se comporte comme un
     ensemble solide de graphes … un seul bloc"; and on a small screen room is precious: only
     what needs it is lined up, only with what it needs.
+  - **An arrowline's `light` and `solid` fills have their own opacities**: 10 % and 20 %, where a
+    curve's are 15 % and 100 % (`card-datasets.js` `ARROW_FILLS`). The user's reason: its arrows are
+    drawn over the fill, in the same color ("on ne verrait plus les flèches").
 
 ### No patch for a special case
 

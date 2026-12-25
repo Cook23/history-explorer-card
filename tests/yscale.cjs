@@ -304,7 +304,8 @@ module.exports = async function()
                 return !bad.length ? true : JSON.stringify(bad);
             });
             if( h ) await t.step('the right axis\'s curve moved to the left one, then back: the step of every graph follows, the same on each', async () => {
-                await t.E(`(()=>{ document.body.style.width='308px'; document.getElementById('host').style.width='308px'; })()`); await t.wait(700);
+                // (a width where the right axis changes the step whatever the date written: 300 to 304 px)
+                await t.E(`(()=>{ document.body.style.width='302px'; document.getElementById('host').style.width='302px'; })()`); await t.wait(700);
                 const labels = () => t.E(`el.instance.graphs.map(g => Object.values(g.chart.scales).find(a => a._hecTimeStep).getTicks().map(k => k.label).join(' '))`);
                 const side = s => t.E(`(()=>{ const I = el.instance, g = I.graphs.find(x => x.entities.length === 2); I.setCurvesLook([{ g, curves: [g.entities.find(e => e.entity === 'sensor.temp')] }], 'yAxis', '${s}'); })()`), out = [await labels()];
                 for( const s of ['left', 'right'] ) { await side(s); await t.wait(600); out.push(await labels()); }
@@ -691,15 +692,18 @@ module.exports = async function()
     // statistics Home Assistant made up starts again at the same value ──
     {
         const rows = []; for( let h = 180 * 24; h > 0; h-- ) { const d = h / 24; if( d < 120 && d > 60 ) continue; rows.push([h * 3600, String(100 + ( h % 7 ) * 50)]); }
-        t = await openCard(card('6o', { statistics: { enabled: true }, lineMode: 'smart' }), { height: 900, mock: { series: true, rows: { 'sensor.power': rows } } });
+        // (at 16:16, the value ending the silence is in a column whose point is before the plateau's end)
+        for( const at of ['12:30', '16:16'] ) {
+        t = await openCard(card('6o', { statistics: { enabled: true }, lineMode: 'smart' }), { height: 900, clock: `2026-12-25T${at}:00Z`, mock: { series: true, rows: { 'sensor.power': rows } } });
         await t.wait(8000);
-        await t.step('6 months, a sensor silent from 120 to 60 days ago, statistics on, smart mode: one dashed plateau over the silence — no point in it, its end where the sensor speaks again', async () => {
+        await t.step(`6 months, a sensor silent from 120 to 60 days ago, statistics on, smart mode, at ${at}: one dashed plateau over the silence — no point in it, its end where the sensor speaks again`, async () => {
             const r = await t.E(`(()=>{ const c = el.instance.graphs[0].chart, now = Date.now(), x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x);
                 const d = c.data.datasets[0].data, inside = d.filter(p => p.y !== null && x(p) > now - 118 * 864e5 && x(p) < now - 62 * 864e5);
                 return { inside: inside.length, ends: d.filter(p => p.hecPlateauEnd && x(p) > now - 125 * 864e5 && x(p) < now - 55 * 864e5).map(p => Math.round(( now - x(p) ) / 864e5)) }; })()`);
             return r.inside === 0 && r.ends.length === 1 && r.ends[0] === 60 ? true : JSON.stringify(r);
         });
         done(await t.close());
+        }
     }
 
     // ── The min/max band of a point over its own time only: none along a plateau of smart mode ──
@@ -1075,6 +1079,20 @@ module.exports = async function()
         await t.step(`showMinMax: ${mm} — the statistics' extremes around the window ${mm === 'history' ? 'never' : 'counted'} by the axis`, async () => {
             const n = await t.E(`(()=>{ const a = [...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, [0], false).values()].flat(); return { all: a.length, wide: a.filter(p => p.hi > p.lo).length }; })()`);
             return n.all > 0 && ( mm === 'history' ? n.wide === 0 : n.wide > 0 ) ? true : JSON.stringify(n);
+        });
+        done(await t.close());
+    }
+
+    // ── Bars stand on 0: their automatic axis always shows it ──
+    {
+        const bar = (o, x = []) => ({ type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar', aggregateFunc: 'avg', ...o }, ...x] });
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [bar({}), bar({ scale: -1 }), { ...bar({}), options: { ymin: 100 } },
+            bar({}, [{ entity: 'sensor.power2', type: 'line' }]), { type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { height: 1300, mock: { series: true } });
+        await t.wait(1500);
+        await t.step('the automatic Y axis of bars: from 0, up to 0 for negative ones, with a curve beside them too; ymin kept; a curve alone fits its values', async () => {
+            // (the line's: the value its axis is given — its ticks, rounded, may reach 0)
+            const r = await t.E('[0,1,2,3].map(i=>yRange(i)).concat([[graphAt(4).chart.options.scales.yAxes[0].ticks.dataMin]])');
+            return r[0][0] === 0 && r[0][1] >= 500 && r[1][1] === 0 && r[1][0] <= -500 && r[2][0] === 100 && r[3][0] === 0 && r[4][0] > 100 ? true : JSON.stringify(r);
         });
         done(await t.close());
     }

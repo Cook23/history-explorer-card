@@ -154,6 +154,11 @@ module.exports = async function()
     done(await t.close());
 
     t = await openCard(card([{ type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }]), { height: 900 });
+    await t.step('an arrowline: Fill ▸ — None, Fade, Light, Solid, Entity ▸, as a curve\'s', async () => {
+        await open(t, 0); await click(t, '#et_0_appearance'); await t.wait(200); await click(t, '#et_0_appearance_fill'); await t.wait(200);
+        const l = await lines(t); await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 880); await t.wait(700);
+        return /^None.*Fade.*Light.*Solid.*Entity/.test(String(l)) ? true : JSON.stringify(l);
+    });
     await t.step('an arrowline: Length ▸ — Entity ▸ only; thresholds on the power: ≥ 0 → 50: saved as a length in %', async () => {
         await open(t, 0); await click(t, '#et_0_appearance'); await t.wait(200); await click(t, '#et_0_appearance_length'); await t.wait(200);
         const l = await lines(t);

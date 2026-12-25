@@ -178,14 +178,21 @@ module.exports = async function()
     const _look = { color: { 0: 'blue', 300: 'red' }, aggregateFunc: 'avg' };
     t = await openCard(card({ defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [
         ...['light', 'solid', 'fade'].map(fill => ({ type: 'line', entities: [{ entity: 'sensor.power', color: _look.color, fill }] })),
-        ...['light', 'solid'].map(fill => ({ type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar', ..._look, fill }] })),
+        ...['light', 'solid', 'fade'].map(fill => ({ type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar', ..._look, fill }] })),
         { type: 'arrowline', entities: [{ entity: 'sensor.wind', color: { 0: 'blue', 180: 'red' }, fill: 'light' }] } ] }), { mock: { series: true }, height: 1400 });
     await t.wait(1500);
     await t.step('a color by thresholds: the fill (light, solid, fade) in the color of each value, on a curve, bars, arrows', async () => {
         const r = await t.E(`(()=>{ const uniq=l=>[...new Set(l.map(f=>typeof f==='object' ? 'fade:'+f.fade : f))].sort().join(' '), d=i=>graphAt(i).chart.data.datasets[0];
-            return [0,1,2].map(i=>uniq(d(i).colorSteps.map(x=>x.backgroundColor))).concat([3,4].map(i=>uniq(d(i).backgroundColor)), uniq(d(5).arrowBackgrounds)); })()`);
+            return [0,1,2].map(i=>uniq(d(i).colorSteps.map(x=>x.backgroundColor))).concat([3,4].map(i=>uniq(d(i).backgroundColor)), uniq(d(6).arrowBackgrounds)); })()`);
         const light = 'rgba(0, 0, 255, 0.15) rgba(255, 0, 0, 0.15)';
-        return JSON.stringify(r) === JSON.stringify([light, 'blue red', 'fade:blue fade:red', light, 'blue red', light]) ? true : JSON.stringify(r);
+        return JSON.stringify(r) === JSON.stringify([light, 'blue red', 'fade:blue fade:red', light, 'blue red', light.replaceAll('0.15', '0.1')]) ? true : JSON.stringify(r);
+    });
+    // (how opaque the highest bar is under its top and over its bottom, on the canvas, and as a curve's fading fill is there)
+    const _ends = i => t.E(`(()=>{ const c=graphAt(${i}).chart, A=c.chartArea, r=c.canvas.width/c.width, x=c.canvas.getContext('2d'); const b=c.getDatasetMeta(0).data.map(e=>e._view).filter(v=>v.x>A.left+5&&v.x<A.right-5).sort((a,b)=>a.y-b.y)[0];
+        const y0=b.y+6, y1=A.bottom-6, a=y=>x.getImageData(Math.round((b.x+1)*r), Math.round(y*r), 1, 1).data[3], w=y=>102*(A.bottom-y)/(A.bottom-A.top); return { at: [a(y0), a(y1)], curve: [w(y0), w(y1)] }; })()`);
+    await t.step('bars with fill: fade: their color fading out downwards, as under a curve; light, solid: the same all over', async () => {
+        const [light, solid, fade] = [await _ends(3), await _ends(4), await _ends(5)];
+        return Math.abs(light.at[0] - light.at[1]) < 3 && solid.at.every(a => a === 255) && fade.at.every((a, k) => Math.abs(a - fade.curve[k]) < 8) && fade.at[0] > fade.at[1] + 30 ? true : JSON.stringify({ light, solid, fade });
     });
     done(await t.close());
 

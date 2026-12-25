@@ -930,6 +930,7 @@ More examples: [Entity options](#entity-options), and the complete example of [Y
 
 The automatic Y axis of a line or bar graph works like an automatic gain in audio:
 - **Every value** — it always shows every value of the window, and the nearest one on each side where a curve crosses the window's edges;
+- **Bars from 0** — an axis with bars always shows 0: their heights compare. `ymin` cuts them;
 - **Ahead of a pan** — it looks at the values on each side of the window, each counting the more as it is near the edge — fully at the edge, not at all a window away (by default): a pan towards a spike makes the axis grow before the spike shows;
 - **Growing, narrowing** — it grows at once whenever it must, so that a curve never goes out of it; it narrows only when what it holds fills less than half its height (by default) — during a drag or a pinch, one step at a time, at most one each quarter of a window the time moved (a small pan to and fro keeps it); once the gesture ends, at once as far as it has to;
 - **Round values** — its ends and labels fall on the tightest step of 1, 2, 5 × 10ⁿ whose labels fit the graph's height: the axis moves from one tick to the next, never between. A logarithmic axis does the same, in decades.
@@ -1670,7 +1671,7 @@ graphs:
 | Curve, arrowline | `light` | `false` |
 | Bar, timeline | `solid` | `solid` |
 
-On an arrowline, `solid` — which would hide the arrows — is ignored: its default applies.
+On an arrowline, `solid` is a little darker than `light`, still transparent: the arrows, in the same color, show over it.
 
 **A timeline's blocks** — each in its state's color, outlined in it: `solid` filled, `light` light, `fade` fading out downwards, `false` its outline only; a color of its own (`fill` a color, or read indirectly) is ignored there. Read indirectly, each block takes the fill of its middle's time.
 

@@ -229,12 +229,9 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
         // arrowBackgrounds, under the block)
         const y0 = ybar - ARROW_BOX / 2;
         ctx.lineWidth = 0;
-        // (a fill fading out — { fade: color }, the dataset's arrowFade —: its color at the
-        // band's top, fading out downwards)
-        const _style = f => {
-            if( typeof f !== 'object' ) return f;
-            return fadeOut(ctx, y0 - 3, y0 + ARROW_BOX + 3, f.fade);
-        };
+        // (a fill fading out — { fade: color }, the dataset's arrowFade —: as a curve's, over the
+        // band's height)
+        const _style = f => typeof f === 'object' ? helpers.hecFading(ctx, { top: y0 - 3, bottom: y0 + ARROW_BOX + 3 }, f.fade) : f;
         if( ds?.arrowBackgrounds ) {
             metaData.forEach((m, k) => {
                 const f = ds.arrowBackgrounds[k], x0 = Math.round(Math.max(area.left, left(m))), x1 = Math.round(Math.min(area.right, right(m)));

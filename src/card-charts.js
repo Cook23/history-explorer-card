@@ -428,7 +428,7 @@ export class CardCharts
             borderColor: d.bColor,
             backgroundColor: d.fillColor,
             // (fill: fade — its own color fading out downwards, see deps/chart-hec.js)
-            hecFillFade: d.fillFade && d.kind === 'line',
+            hecFillFade: d.fillFade && isCurveType(d.kind),
             borderWidth: d.width,
             // (dashMode: a style's name, or its dashes and gaps)
             borderDash: Array.isArray(d.dashMode) ? d.dashMode : DASH_MODES[d.dashMode],
@@ -542,13 +542,13 @@ export class CardCharts
         const _indices = chart.data.datasets.map((ds, i) => ( ds.yAxisID ?? LEFT_Y_AXIS ) === id ? i : -1).filter(i => i >= 0);
         const rangeOf = this._axisRangeOf(chart, _indices, { stacked: !!ax.stacked, log, fixedLo: freeLo ? undefined : fixedLo, fixedHi: freeHi ? undefined : fixedHi });
         // (the axes chosen, by graph — its curves, each with what changes its values drawn
-        // (scale, valueFactor, process, stateMap) —, never its id, which a graph
+        // (scale, valueFactor, bars or not, process, stateMap) —, never its id, which a graph
         // built again changes: the same graph built again, the page loaded again, keeps them;
         // two graphs — of two cards of the same name — whose curves are drawn otherwise, each
         // its own —, kept on this device: see card-storage.js keptYAxes)
         this._yAxesKept ??= this.keptYAxes();
         const _g = this.graphs.find(g => g.chart === chart);
-        const _key = _g ? _g.entities.map((e, i) => [e.entity, this.scaleOf(e), chart.data.datasets[i]?.hecAxisFactor ?? 1, e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
+        const _key = _g ? _g.entities.map((e, i) => [e.entity, this.scaleOf(e), chart.data.datasets[i]?.hecAxisFactor ?? 1, this._isBars(chart, chart.data.datasets[i]), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
         const _kept = this._yAxesKept[_key] ?? {};
         const a = this._graduation(_kept[id], rangeOf, steady, log);
         if( !a ) return;
@@ -562,6 +562,12 @@ export class CardCharts
         const t = ax.ticks;
         t.dataMin = freeLo ? ( log ? Math.pow(10, a.min) : a.min ) : undefined;
         t.dataMax = freeHi ? ( log ? Math.pow(10, a.max) : a.max ) : undefined;
+    }
+
+    // Is dataset ds of chart drawn as bars?
+    _isBars(chart, ds)
+    {
+        return ( ds?.type ?? chart.config.type ) === 'bar';
     }
 
     // The bounds an automatic Y axis takes for the window (chooseYAxis: the scale's mechanism) —
@@ -589,6 +595,8 @@ export class CardCharts
             if( !chart.isDatasetVisible(i) || !indices.includes(i) || !Array.isArray(ds.data) ) return;
             // (in the axis' unit: Chart.js hecOnAxis)
             const entries = [], f = ds.hecAxisFactor ?? 1;
+            // (a bar stands from 0 to its value: 0 on its axis with it)
+            const _from0 = this._isBars(chart, ds) ? [0] : [];
             curves.set(i, entries);
             for( const p of ds.data ) {
                 const x = typeof p?.x === 'number' ? p.x : +p?.x, y = Number(p?.y) * f;
@@ -600,7 +608,7 @@ export class CardCharts
                     _points.set(x, s);
                     continue;
                 }
-                const lo = _v(Math.min(y, ( p.yMin ?? p.y ) * f)), hi = _v(Math.max(y, ( p.yMax ?? p.y ) * f));
+                const lo = _v(Math.min(y, ( p.yMin ?? p.y ) * f, ..._from0)), hi = _v(Math.max(y, ( p.yMax ?? p.y ) * f, ..._from0));
                 if( !isNaN(lo) && !isNaN(hi) ) entries.push({ x, lo, hi });
             }
             // (an angle: its points in the window only, with the nearest on each side — outside,

@@ -49,7 +49,8 @@ function _groupHolding(t, G)
     return to > t ? { from, to } : { from: to, to: G.next(to) };
 }
 
-// The values (heldValues') put in groups of time — G: { start(t): the start of the group of time t,
+// The values (heldValues') put in groups of time — G: { start(t): the start of the group holding time t
+// (start(t) <= t < next(start(t)), always: else a group would never end),
 // next(start): the start of the one after } —, as Home Assistant compiles its statistics: a value of the
 // history counts in every group it is in force in, until the group's end at most; a period of statistics,
 // whole — it belongs to the group where it starts —, a run of them held (see card-history.js heldRuns), its

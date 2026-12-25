@@ -11,7 +11,7 @@
 (function (f) {if (typeof exports === "object" && typeof module !== "undefined") {module.exports = f();} else if (typeof define === "function" && define.amd) {define([], f);} else {var g;if (typeof window !== "undefined") {g = window;} else if (typeof global !== "undefined") {g = global;} else if (typeof self !== "undefined") {g = self;} else {g = this;}g.HXLocal_Chart = f();}})(function () {var define, module, exports;return function e(t, n, r) {function s(o, u) {if (!n[o]) {if (!t[o]) {var a = typeof require == "function" && require;if (!u && a) return a(o, !0);if (i) return i(o, !0);var f = new Error("Cannot find module '" + o + "'");throw f.code = "MODULE_NOT_FOUND", f;}var l = n[o] = { exports: {} };t[o][0].call(l.exports, function (e) {var n = t[o][1][e];return s(n ? n : e);}, l, l.exports, e, t, n, r);}return n[o].exports;}var i = typeof require == "function" && require;for (var o = 0; o < r.length; o++) s(r[o]);return s;}({ 1: [function (require, module, exports) {
 
     }, {}], 3: [function (require, module, exports) {
-      // (fork) A color — a CSS one: #rgb, #rrggbb, rgb(a), hsl(a), hwb, a name — and what is made of
+      // (fork) A color — a CSS one: #rgb(a), #rrggbb(aa), rgb(a), hsl(a), hwb, a name — and what is made of
       // it: only what this file, chart-hec.js and the card use of the stock color, color-string and
       // color-convert (MIT). valid: whether it was read
       var colorNames = require(6);
@@ -52,8 +52,9 @@
       // → { rgb, alpha }, or undefined
       function read(s) {
         var m, rgb, a;
-        if (m = /^#([a-f\d]{3}|[a-f\d]{6})$/i.exec(s)) {
-          rgb = (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).match(/../g).map(function (x) { return parseInt(x, 16); });
+        if (m = /^#([a-f\d]{3,4}|[a-f\d]{6}|[a-f\d]{8})$/i.exec(s)) {
+          rgb = (m[1].length < 6 ? m[1].replace(/./g, '$&$&') : m[1]).match(/../g).map(function (x) { return parseInt(x, 16); });
+          if (rgb.length > 3) a = rgb.pop() / 255;
         } else if (m = RGB.exec(s)) {
           rgb = m.slice(1, 4).map(Number); a = m[4];
         } else if (m = PERCENT.exec(s)) {
@@ -412,6 +413,8 @@
               label: chart.data.labels[index],
               borderSkipped: custom.borderSkipped ? custom.borderSkipped : rectangleOptions.borderSkipped,
               backgroundColor: custom.backgroundColor ? custom.backgroundColor : helpers.valueAtIndexOrDefault(dataset.backgroundColor, index, rectangleOptions.backgroundColor),
+              // (fork) filled with its color fading out downwards (hecFillFade)
+              hecFade: helpers.valueAtIndexOrDefault(dataset.hecFillFade, index, false),
               borderColor: custom.borderColor ? custom.borderColor : helpers.valueAtIndexOrDefault(dataset.borderColor, index, rectangleOptions.borderColor),
               borderWidth: custom.borderWidth ? custom.borderWidth : helpers.valueAtIndexOrDefault(dataset.borderWidth, index, rectangleOptions.borderWidth) };
 
@@ -5078,14 +5081,15 @@
               context.textAlign = 'center';
               context.textBaseline = 'middle';
               if (!isHorizontal) {
-                // (fork) a Y axis' unit: written across, at the top of its row above the plot
-                // (hecLabelsAbove) — clear of the first graduation —, centred on the axis' line
+                // (fork) a Y axis' unit: written across, a line of text above the first graduation —
+                // the legend's last label about as far above it —, never past the chart's top
+                // (its row: hecLabelsAbove), centred on the axis' line
                 // where it has room (_hecCentredAt) — else along the axis, its letters' top on
                 // the axis' outer side
                 var _above = options.hecLabelsAbove || 0;
                 if (_above) {
                   rotation = 0;
-                  scaleLabelY = me.top - _above + scaleLabelFont.size / 2 - 1;
+                  scaleLabelY = Math.max(me.top - Math.round(scaleLabelFont.size * 1.2), scaleLabelFont.size / 2 - 1);
                   scaleLabelX = me.chart._hecCentredAt(isLeft ? me.right : me.left, scaleLabelY, context.measureText(scaleLabel.labelString).width, scaleLabelFont.size);
                 } else if (!_col) {
                   context.textBaseline = 'alphabetic';
@@ -6270,6 +6274,7 @@
 
       var defaults = require(25);
       var Element = require(26);
+      var helpers = require(45);
 
       defaults._set('global', {
         elements: {
@@ -6372,7 +6377,8 @@
           }
 
           ctx.beginPath();
-          ctx.fillStyle = vm.backgroundColor;
+          // (fork) fading out: as a curve's fill, over the plot area (helpers.hecFading, in deps/chart-hec.js)
+          ctx.fillStyle = vm.hecFade ? helpers.hecFading(ctx, this._chart.chartArea, vm.borderColor) : vm.backgroundColor;
           ctx.strokeStyle = vm.borderColor;
           ctx.lineWidth = borderWidth;
 
@@ -6456,7 +6462,7 @@
         } });
 
 
-    }, { "25": 25, "26": 26 }], 40: [function (require, module, exports) {
+    }, { "25": 25, "26": 26, "45": 45 }], 40: [function (require, module, exports) {
       'use strict';
 
       module.exports = {};

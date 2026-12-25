@@ -4,6 +4,25 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.3] - 2026-12-25
+
+### Changed
+- The automatic Y axis of bars always shows 0
+- Arrows: their light and fading fills lighter; *Solid*, ignored until now, a little darker than the light one
+- On a small screen, the Y axes' units nearer the legend, further from the graduations
+
+### Fixed
+- The page frozen by 10 or 30-minute bars when a sensor begins, or comes back, in the middle of an hour
+- Smart mode: a silence's dashed line missing on a long time range, by the time of the day
+- A color with its transparency (`#ff000080`): no fill beside a color that varies, a black one under a curve in that color
+- `fill: fade` on bars: filled light, not fading out
+
+### Tests
+- What the card works out, on thousands of cases at random: silences, statistics, bars, timelines, arrows, the nights the clocks change; every kind of graph with every fill and color, on its pixels
+- Any test at a chosen time (`at=`)
+- The automatic Y axis of bars, above and below 0, with `ymin`, and with a curve beside them
+- Bars with `fill: fade`: each one's color at its top and its bottom, on the canvas
+
 ## [v1.3.2] - 2026-12-25
 
 ### Changed
