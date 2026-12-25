@@ -2306,7 +2306,7 @@ module.exports = async function()
         const zeroAfterMean = r => r.some(([, y]) => y > 20 && y < 25) && r.some(([x, y]) => y === 0 && x > at('2026-11-14T01:05:35') && x < at('2026-11-14T02:20:00'));
         for( const mode of ['lines', 'stepped'] ) {
             t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.pulse', lineMode: mode }] }] }),
-                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(577) });
+                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(571) });
             await t.wait(3000);
             await t.step(`${mode}: a column holding 30 for 2 min, then 0 (a plot of 514 px over a day): its mean, then 0 in the next column — never the mean held until the next point`, async () => {
                 const r = { pw: await t.E('graphAt(0).chart.hecPlotWidth()'), pts: await t.E(pts) };
@@ -2318,8 +2318,8 @@ module.exports = async function()
             { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin' });
         await t.wait(3000);
         const before = await t.E(pts);
-        await t.E(`(()=>{ document.body.style.width = '577px'; document.getElementById('host').style.width = '577px'; })()`); await t.wait(2000);
-        await t.step('the card narrower (a plot of 935 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
+        await t.E(`(()=>{ document.body.style.width = '571px'; document.getElementById('host').style.width = '571px'; })()`); await t.wait(2000);
+        await t.step('the card narrower (a plot of 941 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
             const r = { before, after: await t.E(pts) };
             return !before.some(([, y]) => y > 20 && y < 25) && zeroAfterMean(r.after) ? true : JSON.stringify(r);
         });
