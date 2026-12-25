@@ -7,7 +7,7 @@ Changelog for the HA History Explorer Card.
 ## [v1.3.4] - 2026-12-25
 
 ### Changed
-- The Y labels' column 7 px narrower: 48 px, 35 px on a small screen
+- The Y labels' column narrower: 49 px, 35 px on a small screen
 - Lux with their multiple, as W and kW: 70 klx rather than 70 000 lx; ppm and BTU/h with theirs: 12 ‰, 12 kBTU/h rather than 12 000
 
 ### Fixed

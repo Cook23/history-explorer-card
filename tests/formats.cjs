@@ -40,7 +40,7 @@ module.exports = async function()
         if( ${name !== 'very small'} && !c._hecIconsOverLegend && ( c.legend?.legendHitBoxes ?? [] ).some(L => L.width > 0 && icons.some(k => over(k, { x: L.left, y: L.top, width: L.width, height: L.height }))) ) out.push('legend under an icon');
         return out.map(o => i + ': ' + o); })`);
 
-    for( const [name, win, w, edge, col] of [['normal', 1000, 700, 6, 48], ['normal', 870, 840, 8, 48], ['normal', 1300, 1000, 10, 48], ['normal', 1300, 1200, 13, 48], ['normal', 1700, 1600, 16, 48]] )
+    for( const [name, win, w, edge, col] of [['normal', 1000, 700, 6, 49], ['normal', 870, 840, 8, 49], ['normal', 1300, 1000, 10, 49], ['normal', 1300, 1200, 13, 49], ['normal', 1700, 1600, 16, 49]] )
         await t.step(`${name} — a card ${w} px wide: the units along their axes, ${col} px columns, margins of ${edge} px, the toolbar and the handle in line with them; the rows' names above them`, async () => {
             await size(win, w); const [l, r, tl] = await look(), e = await edges();
             return l.left === edge + col && l.right === edge + col && l.units.length === 2 && l.units.every(u => !u.across) && near(l.handle, edge) && e.every(x => near(x, edge))
@@ -54,18 +54,18 @@ module.exports = async function()
     await t.step('very small — a card 200 px wide, in a large window: the labels in the plot, as wide as the card but its margins, no unit; back to normal: as before', async () => {
         await size(1000, 200); const [l, r] = await look();
         await size(1000, 700); const [n] = await look();
-        return l.left === 4 && l.right === 4 && !l.units.length && l.h === 250 && r.left === 4 && r.names.length === 1 && n.left === 54 && n.units.every(u => !u.across) && n.h === 250 ? true : JSON.stringify({ l, r, n });
+        return l.left === 4 && l.right === 4 && !l.units.length && l.h === 250 && r.left === 4 && r.names.length === 1 && n.left === 55 && n.units.every(u => !u.across) && n.h === 250 ? true : JSON.stringify({ l, r, n });
     });
     await t.step('the margins grow with the card, a little at a time: never a plot narrower on a wider card', async () => {
         const out = [];
-        for( const w of [600, 800, 850, 900, 999, 1001, 1100, 1300, 1400, 1500] ) { await size(1600, w); const [l] = await look(); out.push([w, l.left - 48, l.width - l.left - l.right]); }
+        for( const w of [600, 800, 850, 900, 999, 1001, 1100, 1300, 1400, 1500] ) { await size(1600, w); const [l] = await look(); out.push([w, l.left - 49, l.width - l.left - l.right]); }
         return out.every(([w, e]) => e === edgeOf(w)) && out.every((x, k) => !k || x[2] > out[k - 1][2] && x[1] >= out[k - 1][1]) && out[0][1] === 5 && out[9][1] === 16 ? true : JSON.stringify(out);
     });
     await t.step('the window alone crossing 640 px, the card\'s width unchanged: small, then normal again', async () => {
         await size(1000, 390); const [a] = await look();
         await t.page.setViewportSize({ width: 600, height: 1200 }); await t.wait(500); const [b] = await look();
         await t.page.setViewportSize({ width: 1000, height: 1200 }); await t.wait(500); const [c] = await look();
-        return a.left === 52 && b.left === 39 && b.units.every(u => u.across) && c.left === 52 && c.h === 250 ? true : JSON.stringify({ a, b, c });
+        return a.left === 53 && b.left === 39 && b.units.every(u => u.across) && c.left === 53 && c.h === 250 ? true : JSON.stringify({ a, b, c });
     });
     await t.step('a row\'s name above it: a click, a long press on it are the row\'s, on its band the plot\'s', async () => {
         await size(1000, 700);
@@ -143,7 +143,7 @@ module.exports = async function()
         await t.page.setViewportSize({ width: W, height: H });
         await t.E(`(()=>{ document.body.style.width='auto'; const h = document.getElementById('host'); h.style.width='auto'; h.style.margin='0 8px'; })()`); await t.wait(900);
         const turn = async (w, h) => { await t.page.setViewportSize({ width: w, height: h }); await t.wait(900); };
-        const FORMAT = { small: { above: true, column: 35 }, normal: { above: false, column: 48 } };
+        const FORMAT = { small: { above: true, column: 35 }, normal: { above: false, column: 49 } };
         // (what the format gives, against what is there; nothing wider than the window)
         const faults = async (name, w) => {
             const f = FORMAT[name], edge = edgeOf(w - 16), g = await look(), out = await clashes(name);

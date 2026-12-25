@@ -2253,7 +2253,7 @@ uiLayout:
   invertZoom: true
 ```
 
-`labelAreaWidth` sets the width of the Y labels' area beside the graphs (`auto` by default: 48 px, 35 px on a small screen — see [The card's formats](#the-cards-formats)), `labelsVisible: false` hides the timelines' rows' names (the Y axes' labels: `labelsLeft` and `labelsRight`, see [Y axis scaling](#y-axis-scaling)):
+`labelAreaWidth` sets the width of the Y labels' area beside the graphs (`auto` by default: 49 px, 35 px on a small screen — see [The card's formats](#the-cards-formats)), `labelsVisible: false` hides the timelines' rows' names (the Y axes' labels: `labelsLeft` and `labelsRight`, see [Y axis scaling](#y-axis-scaling)):
 
 ```yaml
 type: custom:history-explorer-card
@@ -2790,7 +2790,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`barGraphHeight`** | **Default** `150`<br>The height of every bar graph, in px; a graph's own `height` wins — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>The height of a timeline's row, in px — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarSpacing`** | **Default** `40`<br>The distance from the top of a timeline's row to the top of the next one, in px; minus `timelineBarHeight`, the gap between the rows — see [Graph sizes](#graph-sizes) — *the card's only* |
-| **`labelAreaWidth`** | **Default** `auto`<br>The width of the area beside the plots, for the Y labels, in px; `auto`: 48, 35 with their unit above; a number too wide goes on several lines, cut between its thousands — see [Graph sizes](#graph-sizes) — *the card's only* |
+| **`labelAreaWidth`** | **Default** `auto`<br>The width of the area beside the plots, for the Y labels, in px; `auto`: 49, 35 with their unit above; a number too wide goes on several lines, cut between its thousands — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** `rgba(255, 255, 255, 0.1)` (dark), `rgba(0, 0, 0, 0.1)` (light)<br>The color of the grid lines — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The color of the cursor line, the vertical line following the pointer — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.labels`** | **Default** `#9b9b9b` (dark), `#333` (light)<br>The color of the card's labels — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |

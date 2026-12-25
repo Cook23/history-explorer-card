@@ -49,7 +49,7 @@ const EDGE_PX = 4, EDGE_WIDER_PX = 560, EDGE_GROWTH = 1 / 70, TITLE_EDGE_PX = 16
 // The Y labels' column, by where they are drawn (yLabelsPlace; labelAreaWidth: auto), px: beside the
 // plot, their unit along them; beside it, their unit above. Room for '-9 999' (a value's
 // largest number, but in a unit without multiples: on several lines — Chart.js hecGroupSeparator)
-const LABEL_AREA_PX = { outside: 48, above: 35, inside: 0 };
+const LABEL_AREA_PX = { outside: 49, above: 35, inside: 0 };
 // The row of the units above a plot, that of a timeline's or arrowline's name above its band (px)
 const LABELS_ABOVE_PX = 16;
 // A Y axis' marks, from the plot to its labels (px)
