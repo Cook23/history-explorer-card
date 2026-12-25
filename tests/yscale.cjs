@@ -231,7 +231,8 @@ module.exports = async function()
                     I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
                     I.generateGraphDataFromCache('the test', null, true);
                     for( const g of I.graphs ) {
-                        const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lim = Math.max(2, Math.min(11, Math.ceil(sc.height / 24)));
+                        const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lines = Math.max(...sc.ticks.map(l => [].concat(window.HXLocal_Chart.hecTickLines(sc, sc.ctx, l)).length)),
+                            lim = Math.max(2, Math.min(11, Math.ceil(sc.height / ( 12 * Math.max(2, 1.8 * lines - 0.6) ))));
                         const t = sc.options.ticks, want = window.HXLocal_Chart.hecAxisTicks({ dataMin: t.dataMin, dataMax: t.dataMax, min: t.min, max: t.max, minRange: t.hecMinRange }, lim, sc._hecDataLimits.min, sc._hecDataLimits.max);
                         if( JSON.stringify(tk) !== JSON.stringify(want) || tk[0] > Math.min(lo, hi) || tk[tk.length - 1] < Math.max(lo, hi) ) bad.push({ lo, hi, h: sc.height, tk, want });
                     }
@@ -304,8 +305,8 @@ module.exports = async function()
                 return !bad.length ? true : JSON.stringify(bad);
             });
             if( h ) await t.step('the right axis\'s curve moved to the left one, then back: the step of every graph follows, the same on each', async () => {
-                // (a width where the right axis changes the step whatever the date written: 300 to 304 px)
-                await t.E(`(()=>{ document.body.style.width='302px'; document.getElementById('host').style.width='302px'; })()`); await t.wait(700);
+                // (a width where the right axis, 42 px wide, changes the step whatever the date written: 300 to 304 px)
+                await t.E(`(()=>{ el.instance.pconfig.labelAreaWidth = 42; document.body.style.width='302px'; document.getElementById('host').style.width='302px'; el.instance.fitToCardWidth(); })()`); await t.wait(700);
                 const labels = () => t.E(`el.instance.graphs.map(g => Object.values(g.chart.scales).find(a => a._hecTimeStep).getTicks().map(k => k.label).join(' '))`);
                 const side = s => t.E(`(()=>{ const I = el.instance, g = I.graphs.find(x => x.entities.length === 2); I.setCurvesLook([{ g, curves: [g.entities.find(e => e.entity === 'sensor.temp')] }], 'yAxis', '${s}'); })()`), out = [await labels()];
                 for( const s of ['left', 'right'] ) { await side(s); await t.wait(600); out.push(await labels()); }

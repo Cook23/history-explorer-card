@@ -2036,7 +2036,7 @@ From W to kW, nothing to convert: that's step 3.
 #### 3. How it's written
 
 Nothing to set: the card writes a value for a person.
-- **The multiple** — for an SI unit (W, Wh, V, A, g, m, L, lx…), the one keeping what the curve usually shows at most 9999.99: 8 500 W stays in W, 12 345 W is written 12.35 kW, and 1.2 kW is written 1200 W. 12 000 ppm is written 12 ‰. Never mW nor mWh: a unit under the SI one only when it's the value's own (a rain in mm stays in mm). Other units (°C, %, hPa…) have no multiple. A meter (state class `total`, `total_increasing`) stays in its unit.
+- **The multiple** — for an SI unit (W, Wh, V, A, g, m, L, lx…), the one keeping what the curve usually shows at most 9999.99: 8 500 W stays in W, 12 345 W is written 12.35 kW, and 1.2 kW is written 1200 W. 12 000 ppm is written 12 ‰, 12 000 BTU/h 12 kBTU/h. Never mW nor mWh: a unit under the SI one only when it's the value's own (a rain in mm stays in mm). Other units (°C, %, hPa…) have no multiple. A meter (state class `total`, `total_increasing`) stays in its unit.
 - **The decimals** — 4 significant digits (`21.35`, `1234`), 3 decimals at most; 7 significant digits for a meter.
 - **The number format** — the user's in Home Assistant (`12 345,6` in French).
 

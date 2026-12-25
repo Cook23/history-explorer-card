@@ -89,8 +89,9 @@ const SI_PREFIXES = { 'm': 1e-3, '': 1, 'k': 1e3, 'M': 1e6 };
 // The units a prefix applies to (SI_PREFIXES, steps of 1000): the SI ones the card meets — an
 // imperial or unknown unit as it is; a prefix not a step of 1000 (hPa) as it is
 const SI_BASE_UNITS = ['W', 'Wh', 'VA', 'VAh', 'var', 'varh', 'V', 'A', 'Hz', 'J', 'g', 'm', 'L', 'Pa', 'B', 'lx'];
-// Those whose multiples have names of their own, by prefix: 1000 ppm are 1 ‰
-const NAMED_UNITS = { ppm: { '': 'ppm', 'k': '‰' } };
+// Those with a few multiples only, by prefix, each by its name: 1000 ppm are 1 ‰; never MBTU/h, a
+// thousand for some, a million for others
+const NAMED_UNITS = { ppm: { '': 'ppm', 'k': '‰' }, 'BTU/h': { '': 'BTU/h', 'k': 'kBTU/h' } };
 // The name of base's multiple of prefix p; undefined: none
 const _unitNamed = (p, base) => base in NAMED_UNITS ? NAMED_UNITS[base][p] : p + base;
 export const HUMAN_MAX = 9999.99, MEASURE_DIGITS = 4, TOTAL_DIGITS = 7;
