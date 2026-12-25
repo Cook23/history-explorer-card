@@ -72,7 +72,8 @@ module.exports = async function()
             return r.min < r.dmin && r.max > r.dmax ? true : JSON.stringify(r);
         });
         await t.step('labelAreaWidth: the label area left of the graphs that wide', async () => {
-            const r = await t.E(`[0, 1].map(gi => Math.round(${G('gi')}.chartArea.left))`);
+            // (from the graph's side margin)
+            const r = await t.E(`[0, 1].map(gi => Math.round(${G('gi')}.chartArea.left - ${G('gi')}.options.layout.padding.left))`);
             return r.every(x => x === 90) ? true : JSON.stringify(r);
         });
         await t.step('lineGraphHeight, barGraphHeight, timelineBarHeight, timelineBarSpacing: a line graph 180 px, a bar graph 120 px (and its interval selector), a timeline\'s bars 18 px', async () => {
@@ -84,7 +85,7 @@ module.exports = async function()
             return r.dark === true ? true : JSON.stringify(r);
         });
         await t.step('uiLayout.invertZoom: the magnifiers − and + work the other way round — the left one zooms in', async () => {
-            const r = await t.E(`(()=>{ const I = el.instance, h0 = I.activeRange.timeRangeHours; const b = [...el.querySelectorAll('.hec-mag')].filter(e => /^b[45]_0$/.test(e.id))[0]; b.click(); return { h0, h1: I.activeRange.timeRangeHours, id: b.id }; })()`);
+            const r = await t.E(`(()=>{ const I = el.instance, h0 = I.activeRange.minutes / 60; const b = [...el.querySelectorAll('.hec-mag')].filter(e => /^b[45]_0$/.test(e.id))[0]; b.click(); return { h0, h1: I.activeRange.minutes / 60, id: b.id }; })()`);
             return r.h1 < r.h0 ? true : JSON.stringify(r);
         });
         await t.step('filterEntities, excludeFilterEntities: the selector lists only what the filters keep, then what the exclusions leave', async () => {
@@ -376,7 +377,8 @@ module.exports = async function()
                      { type: 'line', entities: ['sensor.gas'] }, { type: 'line', showTimeLabels: false, entities: ['sensor.energy'] }] }, { height: 1000, mock: { series: true } });
         await t.wait(1500);
         await t.step(`alignment: ${align} — a block's graphs justified (the right axis' room kept by the one without); the graphs alone ${align === 'justified' ? 'lined up on both sides' : align === 'left' ? 'on their left side' : 'as their own axes leave them'}; time labels or not, the same plot`, async () => {
-            const r = await t.E(`el.instance.graphsInDisplayOrder().map(g => [g.chart.chartArea.left, g.chart.chartArea.right, g.chart.width])`);
+            const r = await t.E(`el.instance.graphsInDisplayOrder().map(g => [g.chart.chartArea.left, g.chart.chartArea.right, g.chart.width - el.instance.edgeRoom()])`);
+            // (w: where the plot of a graph without a right axis ends — the side margin's edge)
             const [a, b, c, d] = r, w = a[2];
             const block = a[0] === b[0] && a[1] === b[1] && a[1] < w - 20;
             const alone = c[0] === d[0] && c[1] === d[1] && c[1] >= w - 1;
@@ -391,12 +393,12 @@ module.exports = async function()
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
             graphs: [{ type: 'line', entities: ['sensor.power'] }, { type: 'timeline', entities: ['binary_sensor.a'] }] }, { height: 800, mock: { series: true } });
         await t.wait(1500);
-        await t.step('alignment auto: a wide card, the line graph lined up with the timeline on the left; a narrow one, the line graph\'s plot from the left edge — the timeline\'s row names\' room not kept', async () => {
+        await t.step('alignment auto: a wide card, the line graph lined up with the timeline on the left; a narrow one, both from the side margin (no room beside for the labels, nor the names)', async () => {
             const lefts = () => t.E(`el.instance.graphsInDisplayOrder().map(g => Math.round(g.chart.chartArea.left))`);
             const wide = await lefts();
             await t.E(`(()=>{ document.body.style.width='200px'; document.getElementById('host').style.width='200px'; })()`); await t.wait(1500);
             const narrow = await lefts();
-            return wide[0] === wide[1] && wide[0] > 0 && narrow[0] === 0 && narrow[1] > 0 ? true : JSON.stringify({ wide, narrow });
+            return wide[0] === wide[1] && wide[0] > 40 && narrow.join() === '4,4' ? true : JSON.stringify({ wide, narrow });
         });
         done(await t.close());
     }
@@ -431,7 +433,7 @@ module.exports = async function()
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [] }, { height: 600 });
         await t.step('defaultTimeRange: m, h, d, w, o (months), y (a year) — 30m, 6h, 2d, 2w, 1o (30 days), 3o (91 days), 1y (365 days)', async () => {
-            const r = await t.E(`['30m', '6h', '2d', '2w', '1o', '3o', '1y'].map(s => { const I = el.instance; I.setTimeRangeFromString(s); return I.activeRange.timeRangeHours * 60 + I.activeRange.timeRangeMinutes; })`);
+            const r = await t.E(`['30m', '6h', '2d', '2w', '1o', '3o', '1y'].map(s => { const I = el.instance; I.setTimeRangeFromString(s); return I.activeRange.minutes; })`);
             return JSON.stringify(r) === JSON.stringify([30, 360, 2880, 20160, 43200, 131040, 525600]) ? true : JSON.stringify(r);
         });
         done(await t.close());
@@ -477,6 +479,16 @@ module.exports = async function()
             return !r.yaml && r.switched && r.reloaded && r.otherDevice && !r.off && !r.offReloaded && r.yamlChanged ? true : JSON.stringify(r);
         });
         done(await t.close());
+        // (the YAML's alone, the switch never clicked)
+        const y = await openCard(cfg(true), { height: 600 });
+        await y.step('defaultInfoPanel: true, the switch never clicked: on, on a device that never showed the card too', async () => {
+            const on = () => y.E(`!!localStorage.getItem('history-explorer-info-panel')`), name = await y.E('window.CFG.cardName'), r = { here: await on() };
+            await y.page.addInitScript(c => { window.CFG = c; }, { ...cfg(true), cardName: name });
+            await y.E('localStorage.clear()'); await y.page.reload(); await y.wait(3000); r.other = await on();
+            await y.E('localStorage.clear()'); await y.page.reload(); await y.wait(3000); r.third = await on();
+            return r.here && r.other && r.third ? true : JSON.stringify(r);
+        });
+        done(await y.close());
     }
 
     // ── statistics.period: day — the daily statistics asked ──
@@ -600,12 +612,12 @@ module.exports = async function()
             a.r.panel === null && b.r.panel?.enabled === true && JSON.stringify(b.r.panel.config) === JSON.stringify(set.infoPanel) ? true : JSON.stringify([a.r.panel, b.r.panel]));
         done(await a.t.close()); done(await t.close());
 
-        const rows = { type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
+        const rows = { type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, yLabels: 'outside',
             graphs: [{ type: 'timeline', entities: [{ entity: 'binary_sensor.a' }, { entity: 'binary_sensor.b' }] }, { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }] };
         const [c, d] = await Promise.all([rows, { ...rows, labelsVisible: false }].map(x => openCard(x, { mock: { series: true } })));
-        await d.step('labelsVisible: false, no graph with a Y axis beside: the names\' room given to the timeline\'s and the arrowline\'s plots', async () => {
+        await d.step('labelsVisible: false, no graph with a Y axis beside, the names beside their rows: their room given to the timeline\'s and the arrowline\'s plots', async () => {
             const left = t => t.E(`[0, 1].map(gi => Math.round(graphAt(gi).chart.chartArea.left))`), r = [await left(c), await left(d)];
-            return JSON.stringify(r) === '[[65,65],[0,0]]' ? true : JSON.stringify(r);
+            return JSON.stringify(r) === '[[65,65],[10,10]]' ? true : JSON.stringify(r);
         });
         await d.step('timeTicks.density: auto, the default — low, medium, then high as the card is wider; one set, itself at any width', async () => {
             const r = await d.E(`(()=>{ const I = el.instance, P = I.pconfig, at = () => [400, 1000, 1500].map(w => I.computeTickDensity(w)), a = [P.timeTickDensity, ...at()]; P.timeTickDensity = 'higher'; const b = at(); P.timeTickDensity = 'auto'; return [a, b]; })()`);

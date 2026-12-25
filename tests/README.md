@@ -19,7 +19,8 @@ The suites:
 | `panel` | The info panel in Home Assistant's entity dialog |
 | `curvemenu` | The curve menu: its order, the type pre-selected for a new entity, the keyboard |
 | `arrowline` | Arrowline arrows turn by value / the entity's circular period (360 by default) |
-| `scale` | `scale` without `unit` changes only the drawing (real value in the legend and tooltip), with `unit` it converts |
+| `scale` | `scale`, `valueFactor`, `process`, `unit`, `siConversionFactor`: the value, its unit and how it's written, wherever it's shown |
+| `same` | One value the same wherever the card shows it — the legend, over the graph, the tooltip, on a curve, a timeline, an arrowline —, and its color: numbers, angles past a turn's edge or negative, meters, texts, `stateMap`, unavailable; an angle's min and max; a gap out of the average |
 | `options` | The options at every level (card, entityOptions, graph, entity) with their synonyms, `interpolation` and the Interpolation submenu (card and info panel, keyboard, mouse and touch, at the screen edges, inside a shadow root, kept after a reload), automatic refresh on by default and at most one request every 2 s |
 | `persistence` | Every option that can be changed from the card (interpolation, line mode, display type, hidden, bar interval, split, a drop onto another graph — saved only when both graphs are), and the time range: without persistence, with `enable_persistence`, with `enable_multidevice_persistence` on this device and on a new one; the last one to speak — the YAML, another device — winning; *Card ▸ Default graphs* and *Default display*, confirmed, on this device and another; the Y axes' padlock — closed from the graph's menu or by a drag of a Y axis — kept with its ranges on this device, after a reload and when the graph is built again, not without persistence, never on another device |
 | `devices` | Every change of what's shown (a curve split, grouped again by a drop or the chain, a type changed, a graph moved, a curve dropped onto a graph of another type, rows and curves reordered, an interpolation, a curve added or deleted, a graph removed, the time range, the magnifier's mode), on a card of entities added from it and on a YAML card with `enableMultidevicePersistence`: the same after a reload, on a new device and on a device that last saw the card before the change; a device that only loads the card writes nothing new to Home Assistant |
@@ -58,7 +59,7 @@ iOS Safari especially, is still worth a try before a release).
 ```sh
 yarn build
 yarn test              # every suite
-yarn test touch        # one suite: lint, architecture, store, legend, mouse, touch, cards, features, panel, curvemenu, arrowline, scale, options, persistence, devices, documented, pen, colors, yaxes, yscale, graphmenu, attributes, copies, values, realtime, points, smart, settings, modes, minigraph, appearance, menus, indirect or cache
+yarn test touch        # one suite: lint, architecture, store, legend, mouse, touch, cards, features, panel, curvemenu, arrowline, scale, same, options, persistence, devices, documented, pen, colors, yaxes, yscale, graphmenu, attributes, copies, values, realtime, points, smart, settings, modes, minigraph, appearance, menus, indirect or cache
 ```
 
 `docs-review.cjs` is not a suite: an alert, run before each merge, that lists every line of

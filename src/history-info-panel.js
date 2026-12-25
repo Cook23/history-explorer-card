@@ -1,14 +1,13 @@
 
 import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, buttonsColor } from "./history-default-colors";
 import { HistoryCardState } from "./history-explorer-card";
-import { getDomainForEntityPure, getDeviceClassPure, isTimelineState } from "./card-config.js";
+import { domainOf } from "./history-series.js";
+import { getDeviceClassPure, isNumericPure } from "./card-config.js";
 import { curveMenuHtml, intervalMenuHtml } from "./card-menus.js";
 import { timeButtonsHtml, rangeControlsHtml } from "./card-toolbar.js";
 import { i18n } from "./languages.js";
 import { infoPanelData, fetchInfoPanelData, takeInfoLook } from "./card-storage.js";
 
-// The panel's label area (px), beside a curve's or bars' graph — a timeline's has none
-const PANEL_LABEL_AREA_WIDTH = 55;
 // The room between the graph's right edge and the dialog's (#341): never past it — a negative
 // margin cut the graph on an iPad —, never right on it — clear of the edge on Safari, set back
 // a little from the toolbar's blue box; small, added to Home Assistant's own
@@ -96,13 +95,8 @@ function hxHookInfoPanel()
         // its line, its points, its extremes (keepInfoLook) —, else as the panel's options say
         const _look = takeInfoLook(entity_id) ?? {};
 
-        const type = _look.type || entityOptions?.type || instance.baseTypeOf(entity_id);
-
         // Make sure the panel always starts with the same default graph color
         instance.pconfig.nextDefaultColor = 0;
-
-        // No label area for timelines
-        instance.pconfig.labelAreaWidth = ( type == 'timeline' || type == 'arrowline' ) ? 0 : PANEL_LABEL_AREA_WIDTH;
 
         // Unified pipeline — static graph = dynamic graph with isStatic:true
         instance.pconfig.graphs = {};
@@ -150,7 +144,7 @@ function hxHookInfoPanel()
         instance.infoPanel = true;
 
         // (the toolbar's buttons and range selector: the card's markup)
-        const _dl = instance._this.querySelector('#dl_0'), _dr = instance._this.querySelector('#dr_0');
+        const _dl = instance.byId('dl_0'), _dr = instance.byId('dr_0');
         if( _dl ) _dl.innerHTML = timeButtonsHtml(0);
         if( _dr ) _dr.innerHTML = rangeControlsHtml(0, hec_panel?.config?.uiLayout?.invertZoom === true);
 
@@ -193,11 +187,11 @@ function hxHookInfoPanel()
 
         // The curve menu — the "Curve ▾" link opens the same menu as the main card's,
         // conditioned identically (numeric entity state → full menu, otherwise not rendered)
-        const _tf0 = instance._this.querySelector('#tf_0');
+        const _tf0 = instance.byId('tf_0');
         if( _tf0 ) {
             instance.ui.inputField[0] = _tf0;
             // (the card's menu markup, without what only the card offers)
-            const _etw = instance._this.querySelector('#etw_0');
+            const _etw = instance.byId('etw_0');
             if( _etw ) _etw.innerHTML = curveMenuHtml(0, false) + intervalMenuHtml(0);
             instance.initEntityCurveMenu(0);
             _tf0.addEventListener('click', () => {
@@ -215,22 +209,19 @@ function hxHookInfoPanel()
 
         instance.today(false);
 
-        // Apply correct toolbar layout (always layout C in info-panel — no sl)
+        // Apply correct toolbar layout (always layout C in info-panel — no selector)
         instance.resizeSelector();
 
-        let ro = new ResizeObserver(() => {
-            for( let g of instance.graphs ) g.chart.resize(undefined, g.graphHeight);
-            instance.setStepSize(true);
-            instance.resizeSelector();
-        });
-        ro.observe(this);
+        // (laid out again as the card is: its format follows the panel's width)
+        let ro = new ResizeObserver(() => { instance.resize(); });
+        ro.observe(instance.byId('maincard'));
     };
 
     function isExcluded(hass, entity_id)
     {
         if( hec_panel?.config?.exclude ) {
             return hec_panel.config.exclude[entity_id] ||
-                   hec_panel.config.exclude[getDomainForEntityPure(entity_id)] ||
+                   hec_panel.config.exclude[domainOf(entity_id)] ||
                    hec_panel.config.exclude[getDeviceClassPure(hass, entity_id)];
         }
         return false;
@@ -248,6 +239,8 @@ function hxHookInfoPanel()
 
             this.hec_instance._this = this.shadowRoot;
             this.hec_instance._hass = this.hass;
+            // (Home Assistant's clock, as for the card: see card-history.js noteHaClock)
+            this.hec_instance.noteHaClock(this.hass);
 
             this.hec_instance.version = this.hass.config.version.split('.').map(Number);
 
@@ -269,6 +262,7 @@ function hxHookInfoPanel()
 
             // New states, as for the card
             this.hec_instance._hass = this.hass;
+            this.hec_instance.noteHaClock(this.hass);
             // (Home Assistant's theme switched, dark ↔ light: its colors, the graph built again
             // in them — as the card's, see followTheme)
             this.hec_instance.followTheme();
@@ -291,8 +285,9 @@ function hxHookInfoPanel()
         }
 
         // (the curve menu offered as the card offers it — the rule of an entity's type: a state
-        // class, a unit, or a number — see card-config.js isNumericEntity)
-        const _isNumeric = !isTimelineState(this.hass.states[entity_id]);
+        // class, a unit, or a number — see card-config.js isNumericEntity —; its place always there:
+        // known a number once its history is read, its state telling nothing now)
+        const _isNumeric = isNumericPure(this.hass, entity_id, this.hec_instance?.lastUsableState(entity_id));
 
         const bgcol = buttonsColor(hec_panel?.config?.uiColors);
         const tools = hec_panel?.config?.uiLayout?.toolbar != 'hide';
@@ -311,15 +306,13 @@ function hxHookInfoPanel()
 
             return html`
                 <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
-                <div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;margin-bottom:10px;display:flex;align-items:center;line-height:normal;">
-                    <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;flex:0 0 auto;"></div>
-                    <div id="sl_${i}" style="flex:1 1 auto;display:flex;justify-content:center;">
-                    ${_isNumeric ? html`
-                        <span id="tf_${i}" style="cursor:pointer;text-decoration:underline;color:var(--primary-text-color);">${i18n('ui.menu.curve_label')}</span>
+                <div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;margin-bottom:10px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;">
+                    <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;justify-self:start;"></div>
+                    <div id="sl_${i}" style="text-align:center;grid-area:sl;justify-self:center;min-width:0;">
+                        <span id="tf_${i}" style="display:${_isNumeric ? 'inline' : 'none'};cursor:pointer;text-decoration:underline;color:var(--primary-text-color);">${i18n('ui.menu.curve_label')}</span>
                         <div id="etw_${i}" style="display:contents"></div>
-                    ` : ''}
                     </div>
-                    <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;flex:0 0 auto;"></div>
+                    <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;"></div>
                 </div>
                 <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
                 </div>

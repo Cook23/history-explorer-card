@@ -15,6 +15,8 @@
 // Every name is the user's to choose (friendly names that fit): this only does its best
 // with those that don't. The full name stays in the tooltip.
 
+import { countsOf, entryOf } from "./history-arrays.js";
+
 // Articles removed (step 3), by language — elided ones ("l'", "d'") end with an apostrophe
 const ARTICLES = {
     fr: ['le', 'la', 'les', "l'", 'du', 'de', 'des', "d'", 'un', 'une', 'au', 'aux'],
@@ -36,7 +38,7 @@ const clean = s => s.replace(/\s+/g, ' ').trim();
 export const foldText = s => { s = String(s ?? '').toLowerCase(); return /^[\x00-\x7f]*$/.test(s) ? s : s.normalize('NFKD').replace(/\p{M}+/gu, ''); };
 export const nameKey = s => foldText(s).replace(/[^\p{L}\p{N}]+/gu, '');
 // (nameKey kept for each text met — a list's names compared again and again, step by step)
-const nameKeys = () => { const _k = new Map(); return s => { let k = _k.get(s); if( k === undefined ) _k.set(s, k = nameKey(s)); return k; }; };
+const nameKeys = () => { const _k = new Map(); return s => entryOf(_k, s, () => nameKey(s)); };
 
 // A name's qualifiers in parentheses carried by many entities (frequent(q), q: '(Filtered)')
 // as their initials — a qualifier with a digit (a value, a unit) stays as it is
@@ -81,8 +83,7 @@ function prefixes(names, devices, keyOf)
     // (how many words can be a prefix: all but the last one before the qualifiers at the end)
     const _most = names.map((n, i) => n.replace(/(\s*\([^()]*\))+$/, '').split(' ').length - 1);
     const _key = (i, k) => _wordKeys[i].slice(0, k).join(' ');
-    const _count = new Map();
-    _words.forEach((w, i) => { for( let k = 1; k <= _most[i]; k++ ) _count.set(_key(i, k), (_count.get(_key(i, k)) ?? 0) + 1); });
+    const _count = countsOf(_most.flatMap((most, i) => Array.from({ length: most }, (_, k) => _key(i, k + 1))));
     return names.map((n, i) => {
         let k = _most[i];
         while( k > 0 && !( _count.get(_key(i, k)) > 1 ) ) k--;
@@ -106,7 +107,7 @@ export function shortNames(curves, { frequent = () => false, lang = 'en' } = {})
     // (whether a name is another one's too, alike by nameKey — counted once for the whole list, not
     // name by name against every other: a selector's list holds thousands)
     const keyOf = nameKeys();
-    const twice = list => { const _n = new Map(); for( const m of list ) { const k = keyOf(m); _n.set(k, (_n.get(k) ?? 0) + 1); } return n => _n.get(keyOf(n)) > 1; };
+    const twice = list => { const _n = countsOf(list.map(keyOf)); return n => _n.get(keyOf(n)) > 1; };
     // A step applied to every curve, each kept as it was where it would make two curves the same
     const step = (prev, fn) => {
         const _next = prev.map((n, i) => clean(fn(n, i)) || n);

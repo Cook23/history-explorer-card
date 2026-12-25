@@ -4,8 +4,9 @@
 // history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf, repairedGroupIds, inYamlGroup, PLACEMENT_FIELDS } from "./history-entity-store.js";
+import { keyOf, repairedGroupIds, inYamlGroup, takeField, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
+import { DAY_MS } from "./history-series.js";
 import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField } from "./history-options.js";
 import { Version } from "./version.js";
 
@@ -22,6 +23,12 @@ const INFO_PANEL_KEY = 'history-explorer-info-panel';
 const INFO_PANEL_SWITCH_KEY = 'history-explorer-infopanel-enabled';
 
 const _readLocal = key => { try { return JSON.parse(window.localStorage.getItem(key)); } catch(e) { return null; } };
+// A value kept on this device (nothing done when the browser refuses it: its room full, a private page)
+const _writeLocal = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch(e) {} };
+// A value of the user's data in Home Assistant, read, and written
+const _removeLocal = key => { try { window.localStorage.removeItem(key); } catch(e) {} };
+const _readHa = (hass, key) => hass.callWS({ type: 'frontend/get_user_data', key }).then(r => r?.value);
+const _writeHa = (hass, key, value) => hass.callWS({ type: 'frontend/set_user_data', key, value });
 
 // --------------------------------------------------------------------------------------
 // What the card keeps on this device is of two kinds — every key of it in one of the two
@@ -36,7 +43,7 @@ const CARD_KEY = 'history-explorer_card_', VERSION_KEY = 'history-explorer-versi
 // The statistics probes' verdicts kept on this device (see card-history.js SENSOR_GAPS), by
 // entity: { fine, hour, at } — a day: a page loaded again (the app sent to the background,
 // its page dropped) doesn't probe again what it probed less than PROBES_KEPT_MS ago
-const PROBES_KEY = 'history-explorer_probes', PROBES_KEPT_MS = 24 * 3600e3;
+const PROBES_KEY = 'history-explorer_probes', PROBES_KEPT_MS = DAY_MS;
 // The automatic Y axes (see card-charts.js _autoYAxis), the entity selector's widths and its
 // lines' shorter forms on this device's screen, by card
 const AXES_KEY = 'history-explorer_yaxes_', SELECTOR_KEY = 'history-explorer_selector_', FORMS_KEY = 'history-explorer_selector_forms_';
@@ -72,7 +79,7 @@ function keepGestures(values)
         const _c = clampGesture(k, values[k]);
         if( _c !== undefined && _c !== _v[k] ) { _v[k] = _c; _changed = true; }
     }
-    if( _changed ) window.localStorage.setItem(GESTURES_KEY, JSON.stringify(_v));
+    if( _changed ) _writeLocal(GESTURES_KEY, _v);
     applyGestures(_v);
     return _changed;
 }
@@ -89,9 +96,9 @@ export function fetchInfoPanelData(hass, onKept)
 {
     if( window.__hxInfoPanelFetched || !hass?.callWS ) return;
     window.__hxInfoPanelFetched = true;
-    hass.callWS({ type: 'frontend/get_user_data', key: INFO_PANEL_KEY }).then(r => {
-        if( !r?.value || window.localStorage.getItem(INFO_PANEL_KEY) ) return;
-        window.localStorage.setItem(INFO_PANEL_KEY, JSON.stringify(r.value));
+    _readHa(hass, INFO_PANEL_KEY).then(v => {
+        if( !v || _readLocal(INFO_PANEL_KEY) ) return;
+        _writeLocal(INFO_PANEL_KEY, v);
         onKept?.();
     }, () => {});
 }
@@ -189,19 +196,14 @@ export class CardStorage
     // The probes' verdicts kept, less than PROBES_KEPT_MS old → [[id, { fine, hour, at }]]
     keptProbes()
     {
-        const _kept = _readLocal(PROBES_KEY) ?? {}, _from = Date.now() - PROBES_KEPT_MS;
-        return Object.entries(_kept).filter(([, v]) => v?.at > _from).map(([id, v]) => [id, { fine: !!v.fine, hour: !!v.hour, at: v.at }]);
+        const _from = this.askNow() - PROBES_KEPT_MS;
+        return Object.entries(_readLocal(PROBES_KEY) ?? {}).filter(([, v]) => v?.at > _from).map(([id, v]) => [id, { fine: !!v.fine, hour: !!v.hour, at: v.at }]);
     }
 
     // Probes' verdicts (verdicts: [[id, { fine, hour }]]) kept, now — the older ones dropped
     keepProbes(verdicts)
     {
-        try {
-            const _from = Date.now() - PROBES_KEPT_MS;
-            const _kept = Object.fromEntries(Object.entries(_readLocal(PROBES_KEY) ?? {}).filter(([, v]) => v?.at > _from));
-            for( const [id, v] of verdicts ) _kept[id] = { fine: v.fine, hour: v.hour, at: Date.now() };
-            window.localStorage.setItem(PROBES_KEY, JSON.stringify(_kept));
-        } catch(e) {}
+        _writeLocal(PROBES_KEY, Object.fromEntries([...this.keptProbes(), ...verdicts.map(([id, v]) => [id, { fine: v.fine, hour: v.hour, at: this.askNow() }])]));
     }
 
     // The automatic Y axes kept for this card → { graph's key: { axis id: axis } }
@@ -214,10 +216,7 @@ export class CardStorage
     // they were last drawn — the AXES_KEPT last ones)
     keepYAxes(axes)
     {
-        try {
-            const _l = Object.entries(axes);
-            window.localStorage.setItem(AXES_KEY + this.id, JSON.stringify(Object.fromEntries(_l.slice(Math.max(0, _l.length - AXES_KEPT)))));
-        } catch(e) {}
+        _writeLocal(AXES_KEY + this.id, Object.fromEntries(Object.entries(axes).slice(-AXES_KEPT)));
     }
 
 
@@ -242,7 +241,7 @@ export class CardStorage
         // write never comes back as another device's change, and a newer change made here
         // meanwhile isn't undone by it. A write that failed leaves it as it was.
         try {
-            await this._hass.callWS({ type: 'frontend/set_user_data', key: CARD_KEY + this.id, value: data });
+            await _writeHa(this._hass, CARD_KEY + this.id, data);
             this._lastHaEntities         = data.entities;
             this._lastHaTimeRangeHours   = data.timeRangeHours;
             this._lastHaTimeRangeMinutes = data.timeRangeMinutes;
@@ -264,6 +263,12 @@ export class CardStorage
         this._savingHeld = false;
     }
 
+    // The entities as the YAML gives them, before what was saved is applied
+    _startFromYaml()
+    {
+        this.store.reset(structuredClone(this._pureYamlEntities ?? []));
+    }
+
     // The state saved on this device — what it last wrote, its images of the YAML and of Home
     // Assistant with it — merged again with the YAML (the last one to speak) and applied, as
     // at a load: what's shown built from it by the caller (undoShown). Saving released: what
@@ -272,7 +277,7 @@ export class CardStorage
     {
         this.releaseSaving();
         const _ls = this._readLocalSaved();
-        this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
+        this._startFromYaml();
         if( this._restoreSaved(_ls, _ls ? this._haAsLastSeen(_ls) : {}) ) this.applyInfoPanelState();
     }
 
@@ -281,8 +286,8 @@ export class CardStorage
     _keepLocal()
     {
         const data = this._savedNow();
-        window.localStorage.removeItem('history-explorer-card');
-        window.localStorage.setItem(CARD_KEY + this.id, JSON.stringify(data));
+        _removeLocal('history-explorer-card');
+        _writeLocal(CARD_KEY + this.id, data);
         return data;
     }
     // What this device saves (writeLocalState): its state as shown, and its images of the
@@ -294,8 +299,9 @@ export class CardStorage
             // (an entity dropped where its placement isn't saved: saved where it was — see
             // moveCurve)
             entities            : this.store.savedList().map(e => this.settableEntry(e, this._pureYamlEntities ?? [])),
-            timeRangeHours      : this.activeRange.timeRangeHours,
-            timeRangeMinutes    : this.activeRange.timeRangeMinutes,
+            // (the time range: its hours, or its minutes under an hour)
+            timeRangeHours      : this.activeRange.minutes < 60 ? 0 : this.activeRange.minutes / 60,
+            timeRangeMinutes    : this.activeRange.minutes < 60 ? this.activeRange.minutes : 0,
             // (the magnifier's mode: kept as the time range is — _resolveZoomBox)
             zoomBox             : this.state.zoomBox,
             // (the statistics export's period: kept on this device only, always —
@@ -363,10 +369,9 @@ export class CardStorage
     {
         const _ls = this._readLocalSaved();
         const _haRead = this._readHaSaved();
-        // (on its own, meanwhile — see there)
-        this._registerInfoPanelDefault();
         if( !_ls ) {
             const _infoPanelChanged = this._restoreSaved(null, await _haRead);
+            this._registerInfoPanelDefault();
             await this.writeLocalState();
             if( _infoPanelChanged ) this.applyInfoPanelState();
             return false;
@@ -378,7 +383,7 @@ export class CardStorage
             // same — nothing from it changed what's shown)
             // (decided only — _decideSaved: nothing shown changes until one is applied)
             const _merged = h => {
-                this.store.reset(JSON.parse(JSON.stringify(this._pureYamlEntities ?? [])));
+                this._startFromYaml();
                 const d = this._decideSaved(_now, h);
                 return { d, shown: JSON.stringify([this.store.savedList(), d.range]) };
             };
@@ -392,7 +397,7 @@ export class CardStorage
             if( _infoPanel ) this.applyInfoPanelState();
         });
         // (then saved — writeLocalState waited for it until here)
-        this._haSavedRead.then(() => { this._haSavedRead = null; this.writeLocalState(); });
+        this._haSavedRead.then(() => { this._haSavedRead = null; this.writeLocalState(); this._registerInfoPanelDefault(); });
         const _infoPanelChanged = this._restoreSaved(_ls, this._haAsLastSeen(_ls));
         if( _infoPanelChanged ) this.applyInfoPanelState();
         return false;
@@ -464,12 +469,14 @@ export class CardStorage
     // panel's switch changed (applyInfoPanelState: the caller's, after)
     _applySaved(d)
     {
-        if( d.range ) this.setTimeRange(d.range);
+        if( d.range ) this.setRange(d.range);
         this.setZoomBoxMode(d.zoomBox, false);
         this.setExportStatsPeriod(d.exportStatsPeriod, false);
         keepGestures(d.gestures);
-        const _infoPanelChanged = d.infoPanel !== null && d.infoPanel !== infoPanelEnabled;
-        if( _infoPanelChanged ) infoPanelEnabled = d.infoPanel;
+        const _infoPanelChanged = d.infoPanel !== null && d.infoPanel.on !== infoPanelEnabled;
+        if( _infoPanelChanged ) infoPanelEnabled = d.infoPanel.on;
+        // (the YAML's: Home Assistant's too, once merged — see _registerInfoPanelDefault)
+        if( d.infoPanel?.fromYaml ) this._infoPanelFromYaml = true;
         // (HA's images, for the next writeLocalState)
         this._keepHaImages(...d.images);
         return _infoPanelChanged;
@@ -485,7 +492,7 @@ export class CardStorage
 
     keepSelectorWidths(w)
     {
-        try { window.localStorage.setItem(SELECTOR_KEY + this.id, JSON.stringify({ most: w.most, all: w.all })); } catch(e) {}
+        _writeLocal(SELECTOR_KEY + this.id, { most: w.most, all: w.all });
     }
 
     // The shorter forms of the entity selector's lines (shortNameForms), as computed the
@@ -498,22 +505,21 @@ export class CardStorage
 
     keepEntityForms(forms)
     {
-        try { window.localStorage.setItem(FORMS_KEY + this.id, JSON.stringify(forms)); } catch(e) {}
+        _writeLocal(FORMS_KEY + this.id, forms);
     }
 
     // What was saved on this device (localStorage — the source of truth for change
-    // detection, it holds all the mirrors), or null
+    // detection, it holds all the mirrors), or null — nothing saved, or unreadable: as a new device
     _readLocalSaved()
     {
-        const _lsRaw = window.localStorage.getItem(CARD_KEY + this.id);
-        return _lsRaw ? JSON.parse(_lsRaw) : null;
+        return _readLocal(CARD_KEY + this.id);
     }
 
     // What Home Assistant's user data holds (may come from another device): the card's, the
     // info panel's switch, the gesture thresholds — read together
     async _readHaSaved()
     {
-        const _get = key => this._hass.callWS({ type: 'frontend/get_user_data', key }).then(r => r?.value, () => undefined);
+        const _get = key => _readHa(this._hass, key).catch(() => undefined);
         const [_card, _ipe, _g] = await Promise.all([_get(CARD_KEY + this.id), _get(INFO_PANEL_SWITCH_KEY), _get(GESTURES_KEY)]);
         return {
             haCard: _card || null,
@@ -628,15 +634,21 @@ export class CardStorage
     // yamlEntryOf); a curve added from the card: what the levels give it
     yamlOptionOf(e, k)
     {
-        const _own = this._pureYamlEntities?.find(m => keyOf(m) === keyOf(e)) ?? { entity: e.entity, groupId: e.groupId };
+        const _own = this._yamlLineOf(e) ?? { entity: e.entity, groupId: e.groupId };
         return this.yamlEntryOf(_own)[k];
+    }
+
+    // The YAML's own line of curve e (undefined: a curve added from the card)
+    _yamlLineOf(e)
+    {
+        return this._pureYamlEntities?.find(m => keyOf(m) === keyOf(e));
     }
 
     // Option k of curve e as its own YAML line writes it (undefined: not there, or a curve
     // added from the card)
     yamlOwnOptionOf(e, k)
     {
-        return this._pureYamlEntities?.find(m => keyOf(m) === keyOf(e))?.[k];
+        return this._yamlLineOf(e)?.[k];
     }
 
     // One entity's entry, from its YAML entry — and as every level of the YAML gives it
@@ -684,17 +696,10 @@ export class CardStorage
         // options: no YAML speaks for it there —, the same: its base, its saved entry where its
         // placement comes from
         const _result = _atYamlHome || !_yamlE ? { ...( _yamlE ?? _localE ) } : { ..._keySrc };
-        // A field missing from a stored entry is a field that was cleared (e.g. hidden
-        // back to visible drops 'hidden' from the saved JSON) — taken over as cleared
-        // too, not skipped: skipping it would silently lose that source's change.
-        const _take = (_src, _f) => {
-            if( _src[_f] === undefined ) delete _result[_f];
-            else _result[_f] = _src[_f];
-        };
         for( const _f of _enabledFields )
-            if( _localE ) _take(_localE, _f);
+            if( _localE ) takeField(_result, _localE, _f);
         for( const _f of _multiFields )
-            if( _haSpoke.includes(_f) ) _take(_haE, _f);
+            if( _haSpoke.includes(_f) ) takeField(_result, _haE, _f);
         // graphKey (which linked graph of its group the entity is shown in — see
         // splitCurve) and graphIndex (which graph of its group: the rebuild only combines
         // again the entities saved with one graphIndex — see buildGraphsFromStore) aren't
@@ -708,22 +713,15 @@ export class CardStorage
         // the YAML's — never one that came from another device
         for( const _f of LOCAL_ONLY_FIELDS ) {
             if( _lsE && _localFields.has(_f) ) continue;
-            if( _yamlE?.[_f] !== undefined ) _result[_f] = _yamlE[_f];
-            else delete _result[_f];
+            takeField(_result, _yamlE ?? {}, _f);
         }
-        if( _keySrc ) {
-            for( const _f of PLACEMENT_FIELDS ) {
-                if( _keySrc[_f] !== undefined ) _result[_f] = _keySrc[_f];
-                else delete _result[_f];
-            }
-        }
+        if( _keySrc ) for( const _f of PLACEMENT_FIELDS ) takeField(_result, _keySrc, _f);
         // The options the YAML changed: its own — the entity's line's, else none, its levels
         // applied when it's built (see yamlEntryOf) —; its placement changed, the whole
         // placement its (the fields of PLACEMENT_FIELDS go together) — an orphan's: none, no YAML
         // speaks for it
         for( const _f of _atYamlHome ? new Set([..._yamlSpoke, ...( _placed ? PLACEMENT_FIELDS : [] )]) : [] ) {
-            if( _yamlE[_f] !== undefined ) _result[_f] = _yamlE[_f];
-            else delete _result[_f];
+            takeField(_result, _yamlE, _f);
         }
         return _result;
     }
@@ -738,9 +736,7 @@ export class CardStorage
                                    haImage: _range(_ls?.ha_timeRangeHours, _ls?.ha_timeRangeMinutes), ...this._cardPersists('range', noStatics) });
         if( _who === 'yaml' ) return this.rangeFromString(this.pconfig.defaultTimeRange);
         const _from = _who === 'ha' ? _haCard : _ls;
-        if( _from?.timeRangeHours > 0 ) return { hours: this.validateRange(_from.timeRangeHours), minutes: 0 };
-        if( _from?.timeRangeMinutes > 0 ) return { hours: 0, minutes: _from.timeRangeMinutes };
-        return null;
+        return this.rangeAtLeast(60 * ( _from?.timeRangeHours || 0 ) + ( _from?.timeRangeMinutes || 0 )) || null;
     }
 
     // --- Last one to speak wins — the magnifier's mode ---
@@ -767,13 +763,13 @@ export class CardStorage
     // --- Last one to speak wins — the info panel's switch ---
     // Synced on every device of the user, whatever the persistence options (an exception
     // agreed by the user, CLAUDE.md), its YAML being defaultInfoPanel (removed: off, its
-    // default). → the switch, null when neither spoke (it stays as read from localStorage when
-    // the module loaded)
+    // default). → { on, fromYaml: the YAML spoke }, null when neither spoke (it stays as read
+    // from localStorage when the module loaded)
     _resolveInfoPanel(_ls, _haInfoEnabled, _yamlImage)
     {
         const _who = lastToSpeak({ yaml: this.pconfig.defaultInfoPanel, yamlImage: _yamlImage?.yaml_defaultInfoPanel, ha: _haInfoEnabled, haImage: _ls?.ha_infoPanelEnabled });
         if( _who === 'local' ) return null;
-        return _who === 'yaml' ? !!this.pconfig.defaultInfoPanel : _haInfoEnabled;
+        return _who === 'yaml' ? { on: !!this.pconfig.defaultInfoPanel, fromYaml: true } : { on: _haInfoEnabled, fromYaml: false };
     }
 
     // --- Last one to speak wins — the gesture thresholds (super-global) ---
@@ -799,20 +795,20 @@ export class CardStorage
         keepGestures({ [name]: value });
         // (HA's image: what it holds, once written — see writeLocalState)
         const _v = localGestures();
-        this._hass.callWS({ type: 'frontend/set_user_data', key: GESTURES_KEY, value: _v })
-            .then(() => { this._lastHaGestures = _v; this._keepLocal(); }, () => {});
+        _writeHa(this._hass, GESTURES_KEY, _v).then(() => { this._lastHaGestures = _v; this._keepLocal(); }, () => {});
     }
 
     // Register defaultInfoPanel with HA user key and detect conflicts across cards.
     // This re-registers with a fresh timestamp on every load, unconditionally — that's
     // required for cleanup of stale/removed cards to work at all (deleting a card/view
     // generates no HA event, so only surviving cards reasserting themselves can ever
-    // detect and clean up a stale entry). Independent of _resolveInfoPanel.
+    // detect and clean up a stale entry). Once the saved state is merged: the switch as the
+    // YAML just set it (_infoPanelFromYaml) saved with it, for the user's other devices — as
+    // when it's clicked (toggleInfoPanel).
     async _registerInfoPanelDefault()
     {
         try {
-            const _ipe2 = await this._hass.callWS({ type: 'frontend/get_user_data', key: INFO_PANEL_SWITCH_KEY });
-            const _globalData = _ipe2?.value || {};
+            const _globalData = await _readHa(this._hass, INFO_PANEL_SWITCH_KEY) || {};
             if( !_globalData.registry ) _globalData.registry = {};
 
             const _yamlActiveVal = this.pconfig.defaultInfoPanel;
@@ -824,7 +820,7 @@ export class CardStorage
                     _registryChanged = true;
                 }
             } else {
-                _globalData.registry[this.id] = { value: _yamlActiveVal, ts: Date.now() };
+                _globalData.registry[this.id] = { value: _yamlActiveVal, ts: this.askNow() };
                 _registryChanged = true;
 
                 const _entries = Object.entries(_globalData.registry);
@@ -841,9 +837,11 @@ export class CardStorage
                 }
             }
 
-            if( _registryChanged ) {
-                await this._hass.callWS({ type: 'frontend/set_user_data', key: INFO_PANEL_SWITCH_KEY, value: _globalData });
-            }
+            const _fromYaml = this._infoPanelFromYaml, _on = infoPanelEnabled;
+            if( _fromYaml ) _globalData.enabled = _on;
+            if( _registryChanged || _fromYaml ) await _writeHa(this._hass, INFO_PANEL_SWITCH_KEY, _globalData);
+            // (HA's image: what it holds, once written — see writeLocalState)
+            if( _fromYaml ) { this._infoPanelFromYaml = false; this._lastHaInfoEnabled = _on; this._keepLocal(); }
         } catch(e) {}
     }
     // The fields of an entity whose value is saved: { multi (synced across devices —
@@ -888,8 +886,7 @@ export class CardStorage
         infoPanelEnabled = !infoPanelEnabled;
         // (HA's image: what it holds, once written — see writeLocalState)
         const _v = infoPanelEnabled;
-        this._hass.callWS({ type: 'frontend/set_user_data', key: INFO_PANEL_SWITCH_KEY, value: { enabled: _v } })
-            .then(() => { this._lastHaInfoEnabled = _v; this._keepLocal(); }, () => {});
+        _writeHa(this._hass, INFO_PANEL_SWITCH_KEY, { enabled: _v }).then(() => { this._lastHaInfoEnabled = _v; this._keepLocal(); }, () => {});
         this.applyInfoPanelState();
     }
 
@@ -905,16 +902,10 @@ export class CardStorage
     // removed when it's off
     async writeInfoPanelConfig(forceUpdate = false)
     {
-        if( !infoPanelEnabled ) {
-            window.localStorage.removeItem(INFO_PANEL_KEY);
-            try { await this._hass.callWS({ type: 'frontend/set_user_data', key: INFO_PANEL_KEY, value: null }); } catch(e) {}
-        } else if( infoPanelEnabled && (this.pconfig.infoPanelConfig || forceUpdate) ) {
-            let _data = {};
-            _data.enabled = true;
-            _data.config = this.pconfig.infoPanelConfig;
-            window.localStorage.setItem(INFO_PANEL_KEY, JSON.stringify(_data));
-            try { await this._hass.callWS({ type: 'frontend/set_user_data', key: INFO_PANEL_KEY, value: _data }); } catch(e) {}
-        }
+        if( infoPanelEnabled && !this.pconfig.infoPanelConfig && !forceUpdate ) return;
+        const _data = infoPanelEnabled ? { enabled: true, config: this.pconfig.infoPanelConfig } : null;
+        if( _data ) _writeLocal(INFO_PANEL_KEY, _data); else _removeLocal(INFO_PANEL_KEY);
+        try { await _writeHa(this._hass, INFO_PANEL_KEY, _data); } catch(e) {}
     }
 
     // --------------------------------------------------------------------------------------

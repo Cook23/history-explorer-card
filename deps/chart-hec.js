@@ -8,6 +8,8 @@
  * deps/Chart.js, which keeps only small hooks calling into it (see "Hooks in the stock
  * code" in Chart Custom.js.md). The contract with the card is Chart Custom.js.md §0.
  */
+import { wrap } from "../src/history-stats.js";
+
 (function () {
   'use strict';
 
@@ -26,6 +28,51 @@
   // one on that side is picked, however close they are; two on top of each other (on the
   // same pixel) are one place: the first one — for curves, the one drawn over the other.
   var PICK_BETWEEN = -2;
+
+  // The geometry of the picking, written once: a value kept between two bounds, the distance
+  // between two points, the place of a box nearest a point, a point in a box, and the element
+  // whose measure is the least (the first of equals; a NaN or an Infinity never wins)
+  function _clamp(v, lo, hi) { return Math.max(lo, Math.min(v, hi)); }
+  function _dist(ax, ay, bx, by) { return Math.sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
+  function _nearestIn(px, py, l, t, r, b) {
+    var x = _clamp(px, l, r), y = _clamp(py, t, b);
+    return { d: _dist(x, y, px, py), x: x, y: y };
+  }
+  function _within(r, x, y) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+  function _least(list, measure) {
+    var best = null, d = Infinity;
+    list.forEach(function (e, i) { var v = measure(e, i); if (v < d) { d = v; best = e; } });
+    return best;
+  }
+
+  // A graph of rows — a timeline or an arrowline —, its Y labels its rows' names
+  function _hasRows(chart) { return chart.config.type === 'timeline' || chart.config.type === 'arrowline'; }
+
+  // The elements the layer draws beside the canvas: one made with its style, one hidden, an icon
+  function _div(css) {
+    var el = document.createElement('div');
+    el.style.cssText = css;
+    return el;
+  }
+  function _hide(el) { if (el) el.style.display = 'none'; }
+  function _svg(width, height, viewBox, content, attrs) {
+    return '<svg width="' + width + '" height="' + height + '" viewBox="' + viewBox + '" ' + (attrs || '') + '>' + content + '</svg>';
+  }
+
+  // A box given by its left and top (a legend's label's, a page element's), as the picking takes it
+  function _rectOf(b) { return { x: b.left, y: b.top, width: b.width, height: b.height }; }
+
+  // The width of a text in ctx's font; what tells whether a text fits in a room; a text cut to
+  // fit it, '…' at its end (_cutText)
+  function _widthOf(ctx, text) { return ctx.measureText(text).width; }
+  function _fitsIn(ctx, room) { return function (t) { return _widthOf(ctx, t) <= room; }; }
+  function _cutToFit(ctx, text, room) {
+    var fits = _fitsIn(ctx, room);
+    return fits(text) ? text : _cutText(text, '', 0, fits);
+  }
+
+  // The font (a canvas' font string) of an options' fontSize, fontStyle and fontFamily
+  function _fontOf(o) { return helpers.hecFont(o).font; }
 
   // WebKit, Apple's engine — every browser on an iPhone or an iPad, Home Assistant's app there
   // —: told by GestureEvent, its own (an iPad's user agent says a Mac). Under it, a finger's or
@@ -49,10 +96,11 @@
   // whatever the pointer (which one comes isn't known)
   function _hecIconMargin() { return Math.max(Chart.hecGestures('mouse').slop, Chart.hecGestures('touch').slop) / 2; }
   function _hecPick(px, py, rects, margin) {
-    return _hecPickNearest(rects.map(function (r) {
-      var cx = Math.max(r.x, Math.min(px, r.x + r.width)), cy = Math.max(r.y, Math.min(py, r.y + r.height));
-      return { d: Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py)), x: cx, y: cy };
-    }), margin);
+    return _hecPickNearest(_rectCands(px, py, rects), margin);
+  }
+  // Each box's place nearest the pointer
+  function _rectCands(px, py, rects) {
+    return rects.map(function (r) { return _nearestIn(px, py, r.x, r.y, r.x + r.width, r.y + r.height); });
   }
   // The same rule, from each candidate's point nearest the pointer: { d (its distance to
   // the pointer), x, y, size (optional: its half width — a line's, a point's radius — added
@@ -68,7 +116,7 @@
     }
     if (best < 0) return -1;
     var c1 = cands[best], c2 = second >= 0 ? cands[second] : null;
-    var _gap = c2 ? Math.sqrt((c2.x - c1.x) * (c2.x - c1.x) + (c2.y - c1.y) * (c2.y - c1.y)) : Infinity;
+    var _gap = c2 ? _dist(c2.x, c2.y, c1.x, c1.y) : Infinity;
     if (c1.d > (margin !== undefined ? margin : _hecPickMargin()) + (c1.size || 0)) return -1;
     // (on the same pixel — less than one apart: one place, the first one)
     if (_gap < 1) return Math.min(best, second);
@@ -112,17 +160,58 @@
   }
   // The place of that box nearest (px, py), the pointer clamped on it: { d, x, y }
   function _hecBoxNearest(v, px, py) {
-    var b = _hecElementBox(v), cx = Math.max(b.l, Math.min(px, b.r)), cy = Math.max(b.t, Math.min(py, b.b));
-    return { d: Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py)), x: cx, y: cy };
+    var b = _hecElementBox(v);
+    return _nearestIn(px, py, b.l, b.t, b.r, b.b);
   }
+  // Each element's box's (see _hecElementBox)
+  function _boxCands(px, py, els) { return els.map(function (el) { return _hecBoxNearest(el._view, px, py); }); }
 
   // The point of the segment (ax, ay)-(bx, by) nearest (px, py): { d, x, y }
   function _hecSegmentNearest(px, py, ax, ay, bx, by) {
     var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-    var t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+    var t = l2 ? _clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
     var cx = ax + t * dx, cy = ay + t * dy;
-    return { d: Math.sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py)), x: cx, y: cy };
+    return { d: _dist(cx, cy, px, py), x: cx, y: cy };
   }
+
+  // The place of a path (a few points, joined straight) nearest (px, py): { d, x, y, at: its
+  // length along the path }
+  function _hecPathNearest(path, px, py) {
+    var best = null, len = 0;
+    for (var j = 1; j < path.length; j++) {
+      var a = path[j - 1], b = path[j], n = _hecSegmentNearest(px, py, a.x, a.y, b.x, b.y);
+      if (!best || n.d < best.d) { best = n; best.at = len + _dist(n.x, n.y, a.x, a.y); }
+      len += _dist(b.x, b.y, a.x, a.y);
+    }
+    return best;
+  }
+  // The length of a path, of its n first pieces only when given
+  function _hecPathLength(path, n) {
+    return path.slice(0, n === undefined ? path.length : n + 1).reduce(function (len, b, j, l) { return j ? len + _dist(b.x, b.y, l[j - 1].x, l[j - 1].y) : 0; }, 0);
+  }
+
+  // The control points of a line's curve through points (their _model): algo, its
+  // hecInterpolation, or the line's own way (lineModel: tension, cubicInterpolationMode), kept
+  // within the plot area with capBezierPoints — the line controller's and the min–max band's
+  helpers.hecControlPoints = function (points, lineModel, algo, chart) {
+    var a = chart.chartArea;
+    if (lineModel.cubicInterpolationMode === 'monotone') {
+      // (a B-spline needs none: helpers.canvas.lineTo)
+      if (algo && algo !== 'monotone' && algo !== 'bspline') helpers.hecSplineCurve(points, algo);
+      else helpers.splineCurveMonotone(points);
+    } else points.forEach(function (p, i) {
+      var m = p._model, c = helpers.splineCurve(helpers.previousItem(points, i)._model, m, helpers.nextItem(points, i)._model, lineModel.tension);
+      m.controlPointPreviousX = c.previous.x; m.controlPointPreviousY = c.previous.y;
+      m.controlPointNextX = c.next.x; m.controlPointNextY = c.next.y;
+    });
+    if (chart.options.elements.line.capBezierPoints) points.forEach(function (p) {
+      var m = p._model;
+      ['controlPointPrevious', 'controlPointNext'].forEach(function (k) {
+        m[k + 'X'] = _clamp(m[k + 'X'], a.left, a.right);
+        m[k + 'Y'] = _clamp(m[k + 'Y'], a.top, a.bottom);
+      });
+    });
+  };
 
   // ---------------------------------------------------------------------------
   // Curve interpolation — the dataset option `hecInterpolation` (Chart Custom.js.md §1),
@@ -254,10 +343,7 @@
     var paint = function (f, x0, x1) {
       if (!f || x1 <= x0) return;
       if (typeof f === 'object') {
-        var g = c.createLinearGradient(0, area.top, 0, area.bottom);
-        g.addColorStop(0, hecColorWithAlpha(f.fade, 0.4));
-        g.addColorStop(1, hecColorWithAlpha(f.fade, 0));
-        c.fillStyle = g;
+        c.fillStyle = _fading(c, area, f.fade);
       } else c.fillStyle = f;
       c.fillRect(x0, area.top, x1 - x0, area.bottom - area.top);
     };
@@ -431,8 +517,19 @@
     });
   };
 
+  // The longest start of a text that, with '…' and what follows it (end), fits (a condition on
+  // the text drawn) — at least `least` characters of it, whether they fit or not
+  function _cutText(text, end, least, fits) {
+    var lo = least, hi = text.length, best = least;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (fits(text.slice(0, mid).trimEnd() + '…' + end)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return text.slice(0, best).trimEnd() + '…' + end;
+  }
+
   Chart.hecFitLegendTexts = function (ctx, items, room) {
-    var fits = function (t) { return ctx.measureText(t).width <= room; };
+    var fits = _fitsIn(ctx, room);
     var parts = items.map(function (it) {
       return { tail: it.tail || '', steps: [String(it.name === undefined || it.name === null ? '' : it.name)].concat(it.forms || []) };
     });
@@ -443,13 +540,7 @@
     }
     // (the longest start of base that fits with '…' then end then tail, or null)
     var cut = function (base, end, tail) {
-      if (!fits(base.slice(0, 1) + '…' + end + tail)) return null;
-      var lo = 1, hi = base.length - 1, best = 1;
-      while (lo <= hi) {
-        var mid = (lo + hi) >> 1;
-        if (fits(base.slice(0, mid).trimEnd() + '…' + end + tail)) { best = mid; lo = mid + 1; } else hi = mid - 1;
-      }
-      return base.slice(0, best).trimEnd() + '…' + end;
+      return fits(base.slice(0, 1) + '…' + end + tail) ? _cutText(base, end, 1, function (t) { return fits(t + tail); }) : null;
     };
     return parts.map(function (p) {
       if (fits(at(p, _last) + p.tail)) return at(p, _last);
@@ -463,13 +554,13 @@
   // The width a left Y axis' labels take, measured as drawn (their padding included): the
   // legend's column ends left of them, the axis' title between them (Chart.hecDrawLegendColumn)
   Chart.hecTicksWidth = function (ys, ctx) {
-    var gd = Chart.defaults.global, vd = helpers.valueOrDefault, to = ys.options.ticks || {}, tw = 0;
+    var to = ys.options.ticks || {}, tw = 0;
     if (to.display === false) return 0;
     ctx.save();
-    ctx.font = helpers.fontString(vd(to.fontSize, gd.defaultFontSize), vd(to.fontStyle, gd.defaultFontStyle), vd(to.fontFamily, gd.defaultFontFamily));
+    ctx.font = _fontOf(to);
     (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
     ctx.restore();
-    return tw + vd(to.padding, 0);
+    return tw + helpers.valueOrDefault(to.padding, 0);
   };
 
   // The room between a left Y axis' title and its labels, the legend in a column: half a line
@@ -478,10 +569,19 @@
     return Math.round(helpers.valueOrDefault((ys.options.scaleLabel || {}).fontSize, Chart.defaults.global.defaultFontSize) / 2);
   };
 
-  // The width a left Y axis' title takes, the room to its labels included (none: 0)
+  // The width a left Y axis' title takes, the room to its labels included (none, or above: 0)
   Chart.hecTitleWidth = function (ys) {
     var sl = ys.options.scaleLabel || {};
-    return sl.display ? helpers.valueOrDefault(sl.fontSize, Chart.defaults.global.defaultFontSize) * 1.2 + 4 + Chart.hecTitleGap(ys) : 0;
+    return sl.display && !ys.options.hecLabelsAbove ? helpers.valueOrDefault(sl.fontSize, Chart.defaults.global.defaultFontSize) * 1.2 + 4 + Chart.hecTitleGap(ys) : 0;
+  };
+
+  // The height of the row of the units above the plot (scales.yAxes[].hecLabelsAbove): none
+  // without a unit shown, nor on a chart of rows — their names are above each
+  Chart.hecUnitsRoom = function (chart) {
+    if (_hasRows(chart)) return 0;
+    return Math.max.apply(null, [0].concat(((chart.options.scales || {}).yAxes || []).map(function (a) {
+      return a.scaleLabel && a.scaleLabel.display ? a.hecLabelsAbove || 0 : 0;
+    })));
   };
 
   // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
@@ -522,14 +622,7 @@
     var markW = o.swatchWidth(items[shown[0]]) + fs / 2;
     var room = x1 - x0 - markW;
     if (room < fs) return;
-    var fits = function (t) { return ctx.measureText(t).width <= room; };
-    // (t cut to room, '…' at its end)
-    var cut = function (t) {
-      if (fits(t)) return t;
-      var lo = 0, hi = t.length, best = 0;
-      while (lo <= hi) { var mid = (lo + hi) >> 1; if (fits(t.slice(0, mid).trimEnd() + '…')) { best = mid; lo = mid + 1; } else hi = mid - 1; }
-      return t.slice(0, best).trimEnd() + '…';
-    };
+    var cut = function (t) { return _cutToFit(ctx, t, room); };
     var full = function (i) { return items[i].text + Chart.hecLegendTail(items[i]); };
     var H = a.bottom - y0, rowH = function (n) { return n * lineH + GAP; };
     // (two lines each)
@@ -537,7 +630,8 @@
       var w = Chart.hecWrapLabel(ctx, full(i), room);
       return helpers.isArray(w) ? [w[0], cut(w[1])] : [String(w)];
     });
-    var total = lines.reduce(function (sum, l) { return sum + rowH(l.length); }, 0);
+    var heightOf = function (rows) { return rows.reduce(function (sum, l) { return sum + rowH(l.length); }, 0); };
+    var total = heightOf(lines);
     var more = [];
     if (total > H) {
       // (one line each, shortened as the legend's)
@@ -558,7 +652,7 @@
     // (room to spare: the rows spread — a gap more between them, up to a line's height (the
     // spacing doubled), until the block is two thirds of the column's height —, the block
     // centred in the column's height)
-    var _block = lines.reduce(function (sum, l) { return sum + rowH(l.length); }, 0) - GAP + ( more.length ? GAP + lineH : 0 );
+    var _block = heightOf(lines) - GAP + ( more.length ? GAP + lineH : 0 );
     var _rows = lines.length + ( more.length ? 1 : 0 );
     var _spread = _rows > 1 ? Math.max(0, Math.min(lineH, ( H * 2 / 3 - _block ) / ( _rows - 1 ))) : 0;
     _block += _spread * ( _rows - 1 );
@@ -617,7 +711,8 @@
         ctx.globalAlpha *= _alpha;
         labels.forEach(function (l) {
           var _text = helpers.isArray(l.label) ? l.label.join(' ') : String(l.label);
-          if (_text === '' || _text === 'undefined') return;
+          // (a graduation left without its label: no box either)
+          if (_text.trim() === '' || _text === 'undefined') return;
           ctx.font = l.font;
           var w = ctx.measureText(_text).width, h = parseInt(l.font, 10) || 12;
           var padX = 4, padY = 1, bw = w + 2 * padX, bh = h + 2 * padY;
@@ -678,24 +773,20 @@
         var _text = f(xs.min);
         if (!_text) return;
         var ctx = chart.ctx, gd = Chart.defaults.global, m = o.major || {};
-        var _font = function (t) {
-          return helpers.fontString(helpers.valueOrDefault(t.fontSize, gd.defaultFontSize), helpers.valueOrDefault(t.fontStyle, gd.defaultFontStyle),
-            helpers.valueOrDefault(t.fontFamily, gd.defaultFontFamily));
-        };
         ctx.save();
         // (the first time label drawn — the ticks skipped have none —: its left edge)
         var _right = _area.left - 4;
         var _ticks = xs.getTicks();
         for (var i = 0; i < _ticks.length; i++) {
           if (helpers.isNullOrUndef(_ticks[i].label)) continue;
-          ctx.font = _font(_ticks[i].major ? m : o);
+          ctx.font = _fontOf(_ticks[i].major ? m : o);
           var _x = xs.getPixelForTick(i);
           if (_x < _area.left - 1) continue;
           if (String(_ticks[i].label) === _text) { ctx.restore(); return; }
           _right = Math.min(_right, _x - ctx.measureText(String(_ticks[i].label)).width / 2 - 6);
           break;
         }
-        ctx.font = _font(m);
+        ctx.font = _fontOf(m);
         if (ctx.measureText(_text).width > _right - 2) { ctx.restore(); return; }
         var _tl = xs.options.gridLines.drawTicks ? xs.options.gridLines.tickMarkLength : 0;
         if (chart._hecLabelsAlphaOf) ctx.globalAlpha *= chart._hecLabelsAlphaOf(xs);
@@ -723,7 +814,7 @@
   };
   var _hecCursorOpts = function (c) { return (c.options.plugins && c.options.plugins.hecCursorLine) || {}; };
   // (chart c's overlay painted as it is now — what follows the pointer: its cursor line
-  // (c._hecCursorLine), the elements highlighted (c.active, the tooltip's), its hover dot
+  // (c._hecCursorLine), the elements highlighted (_hecHighlighted), its hover dot
   // (c._hecHoverDot, see _hecPaintHoverDot) —: on a transparent canvas laid over its own —
   // its size and place, never taking the pointer —, wiped and drawn there alone: the chart's
   // drawing never touched, nor read)
@@ -740,13 +831,20 @@
     el.draw(area);
     helpers.canvas.unclipArea(ctx);
   };
+  // (chart c's elements highlighted: those hovered, else — the hover over, its tooltip fading
+  // out — the tooltip's, up to the end of its fade)
+  var _hecHighlighted = function (c) {
+    var _tip = c.tooltip && c.tooltip._hecHoverTooltipEl;
+    var _els = c.active && c.active.length ? c.active : _tip && _tip.parentNode ? _tip._hecElements || [] : [];
+    return _els.filter(function (el) { return el && el._view && !el._view.skip; });
+  };
   var _hecPaintOverlay = function (c) {
     var _cv = c.canvas;
     if (!_cv) return;
     var _l = c._hecCursorLine, _ts = _hecTimeScale(c), _a = c.chartArea;
     var _x = _l && _l.draw && _l.t !== null && _ts ? _ts.getPixelForOffset(_l.t) : null;
     var _line = _x !== null && _x >= _a.left && _x <= _a.right, _dot = !!(c._hecHoverDot && c._hecHoverDot._view), o = c._hecOverlay;
-    var _act = (c.active || []).filter(function (el) { return el && el._view && !el._view.skip; });
+    var _act = _hecHighlighted(c);
     if (!o && !_line && !_dot && !_act.length) return;
     if (!o) {
       o = c._hecOverlay = document.createElement('canvas');
@@ -807,7 +905,7 @@
     afterEvent: function (chart, evt, opts) {
       if (!opts || !opts.show) return;
       var _a = chart.chartArea, _ts = _hecTimeScale(chart);
-      var _in = evt.x >= _a.left && evt.x <= _a.right && evt.y >= _a.top && evt.y <= _a.bottom;
+      var _in = _within(_a, evt.x, evt.y);
       var _line = { t: _in && _ts ? +_ts.getValueForPixel(evt.x) : null, draw: _in && !!_ts };
       var _charts = [chart];
       if (opts.shared && Chart.instances) {
@@ -839,7 +937,7 @@
       if (o && o.parentNode) o.parentNode.removeChild(o);
       chart._hecOverlay = null;
       var _tip = chart.tooltip && chart.tooltip._hecHoverTooltipEl;
-      if (_tip) { _tip._hecOnEnd = null; Chart.hecUi.closeFloating(_tip); }
+      if (_tip) { _tip._hecOnEnd = _tip._hecOnGone = null; Chart.hecUi.closeFloating(_tip); }
     } });
 
   // ---------------------------------------------------------------------------
@@ -859,6 +957,20 @@
   // where no tick falls on it (.bareEnds). → the ticks, ascending, their step (.step);
   // null without values (the stock rule)
   var _def = function(v) { return typeof v === 'number' && isFinite(v); };
+
+  // A value of a dataset (raw: a number, or its point), in the unit of its Y axis: a dataset keeps
+  // its values in their own unit, always — on an axis of another multiple of it (W and kW), its
+  // hecAxisFactor (from its unit to the axis') applied here only, where the value is placed
+  Chart.Scale.prototype.hecOnAxis = function(raw, dataset) {
+    return +this.getRightValue(raw) * ( dataset && dataset.hecAxisFactor || 1 );
+  };
+
+  // The ticks as their labels are written: in the multiple of the axis' unit ticks.hecMultiple
+  // gives (1000: W written in kW) — the labels only, the axis graduated in its unit
+  Chart.Scale.prototype._hecShownTicks = function(ticks) {
+    var m = this.options.ticks.hecMultiple;
+    return m > 0 && m !== 1 ? ticks.map(function(v) { return v / m; }) : ticks;
+  };
 
   // A scale's range set by the Y lock or a gesture on it (_hecSetYRanges): its chart's
   // state, never its parameters — [min, max], or null
@@ -1036,11 +1148,6 @@
     return o.grid && gridTicks(o.grid) || given(ticksOf) || round(ticksOf);
   };
 
-  // The tightest round axis holding lo to hi within maxTicks (hecAxisTicks, free on both sides)
-  Chart.hecNiceTicks = function(lo, hi, maxTicks) {
-    return Chart.hecAxisTicks({ dataMin: lo, dataMax: hi }, maxTicks);
-  };
-
   // The steps of a time axis, from the shortest: a unit's number (Chart Custom.js.md §8, Time
   // scale) — and a unit's length, to tell a step's width along the axis (a month: 30 days)
   Chart.hecTimeSteps = [[1, 'minute'], [2, 'minute'], [5, 'minute'], [10, 'minute'], [15, 'minute'], [20, 'minute'], [30, 'minute'],
@@ -1051,7 +1158,9 @@
   // The ticks of a time axis given a unit and a step (time.unit, time.stepSize — the first of
   // hecTimeSteps at least as long): that step, unless its labels — each measured in its font,
   // the major ones (a day's) in theirs — and the room between two (ticks.autoSkipPadding)
-  // are wider than a step along the axis; then the next longer one, the longest at last.
+  // are wider than a step along the axis; then the next longer one, the longest at last. The
+  // axis' width for it: its own, or the chart's less time.hecStepRoom (px) where that's less —
+  // charts given the same room choose the same step, each on its own.
   // generate, majorOf: the time scale's own (deps/Chart.js). → { timestamps, unit, stepSize },
   // or null (no unit or step given: the stock rule)
   Chart.hecTimeTicks = function(scale, min, max, generate, majorOf) {
@@ -1060,15 +1169,14 @@
     var i = 0;
     while( i < steps.length && !( steps[i][1] === t.unit && steps[i][0] >= +t.stepSize ) ) i++;
     if( i === steps.length ) return null;
-    var g = Chart.defaults.global, _v = helpers.valueOrDefault;
-    var _font = function(f) { return helpers.fontString(_v(f.fontSize, g.defaultFontSize), _v(f.fontStyle, g.defaultFontStyle), _v(f.fontFamily, g.defaultFontFamily)); };
-    var minorFont = _font(o.ticks.minor || o.ticks), majorFont = _font(o.ticks.major || o.ticks), gap = _v(o.ticks.autoSkipPadding, 0);
+    var minorFont = _fontOf(o.ticks.minor || o.ticks), majorFont = _fontOf(o.ticks.major || o.ticks), gap = helpers.valueOrDefault(o.ticks.autoSkipPadding, 0);
     var _unit = scale._unit, _major = scale._majorUnit, ctx = scale.ctx, out = null;
+    var across = Math.max(0, Math.min(scale.width || 0, scale.chart.width - ( t.hecStepRoom || 0 )));
     for( ; i < steps.length && !out; i++ ) {
       var n = steps[i][0], u = steps[i][1], view = Object.create(o);
       view.time = Object.create(t); view.time.unit = u; view.time.stepSize = n;
-      var ts = generate(min, max, 0, view).filter(function(x) { return x >= min && x <= max; });
-      var room = ( scale.width || 0 ) * n * TIME_UNIT_MS[u] / ( max - min ), wide = 0;
+      var ts = generate(min, max, view).filter(function(x) { return x >= min && x <= max; });
+      var room = across * n * TIME_UNIT_MS[u] / ( max - min ), wide = 0;
       scale._unit = u; scale._majorUnit = majorOf(u);
       var ticks = ts.map(function(x) { return { value: x, major: !!scale._majorUnit && x === +moment(x).startOf(scale._majorUnit) }; });
       for( var k = 0; k < ticks.length && ctx; k++ ) {
@@ -1095,6 +1203,9 @@
       });
     } });
 
+  // A time (a number, a date, a moment) in ms, NaN without one
+  function _ms(v) { return v == null ? NaN : +v; }
+
   // ---------------------------------------------------------------------------
   // Values that wrap around (an angle: period Q, 360) — the one rule placing them, for the
   // card (its samples, before they're grouped by column: a mean across 0 needs them
@@ -1104,9 +1215,20 @@
     // twentieth of a turn
     HYSTERESIS: 0.05,
     // A value brought into [0, Q) — as the tooltip, the values over the graph and the Y axis'
-    // labels show it (359 for -1)
-    wrap: function (v, Q) {
-      return ((v % Q) + Q) % Q;
+    // labels show it (359 for -1): the card's rule
+    wrap: wrap,
+    // stops ([{ value, … }], in increasing value: what a value of [0, Q) takes, the lowest's below it,
+    // the highest's above) over each turn from lo to hi: from a turn to the next, the highest's to
+    // the lowest's at once
+    turns: function (stops, Q, lo, hi) {
+      var out = [], at = function (st, v) { return Object.assign({}, st, { value: v }); };
+      var own = stops.filter(function (st) { return st.value >= 0 && st.value < Q; }), n = stops.length;
+      for (var t = Math.floor(lo / Q) * Q; t <= hi; t += Q) {
+        out.push(at(stops[0], t));
+        own.forEach(function (st) { out.push(at(st, t + st.value)); });
+        out.push(at(stops[n - 1], t + Q));
+      }
+      return out;
     },
     // values (numbers) placed: each brought into [0, Q), then made continuous — a step of
     // more than half a turn is a crossing of the turn's edge (3, 1, 359 → 3, 1, -1) —, then
@@ -1195,7 +1317,6 @@
         if (!set) { ok.forEach(function (p) { put(p, p.hecY0, p.hecJump0); }); return; }
         // (the time window shown — the time axis' min and max —: from the value in force at
         // its start to the first one after its end, as the card measures it)
-        var _ms = function (v) { return v == null ? NaN : typeof v === 'number' ? v : +(v.valueOf ? v.valueOf() : new Date(v)); };
         var _tx = chart.options.scales && chart.options.scales.xAxes && chart.options.scales.xAxes[0] && chart.options.scales.xAxes[0].time || {};
         var _t0 = _ms(_tx.min), _t1 = _ms(_tx.max), first = 0, last = ok.length - 1;
         for (var i = 0; i < ok.length; i++) {
@@ -1229,6 +1350,13 @@
     var c = typeof color === 'string' ? helpers.color(color) : null;
     return c && c.valid ? c.alpha(alpha).rgbString() : 'rgba(0,0,0,' + alpha + ')';
   }
+  // A fill fading from the plot area's top to its bottom, in that color
+  function _fading(ctx, area, color) {
+    var g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    g.addColorStop(0, hecColorWithAlpha(color, 0.4));
+    g.addColorStop(1, hecColorWithAlpha(color, 0));
+    return g;
+  }
   // A legend label's dot fill (usePointStyle, see the legend's drawLegendBox): as the curve
   // is filled — its min/max band's color (showMinMax: its line's at MINMAX_BAND_ALPHA); else
   // its own fill color (a fading fill's, kept by hecFillFade); none otherwise. lineColor,
@@ -1252,7 +1380,7 @@
         // (a dataset not filled yet holds {}, not a list)
         if (!yScale || !Array.isArray(points) || points.length < 2) return;
         var _line = chart.getDatasetMeta(di).dataset, _lm = _line && _line._model || {};
-        var _ms = function (v) { return typeof v === 'number' ? v : +(v && v.valueOf ? v.valueOf() : new Date(v)); };
+        var _y = function (v) { return yScale.getPixelForValue(yScale.hecOnAxis(v, dataset)); };
         // (each edge's point as a point of the line: its segment straight, in steps or a curve
         // — straight to a plateau's end, as the line's —; a B-spline's when the line's is)
         var _point = function (pt, py) {
@@ -1261,26 +1389,9 @@
             tension: flat ? 0 : _lm.tension || 0, steppedLine: flat ? false : _lm.steppedLine || false,
             hecBspline: !flat && dataset.hecInterpolation === 'bspline' && !!_lm.tension && !_lm.steppedLine };
         };
-        // (their control points: the line controller's, see updateBezierControlPoints)
+        // (their control points: the line's own — helpers.hecControlPoints)
         var _curve = function (e) {
-          if (!_lm.tension || _lm.steppedLine) return e;
-          var w = e.map(function (m) { return { _model: m }; }), algo = dataset.hecInterpolation;
-          if (_lm.cubicInterpolationMode === 'monotone') {
-            if (algo && algo !== 'monotone' && algo !== 'bspline') helpers.hecSplineCurve(w, algo);
-            else helpers.splineCurveMonotone(w);
-          } else {
-            e.forEach(function (m, i) {
-              var c = helpers.splineCurve(e[Math.max(0, i - 1)], m, e[Math.min(e.length - 1, i + 1)], _lm.tension);
-              m.controlPointPreviousX = c.previous.x; m.controlPointPreviousY = c.previous.y;
-              m.controlPointNextX = c.next.x; m.controlPointNextY = c.next.y;
-            });
-          }
-          if (chart.options.elements.line.capBezierPoints) e.forEach(function (m) {
-            m.controlPointPreviousX = Math.max(_a.left, Math.min(_a.right, m.controlPointPreviousX));
-            m.controlPointNextX = Math.max(_a.left, Math.min(_a.right, m.controlPointNextX));
-            m.controlPointPreviousY = Math.max(_a.top, Math.min(_a.bottom, m.controlPointPreviousY));
-            m.controlPointNextY = Math.max(_a.top, Math.min(_a.bottom, m.controlPointNextY));
-          });
+          if (_lm.tension && !_lm.steppedLine) helpers.hecControlPoints(e.map(function (m) { return { _model: m }; }), _lm, dataset.hecInterpolation, chart);
           return e;
         };
         // (a run broken where a point's span — xMin to xMax, when it has one — doesn't reach
@@ -1304,12 +1415,12 @@
             var p = b[0];
             if (p.xMin == null || p.xMax == null) return;
             var x0 = xScale.getPixelForValue(p.xMin), x1 = Math.max(xScale.getPixelForValue(p.xMax), x0 + 1);
-            var y0 = yScale.getPixelForValue(p.yMax), y1 = yScale.getPixelForValue(p.yMin);
+            var y0 = _y(p.yMax), y1 = _y(p.yMin);
             ctx.fillRect(x0, Math.min(y0, y1), x1 - x0, Math.max(Math.abs(y1 - y0), 1));
             return;
           }
-          var hi = _curve(b.map(function (pt) { return _point(pt, yScale.getPixelForValue(pt.yMax)); }));
-          var lo = _curve(b.map(function (pt) { return _point(pt, yScale.getPixelForValue(pt.yMin)); }));
+          var hi = _curve(b.map(function (pt) { return _point(pt, _y(pt.yMax)); }));
+          var lo = _curve(b.map(function (pt) { return _point(pt, _y(pt.yMin)); }));
           var n = b.length, i;
           ctx.beginPath();
           ctx.hecBsplineMid = false;
@@ -1332,7 +1443,8 @@
   // hecValueGradient: [{ value, color, fill }] in increasing value — mini-graph-card's
   // smooth color transition): a gradient along its Y axis, from each threshold's height to
   // the next, its color below the lowest and above the highest; the fill too (unless it
-  // fades out: hecFillFade)
+  // fades out: hecFillFade). A curve of values that wrap around (circularPeriod): the same
+  // thresholds in each turn its axis shows
   Chart.plugins.register({
     id: 'hecValueGradient',
     afterDatasetUpdate: function (chart, args) {
@@ -1341,7 +1453,9 @@
       var meta = args.meta, line = meta.dataset, area = chart.chartArea;
       var ys = chart.scales[meta.yAxisID];
       if (!stops || !stops.length || !line || !line._model || !ys || !area) return;
-      var px = stops.map(function (st) { return ys.getPixelForValue(st.value); });
+      var Q = ds.circularPeriod;
+      if (Q) stops = Chart.hecCircular.turns(stops, Q, Math.min(ys.min, ys.max), Math.max(ys.min, ys.max));
+      var px = stops.map(function (st) { return ys.getPixelForValue(ys.hecOnAxis(st.value, ds)); });
       var y0 = px[0], y1 = px[px.length - 1];
       var _make = function (key) {
         if (stops.length === 1 || y0 === y1) return stops[stops.length - 1][key];
@@ -1363,12 +1477,9 @@
       if (!_a || !(_a.bottom > _a.top)) return;
       chart.data.datasets.forEach(function (dataset) {
         if (!dataset.hecFillFade) return;
-        var g = chart.ctx.createLinearGradient(0, _a.top, 0, _a.bottom);
-        g.addColorStop(0, hecColorWithAlpha(dataset.borderColor, 0.4));
-        g.addColorStop(1, hecColorWithAlpha(dataset.borderColor, 0));
         // (its own fill color kept for its legend label's dot: Chart.hecLegendFill)
         if (typeof dataset.backgroundColor === 'string') dataset.hecFillColor = dataset.backgroundColor;
-        dataset.backgroundColor = g;
+        dataset.backgroundColor = _fading(chart.ctx, _a, dataset.borderColor);
       });
     } });
 
@@ -1414,6 +1525,28 @@
 
   // Each element's pen hover timer (hecUi.penHover)
   var _penHoverTimers = new WeakMap();
+
+  // The element a floating element stays within (options.floatingBoundsSelector), or null
+  function _boundsOf(el, chart) {
+    var s = chart && chart.options.floatingBoundsSelector;
+    return s && el && el.closest ? el.closest(s) : null;
+  }
+
+  // The part of the page (a shadow root, the document) an element is in; the floating element
+  // of a kind (key) there, made at its first use, attached to its anchor with its text; where a
+  // floating element's coordinates start from, on the screen
+  function _rootOf(el) { return el && el.getRootNode ? el.getRootNode() : document; }
+  function _floatingOf(anchorEl, key, id, css, text) {
+    var root = _rootOf(anchorEl), el = root[key];
+    if (!el) {
+      el = root[key] = _div('z-index:9999;pointer-events:none;white-space:nowrap;color:var(--primary-text-color,#333);transition:opacity ' + hecUi.FADE / 1000 + 's ease;opacity:0;' + css);
+      el.id = id;
+    }
+    hecUi.attachFloating(el, anchorEl);
+    el.textContent = text;
+    return el;
+  }
+  function _originOf(el) { return el.style.position === 'fixed' ? { left: 0, top: 0 } : el.parentNode.getBoundingClientRect(); }
 
   var hecUi = Chart.hecUi = {
 
@@ -1542,10 +1675,8 @@
     // pointerType ('mouse', 'pen', 'touch') and not in the dead zone between two; → its
     // index, -1, or -2 (between two)
     pick: function (clientX, clientY, elements, pointerType) {
-      return _hecPick(clientX, clientY, elements.map(function (el) {
-        var r = el.getBoundingClientRect();
-        return { x: r.left, y: r.top, width: r.width, height: r.height };
-      }), Chart.hecGestures(pointerType).slop);
+      return _hecPick(clientX, clientY, elements.map(function (el) { return _rectOf(el.getBoundingClientRect()); }),
+        Chart.hecGestures(pointerType).slop);
     },
 
     // Is a piece of text (no space in it) a word? Two letters or digits at least — not a
@@ -1638,13 +1769,17 @@
       el._hecRemoveTimer = setTimeout(function () { hecUi.closeFloating(el); }, duration + hecUi.FADE);
     },
 
-    // Removes el and its observer.
+    // Removes el and its observer: el._hecOnGone called once, if its owner set one, for what
+    // stays with it up to the end of its fade-out (the tooltip: its points highlighted).
     closeFloating: function (el) {
       clearTimeout(el._hecFadeTimer);
       clearTimeout(el._hecRemoveTimer);
       if (el._hecObserver) el._hecObserver.disconnect();
       if (el.parentNode) el.remove();
       hecUi.endFloating(el);
+      var _onGone = el._hecOnGone;
+      el._hecOnGone = null;
+      if (typeof _onGone === 'function') _onGone();
     },
 
     // The one end of a floating element, whatever ends it — its fade-out, or closed at once
@@ -1669,22 +1804,13 @@
         var _ar = anchorEl.getBoundingClientRect();
         clientX = _ar.left + _ar.width / 2; clientY = _ar.top + _ar.height / 2; align = 'center';
       }
-      var _root = anchorEl.getRootNode ? anchorEl.getRootNode() : document;
-      var _el = _root._hecMessageEl;
-      if (!_el) {
-        _el = document.createElement('div');
-        _el.id = 'hec-label-tooltip';
-        _el.style.cssText = 'z-index:9999;background:var(--card-background-color,#fff);color:var(--primary-text-color,#333);border:1px solid var(--divider-color,#ccc);border-radius:4px;padding:4px 8px;font-size:12px;line-height:normal;pointer-events:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.2);transition:opacity ' + hecUi.FADE / 1000 + 's ease;opacity:0;';
-        _root._hecMessageEl = _el;
-      }
-      hecUi.attachFloating(_el, anchorEl);
-      _el.textContent = text;
+      var _el = _floatingOf(anchorEl, '_hecMessageEl', 'hec-label-tooltip', 'background:var(--card-background-color,#fff);border-radius:4px;font-size:12px;line-height:normal;box-shadow:0 2px 6px rgba(0,0,0,0.2);', text);
       // (framed: 2 px, its padding 1 px less — the same size)
       _el.style.border = frame === undefined ? '1px solid var(--divider-color,#ccc)' : '2px ' + hecUi.frameLook(frame);
       _el.style.padding = frame === undefined ? '4px 8px' : '3px 7px';
       // fixed: against the viewport (client coordinates as they are); absolute:
       // against the parent it was actually attached to (see attachFloating)
-      var _origin = (_el.style.position === 'fixed') ? { left: 0, top: 0 } : _el.parentNode.getBoundingClientRect();
+      var _origin = _originOf(_el);
       _el.style.left = (clientX - _origin.left + (align === 'center' || align === 'right' ? 0 : 10)) + 'px';
       _el.style.transform = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
       _el.style.top = (clientY - _origin.top - 16) + 'px';
@@ -1694,8 +1820,8 @@
 
     // Closes the message shown by showMessage in anchorEl's document or shadow root.
     closeMessage: function (anchorEl) {
-      var _root = anchorEl && anchorEl.getRootNode ? anchorEl.getRootNode() : document;
-      if (_root._hecMessageEl) hecUi.startFade(_root._hecMessageEl, 0);
+      var _el = _rootOf(anchorEl)._hecMessageEl;
+      if (_el) hecUi.startFade(_el, 0);
     },
 
     // A text shown in full where it is shortened or hidden (a legend's label, a timeline's
@@ -1706,18 +1832,7 @@
     // document or shadow root (the anchor's), reused.
     reveal: function (r, sticky, anchorEl, boundsEl) {
       anchorEl = anchorEl || document.body;
-      var _root = anchorEl.getRootNode ? anchorEl.getRootNode() : document;
-      var _el = _root._hecRevealEl;
-      if (!_el) {
-        _el = document.createElement('div');
-        _el.id = 'hec-reveal';
-        _el.style.cssText = 'z-index:9999;pointer-events:none;white-space:nowrap;border-radius:6px;padding:0 4px;box-sizing:border-box;' +
-          'color:var(--primary-text-color,#333);' +
-          'box-shadow:0 1px 3px rgba(0,0,0,0.2);transition:opacity ' + hecUi.FADE / 1000 + 's ease;opacity:0;';
-        _root._hecRevealEl = _el;
-      }
-      hecUi.attachFloating(_el, anchorEl);
-      _el.textContent = r.text;
+      var _el = _floatingOf(anchorEl, '_hecRevealEl', 'hec-reveal', 'border-radius:6px;padding:0 4px;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,0.2);', r.text);
       _el.style.font = r.font;
       _el.style.background = hecUi.background(anchorEl, hecUi.BOX_OPACITY);
       // (a little room above and below its text)
@@ -1726,7 +1841,7 @@
       r = { text: r.text, font: r.font, align: r.align, left: r.left, right: r.right, top: (r.top + r.bottom - _h) / 2, bottom: (r.top + r.bottom + _h) / 2 };
       _el.style.lineHeight = _h + 'px';
       _el.style.height = _h + 'px';
-      var _origin = (_el.style.position === 'fixed') ? { left: 0, top: 0 } : _el.parentNode.getBoundingClientRect();
+      var _origin = _originOf(_el);
       _el.style.top = (r.top - _origin.top) + 'px';
       _el.style.transform = '';
       // (its text where the shortened one starts: the box's padding before it)
@@ -1743,8 +1858,7 @@
 
     // Closes the text shown in full by reveal (only the one kept while hovered, when sticky)
     closeReveal: function (anchorEl, sticky) {
-      var _root = anchorEl && anchorEl.getRootNode ? anchorEl.getRootNode() : document;
-      var _el = _root._hecRevealEl;
+      var _el = _rootOf(anchorEl)._hecRevealEl;
       if (_el && (!sticky || _el._hecSticky)) hecUi.closeFloating(_el);
     },
 
@@ -1898,9 +2012,7 @@
         if (p.dragShiftKey) panX(c, 'move', e.x - p.lastX);
         var _h = me.chartArea.bottom - me.chartArea.top;
         me._hecSetYRanges(p.dragYRanges.map(function (r, i) {
-          if (!p.dragYAxes[i]) return undefined;
-          var _d = (e.y - p.my0) * (r[1] - r[0]) / _h;
-          return [r[0] + _d, r[1] + _d];
+          return p.dragYAxes[i] ? _movedRange(r, (e.y - p.my0) / _h) : undefined;
         }));
       }
     },
@@ -1908,7 +2020,7 @@
       name: 'legendDrag',
       test: function (c, p) {
         var me = c.me;
-        var _idx = legendIndexAt(c, p.x0, p.y0);
+        var _idx = me._hecLegendIndexAt(p.x0, p.y0);
         if (_idx < 0) return false;
         p.dragLegendIdx = _idx;
         var _box = me.legend && me.legend.legendHitBoxes && me.legend.legendHitBoxes[_idx];
@@ -1921,12 +2033,7 @@
       onMove: function (c, p, e) {
         var me = c.me;
         _hecDragMoveTick(c, p, e);
-        var _found = me._hecFindLegendLabel(e.x, e.y, p.dragLegendIdx, true);
-        if (_found && me.canvas) {
-          me._hecShowLegendMarker(_found, p.dragColor);
-        } else {
-          me._hecHideInsertionMarker();
-        }
+        me._hecShowLegendMarker(me._hecFindLegendLabel(e.x, e.y, p.dragLegendIdx), p.dragColor);
         _hecCrossGraphDragFeedback(c, p, e);
       }
     },
@@ -1934,23 +2041,20 @@
       name: 'timelineDrag',
       test: function (c, p) {
         var me = c.me;
-        if (me.config.type !== 'timeline' && me.config.type !== 'arrowline') return false;
-        var _idx = yAxisIndexAt(c, p.x0, p.y0);
+        if (!_hasRows(me)) return false;
+        var _idx = me._hecYAxisIndexAt(p.x0, p.y0);
         if (_idx < 0) return false;
         p.dragYIdx = _idx;
         var _lbl = me.data.labels[_idx];
         var _labelStr = Array.isArray(_lbl) ? _lbl.join(' ') : _lbl;
-        var _labelW = me.chartArea ? me.chartArea.left : 100;
+        var _labelW = me._hecRowRects()[_idx].width;
         me._hecShowDragGhost(_labelStr, _labelW, 20, p.native ? p.native.clientX : undefined, p.native ? p.native.clientY : undefined, 'center', null);
         return true;
       },
       onMove: function (c, p, e) {
         var me = c.me;
         _hecDragMoveTick(c, p, e);
-        var _mr2 = me.canvas.getBoundingClientRect();
-        var _at = me._hecYAxisInsertAt(e.y, p.dragYIdx, false);
-        if (_at) me._hecShowInsertionMarker(_mr2.left, _mr2.top + _at.markerY, _mr2.width, 3, true);
-        else me._hecHideInsertionMarker();
+        me._hecMarkRow(e.y, p.dragYIdx);
         _hecCrossGraphDragFeedback(c, p, e);
       }
     },
@@ -2042,29 +2146,16 @@
     var _other = me._hecFindInstanceAt(e.native.clientX, e.native.clientY);
     var _dragOverFound = (_other && typeof _other.options.customEvent === 'function') ? _other : null;
     if (_dragOverFound) {
-      var _r = _other.canvas.getBoundingClientRect();
-      var _ox = e.native.clientX - _r.left;
-      var _oy = e.native.clientY - _r.top;
+      var _o = _other._hecPointOf(e.native), _ox = _o.x, _oy = _o.y;
       dragOver(c, _other, e.native);
       if (p.dragLegendIdx >= 0 || p.dragYIdx >= 0) {
         _other._hecHighlightDropTarget(_other.options.dropAllowed !== false);
       }
       if (_other.options.dropAllowed !== false && p.dragLegendIdx >= 0 && _other.legend && _oy >= _other.legend.top && _oy <= _other.legend.bottom) {
-        var _oFound = _other._hecFindLegendLabel(_ox, _oy, -2, true);
-        if (_oFound) {
-          _other._hecShowLegendMarker(_oFound, p.dragColor);
-        } else {
-          _other._hecHideInsertionMarker();
-        }
-      } else if (_other.options.dropAllowed !== false && p.dragYIdx >= 0 && (_other.config.type === 'timeline' || _other.config.type === 'arrowline') &&
-                 _oy >= 0 && _other.chartArea && _ox < _other.chartArea.left) {
-        var _oAt = _other._hecYAxisInsertAt(_oy, -1, false);
-        if (_oAt) {
-          var _oMr2 = _other.canvas.getBoundingClientRect();
-          _other._hecShowInsertionMarker(_oMr2.left, _oMr2.top + _oAt.markerY, _oMr2.width, 3, true);
-        } else {
-          _other._hecHideInsertionMarker();
-        }
+        _other._hecShowLegendMarker(_other._hecFindLegendLabel(_ox, _oy, -2), p.dragColor);
+      } else if (_other.options.dropAllowed !== false && p.dragYIdx >= 0 && _hasRows(_other) &&
+                 _oy >= 0 && _other.chartArea && (_other._hecRowNames() || _ox < _other.chartArea.left)) {
+        _other._hecMarkRow(_oy, -1);
       }
     }
     if (p.dragOverTarget && p.dragOverTarget !== _dragOverFound) {
@@ -2075,31 +2166,9 @@
     // The drag's cursor (this canvas holds the pointer): not-allowed over a graph
     // that refuses the drop (dropAllowed, decided by the customEvent above),
     // grabbing anywhere else
-    if (me.options.cursorEnabled !== false) {
-      me.canvas.style.cursor = (_dragOverFound && _dragOverFound.options.dropAllowed === false) ? 'not-allowed' : 'grabbing';
-    }
+    me.canvas.style.cursor = (_dragOverFound && _dragOverFound.options.dropAllowed === false) ? 'not-allowed' : 'grabbing';
   }
 
-
-  function customEventTarget(c) {
-    var me = c.me;
-    return typeof me.options.customEvent === 'function';
-  }
-  function legendIndexAt(c, x, y) {
-    var me = c.me;
-    return me._hecLegendIndexAt(x, y);
-  }
-
-  function yAxisIndexAt(c, x, y) {
-    var me = c.me;
-    return me._hecYAxisIndexAt(x, y);
-  }
-
-  function truncatedYAxisLabelAt(c, idx) {
-    return _hecTruncatedRowLabel(c.me, idx);
-  }
-
-  // (a timeline's or arrowline's row name: its full text when cut to fit its column, else null)
   // A scale's label too wide for availW, on two lines (ctx: in its font): at a word
   // boundary, else at the character it no longer fits — the second line may still be too
   // wide (_hecTruncatedRowLabel). A label already on several lines (an array, a newline)
@@ -2125,43 +2194,41 @@
     return [label.substring(0, _split), label.substring(_split)];
   };
 
-  // (a row's name as its Y axis draws it: on two lines when too wide — Chart.hecWrapLabel —
-  // ctx in its font)
-  function _hecRowLabelLines(me, idx, ctx) {
-    var _ys = me.scales && me.scales['y-axis-0'], lbl = me.data.labels[idx];
+  // (a row's name as its Y axis draws it, in the column of the Y labels: on two lines when too
+  // wide — Chart.hecWrapLabel —: { lines, width: the widest one's, room: the column's, fontSize,
+  // height: from its first line's top to its last one's bottom })
+  function _hecRowText(me, idx) {
+    var _ys = me.scales && me.scales['y-axis-0'], lbl = me.data.labels[idx], ctx = me.ctx, room = (_ys ? _ys.width : me.chartArea.left) - 8;
     if (_ys && _ys.ticks && _ys.ticks[idx] !== undefined) lbl = _ys.ticks[idx];
-    var _l = Chart.hecWrapLabel(ctx, lbl === undefined || lbl === null ? '' : lbl, (_ys ? _ys.width : me.chartArea.left) - 8);
-    return helpers.isArray(_l) ? _l : String(_l).split('\n');
+    ctx.save(); ctx.font = me._hecRowLabelFont();
+    var _l = Chart.hecWrapLabel(ctx, lbl === undefined || lbl === null ? '' : lbl, room);
+    var lines = helpers.isArray(_l) ? _l : String(_l).split('\n');
+    var width = Math.max.apply(null, lines.map(function (l) { return _widthOf(ctx, String(l)); }));
+    ctx.restore();
+    var fs = helpers.valueOrDefault(_ys && (_ys.options.ticks || {}).fontSize, Chart.defaults.global.defaultFontSize);
+    return { lines: lines, width: width, room: room, fontSize: fs, height: (lines.length - 1) * fs * 1.2 + fs };
   }
 
+  // (a timeline's or arrowline's row name: its full text when cut to fit its place, else null)
   function _hecTruncatedRowLabel(me, idx) {
     if (idx < 0 || !me.data || !me.data.labels || !me.chartArea) return null;
-    var ctx2 = me.canvas.getContext('2d');
-    ctx2.save();
-    ctx2.font = me._hecRowLabelFont();
-    // (its lines as drawn — on two when too wide: one of them can still be)
-    var lines = _hecRowLabelLines(me, idx, ctx2);
-    var textW = Math.max.apply(null, lines.map(function (l) { return ctx2.measureText(String(l)).width; }));
-    ctx2.restore();
-    var _ys = me.scales && me.scales['y-axis-0'];
-    var origName = (me.data.datasets[idx] && me.data.datasets[idx].name) || lines.join(' ');
-    return origName && textW > (_ys ? _ys.width : me.chartArea.left) - 8 ? origName : null;
+    var _names = me._hecRowNames();
+    if (_names) return _names[idx].text !== _names[idx].full ? _names[idx].full : null;
+    // (on two lines when too wide: one of them can still be)
+    var t = _hecRowText(me, idx);
+    var origName = (me.data.datasets[idx] && me.data.datasets[idx].name) || t.lines.join(' ');
+    return origName && t.width > t.room ? origName : null;
   }
 
   // Single distribution point for every consumer of a detected gesture —
-  // internal (legend click/hover toggle, Controller.options.onClick, label-
+  // internal (legend click/hover toggle, label-
   // truncated tooltip) and external (customEvent) alike: the one place that
   // decides a gesture happened (nothing derives 'click' from mouseup on its own)
   // and tells everyone at once.
   function fire(c, gestureType, hitX, hitY, extra) {
-    var me = c.me, e = c.e, gs = c.gs, pointerType = c.pointerType;
+    var me = c.me, e = c.e;
     var _hx = hitX !== undefined ? hitX : e.x;
     var _hy = hitY !== undefined ? hitY : e.y;
-    if (gestureType === 'click' || gestureType === 'dblclick') {
-      if (me.options.legendClickEnabled !== false && me.legend && typeof me.legend.handleEvent === 'function') {
-        me.legend.handleEvent({ type: gestureType, x: _hx, y: _hy, native: e.native, chart: me });
-      }
-    }
     if (gestureType === 'dblclickdown') {
       // Simplified touch-action workaround for a finger's tap then drag — a label, a
       // timeline row, the curves (the time panned) — (touch only — a mouse never needs
@@ -2179,12 +2246,10 @@
     if (gestureType === 'singleclick' && me._hecInLockAndHandleZone(_hx, _hy) && !me._hecHandleButtons()) {
       me._hecToggleYAxisLock();
     }
-    // High-level default behavior, on by default (see options.labelTooltipEnabled), same as
-    // wheelZoomEnabled and legend click toggling — a single click on a truncated Y-axis
-    // category label shows its full text, unless explicitly turned off (and a shortened
+    // A single click on a truncated Y-axis category label shows its full text (and a shortened
     // legend label: the same, in place — see _hecRevealAt): singleclick, a double-click there
     // taking the label's curve out
-    if (gestureType === 'singleclick' && me.options.labelTooltipEnabled !== false) me._hecShowReveal(me._hecRevealAt(_hx, _hy, true), false);
+    if (gestureType === 'singleclick') me._hecShowReveal(me._hecRevealAt(_hx, _hy, true), false);
     if (gestureType === 'dblclickdown' || gestureType === 'longpress') {
       // Third and fourth triggers for engaging the Y-axis lock, alongside
       // drag — same zone check, kept here as a consumer of the
@@ -2199,17 +2264,12 @@
         me._hecNotifyYAxisLock();
       }
     }
-    var _yIdx = yAxisIndexAt(c, _hx, _hy);
-    var _truncated = truncatedYAxisLabelAt(c, _yIdx);
     // (a tap on the curves: at its click, or at its singleclick — tapAtSingleClick)
     if (gestureType === (tapAtSingleClick(c.pointerType) ? 'singleclick' : 'click')) me._hecTap({ type: e.type, x: _hx, y: _hy, native: e.native });
     // (at its single click, out of the event that set it — its timer —: what it made active
     // applied and shown here, as handleEvent does for one at its click)
     if (gestureType === 'singleclick' && tapAtSingleClick(c.pointerType) && me._hecApplyActive({ type: 'singleclick' })) me._hecHoverChanged();
     if (gestureType === 'click') {
-      if (typeof me.options.onClick === 'function') {
-        me.options.onClick.call(me, e.native, me.active);
-      }
       // Second trigger for the Y-axis touch overlay's touch-action:none —
       // a click in this zone arms a window (the long-press duration) to anticipate a
       // possible NEXT contact there (this click itself is already over by the time it
@@ -2233,15 +2293,8 @@
       // (above) confirms the drag.
       armTouches(me, '_hecTouchClickArmed', c.cfg.longPressMs);
     }
-    if (!customEventTarget(c)) return;
-    var el = me.getElementAtEvent ? me.getElementAtEvent(e) : null;
-    var payload = me._hecPayload(gestureType, _hx, _hy, e.native, {
-      element: el && el[0] ? el[0] : null,
-      truncatedYAxisLabel: _truncated,
-      pointerCount: gs.count,
-      pointerType: pointerType });
-    if (extra) { for (var k in extra) payload[k] = extra[k]; }
-    me.options.customEvent.call(me, payload);
+    if (typeof me.options.customEvent !== 'function') return;
+    me.options.customEvent.call(me, me._hecPayload(gestureType, _hx, _hy, e.native, helpers.extend({ pointerType: c.pointerType }, extra)));
   }
 
   // Calls options.panX (the card's time axis) — phase 'start', 'move' (deltaFactor:
@@ -2250,7 +2303,7 @@
   // fingers are along the plot area, and at its end startFactors: where they were at its start)
   function panX(c, phase, deltaPixels, source, fingers) {
     var me = c.me, e = c.e;
-    if (me.options.panEnabled === false || typeof me.options.panX !== 'function') return;
+    if (typeof me.options.panX !== 'function') return;
     var _a = me.chartArea;
     var _w = _a ? _a.right - _a.left : 0;
     var _info = { chart: me, phase: phase, deltaFactor: (phase === 'move' && _w > 0) ? deltaPixels / _w : 0, source: source || 'drag', event: e.native };
@@ -2266,9 +2319,8 @@
   // another goes beyond a dead band of pinchDeadBand (10 %) of the plot area's smaller
   // side. Each counts only beyond its threshold (no jump), back within it nothing
   // → the spread and centre counted { distX, distY, centerX, centerY }
-  function pinchCounted(me, pinch, distX, distY, centerX, centerY, cfg) {
+  function pinchCounted(me, pinch, _now, cfg) {
     var s = pinch.start, a = me.chartArea;
-    var _now = { distX: distX, distY: distY, centerX: centerX, centerY: centerY };
     var _change = function (k) { return Math.abs(_now[k] - s[k]); };
     if (!pinch.main) {
       var _max = Object.keys(_now).reduce(function (m, k) { return _change(k) > _change(m) ? k : m; });
@@ -2296,8 +2348,14 @@
     });
   }
 
+  function endPinch(c) {
+    var pinch = c.gs.pinch;
+    flushPinch(pinch);
+    c.gs.pinch = null;
+    panX(c, 'end', 0, 'pinch', { pointerFactors: pinchFactors(c.me, pinch), startFactors: pinch.startFactors });
+  }
   function flushPinch(pinch) {
-    if (!pinch || !pinch.frame) return;
+    if (!pinch.frame) return;
     cancelAnimationFrame(pinch.frame);
     pinch.frame = null;
     applyPinch(pinch.c, pinch);
@@ -2306,14 +2364,10 @@
   // A pinch's fingers where they are now: the time and the Y axes moved and zoomed
   function applyPinch(c, pinch) {
     var me = c.me, cfg = c.cfg, s = pinch.start;
-    var newDistX = Math.abs(pinch.p2.x - pinch.p1.x);
-    var newDistY = Math.abs(pinch.p2.y - pinch.p1.y);
-    var newCenterX = (pinch.p1.x + pinch.p2.x) / 2;
-    var newCenterY = (pinch.p1.y + pinch.p2.y) / 2;
     // What the whole gesture does now, in the ways it's made in (pinchCounted) — each axis
     // given the difference with what it was given already (pinch.applied): a change back
     // within its threshold is brought back
-    var _n = pinchCounted(me, pinch, newDistX, newDistY, newCenterX, newCenterY, cfg);
+    var _now = pinchShape(pinch), _n = pinchCounted(me, pinch, _now, cfg);
     var _min = cfg.pinchMinDist, _ap = pinch.applied;
     var _want = {
       panX: _n.centerX - s.centerX,
@@ -2325,12 +2379,6 @@
     var panDX = _want.panX - _ap.panX, panDY = _want.panY - _ap.panY;
     var _stepX = _want.stepsX - _ap.stepsX, _scaleY = _want.scaleY / _ap.scaleY;
     pinch.applied = _want;
-    if (panDX !== 0 || panDY !== 0 || _stepX !== 0) {
-      // (one fused event for the moves of this instant — informative)
-      fire(c, 'pinch', undefined, undefined, {
-        panDeltaX: panDX, panDeltaY: panDY,
-        zoomScaleX: _stepX ? Math.pow(1.5, -_stepX) : undefined, centerPixelsX: newCenterX, centerPixelsY: newCenterY });
-    }
     // Time axis (the card's): the fingers' common horizontal movement pans it; their
     // horizontal spread zooms it by steps, around their centre as counted (a centre that
     // hasn't moved beyond its threshold zooms where the pinch started)
@@ -2343,20 +2391,22 @@
     // fingers stays there, on every Y axis of the chart — they move together
     // (pinch.yRanges, tracked from the pinch's start)
     var _yRange = me.chartArea ? me.chartArea.bottom - me.chartArea.top : 0;
-    var _yr = pinch.yRanges, _yChanged = false;
-    if (panDY !== 0 && _yRange > 0 && _yr.length && me.options.panEnabled !== false && me.options.yAxisPanEnabled !== false) {
-      _yr.forEach(function (r) { var _sh = panDY * (r[1] - r[0]) / _yRange; r[0] += _sh; r[1] += _sh; });
-      _yChanged = true;
-    }
-    if (_scaleY !== 1 && me.options.zoomEnabled !== false && me.options.zoomYEnabled !== false && _yr.length) {
+    var _yr = pinch.yRanges, _pans = me.options.yAxisPanEnabled !== false, _zooms = me.options.zoomYEnabled !== false;
+    if (!(_yRange > 0) || !_yr.length) return;
+    if (panDY !== 0 && _pans) pinch.yRanges = pinch.yRanges.map(function (r) { return _movedRange(r, panDY / _yRange); });
+    if (_scaleY !== 1 && _zooms) {
       // (where the fingers' centre is along the plot area's height: 0 at its bottom, 1 at its top)
-      var _f = Math.min(Math.max((me.chartArea.bottom - _n.centerY) / _yRange, 0), 1);
-      _yr.forEach(function (r) { var _at = r[0] + _f * (r[1] - r[0]); r[0] = _at + (r[0] - _at) * _scaleY; r[1] = _at + (r[1] - _at) * _scaleY; });
-      _yChanged = true;
+      var _f = _clamp((me.chartArea.bottom - _n.centerY) / _yRange, 0, 1);
+      pinch.yRanges = pinch.yRanges.map(function (r) { return _scaledRange(r, _scaleY, _f); });
     }
-    if (_yChanged) me._hecSetYRanges(_yr);
+    if (pinch.yRanges !== _yr) me._hecSetYRanges(pinch.yRanges);
   }
 
+  // The two fingers' distance along each axis, and their middle
+  function pinchShape(pinch) {
+    var a = pinch.p1, b = pinch.p2;
+    return { distX: Math.abs(b.x - a.x), distY: Math.abs(b.y - a.y), centerX: (a.x + b.x) / 2, centerY: (a.y + b.y) / 2 };
+  }
   // Where a pinch's fingers are along the plot area (0 at its left edge, 1 at its right edge)
   function pinchFactors(me, pinch) {
     return [me._hecPlotFactor(pinch.p1.x), me._hecPlotFactor(pinch.p2.x)];
@@ -2368,7 +2418,7 @@
   // were at the pinch's start; for the wheel, the pointer)
   function zoomX(c, step, centerX, source, pointerFactors, startFactors) {
     var me = c.me, e = c.e;
-    if (me.options.zoomEnabled === false || typeof me.options.zoomX !== 'function') return;
+    if (typeof me.options.zoomX !== 'function') return;
     me.options.zoomX.call(me, { chart: me, step: step, centerFactor: me._hecPlotFactor(centerX), source: source,
       pointerFactors: pointerFactors, startFactors: startFactors || pointerFactors, event: e.native });
   }
@@ -2376,12 +2426,9 @@
   // A drag from this chart is over another one, of its dragScope: that one's
   // customEvent gets a dragovergraph, at the point under the pointer
   function dragOver(c, other, native, extra) {
-    var gs = c.gs, pointerType = c.pointerType;
     if (typeof other.options.customEvent !== 'function') return;
-    var _r = other.canvas.getBoundingClientRect();
-    var _ex = { element: null, pointerCount: gs.count, pointerType: pointerType };
-    if (extra) { for (var k in extra) _ex[k] = extra[k]; }
-    other.options.customEvent.call(other, other._hecPayload('dragovergraph', native.clientX - _r.left, native.clientY - _r.top, native, _ex));
+    var _o = other._hecPointOf(native);
+    other.options.customEvent.call(other, other._hecPayload('dragovergraph', _o.x, _o.y, native, helpers.extend({ pointerType: c.pointerType }, extra)));
   }
 
   // Where clientY is along the height of rect r (a graph's canvas): 0 at its top, 1 at its
@@ -2406,12 +2453,10 @@
     var _t = _name === 'lockAndHandle' ? me._hecFindInstanceAt(_n.clientX, _n.clientY) : me._hecChartAt(_n.clientX, _n.clientY);
     var _drop = { chart: _t, index: -1, insertBefore: true };
     if (!_t) return _drop;
-    var _r = _t.canvas.getBoundingClientRect();
-    var _x = _n.clientX - _r.left, _y = _n.clientY - _r.top;
-    var _at = null;
-    if (_name === 'legendDrag') _at = _t.legend ? _t._hecFindLegendLabel(_x, _y, _t === me ? p.dragLegendIdx : -2, true) : null;
-    else if (_name === 'timelineDrag') _at = _t._hecYAxisInsertAt(_y, -1, true);
-    else _drop.dropFactor = _hecDropFactor(_r, _n.clientY);
+    var _o = _t._hecPointOf(_n), _at = null;
+    if (_name === 'legendDrag') _at = _t.legend ? _t._hecFindLegendLabel(_o.x, _o.y, _t === me ? p.dragLegendIdx : -2) : null;
+    else if (_name === 'timelineDrag') _at = _t._hecYAxisInsertAt(_o.y, -1, true);
+    else _drop.dropFactor = _hecDropFactor(_t.canvas.getBoundingClientRect(), _n.clientY);
     if (_at) { _drop.index = _at.idx; _drop.insertBefore = _at.insertBefore; }
     return _drop;
   }
@@ -2444,7 +2489,7 @@
       var _ax = me._hecZoomBoxAxes();
       var _wide = _ax !== 'y' && _zooms(Math.abs(p.boxX1 - p.x0), _a.right - _a.left);
       var _tall = _ax !== 'x' && _zooms(Math.abs(p.boxY1 - p.y0), _a.bottom - _a.top);
-      if (_tall && me.options.zoomEnabled !== false && me.options.zoomYEnabled !== false) me._hecZoomYTo(p.y0, p.boxY1);
+      if (_tall && me.options.zoomYEnabled !== false) me._hecZoomYTo(p.y0, p.boxY1);
       fire(c, 'dragend', undefined, undefined, _wide ? { zoomBox: true, zoomSelectFactor0: me._hecPlotFactor(p.x0), zoomSelectFactor1: me._hecPlotFactor(p.boxX1) } : { zoomBox: true });
     } else {
       if (_hName === 'panX' || p.dragShiftKey) panX(c, 'end');
@@ -2501,6 +2546,9 @@
     if (confirmed) _s.fire();
   }
 
+  // Whether that pointer is one of the two of the pinch in progress
+  function inPinch(gs, pid) { return !!gs.pinch && (pid == gs.pinch.p1id || pid == gs.pinch.p2id); }
+
   function penBarrel(c) {
     return c.pointerType === 'pen' && !!(c.e.native && c.e.native.buttons & 2);
   }
@@ -2545,6 +2593,29 @@
     if (last && Date.now() - last.t < cfg.contextMenuAfterMs && Math.abs(last.x - e.x) + Math.abs(last.y - e.y) <= cfg.dragSlop) return;
     fire(c, 'longpress', e.x, e.y);
   }
+
+  // Whether the label src dropped before or after the label tgt stays where it is
+  function _sameIndex(tgt, src, insertBefore) { return tgt === (insertBefore ? src + 1 : src - 1); }
+
+  // Where a label dropped at `at` lands among others in a line (items: { i, from, to } in order,
+  // along it): next to the one whose middle is nearest — { idx, insertBefore, marker: halfway to
+  // the next label on that side, past the last one by `end` } —; null where it is already
+  function _insertAt(items, at, end, excludeIdx) {
+    var mid = function (it) { return (it.from + it.to) / 2; };
+    var near = _least(items, function (it) { return Math.abs(at - mid(it)); }), before = at < mid(near);
+    if (_sameIndex(near.i, excludeIdx, before)) return null;
+    var next = items[items.indexOf(near) + (before ? -1 : 1)], edge = before ? near.from : near.to;
+    return { idx: near.i, insertBefore: before, marker: next ? (edge + (before ? next.to : next.from)) / 2 : edge + (before ? -end : end) };
+  }
+
+  // An axis' value as the ranges of _hecYRanges count it: its power of ten on a logarithmic one
+  function _toRange(a, v) { return a.opts.type === 'logarithmic' ? Math.log10(Math.max(v, 1e-12)) : v; }
+  function _fromRange(a, v) { return a.opts.type === 'logarithmic' ? Math.pow(10, v) : v; }
+
+  // A Y axis' range [min, max] moved by a part of its height (up the values), and scaled by k
+  // around a place along it (0 its bottom, 1 its top) — for every gesture on it
+  function _movedRange(r, part) { var d = part * (r[1] - r[0]); return [r[0] + d, r[1] + d]; }
+  function _scaledRange(r, k, at) { var c = r[0] + at * (r[1] - r[0]); return [c + (r[0] - c) * k, c + (r[1] - c) * k]; }
 
   function hecPointerDown(c) {
     var me = c.me, e = c.e, gs = c.gs, cfg = c.cfg, pid = c.pid, pointerType = c.pointerType;
@@ -2635,8 +2706,7 @@
         p2: { x: gs.pointers[_p2id].x, y: gs.pointers[_p2id].y } };
       // (its spread and centre at its start — its change counted from them, see
       // pinchCounted — and what it gave each axis so far)
-      gs.pinch.start = { distX: Math.abs(gs.pinch.p2.x - gs.pinch.p1.x), distY: Math.abs(gs.pinch.p2.y - gs.pinch.p1.y),
-        centerX: ( gs.pinch.p1.x + gs.pinch.p2.x ) / 2, centerY: ( gs.pinch.p1.y + gs.pinch.p2.y ) / 2 };
+      gs.pinch.start = pinchShape(gs.pinch);
       gs.pinch.applied = { panX: 0, panY: 0, stepsX: 0, scaleY: 1 };
       gs.pinch.startFactors = pinchFactors(me, gs.pinch);
       panX(c, 'start', 0, 'pinch', { pointerFactors: gs.pinch.startFactors });
@@ -2655,17 +2725,6 @@
     if (gs.dirLastX !== undefined && x !== gs.dirLastX) gs.dirX = x > gs.dirLastX ? 1 : -1;
     gs.dirLastX = x;
   }
-  // (inactive — kept should it serve elsewhere: the same direction with a hysteresis of the
-  // pointer's precision — set once the pointer went further than that, reversed only once it
-  // went back further than that from where its move turned back, gs.dirAnchor being the
-  // furthest point reached in the current direction. Not for the tooltip's side: wider than
-  // the gap between two points, it would keep a stale direction there.)
-  // function trackDirectionHysteresis(gs, x, slop) {
-  //   if (gs.dirAnchor === undefined) { gs.dirAnchor = x; gs.dirX = 0; return; }
-  //   var d = x - gs.dirAnchor;
-  //   if (gs.dirX && d * gs.dirX > 0) { gs.dirAnchor = x; return; }
-  //   if (Math.abs(d) > slop) { gs.dirX = d > 0 ? 1 : -1; gs.dirAnchor = x; }
-  // }
   function forgetDirection(gs) { gs.dirX = 0; gs.dirLastX = undefined; }
 
   // mousemove
@@ -2675,11 +2734,10 @@
     // (a hover: a mouse or a pen, no button pressed)
     if (pointerType !== 'touch' && !(e.native && e.native.buttons)) trackDirection(gs, e.x);
     // Alt (Option) held while the pointer moves over the chart: every sample shown (the
-    // hover and its tooltip stay on the point under the pointer) — unless
-    // altSampleModeEnabled is false
-    if (me.options.altSampleModeEnabled !== false) me._hecSetShowSamples(!!(e.native && e.native.altKey));
+    // hover and its tooltip stay on the point under the pointer)
+    me._hecSetShowSamples(!!(e.native && e.native.altKey));
 
-    if (gs.pinch && (pid == gs.pinch.p1id || pid == gs.pinch.p2id)) {
+    if (inPinch(gs, pid)) {
       HEC_DRAG_HANDLERS[0].onMove(c, null, e);
 
     } else {
@@ -2705,23 +2763,18 @@
       if (p && p.pid === pid) { p.lastX = e.x; p.lastY = e.y; }
       if (!p) {
         // No gesture pending at all — a plain hover with nothing pressed.
-        var _hLegendIdx = legendIndexAt(c, e.x, e.y);
-        var _hYIdx = yAxisIndexAt(c, e.x, e.y);
-        // High-level default behavior, on by default (see
-        // options.cursorEnabled) — Chart.js sets its own canvas's cursor
-        // style directly, same as wheelZoomEnabled actually zooming: 'move'
-        // over a draggable legend label (line/bar) or a draggable
-        // timeline/arrowline Y-axis label, '' otherwise (cursorEnabled: false
-        // turns it all off).
+        var _hLegendIdx = me._hecLegendIndexAt(e.x, e.y);
+        var _hYIdx = me._hecYAxisIndexAt(e.x, e.y);
+        // The canvas's cursor: 'move' over a draggable legend label (line/bar) or a draggable
+        // timeline/arrowline Y-axis label, '' otherwise
         // (a legend label's value: 'pointer' — a click there is its own, see legendPart)
-        if (me.options.cursorEnabled !== false && me.canvas) {
-          var _draggable = (_hLegendIdx >= 0 && (me.config.type === 'line' || me.config.type === 'bar')) ||
-                            (_hYIdx >= 0 && (me.config.type === 'timeline' || me.config.type === 'arrowline'));
+        if (me.canvas) {
+          var _draggable = (_hLegendIdx >= 0 && !_hasRows(me)) ||
+                            (_hYIdx >= 0 && _hasRows(me));
           me.canvas.style.cursor = _hLegendIdx >= 0 && me._hecLegendPartAt(_hLegendIdx, e.x) === 'value' ? 'pointer' : _draggable ? 'move' : '';
         }
         // (the Y labels drawn inside the plot near the pointer: their boxes opaque)
         me._hecSetLabelsHovered(me._hecInsideLabelSideAt(e.x, e.y, pointerType));
-        fire(c, 'hover', undefined, undefined, { legendIndex: _hLegendIdx, yAxisIndex: _hYIdx });
       }
     }
   }
@@ -2736,17 +2789,14 @@
       me._hecTouchDragAllowed = false;
       me._hecUpdateDragTouchOverlays();
     }
-    if (gs.pinch && (pid == gs.pinch.p1id || pid == gs.pinch.p2id)) {
+    if (inPinch(gs, pid)) {
       // The OTHER finger's current position — whichever pointer isn't the
       // one lifting right now — is what the card needs to resume the pan
       // with, and is also what Chart.js's own drag detection below should
       // restart tracking from once this returns to a single pointer.
       var _remainingId = (pid == gs.pinch.p1id) ? gs.pinch.p2id : gs.pinch.p1id;
       var _remainingPt = gs.pointers[_remainingId];
-      flushPinch(gs.pinch);
-      var _ended = gs.pinch;
-      gs.pinch = null;
-      panX(c, 'end', 0, 'pinch', { pointerFactors: pinchFactors(me, _ended), startFactors: _ended.startFactors });
+      endPinch(c);
       if (_remainingPt) {
         // Re-arm gs.pending for the remaining finger — it was never
         // created for this pointer (gs.pending is only set at
@@ -2758,7 +2808,6 @@
         // HEC_DRAG_HANDLERS at the next dragstart, not decided here.
         gs.pending = { x0: _remainingPt.x, y0: _remainingPt.y, mx0: _remainingPt.x, my0: _remainingPt.y, pid: _remainingId, dragging: false,
           pointerType: pointerType, native: e.native, dblClickFired: false };
-        fire(c, 'pinchend', _remainingPt.x, _remainingPt.y);
       }
     } else {
       cancelLongPress(gs);
@@ -2795,7 +2844,6 @@
         // singleclick, at its end, or at once at a press that isn't a double-click's)
         armSingleClick(c, pu.x0, pu.y0);
       }
-    } else {
     }
     delete gs.pointers[pid];
     gs.count = Object.keys(gs.pointers).length;
@@ -2821,12 +2869,7 @@
       if (gs.pending && gs.pending.pid === pid && gs.pending.dragging) {
         _hecEndDrag(c, gs.pending);
       }
-      if (gs.pinch && (pid == gs.pinch.p1id || pid == gs.pinch.p2id)) {
-        flushPinch(gs.pinch);
-        var _endedPinch = gs.pinch;
-        gs.pinch = null;
-        panX(c, 'end', 0, 'pinch', { pointerFactors: pinchFactors(me, _endedPinch), startFactors: _endedPinch.startFactors });
-      }
+      if (inPinch(gs, pid)) endPinch(c);
       gs.pending = null;
     }
     delete gs.pointers[pid];
@@ -2839,7 +2882,7 @@
     if (!e.native) return;
     // Ctrl+wheel zooms the time range, never the page — every tick, including those
     // the debounce below coalesces away
-    var _ctrlZoom = e.native.ctrlKey && me.options.wheelZoomEnabled !== false && typeof me.options.zoomX === 'function';
+    var _ctrlZoom = e.native.ctrlKey && typeof me.options.zoomX === 'function';
     if (_ctrlZoom) e.native.preventDefault();
     // Debounce: rapid-fire wheel ticks within 150ms of each other are coalesced to
     // one, avoiding runaway zoom steps on trackpads/high-resolution wheels.
@@ -2848,30 +2891,18 @@
     me._hecWheelLast = _now2;
 
     var _native = e.native;
-    fire(c, 'wheel', undefined, undefined, {
-      deltaX: _native.deltaX, deltaY: _native.deltaY,
-      ctrlKey: _native.ctrlKey, shiftKey: _native.shiftKey, altKey: _native.altKey });
 
-    // High-level default behavior: Ctrl = zoom X, Shift = zoom Y. Ctrl+wheel
-    // calls a card-supplied zoomX callback (the shared date range across all
-    // graphs is a card responsibility). Shift+wheel zoom Y, by
-    // contrast, is a per-graph responsibility Chart.js handles directly on its
-    // own Y scale — no callback needed. Configurable, on by default (see
-    // options.wheelZoomEnabled / options.zoomYEnabled below).
-    if (me.options.wheelZoomEnabled !== false) {
-      if (_ctrlZoom) {
-        if (_native.deltaY) zoomX(c, _native.deltaY < 0 ? 1 : -1, e.x, 'wheel', [me._hecPlotFactor(e.x)]);
-      }
-      if (_native.shiftKey && me.options.zoomYEnabled !== false) {
-        var _wd = Math.abs(_native.deltaX) > Math.abs(_native.deltaY) ? _native.deltaX : _native.deltaY;
-        if (_wd !== 0 && me._hecValueYAxes().length) {
-          // (every Y axis, each around its own middle)
-          var _f = _wd < 0 ? 0.9 : 1.0 / 0.9;
-          me._hecSetYRanges(me._hecYRanges().map(function (r) {
-            var _d = (r[1] - r[0]) * (1 - _f) * 0.5;
-            return [r[0] + _d, r[1] - _d];
-          }));
-        }
+    // Ctrl = zoom X, Shift = zoom Y. Ctrl+wheel calls a card-supplied zoomX callback (the
+    // shared date range across all graphs is a card responsibility). Shift+wheel zoom Y, by
+    // contrast, is a per-graph responsibility Chart.js handles directly on its own Y scale —
+    // no callback needed (options.zoomYEnabled)
+    if (_ctrlZoom && _native.deltaY) zoomX(c, _native.deltaY < 0 ? 1 : -1, e.x, 'wheel', [me._hecPlotFactor(e.x)]);
+    if (_native.shiftKey && me.options.zoomYEnabled !== false) {
+      var _wd = Math.abs(_native.deltaX) > Math.abs(_native.deltaY) ? _native.deltaX : _native.deltaY;
+      if (_wd !== 0 && me._hecValueYAxes().length) {
+        // (every Y axis, each around its own middle)
+        var _f = _wd < 0 ? 0.9 : 1.0 / 0.9;
+        me._hecSetYRanges(me._hecYRanges().map(function (r) { return _scaledRange(r, _f, 0.5); }));
       }
     }
   }
@@ -2909,6 +2940,11 @@
     open: 'M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10A2,2 0 0,1 6,8H15V6A3,3 0 0,0 12,3A3,3 0 0,0 9,6H7A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,17A2,2 0 0,1 10,15A2,2 0 0,1 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17Z'
   };
 
+  var _CROSS = 'style="pointer-events:none;" stroke-width="1.5" stroke-linecap="round" ';
+  function _chainIcon(color) {
+    return _svg(CHAIN_W, CHAIN_H, '2.75 2.25 18.5 19.5', '<path d="' + CHAIN_PATH + '"/>', 'style="pointer-events:none;" fill="' + color + '"');
+  }
+
   // The gestures of a contact (a press released, or held): what is under it picked by the
   // picking rule (_hecPayload)
   var CONTACT_GESTURES = ['click', 'singleclick', 'dblclick', 'longpress'];
@@ -2933,19 +2969,13 @@
     // 'closeButton', a legend label's index, -1 or PICK_BETWEEN.
     _hecTopTargetAt: function (x, y) {
       var me = this, rects = [], ids = [];
-      var _lm = me._hecLinkMarkerRect();
-      if (_lm) { rects.push({ x: _lm.left, y: _lm.top, width: _lm.width, height: _lm.height }); ids.push('linkMarker'); }
-      var _lh = me._hecLockAndHandleRect();
-      if (_lh) { rects.push(_lh); ids.push('lockAndHandle'); }
-      var _cb = me._hecCloseButtonRect();
-      if (_cb) { rects.push(_cb); ids.push('closeButton'); }
+      [['linkMarker', me._hecLinkMarkerRect()], ['lockAndHandle', me._hecLockAndHandleRect()], ['closeButton', me._hecCloseButtonRect()]]
+        .forEach(function (c) { if (c[1]) { ids.push(c[0]); rects.push(c[1]); } });
       var _i = _hecPick(x, y, rects, _hecIconMargin());
       if (_i !== -1) return _i >= 0 ? ids[_i] : _i;
       var legend = me.legend;
       if (!legend || !legend.legendHitBoxes || y < legend.top || y > legend.bottom) return -1;
-      return _hecPick(x, y, legend.legendHitBoxes.map(function (b) {
-        return { x: b.left, y: b.top, width: b.width, height: b.height };
-      }));
+      return _hecPick(x, y, legend.legendHitBoxes.map(_rectOf));
     },
 
     // Legend hit-test — the label picked among the small targets above the plot area
@@ -2977,21 +3007,49 @@
     // Y-axis category label hit-test (timeline/arrowline row under a point) — the row
     // picked (_hecPick) within the label column only (0 to chartArea.left), never from
     // the plot area beside it nor from a control (_hecOnControl). Each row's candidate rectangle spans the whole column:
-    // labels don't have their own individual X bounds. Same unconditional-at-construction
+    // labels don't have their own individual X bounds. The names above their rows
+    // (_hecRowNames): picked among them and the rows' blocks, by the one rule
+    // (_hecPickNearest). Same unconditional-at-construction
     // reasoning as _hecLegendIndexAt above.
     _hecYAxisIndexAt: function (x, y) {
-      var yScale = this.scales && this.scales['y-axis-0'];
-      if (!yScale || !this.data || !this.data.labels || !this.chartArea) return -1;
-      var labels = this.data.labels;
-      var _colWidth = this.chartArea.left;
-      var rects = [];
-      for (var li = 0; li < labels.length; li++) {
-        var py = yScale.getPixelForValue(null, li, li);
-        var _rowH = yScale.height / labels.length;
-        rects.push({ x: 0, y: py - _rowH / 2, width: _colWidth, height: _rowH });
+      var rects = this._hecRowRects();
+      if (!rects.length || this._hecOnControl(x, y)) return -1;
+      if (this._hecRowNames()) {
+        var i = _hecPickNearest(_rectCands(x, y, rects).concat(_boxCands(x, y, this._hecBoxesDrawn())));
+        return i < rects.length ? Math.max(i, -1) : -1;
       }
-      if (x < 0 || x > _colWidth || this._hecOnControl(x, y)) return -1;
+      if (x < 0 || x > this.chartArea.left) return -1;
       return Math.max(_hecPick(x, y, rects), -1);
+    },
+
+    // The rows' names above them (scales.yAxes[].hecLabelsAbove, the height of each name's
+    // place), null when they are beside them: each one's text — cut to the plot's width —, its
+    // whole text and its place, just above its row's band, from the plot's left edge
+    _hecRowNames: function () {
+      var me = this, ys = me.scales && me.scales['y-axis-0'], a = me.chartArea, h = ys && ys.options.hecLabelsAbove;
+      if (!h || !a || !_hasRows(me) || !me.data.labels) return null;
+      var ctx = me.ctx, room = a.right - a.left, band = me.getDatasetMeta(0).controller.rowHeight();
+      ctx.save(); ctx.font = me._hecRowLabelFont();
+      var names = me.data.labels.map(function (l, i) {
+        var full = [].concat(l).join(' '), text = _cutToFit(ctx, full, room);
+        return { text: text, full: full, x: a.left, y: ys.getPixelForValue(null, i, i) - (band + h) / 2, width: ctx.measureText(text).width, height: h };
+      });
+      ctx.restore();
+      return names;
+    },
+
+    // Each row's name's place, on the canvas: above the row (_hecRowNames), else the row's in
+    // the column of the Y labels
+    _hecRowRects: function () {
+      return this._hecRowNames() || this._hecRowBands();
+    },
+
+    // Each row's place in the column of the Y labels, on the canvas (none without rows)
+    _hecRowBands: function () {
+      var ys = this.scales && this.scales['y-axis-0'], labels = this.data && this.data.labels, a = this.chartArea;
+      if (!ys || !labels || !a) return [];
+      var h = ys.height / labels.length;
+      return labels.map(function (l, i) { return { x: 0, y: ys.getPixelForValue(null, i, i) - h / 2, width: a.left, height: h }; });
     },
 
     // Where a timeline/arrowline row dropped at canvas-relative y lands: the row it's
@@ -3001,21 +3059,19 @@
     // distance. Shared by the insertion markers (in this chart and in another one) and
     // by the card, which places the dropped entity from it.
     _hecYAxisInsertAt: function (y, excludeIdx, nearest) {
-      var yScale = this.scales && this.scales['y-axis-0'];
-      var labels = this.data && this.data.labels;
-      if (!yScale || !labels || !labels.length) return null;
-      var _halfH = (yScale.height / labels.length) / 2;
-      var _best = null, _bestDist = Infinity;
-      for (var _i = 0; _i < labels.length; _i++) {
-        if (_i === excludeIdx) continue;
-        var _py = yScale.getPixelForValue(null, _i, _i);
-        var _dist = Math.abs(y - _py);
-        if (_dist < _bestDist && (nearest || _dist < _halfH)) {
-          _bestDist = _dist;
-          _best = { idx: _i, insertBefore: y < _py, markerY: _py + (y < _py ? -_halfH : _halfH) };
-        }
-      }
-      return _best;
+      var rects = this._hecRowBands(), mid = function (r) { return r.y + r.height / 2; };
+      var r = _least(rects, function (r, i) {
+        var d = Math.abs(y - mid(r));
+        return i !== excludeIdx && (nearest || d < r.height / 2) ? d : Infinity;
+      });
+      return r && { idx: rects.indexOf(r), insertBefore: y < mid(r), markerY: y < mid(r) ? r.y : r.y + r.height };
+    },
+
+    // The marker of a row dropped at y shown there (excludeIdx: the row dragged), or hidden
+    _hecMarkRow: function (y, excludeIdx) {
+      var at = this._hecYAxisInsertAt(y, excludeIdx, false), r = this.canvas.getBoundingClientRect();
+      if (at) this._hecShowInsertionMarker(r.left, r.top + at.markerY, r.width, 3, true);
+      else this._hecHideInsertionMarker();
     },
 
     // The Y axis whose label column a canvas-relative point is in: 'left' (from the
@@ -3032,12 +3088,13 @@
     // The zone of this chart a canvas-relative point is in — the payload's `zone`
     // (Chart Custom.js.md §2), so the card never reads this chart's layout itself:
     // 'linkMarker', 'lockAndHandle', 'closeButton', 'legend' (its band, whole width),
-    // 'yAxis' (left of the plot area), 'plot', or 'other'
+    // 'yAxis' (left of the plot area, or a row's name above it), 'plot', or 'other'
     _hecZoneAt: function (x, y) {
       var _t = this._hecTopTargetAt(x, y);
-      if (_t === 'linkMarker' || _t === 'lockAndHandle' || _t === 'closeButton') return _t;
+      if (typeof _t === 'string') return _t;
       var _l = this.legend, _a = this.chartArea;
       if (_l && _l.height > 0 && y >= _l.top && y <= _l.bottom) return 'legend';
+      if (this._hecRowNames() && this._hecYAxisIndexAt(x, y) >= 0) return 'yAxis';
       if (_a && y >= _a.top && y <= _a.bottom) {
         if (this._hecYAxisSideAt(x, y)) return 'yAxis';
         if (x >= _a.left && x <= _a.right) return 'plot';
@@ -3063,32 +3120,23 @@
       // way there added — never a line's part clipped out, under the labels)
       var A = me.chartArea;
       if (!A) return { zone: zone, label: _label };
-      var _ex = Math.max(A.left, Math.min(x, A.right)), _ey = Math.max(A.top, Math.min(y, A.bottom)), _off = Math.sqrt((_ex - x) * (_ex - x) + (_ey - y) * (_ey - y));
-      var _drawn = me._hecCurveCands(_ex, _ey).filter(Boolean);
-      (me.data.datasets || []).forEach(function (ds, i) {
-        var meta = me.getDatasetMeta(i);
-        if (meta.dataset || !me.isDatasetVisible(i)) return;
-        me._hecOnlyDrawnElements(meta.data || []).forEach(function (el) { _drawn.push(_hecBoxNearest(el._view, _ex, _ey)); });
-      });
-      var _near = _drawn.reduce(function (a, c) { return !a || c.d < a.d ? c : a; }, null);
-      if (_near) _near = { d: _near.d + _off, x: _near.x, y: _near.y, size: _near.size };
+      var _e = _nearestIn(x, y, A.left, A.top, A.right, A.bottom), _d = function (c) { return c.d; };
+      var _near = _least(me._hecCurveCands(_e.x, _e.y).filter(Boolean).concat(_boxCands(_e.x, _e.y, me._hecBoxesDrawn())), _d);
       if (!_near) return { zone: zone, label: _label };
-      // (the labels' rectangles there — a row's spans its whole column)
-      var _rects = [];
-      if (zone === 'legend' && me.legend && me.legend.legendHitBoxes)
-        _rects = me.legend.legendHitBoxes.map(function (b) { return { x: b.left, y: b.top, width: b.width, height: b.height }; });
-      else if (zone === 'yAxis' && me.scales && me.scales['y-axis-0'] && me.data.labels && me.chartArea && me._hecYAxisSideAt(x, y) === 'left') {
-        var _ys = me.scales['y-axis-0'], _n = me.data.labels.length;
-        for (var li = 0; li < _n; li++) { var _py = _ys.getPixelForValue(null, li, li); _rects.push({ x: 0, y: _py - _ys.height / _n / 2, width: me.chartArea.left, height: _ys.height / _n }); }
-      }
-      var _lab = _rects.map(function (r) {
-        var cx = Math.max(r.x, Math.min(x, r.x + r.width)), cy = Math.max(r.y, Math.min(y, r.y + r.height));
-        return { d: Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)), x: cx, y: cy };
-      }).reduce(function (a, c) { return !a || c.d < a.d ? c : a; }, null);
+      _near = { d: _near.d + _e.d, x: _near.x, y: _near.y, size: _near.size };
+      // (the labels there: the legend's, a graph of rows' names)
+      var _rects = zone === 'legend' ? me.legend.legendHitBoxes.map(_rectOf) : me._hecRowNames() || me._hecYAxisSideAt(x, y) === 'left' ? me._hecRowRects() : [];
+      var _lab = _least(_rectCands(x, y, _rects), _d);
       var _k = _hecPickNearest([_near, _lab]);
       if (_k === 0) return { zone: 'plot', label: -1 };
       if (_k === PICK_BETWEEN) return { zone: 'between', label: -1 };
       return { zone: zone, label: _label };
+    },
+
+    // Where a pointer event is on this chart's canvas (canvas-relative)
+    _hecPointOf: function (e) {
+      var r = this.canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
     },
 
     // Where a canvas-relative x is along the time axis: 0 at the plot area's left edge,
@@ -3099,18 +3147,14 @@
     },
 
     // Client rectangle ({left, top, right, bottom}) of legend label legendIdx, else of
-    // Y axis row yIdx (timeline/arrowline, the whole label column), else null — where
+    // Y axis row yIdx (timeline/arrowline, the whole label column or its name above it), else null — where
     // the card anchors a menu opened from a label
     _hecLabelRect: function (legendIdx, yIdx) {
       if (!this.canvas) return null;
       var _r = this.canvas.getBoundingClientRect();
       var _b = legendIdx >= 0 && this.legend && this.legend.legendHitBoxes ? this.legend.legendHitBoxes[legendIdx] : null;
-      if (_b) return { left: _r.left + _b.left, top: _r.top + _b.top, right: _r.left + _b.left + _b.width, bottom: _r.top + _b.top + _b.height };
-      var _ys = this.scales && this.scales['y-axis-0'];
-      var _n = this.data && this.data.labels ? this.data.labels.length : 0;
-      if (yIdx < 0 || !_ys || !_n || !this.chartArea) return null;
-      var _py = _ys.getPixelForValue(null, yIdx, yIdx), _h = _ys.height / _n / 2;
-      return { left: _r.left, top: _r.top + _py - _h, right: _r.left + this.chartArea.left, bottom: _r.top + _py + _h };
+      var _q = _b ? _rectOf(_b) : this._hecRowRects()[yIdx];
+      return _q ? { left: _r.left + _q.x, top: _r.top + _q.y, right: _r.left + _q.x + _q.width, bottom: _r.top + _q.y + _q.height } : null;
     },
 
     // The element other than a curve's — a bar, a timeline's or an arrowline's segment —
@@ -3118,14 +3162,19 @@
     // the one under it, else the nearest one if near enough and clearly nearer than the
     // next; else null
     _hecElementAt: function (x, y) {
+      var els = this._hecBoxesDrawn();
+      var _i = _hecPickNearest(_boxCands(x, y, els));
+      return _i >= 0 ? els[_i] : null;
+    },
+
+    // The bars and the segments drawn, of every dataset shown (never a line's points)
+    _hecBoxesDrawn: function () {
       var me = this, els = [];
       (me.data.datasets || []).forEach(function (ds, i) {
         var meta = me.getDatasetMeta(i);
-        if (meta.dataset || !me.isDatasetVisible(i)) return;
-        els = els.concat(me._hecOnlyDrawnElements(meta.data || []));
+        if (!meta.dataset && me.isDatasetVisible(i)) els = els.concat(me._hecOnlyDrawnElements(i));
       });
-      var _i = _hecPickNearest(els.map(function (el) { return _hecBoxNearest(el._view, x, y); }));
-      return _i >= 0 ? els[_i] : null;
+      return els;
     },
 
     // The curve (line dataset index) at this point, by the picking rule (_hecPickNearest):
@@ -3145,20 +3194,16 @@
       return (me.data.datasets || []).map(function (ds, i) {
         var meta = me.getDatasetMeta(i);
         if (!meta.dataset || !me.isDatasetVisible(i) || (only && !only(i))) return null;
-        var pts = (meta.data || []).filter(function (p) { return p._view && !p._view.skip; })
-          .map(function (p) { return p._view; });
+        var pts = me._hecShownOf(i).map(function (p) { return p._view; });
         // (_hw: the line's half width — the margin it must be within is that much wider)
         var st = ds.steppedLine, best = null, _hw = ((meta.dataset._view && meta.dataset._view.borderWidth) || ds.borderWidth || 0) / 2;
         for (var k = 1; k < pts.length; k++) {
           var a = pts[k - 1], b = pts[k];
           // (only the segments around the point can be near it)
           if (Math.max(a.x, b.x) < px - _m || Math.min(a.x, b.x) > px + _m) continue;
-          var path = _hecDrawnPiece(pts, k, st);
-          for (var j = 1; j < path.length; j++) {
-            var n = _hecSegmentNearest(px, py, path[j - 1].x, path[j - 1].y, path[j].x, path[j].y);
-            n.size = _hw;
-            if (!best || n.d < best.d) best = n;
-          }
+          var n = _hecPathNearest(_hecDrawnPiece(pts, k, st), px, py);
+          n.size = _hw;
+          if (!best || n.d < best.d) best = n;
         }
         return best;
       });
@@ -3181,14 +3226,11 @@
           if (!el) return null;
           // (the margin it must be within: that much wider, its radius drawn)
           var v = el._view;
-          return { d: Math.sqrt((v.x - px) * (v.x - px) + (v.y - py) * (v.y - py)), x: v.x, y: v.y, size: v.radius || 0 };
+          return { d: _dist(v.x, v.y, px, py), x: v.x, y: v.y, size: v.radius || 0 };
         }
-        var best = null;
-        me._hecOnlyDrawnElements(meta.data || []).forEach(function (e) {
-          var n = _hecBoxNearest(e._view, px, py);
-          if (!best || n.d < best.d) { best = n; _els[i] = e; }
-        });
-        return best;
+        var _near = function (e) { return _hecBoxNearest(e._view, px, py); };
+        var _el = _els[i] = _least(me._hecOnlyDrawnElements(i), function (e) { return _near(e).d; });
+        return _el && _near(_el);
       });
       var _i = _hecPickNearest(_cands);
       return _i >= 0 ? _els[_i] : null;
@@ -3203,23 +3245,17 @@
         var el = me._hecNearestValueOf(i, x);
         return el && Math.abs(el._view.x - x) <= _m ? el : null;
       }
-      var best = null, _d = Infinity;
-      me._hecOnlyDrawnElements(meta.data || []).forEach(function (e) {
-        var b = _hecElementBox(e._view), d = x < b.l ? b.l - x : x > b.r ? x - b.r : 0;
-        if (d < _d) { _d = d; best = e; }
-      });
-      return best && _d <= _m ? best : null;
+      var _off = function (e) { var b = _hecElementBox(e._view); return Math.abs(_clamp(x, b.l, b.r) - x); };
+      var _el = _least(me._hecOnlyDrawnElements(i), _off);
+      return _el && _off(_el) <= _m ? _el : null;
     },
 
-    // The elements other than a curve's points drawn (not skipped), within the plot area's time
-    _hecOnlyDrawnElements: function (elements) {
+    // Dataset i's elements — other than a curve's points — shown within the plot area's time
+    _hecOnlyDrawnElements: function (i) {
       var A = this.chartArea;
-      return elements.filter(function (e) {
-        var v = e._view;
-        if (!v || v.skip) return false;
-        if (!A) return true;
-        var b = _hecElementBox(v);
-        return b.r >= A.left && b.l <= A.right;
+      return this._hecShownOf(i).filter(function (e) {
+        var b = A && _hecElementBox(e._view);
+        return !A || b.r >= A.left && b.l <= A.right;
       });
     },
 
@@ -3231,69 +3267,47 @@
     // its arc passes nearest it: the arc's middle.) The hover dot's value
     _hecNearestOnCurve: function (i, px, py) {
       var me = this, ds = me.data.datasets[i];
-      var els = (me.getDatasetMeta(i).data || []).filter(function (p) { return p._view && !p._view.skip; });
+      var els = me._hecShownOf(i);
       var pts = els.map(function (p) { return p._view; });
       if (!pts.length) return null;
       // (pos[k]: value k's place along the path, as a length from its start; at: the point's)
       var pos = [0], len = 0, best = null, st = ds.steppedLine;
       for (var k = 1; k < pts.length; k++) {
-        var path = _hecDrawnPiece(pts, k, st), start = len;
-        for (var j = 1; j < path.length; j++) {
-          var a = path[j - 1], b = path[j];
-          var n = _hecSegmentNearest(px, py, a.x, a.y, b.x, b.y);
-          if (!best || n.d < best.d) best = { d: n.d, at: len + Math.sqrt((n.x - a.x) * (n.x - a.x) + (n.y - a.y) * (n.y - a.y)) };
-          len += Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
-          // (a B-spline's arc from somewhere else than its value: the value at the arc's middle)
-          if (j === 2 && pts[k].hecBspline && (path[0].x !== pts[k - 1].x || path[0].y !== pts[k - 1].y)) pos[k - 1] = len;
-        }
-        if (pos[k - 1] === undefined) pos[k - 1] = start;
-        pos[k] = len;
+        var path = _hecDrawnPiece(pts, k, st), n = _hecPathNearest(path, px, py);
+        if (!best || n.d < best.d) best = { d: n.d, at: len + n.at };
+        // (a B-spline's arc from somewhere else than its value: the value at the arc's middle)
+        if (pts[k].hecBspline && (path[0].x !== pts[k - 1].x || path[0].y !== pts[k - 1].y)) pos[k - 1] = len + _hecPathLength(path, 2);
+        pos[k] = len += _hecPathLength(path);
       }
-      var A = me.chartArea, _best = null, _d = Infinity;
-      els.forEach(function (el, k) {
-        var v = el._view;
-        if (v.hecVirtual || (A && (v.x < A.left || v.x > A.right || v.y < A.top || v.y > A.bottom))) return;
-        var d = Math.abs(pos[k] - (best ? best.at : 0));
-        if (d < _d) { _d = d; _best = el; }
+      return _least(els, function (el, k) {
+        return me._hecIsValueDrawn(el) ? Math.abs(pos[k] - (best ? best.at : 0)) : Infinity;
       });
-      return _best;
     },
 
     // Curve i's value drawn on the plot area nearest the point (x, y), in X and Y (never a
     // curve-shaping point), or null — what the pointer points at, on the curve picked
     _hecNearestPointOf: function (i, x, y) {
-      var _best = null, _d = Infinity;
-      this._hecOnlyDrawnPoints(this.getDatasetMeta(i).data || []).forEach(function (el) {
-        if (el._view.hecVirtual) return;
-        var d = (el._view.x - x) * (el._view.x - x) + (el._view.y - y) * (el._view.y - y);
-        if (d < _d) { _d = d; _best = el; }
-      });
-      return _best;
+      return _least(this._hecValuesDrawn(i), function (el) { return _dist(el._view.x, el._view.y, x, y); });
     },
 
     // Curve i's value drawn on the plot area nearest x along the time axis (never a
     // curve-shaping point), or null
     _hecNearestValueOf: function (i, x) {
-      var _best = null, _d = Infinity;
-      this._hecOnlyDrawnPoints(this.getDatasetMeta(i).data || []).forEach(function (el) {
-        if (el._view.hecVirtual) return;
-        var d = Math.abs(el._view.x - x);
-        if (d < _d) { _d = d; _best = el; }
-      });
-      return _best;
+      return _least(this._hecValuesDrawn(i), function (el) { return Math.abs(el._view.x - x); });
     },
 
-    // The elements of a hit-test drawn on the plot area (not skipped, not clipped out)
-    _hecOnlyDrawnPoints: function (elements) {
-      var me = this;
-      if (!elements.length || !me.chartArea) return elements;
-      return elements.filter(function (el) {
-        var v = el._view;
-        if (!v || v.skip) return false;
-        return v.x >= me.chartArea.left && v.x <= me.chartArea.right &&
-               v.y >= me.chartArea.top && v.y <= me.chartArea.bottom;
-      });
+    // Dataset i's elements shown (not skipped)
+    _hecShownOf: function (i) {
+      return (this.getDatasetMeta(i).data || []).filter(function (el) { return el && el._view && !el._view.skip; });
     },
+
+    // Is a curve's element shown a value drawn on the plot area (not a curve-shaping point, not
+    // clipped out)? and curve i's ones
+    _hecIsValueDrawn: function (el) {
+      var A = this.chartArea, v = el._view;
+      return !v.hecVirtual && (!A || _within(A, v.x, v.y));
+    },
+    _hecValuesDrawn: function (i) { return this._hecShownOf(i).filter(this._hecIsValueDrawn, this); },
 
     // Is a page element part of this graph — its canvas, or one of its relay zones? (the
     // pointer going from one to another hasn't left the graph)
@@ -3319,15 +3333,12 @@
         clientX: _r.left + x,
         clientY: _r.top + y,
         zone: this._hecZoneAt(x, y),
-        xFactor: this._hecPlotFactor(x),
         legendIndex: _legendIdx,
         legendPart: _legendIdx >= 0 ? this._hecLegendPartAt(_legendIdx, x) : null,
         yAxisIndex: _yIdx,
         labelRect: this._hecLabelRect(_legendIdx, _yIdx),
-        button: native ? native.button : undefined,
         event: native };
-      var _hb = this._hecHandleButtonFields(x, y);
-      for (var hk in _hb) payload[hk] = _hb[hk];
+      helpers.extend(payload, this._hecHandleButtonFields(x, y));
       // (a contact next to the plot area: what's drawn there or a label, by the picking rule —
       // see _hecContactAt —, the label's index only when it's picked)
       if (CONTACT_GESTURES.indexOf(gestureType) >= 0 && (payload.zone === 'legend' || payload.zone === 'yAxis')) {
@@ -3343,15 +3354,14 @@
         payload.curveIndex = _ci >= 0 ? _ci : -1;
         if (_ci === PICK_BETWEEN) payload.curveBetween = true;
       }
-      if (extra) { for (var k in extra) payload[k] = extra[k]; }
-      return payload;
+      return helpers.extend(payload, extra);
     },
 
     // On one of the floating icons drawn over the graph's top (lock+handle, chain icon,
     // close button), as picked (_hecTopTargetAt): never a label's
     _hecOnControl: function (x, y) {
       var _t = this._hecTopTargetAt(x, y);
-      return _t === 'lockAndHandle' || _t === 'linkMarker' || _t === 'closeButton';
+      return typeof _t === 'string';
     },
 
     /**
@@ -3380,7 +3390,7 @@
 
     // ── The Y axes: their ranges, their lock, their labels inside the plot ──
 
-    // Y-axis lock state — on by default (see options.yAxisLockEnabled), fully owned by
+    // Y-axis lock state, fully owned by
     // Chart.js: the lock icon (a floating element over the canvas), its click (toggle
     // lock on/off), automatic engagement on zoom/pan/longpress/dblclick (see
     // _hecSetYRanges below), disengaging the forced min/max so the axis goes back to
@@ -3392,7 +3402,7 @@
     // first. Every Y gesture (pan, pinch, Shift+wheel) and the lock go through these.
     _hecValueYAxes: function () {
       var me = this;
-      if (me.config.type === 'timeline' || me.config.type === 'arrowline' || !me.options.scales || !me.scales) return [];
+      if (_hasRows(me) || !me.options.scales || !me.scales) return [];
       return (me.options.scales.yAxes || []).map(function (o, i) {
         return { opts: o, scale: me.scales[o.id || 'y-axis-' + i], side: o.position === 'right' ? 'right' : 'left' };
       }).filter(function (a) { return a.scale; });
@@ -3403,8 +3413,7 @@
     // as they're seen)
     _hecYRanges: function () {
       return this._hecValueYAxes().map(function (a) {
-        var _log = a.opts.type === 'logarithmic';
-        return _log ? [Math.log10(Math.max(a.scale.min, 1e-12)), Math.log10(Math.max(a.scale.max, 1e-12))] : [a.scale.min, a.scale.max];
+        return [_toRange(a, a.scale.min), _toRange(a, a.scale.max)];
       });
     },
 
@@ -3415,9 +3424,8 @@
       var me = this;
       me._hecValueYAxes().forEach(function (a, i) {
         if (!ranges[i]) return;
-        var _log = a.opts.type === 'logarithmic';
         me._hecLockRanges = me._hecLockRanges || {};
-        me._hecLockRanges[a.scale.id] = _log ? [Math.pow(10, ranges[i][0]), Math.pow(10, ranges[i][1])] : [ranges[i][0], ranges[i][1]];
+        me._hecLockRanges[a.scale.id] = ranges[i].map(function (v) { return _fromRange(a, v); });
       });
       if (!me._hecYAxisLock) me._hecYAxisLock = 2;
       me.update();
@@ -3442,7 +3450,7 @@
 
     // Does this chart have a Y axis lock (the padlock)?
     _hecHasYAxisLock: function () {
-      return this.options.yAxisLockEnabled !== false && this.config.type !== 'timeline' && this.config.type !== 'arrowline' &&
+      return !_hasRows(this) &&
         !!(this.options.scales && this.options.scales.yAxes && this.options.scales.yAxes.length);
     },
 
@@ -3526,36 +3534,29 @@
 
     _hecUpdateYAxisState: function () {
       var me = this;
-      if (me.options.yAxisLockEnabled === false || !me.canvas) return;
-      var _yAxis = me.options.scales && me.options.scales.yAxes && me.options.scales.yAxes[0];
-      if (!_yAxis || me.config.type === 'timeline' || me.config.type === 'arrowline') return;
+      if (!me.canvas || !me._hecHasYAxisLock()) return;
 
       // Purely visual, pointer-events:none — the click is handled by the
       // grouped lock+handle zone, through the same relay-to-canvas pattern as
       // everything else.
       var _el = me._hecLockIconEl;
       if (!_el) {
-        _el = document.createElement('div');
-        _el.style.cssText = 'position:absolute;z-index:10;line-height:0;pointer-events:none;';
         // (the path's own bounds — 4..20 × 1..22 of its 24 —, a little wider to keep its
         // proportions in LOCK_W × LOCK_H: what is seen is what is centred, its corners within
         // a round box)
-        _el.innerHTML = '<svg width="' + LOCK_W + '" height="' + LOCK_H + '" viewBox="3.25 1 17.5 21"><path/></svg>';
-        me._hecLockIconEl = _el;
+        _el = me._hecLockIconEl = _div('position:absolute;z-index:10;line-height:0;pointer-events:none;');
+        _el.innerHTML = _svg(LOCK_W, LOCK_H, '3.25 1 17.5 21', '<path/>');
       }
       me._hecAttachToCanvasParent(_el);
       // (centred in its box: _hecControlSymbolsAt)
       var _at = me._hecControlSymbolsAt();
-      if (_at) {
-        _el.style.left = (me.canvas.offsetLeft + _at.lock.x) + 'px';
-        _el.style.top = (me.canvas.offsetTop + _at.lock.y) + 'px';
-      }
-      var _svg = _el.children[0];
+      if (_at) me._hecPlaceAt(_el, _at.lock.x, _at.lock.y);
+      var _icon = _el.children[0];
       var _showIcon = me._hecLockIconShown();
-      if (_svg) _svg.style.display = _showIcon ? 'inherit' : 'none';
+      if (_icon) _icon.style.display = _showIcon ? 'inherit' : 'none';
       // (closed and red, the Y axis locked; open and green, its range following the curves —
       // Home Assistant's theme colors)
-      var _path = _svg && _svg.firstChild;
+      var _path = _icon && _icon.firstChild;
       if (_path) {
         _path.setAttribute('d', me._hecYAxisLock ? LOCK_PATHS.closed : LOCK_PATHS.open);
         _path.setAttribute('fill', me._hecYAxisLock ? 'var(--error-color, #db4437)' : 'var(--success-color, #4caf50)');
@@ -3581,13 +3582,10 @@
         var _l = _col('left', 0, me.chartArea.left), _r = _col('right', me.chartArea.right, me.width - me.chartArea.right);
         [['_hecYAxisTouchEl', _l[0], _l[1], true],
          ['_hecRightYAxisTouchEl', _r[0], _r[1], _hasRight]].forEach(function (z) {
-          if (!z[3]) { if (me[z[0]]) me[z[0]].style.display = 'none'; return; }
+          if (!z[3]) { _hide(me[z[0]]); return; }
           var _yo = me._hecTouchOverlay(z[0], 'ns-resize');
           _yo.style.display = '';
-          _yo.style.left = (me.canvas.offsetLeft + z[1]) + 'px';
-          _yo.style.top = (me.canvas.offsetTop + me.chartArea.top) + 'px';
-          _yo.style.width = z[2] + 'px';
-          _yo.style.height = (me.chartArea.bottom - me.chartArea.top) + 'px';
+          me._hecPlaceAt(_yo, z[1], me.chartArea.top, z[2], me.chartArea.bottom - me.chartArea.top);
           _yo.style.touchAction = (me._hecYAxisLock || me._hecYAxisClickArmed) ? 'none' : '';
         });
       }
@@ -3685,14 +3683,13 @@
     },
 
     // The box around the icons shown in the lock+handle zone (canvas-relative), CTRL_H high
-    // from the icons' row's top (_hecControlsTop), the icons' picking margin from the canvas' left
-    // edge (_hecIconMargin: the whole of its target on the card, the room beside it left to
-    // the Y labels and the legend): the padlock alone, or the handle alone, in a round one;
+    // from the icons' row's top (_hecControlsTop), its symbol in line with what is drawn at the canvas' left
+    // edge (_hecIconsEdge): the padlock alone, or the handle alone, in a round one;
     // two icons or more — the handle and the padlock, options.handleButtons — in an oblong
     // one; null when none is shown
     _hecLockAndHandleRect: function () {
       var _h = this.options.moveHandleVisible !== false, _l = this._hecLockIconShown();
-      var _x = _hecIconMargin();
+      var _x = this._hecIconsEdge(_h ? CTRL_END : (CTRL_W - LOCK_W) / 2);
       var _y = this._hecControlsTop();
       if (this._hecHandleButtons()) return { x: _x, y: _y, width: this._hecLockAndHandleWidth() + 4, height: CTRL_H };
       if (_h && _l) return { x: _x, y: _y, width: this._hecLockAndHandleWidth(), height: CTRL_H };
@@ -3721,13 +3718,9 @@
     // Floating icons)
     _hecControlsTop: function () {
       var me = this, _ys = me.scales && me.scales['y-axis-0'];
-      if (!me.chartArea || !_ys || !me.data || !me.data.labels || !me.data.labels.length || ( me.config.type !== 'timeline' && me.config.type !== 'arrowline' )) return CTRL_TOP;
-      var ctx = me.ctx;
-      ctx.save(); ctx.font = me._hecRowLabelFont();
-      var _lines = _hecRowLabelLines(me, 0, ctx).length;
-      ctx.restore();
-      var _fs = helpers.valueOrDefault(_ys.options.ticks.fontSize, Chart.defaults.global.defaultFontSize);
-      var _textTop = _ys.getPixelForValue(null, 0, 0) - (_lines - 1) * _fs * 1.2 / 2 - _fs / 2;
+      if (!me.chartArea || !_ys || !me.data || !me.data.labels || !me.data.labels.length || !_hasRows(me)) return CTRL_TOP;
+      var _t = _hecRowText(me, 0), _names = me._hecRowNames();
+      var _textTop = _names ? _names[0].y + (_names[0].height - _t.fontSize) / 2 : _ys.getPixelForValue(null, 0, 0) - _t.height / 2;
       var _sym = Math.max(HANDLE_H, LOCK_H), _top = Math.floor(_textTop - 2 - _sym - (CTRL_H - _sym) / 2);
       var _symTop = _top + (CTRL_H - _sym) / 2;
       return _top >= CTRL_TOP ? CTRL_TOP : _symTop >= me._hecAboveBottom() + 2 ? _top : CTRL_TOP;
@@ -3741,7 +3734,8 @@
       if (!_r) return null;
       var _both = this.options.moveHandleVisible !== false && this._hecLockIconShown();
       return {
-        handle: { x: _both ? _r.x + CTRL_END : _r.x + (_r.width - HANDLE_W) / 2, y: _y(HANDLE_H) },
+        // (the handle at the same place alone or not: in line from a graph to the next)
+        handle: { x: _r.x + CTRL_END, y: _y(HANDLE_H) },
         // (the padlock 2px from the top, 3px from the bottom: its shackle thin, its body heavy —
         // centred as it is seen)
         lock: { x: _both ? _r.x + CTRL_END + HANDLE_W + CTRL_GAP : _r.x + (_r.width - LOCK_W) / 2, y: _r.y + Math.floor((CTRL_H - LOCK_H) / 2) }
@@ -3784,12 +3778,12 @@
       return _i === PICK_BETWEEN ? PICK_BETWEEN : _i >= 0 ? b[_i] : null;
     },
 
-    // The payload fields of the handleButtons button picked at (x, y): handleButton and
-    // handleButtonDisabled, or handleButtonBetween about halfway between two
+    // The payload fields of the handleButtons button picked at (x, y): handleButton, or
+    // handleButtonBetween about halfway between two
     _hecHandleButtonFields: function (x, y) {
       var _hb = this._hecHandleButtonAt(x, y);
       if (_hb === PICK_BETWEEN) return { handleButtonBetween: true };
-      return _hb ? { handleButton: _hb.id, handleButtonDisabled: !!_hb.disabled } : {};
+      return _hb ? { handleButton: _hb.id } : {};
     },
 
     // Graph reorder handle symbol (⠿) — purely visual, pointer-events:none.
@@ -3802,20 +3796,15 @@
       var _el = me._hecMoveHandleIconEl;
       if (!_el) {
         // (six dots, as ⠿ — drawn, so that what is seen is what is centred, whatever the font)
-        _el = document.createElement('div');
-        _el.style.cssText = 'position:absolute;z-index:10;line-height:0;user-select:none;pointer-events:none;';
+        _el = me._hecMoveHandleIconEl = _div('position:absolute;z-index:10;line-height:0;user-select:none;pointer-events:none;');
         var _dots = '';
         [1.1, 4.9].forEach(function (cx) { [1.1, 5, 8.9].forEach(function (cy) { _dots += '<circle cx="' + cx + '" cy="' + cy + '" r="1.1"/>'; }); });
-        _el.innerHTML = '<svg width="' + HANDLE_W + '" height="' + HANDLE_H + '" viewBox="0 -0.5 6 11" preserveAspectRatio="none" fill="var(--primary-text-color)">' + _dots + '</svg>';
-        me._hecMoveHandleIconEl = _el;
+        _el.innerHTML = _svg(HANDLE_W, HANDLE_H, '0 -0.5 6 11', _dots, 'preserveAspectRatio="none" fill="var(--primary-text-color)"');
       }
       me._hecAttachToCanvasParent(_el);
       // (centred in its box — alone in a round one, or beside the padlock: _hecControlSymbolsAt)
       var _at = me._hecControlSymbolsAt();
-      if (_at) {
-        _el.style.left = (me.canvas.offsetLeft + _at.handle.x) + 'px';
-        _el.style.top = (me.canvas.offsetTop + _at.handle.y) + 'px';
-      }
+      if (_at) me._hecPlaceAt(_el, _at.handle.x, _at.handle.y);
       _el.style.display = !_at || me.options.moveHandleVisible === false || me._hecHandleButtons() ? 'none' : 'block';
     },
 
@@ -3828,19 +3817,16 @@
       var b = me._hecHandleButtons();
       var _el = me._hecHandleButtonsEl;
       if (!b) {
-        if (_el) _el.style.display = 'none';
+        _hide(_el);
         return;
       }
       if (!me.canvas) return;
       if (!_el) {
-        _el = document.createElement('div');
-        _el.style.cssText = 'position:absolute;z-index:10;height:' + CTRL_H + 'px;pointer-events:none;user-select:none;';
-        me._hecHandleButtonsEl = _el;
+        _el = me._hecHandleButtonsEl = _div('position:absolute;z-index:10;height:' + CTRL_H + 'px;pointer-events:none;user-select:none;');
       }
       me._hecAttachToCanvasParent(_el);
       // (on the zone's box, as the icons they replace)
-      _el.style.left = (me.canvas.offsetLeft + me._hecLockAndHandleRect().x) + 'px';
-      _el.style.top = (me.canvas.offsetTop + me._hecControlsTop()) + 'px';
+      me._hecPlaceAt(_el, me._hecLockAndHandleRect().x, me._hecControlsTop());
       _el.style.display = 'flex';
       // (rebuilt only when they change: called at each draw)
       var _key = JSON.stringify(b);
@@ -3849,15 +3835,10 @@
       _el.innerHTML = '';
       var _w = me._hecLockAndHandleWidth() / b.length;
       b.forEach(function (btn) {
-        var _s = document.createElement('div');
-        _s.style.cssText = 'position:relative;width:' + _w + 'px;height:' + CTRL_H + 'px;display:flex;align-items:center;justify-content:center;' +
-          'font-size:' + _iconPx(14) + 'px;color:var(--primary-text-color);' + (btn.disabled ? 'opacity:0.45;' : '');
+        var _s = _div('position:relative;width:' + _w + 'px;height:' + CTRL_H + 'px;display:flex;align-items:center;justify-content:center;' +
+          'font-size:' + _iconPx(14) + 'px;color:var(--primary-text-color);' + (btn.disabled ? 'opacity:0.45;' : ''));
         _s.textContent = btn.text;
-        if (btn.disabled) {
-          var _bar = document.createElement('div');
-          _bar.style.cssText = 'position:absolute;inset:2px;background:linear-gradient(to top right,transparent calc(50% - 1px),var(--error-color,#f44336) calc(50% - 1px),var(--error-color,#f44336) calc(50% + 1px),transparent calc(50% + 1px));';
-          _s.appendChild(_bar);
-        }
+        if (btn.disabled) _s.appendChild(_div('position:absolute;inset:2px;background:linear-gradient(to top right,transparent calc(50% - 1px),var(--error-color,#f44336) calc(50% - 1px),var(--error-color,#f44336) calc(50% + 1px),transparent calc(50% + 1px));'));
         _el.appendChild(_s);
       });
     },
@@ -3883,7 +3864,18 @@
       // (rounded up: never below the middle)
       var _y = Math.floor((_bottom + _top - CTRL_H) / 2);
       if (_lh && _y < _lh.y + _lh.height && _y + CTRL_H > _lh.y && _left < _lh.x + _lh.width + _gap && _left + CTRL_W > _lh.x - _gap) _left = _lh.x + _lh.width + _gap;
-      return { left: _left, top: _y, width: CTRL_W, height: CTRL_H };
+      return { x: _left, y: _y, width: CTRL_W, height: CTRL_H };
+    },
+
+    // The middle of a text width × height px wanted centred at x, y: there, or as near as the
+    // chart's edges (layout.padding) and the floating icons at its height leave it
+    _hecCentredAt: function (x, y, width, height) {
+      var pad = helpers.options.toPadding((this.options.layout || {}).padding), left = pad.left, right = this.width - pad.right;
+      var beside = function (r) { return r && r.y < y + height / 2 && r.y + r.height > y - height / 2; };
+      // (at the left, the handle's zone and the chain; at the right, the close button)
+      [this._hecLockAndHandleRect(), this._hecLinkMarkerRect()].filter(beside).forEach(function (r) { left = Math.max(left, r.x + r.width); });
+      [this._hecCloseButtonRect()].filter(beside).forEach(function (r) { right = Math.min(right, r.x); });
+      return _clamp(x, left + width / 2, Math.max(left, right - width) + width / 2);
     },
 
     // The bottom of what the chart draws under its plot (canvas-relative): its time labels' text
@@ -3894,8 +3886,8 @@
       var xs = this.scales && this.scales['x-axis-0'], o = xs && xs.options;
       if (!o || o.display === false || !o.ticks || o.ticks.display === false) return this.chartArea ? this.chartArea.bottom : 0;
       var _tl = o.gridLines && o.gridLines.drawTicks !== false ? o.gridLines.tickMarkLength || 0 : 0;
-      var ctx = this.ctx, _f = helpers.fontString(o.ticks.fontSize || Chart.defaults.global.defaultFontSize, 'bold', o.ticks.fontFamily || Chart.defaults.global.defaultFontFamily);
-      ctx.save(); ctx.font = _f; ctx.textBaseline = 'top';
+      var ctx = this.ctx;
+      ctx.save(); ctx.font = _fontOf({ fontSize: o.ticks.fontSize, fontStyle: 'bold', fontFamily: o.ticks.fontFamily }); ctx.textBaseline = 'top';
       var _low = ctx.measureText('0').actualBoundingBoxDescent || 0;
       ctx.restore();
       return xs.top + _tl + (o.ticks.padding || 0) + _low;
@@ -3910,29 +3902,31 @@
       var _r = me._hecLinkMarkerRect();
       var _el = me._hecLinkMarkerEl;
       if (!_r) {
-        if (_el) _el.style.display = 'none';
+        _hide(_el);
         return;
       }
       if (!_el) {
-        _el = me._hecTouchOverlay('_hecLinkMarkerEl', 'pointer');
-        _el.style.zIndex = '2';
-        _el.style.alignItems = 'center';
-        _el.style.justifyContent = 'center';
-        _el.style.borderRadius = CTRL_H / 2 + 'px';
-        // (the path's own bounds — 2.75..21.25 of its 24 —: what is seen is what is centred)
-        _el.innerHTML = '<svg width="' + CHAIN_W + '" height="' + CHAIN_H + '" viewBox="2.75 2.25 18.5 19.5" style="pointer-events:none;"><path fill="var(--primary-text-color)" d="' + CHAIN_PATH + '"/></svg>';
+        _el = me._hecButtonOverlay('_hecLinkMarkerEl', 2);
+        _el.innerHTML = _chainIcon('var(--primary-text-color)');
       }
-      me._hecPlaceControlBox(_el, _r.left, _r.top, _r.width, _r.height, 'flex');
+      me._hecPlaceControlBox(_el, _r, 'flex');
       _el.title = me.options.linkMarkerTitle || '';
     },
 
     // The close button (options.closeButtonVisible): a floating icon like the lock+handle
     // zone's, mirrored at the top right — a round box CTRL_W × CTRL_H from the icons' row's top (_hecControlsTop), the
-    // icons' picking margin from the graph's right edge (_hecIconMargin; canvas-relative);
+    // × in line with what is drawn at the graph's right edge (_hecIconsEdge; canvas-relative);
     // null when hidden
     _hecCloseButtonRect: function () {
       if (this.options.closeButtonVisible !== true || !this.width) return null;
-      return { x: this.width - CTRL_W - _hecIconMargin(), y: this._hecControlsTop(), width: CTRL_W, height: CTRL_H };
+      return { x: this.width - CTRL_W - this._hecIconsEdge((CTRL_W - CLOSE_W) / 2), y: this._hecControlsTop(), width: CTRL_W, height: CTRL_H };
+    },
+
+    // How far from the canvas' edge a floating icon's box is: its symbol — inset px in the
+    // box — in line with what is drawn at that edge (the units, the plot: options.layout.padding,
+    // the same on both sides)
+    _hecIconsEdge: function (inset) {
+      return Math.max(0, helpers.options.toPadding((this.options.layout || {}).padding).left - inset);
     },
 
     // The close button itself (×): a relay zone like the chain icon (_hecTouchOverlay) —
@@ -3943,17 +3937,10 @@
       var _r = me.canvas && me._hecCloseButtonRect();
       var _el = me._hecCloseButtonEl;
       if (!_r) {
-        if (_el) _el.style.display = 'none';
+        _hide(_el);
         return;
       }
-      if (!_el) {
-        _el = me._hecTouchOverlay('_hecCloseButtonEl', 'pointer');
-        _el.style.zIndex = '10';
-        _el.style.alignItems = 'center';
-        _el.style.justifyContent = 'center';
-        _el.style.borderRadius = CTRL_H / 2 + 'px';
-        _el.style.userSelect = 'none';
-      }
+      if (!_el) _el = me._hecButtonOverlay('_hecCloseButtonEl', 10);
       // (the ×, drawn: centred as it is seen — armed (hecArmClose), red in a red circle,
       // Home Assistant's color of an error, the circle as wide as the handle's six dots'
       // diagonal: CLOSE_ARMED_D)
@@ -3961,10 +3948,10 @@
       if (_el._hecArmed !== _armed) {
         _el._hecArmed = _armed;
         _el.innerHTML = _armed
-          ? '<svg width="' + CLOSE_ARMED_D + '" height="' + CLOSE_ARMED_D + '" viewBox="0 0 12 12" style="pointer-events:none;"><circle cx="6" cy="6" r="5.25" fill="none" stroke="var(--error-color, #db4437)" stroke-width="1.5"/><path d="M4,4L8,8M8,4L4,8" stroke="var(--error-color, #db4437)" stroke-width="1.5" stroke-linecap="round"/></svg>'
-          : '<svg width="' + CLOSE_W + '" height="' + CLOSE_H + '" viewBox="0 0 10 10" style="pointer-events:none;"><path d="M1,1L9,9M9,1L1,9" stroke="var(--primary-text-color)" stroke-width="1.5" stroke-linecap="round"/></svg>';
+          ? _svg(CLOSE_ARMED_D, CLOSE_ARMED_D, '0 0 12 12', '<circle cx="6" cy="6" r="5.25"/><path d="M4,4L8,8M8,4L4,8"/>', _CROSS + 'stroke="var(--error-color, #db4437)" fill="none"')
+          : _svg(CLOSE_W, CLOSE_H, '0 0 10 10', '<path d="M1,1L9,9M9,1L1,9"/>', _CROSS + 'stroke="var(--primary-text-color)"');
       }
-      me._hecPlaceControlBox(_el, _r.x, _r.y, _r.width, _r.height, 'flex');
+      me._hecPlaceControlBox(_el, _r, 'flex');
       _el.title = me.options.closeButtonTitle || '';
     },
 
@@ -3991,19 +3978,23 @@
       el.style.margin = '0';
       el.style.right = 'auto';
       el.style.zIndex = '10';
-      el.style.left = (me.canvas.offsetLeft + Math.max(0, _left)) + 'px';
-      // (centred on the controls' line, as their boxes)
-      el.style.top = (me.canvas.offsetTop + me._hecControlsTop() + CTRL_H / 2 - _h / 2) + 'px';
+      me._hecPlaceAt(el, Math.max(0, _left), me._hecControlsTop() + CTRL_H / 2 - _h / 2);
     },
 
     // One of the floating icons' boxes, el, shown (display) over the canvas at (x, y) —
     // canvas-relative —, width × height, in their background
-    _hecPlaceControlBox: function (el, x, y, width, height, display) {
+    _hecPlaceControlBox: function (el, r, display) {
       this._hecAttachToCanvasParent(el);
       el.style.display = display;
       el.style.background = this._hecControlsBoxBackground();
+      this._hecPlaceAt(el, r.x, r.y, r.width, r.height);
+    },
+
+    // An element placed at a point of the canvas, in canvas pixels — and sized, when it's given
+    _hecPlaceAt: function (el, x, y, width, height) {
       el.style.left = (this.canvas.offsetLeft + x) + 'px';
       el.style.top = (this.canvas.offsetTop + y) + 'px';
+      if (width === undefined) return;
       el.style.width = width + 'px';
       el.style.height = height + 'px';
     },
@@ -4023,31 +4014,26 @@
       var me = this, _r = me.canvas && me._hecLockAndHandleRect();
       var _el = me._hecControlsBackdropEl;
       if (!_r) {
-        if (_el) _el.style.display = 'none';
+        _hide(_el);
         return;
       }
       if (!_el) {
-        _el = document.createElement('div');
-        _el.style.cssText = 'position:absolute;z-index:9;border-radius:' + CTRL_H / 2 + 'px;pointer-events:none;';
-        me._hecControlsBackdropEl = _el;
+        _el = me._hecControlsBackdropEl = _div('position:absolute;z-index:9;border-radius:' + CTRL_H / 2 + 'px;pointer-events:none;');
       }
-      me._hecPlaceControlBox(_el, _r.x, _r.y, _r.width, _r.height, '');
+      me._hecPlaceControlBox(_el, _r, '');
     },
 
     // ── The legend's fonts, and texts shown in full where they're shortened or hidden ──
 
     // The font of the legend's labels
     _hecLegendFont: function () {
-      var lo = (this.legend && this.legend.options.labels) || {}, gd = Chart.defaults.global;
-      return helpers.fontString(helpers.valueOrDefault(lo.fontSize, gd.defaultFontSize), helpers.valueOrDefault(lo.fontStyle, gd.defaultFontStyle),
-                                helpers.valueOrDefault(lo.fontFamily, gd.defaultFontFamily));
+      return _fontOf((this.legend && this.legend.options.labels) || {});
     },
 
     // The font of a timeline's or arrowline's row names (its Y axis' ticks)
     _hecRowLabelFont: function () {
-      var _s = this.scales && this.scales['y-axis-0'], t = (_s && _s.options.ticks) || {}, gd = Chart.defaults.global;
-      return helpers.fontString(helpers.valueOrDefault(t.fontSize, gd.defaultFontSize), helpers.valueOrDefault(t.fontStyle, gd.defaultFontStyle),
-                                helpers.valueOrDefault(t.fontFamily, gd.defaultFontFamily));
+      var _s = this.scales && this.scales['y-axis-0'];
+      return _fontOf((_s && _s.options.ticks) || {});
     },
 
     // A text shortened or hidden at a canvas-relative point, to show in full where it is
@@ -4064,7 +4050,7 @@
         // (the legend in a column — Chart.hecDrawLegendColumn: a label shortened, or its '…' row)
         var _cf = _li >= 0 ? _lg._hecColumnFull[_li] : null, _cm = _lg._hecColumnMore, _cl = me._hecLegendFont();
         var _ch = _li >= 0 ? _lg.legendHitBoxes[_li] : null;
-        if (!_cf && _cm && x >= _cm.left && x <= _cm.right && y >= _cm.top && y <= _cm.bottom) _cf = _cm, _ch = { top: _cm.top, height: _cm.bottom - _cm.top };
+        if (!_cf && _cm && _within(_cm, x, y)) _cf = _cm, _ch = { top: _cm.top, height: _cm.bottom - _cm.top };
         if (!_cf) return null;
         var _cl0 = _cf.textLeft !== undefined ? _cf.textLeft : _cf.left;
         return at({ text: _cf.text, font: _cl, align: 'left', left: _cl0, right: _cl0 + width(_cf.text, _cl), top: _ch.top, bottom: _ch.top + _ch.height });
@@ -4075,16 +4061,18 @@
         var _lf = me._hecLegendFont(), _tail = Chart.hecLegendTail(it), _right = hb.left + hb.width;
         return at({ text: it.hecFullText + _tail, font: _lf, align: 'left', left: _right - width(it.text + _tail, _lf), right: _right, top: hb.top, bottom: hb.top + hb.height });
       }
-      var _rows = me.config.type === 'timeline' || me.config.type === 'arrowline';
-      if (!_rows || !_a || y < _a.top || y > _a.bottom) return null;
-      if (x < _a.left) {
-        var _yi = me._hecYAxisIndexAt(x, y), _full = _hecTruncatedRowLabel(me, _yi);
+      if (!_hasRows(me) || !_a || y < _a.top || y > _a.bottom) return null;
+      var _names = me._hecRowNames(), _yi = _names || x < _a.left ? me._hecYAxisIndexAt(x, y) : -1;
+      if (_yi >= 0 || x < _a.left) {
+        var _full = _hecTruncatedRowLabel(me, _yi);
         if (!_full) return null;
+        if (_names) {
+          var _nm = _names[_yi];
+          return at({ text: _full, font: me._hecRowLabelFont(), align: 'left', left: _nm.x, right: _nm.x + _nm.width, top: _nm.y, bottom: _nm.y + _nm.height });
+        }
         var _py = me.scales['y-axis-0'].getPixelForValue(null, _yi, _yi), _rf = me._hecRowLabelFont();
-        var _fs = helpers.valueOrDefault((me.scales['y-axis-0'].options.ticks || {}).fontSize, Chart.defaults.global.defaultFontSize);
         // (over all its lines, as wrapped: none of them shows through)
-        ctx.save(); ctx.font = _rf; var _n = _hecRowLabelLines(me, _yi, ctx).length; ctx.restore();
-        var _bh = _n * _fs * 1.2 + 6;
+        var _bh = _hecRowText(me, _yi).height + 8;
         return at({ text: _full, font: _rf, align: 'right', left: 0, right: _a.left - 6, top: _py - _bh / 2, bottom: _py + _bh / 2 });
       }
       if (click || me.config.type !== 'timeline') return null;
@@ -4100,7 +4088,7 @@
     // Shows r (_hecRevealAt) in full, kept while hovered (sticky) or for its reading time;
     // r null: the one kept while hovered closes
     _hecShowReveal: function (r, sticky) {
-      var me = this, _bSel = me.options.floatingBoundsSelector;
+      var me = this;
       if (!r) {
         if (sticky && me._hecRevealKey) Chart.hecUi.closeReveal(me.canvas, true);
         me._hecRevealKey = null;
@@ -4109,13 +4097,12 @@
       var _key = r.text + '|' + Math.round(r.left) + '|' + Math.round(r.top);
       if (sticky && me._hecRevealKey === _key) return;
       me._hecRevealKey = sticky ? _key : null;
-      Chart.hecUi.reveal(r, sticky, me.canvas, _bSel && me.canvas.closest ? me.canvas.closest(_bSel) : null);
+      Chart.hecUi.reveal(r, sticky, me.canvas, _boundsOf(me.canvas, me));
     },
 
     // A hover (a mouse, a pen above the screen) over a text shortened or hidden shows it in
-    // full while it stays there (options.labelTooltipEnabled) — e null: the pointer left
+    // full while it stays there — e null: the pointer left
     _hecUpdateReveal: function (e) {
-      if (this.options.labelTooltipEnabled === false) return;
       this._hecShowReveal(e && e.x !== null && e.y !== null ? this._hecRevealAt(e.x, e.y, false) : null, true);
     },
 
@@ -4124,6 +4111,13 @@
     hecPlotWidth: function () {
       var A = this.chartArea;
       return Math.round(A ? A.right - A.left : this.width || 0);
+    },
+
+    // The furthest graduation from 0 of Y axis id, as last drawn (its absolute value, in the
+    // axis' unit) — 0: none
+    hecFurthestTick: function (id) {
+      var s = this.scales[id];
+      return ( s && ( s.ticksAsNumbers || s.tickValues ) || [] ).reduce(function(a, v) { return Math.max(a, Math.abs(v)); }, 0);
     },
 
     // The close button armed for ms (the card's: a first click on it): its × red in a red
@@ -4151,8 +4145,7 @@
     // Public (Chart Custom.js.md §1): the points of dataset i drawn, in the canvas' pixels —
     // [{ x, y }], those skipped left out
     hecPointsOf: function (i) {
-      var meta = this.getDatasetMeta(i);
-      return (meta && meta.data || []).filter(function (p) { return p && p._view && !p._view.skip; }).map(function (p) { return { x: p._view.x, y: p._view.y }; });
+      return this._hecShownOf(i).map(function (p) { return { x: p._view.x, y: p._view.y }; });
     },
 
     // ── The values over the graph (hecSetValues) ──
@@ -4183,8 +4176,7 @@
         return;
       }
       if (!_el) {
-        _el = me._hecValuesEl = document.createElement('div');
-        _el.style.cssText = 'padding:0 10px 4px 10px;color:var(--primary-text-color)';
+        _el = me._hecValuesEl = _div('padding:0 10px 4px 10px;color:var(--primary-text-color)');
         _el.addEventListener('click', function (ev) { me._hecOnValuesClick(ev); });
         // (a text cut shown in full under a hover — a mouse's or a pen's move, not a finger's)
         _el.addEventListener('pointermove', function (ev) { if (ev.pointerType !== 'touch') me._hecRevealValuesCut(ev.target, true); });
@@ -4229,7 +4221,7 @@
       me._hecShowHoveredValue(me._hecHoverDot || null);
     },
 
-    // The point a hover is on (hecHoverDot) shown over the chart in its curve's place, with
+    // The point a hover is on (_hecHoverDot) shown over the chart in its curve's place, with
     // its time (hecSetValues' format) — el null: the values now back
     _hecShowHoveredValue: function (el) {
       var _el = this._hecValuesEl, v = this._hecValues;
@@ -4259,9 +4251,9 @@
     _hecRevealValuesCut: function (target, sticky) {
       var _c = target && target.closest && target.closest('.hec-cut');
       if (!_c || _c.scrollWidth <= _c.clientWidth) { if (sticky) Chart.hecUi.closeReveal(this._hecValuesEl, true); return; }
-      var r = _c.getBoundingClientRect(), _bSel = this.options.floatingBoundsSelector;
+      var r = _c.getBoundingClientRect();
       Chart.hecUi.reveal({ text: _c.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom, align: 'left', font: getComputedStyle(_c).font },
-        sticky, _c, _bSel && this.canvas && this.canvas.closest ? this.canvas.closest(_bSel) : null);
+        sticky, _c, _boundsOf(this.canvas, this));
     },
 
     // ── Hover and the tooltip mode: the dot of the value hovered, the samples shown, the tooltip ended ──
@@ -4283,8 +4275,7 @@
         // (about halfway between a label and what's drawn: nothing changes)
         if (_cz === 'between') return;
         if (!_at || _cz !== 'plot') {
-          me._hecEndTooltipMode();
-          me.active = [];
+          me._hecEndModeAndPoints();
           return;
         }
         // (the series clicked: the curve nearest, else the bar, the segment nearest — its row)
@@ -4352,7 +4343,7 @@
     },
 
     // The value a hover — or a click, for a pointer without hover — shows the dot of
-    // (hecHoverDot), a discreet guide to where the real values are: the curve the pointer is
+    // (_hecHoverDot), a discreet guide to where the real values are: the curve the pointer is
     // on, by the picking rule (_hecCurveAt, along its drawn path), and its value nearest the
     // pointer on the curve, however far (_hecNearestOnCurve); none on the tooltip's own point
     // (drawn larger, me.active), on a curve showing its points, or between two curves — e
@@ -4386,9 +4377,7 @@
     // a text shown in full, the Y labels shown on a hover, Alt's samples, a label's message
     _hecHoverLeft: function () {
       var me = this;
-      me.active = [];
-      me._hecLastHitXY = undefined;
-      me._hecEndTooltipMode();
+      me._hecEndModeAndPoints();
       me._hecUpdateHoverDot(null);
       me._hecUpdateReveal(null);
       me._hecSetLabelsHovered(null);
@@ -4400,10 +4389,24 @@
       me._hecHasMoved = false;
     },
 
-    // The tooltip mode ends: no curve in it any more
-    _hecEndTooltipMode: function () {
+    // The tooltip mode ends: no curve in it any more, no point highlighted (the overlay painted
+    // again only when one was)
+    _hecEndModeAndPoints: function () {
+      var _shown = !!(this.active && this.active.length);
       this._hecTooltipMode = false;
       this._hecTooltipCurves = null;
+      this.active = [];
+      this._hecLastHitXY = undefined;
+      if (_shown) _hecPaintOverlay(this);
+    },
+
+    // The tooltip emptied: nothing hovered, now nor before
+    _hecEmptyTooltip: function () {
+      this.active = [];
+      this.lastActive = [];
+      if (!this.tooltip) return;
+      this.tooltip._active = [];
+      this.tooltip.update(true);
     },
 
     // The tooltip opened at time t (ms) — the cursor line of another chart (hecCursorLine) —:
@@ -4447,36 +4450,21 @@
     // look, no hover dot — a menu opens over the card: nothing of the tooltip stays over it
     hecEndTooltip: function () {
       var me = this;
-      // (the overlay painted again only when a point was shown highlighted — a tooltip or a
-      // hover over it: nothing shown, nothing painted — the hover dot by _hecUpdateHoverDot itself)
-      var _shown = !!(me.active && me.active.length);
       me._hecTooltipAt = false;
-      me._hecEndTooltipMode();
+      me._hecEndModeAndPoints();
       me._hecUpdateHoverDot(null);
-      me.active = [];
-      me.lastActive = [];
-      me._hecLastHitXY = undefined;
-      if (me.tooltip) {
-        me.tooltip._active = [];
-        me.tooltip.update(true);
-        // (removed at once, not faded out: nothing of it over the menu)
-        if (me.tooltip._hecHoverTooltipEl) Chart.hecUi.closeFloating(me.tooltip._hecHoverTooltipEl);
-      }
-      if (_shown) _hecPaintOverlay(me);
+      me._hecEmptyTooltip();
+      // (removed at once, not faded out: nothing of it over the menu)
+      if (me.tooltip && me.tooltip._hecHoverTooltipEl) Chart.hecUi.closeFloating(me.tooltip._hecHoverTooltipEl);
     },
 
-    // Ends the hover: the highlighted points gone from the overlay, and the tooltip closes —
-    // when the tooltip fades out by itself. A move or a contact on a point opens them again,
+    // Ends the hover, and the tooltip closes — when the tooltip fades out by itself (its points
+    // highlighted up to the end of its fade: _hecHighlighted). A move or a contact on a point opens them again,
     // as before.
     _hecEndHover: function () {
       var me = this;
       if (!me.active || !me.active.length) return;
-      me.active = [];
-      me.lastActive = [];
-      if (me.tooltip) {
-        me.tooltip._active = [];
-        me.tooltip.update(true);
-      }
+      me._hecEmptyTooltip();
       me._hecHoverChanged();
     },
 
@@ -4485,11 +4473,7 @@
     // This chart, or the other one of its dragScope, whose canvas is at a client position
     // (null over none) — the target of a drag
     _hecChartAt: function (clientX, clientY) {
-      if (this.canvas) {
-        var _r = this.canvas.getBoundingClientRect();
-        if (clientX >= _r.left && clientX <= _r.right && clientY >= _r.top && clientY <= _r.bottom) return this;
-      }
-      return this._hecFindInstanceAt(clientX, clientY);
+      return this.canvas && _within(this.canvas.getBoundingClientRect(), clientX, clientY) ? this : this._hecFindInstanceAt(clientX, clientY);
     },
 
     // Cross-graph scan — finds whichever OTHER Chart instance's canvas
@@ -4504,10 +4488,7 @@
         // (options.dragScope: a drag only reaches the charts that share it — those
         // of the same card, not another one on the same page)
         if (_other === me || !_other.canvas || _other.options.dragScope !== me.options.dragScope) continue;
-        var _r = _other.canvas.getBoundingClientRect();
-        if (clientX >= _r.left && clientX <= _r.right && clientY >= _r.top && clientY <= _r.bottom) {
-          return _other;
-        }
+        if (_within(_other.canvas.getBoundingClientRect(), clientX, clientY)) return _other;
       }
       return null;
     },
@@ -4519,120 +4500,45 @@
     // target=true, additionally computes the insertion marker's position
     // (midpoint between neighboring labels, or a fixed margin at either
     // end) and detects a would-be no-op move.
-    _hecFindLegendLabel: function (cx, cy, excludeIdx, target) {
+    _hecFindLegendLabel: function (cx, cy, excludeIdx) {
       var me = this;
       var hitBoxes = me.legend && me.legend.legendHitBoxes;
       if (!hitBoxes || hitBoxes.length === 0) return null;
 
-      if (me.legend._hecColumn) return me._hecFindColumnLabel(cx, cy, excludeIdx, target);
+      if (me.legend._hecColumn) return me._hecFindColumnLabel(cx, cy, excludeIdx);
       var lines = [];
-      for (var i = 0; i < hitBoxes.length; i++) {
-        if (target && i === excludeIdx) continue;
-        var b = hitBoxes[i];
-        var line = null;
-        for (var li2 = 0; li2 < lines.length; li2++) {
-          if (Math.abs(lines[li2].top - b.top) <= 4) { line = lines[li2]; break; }
-        }
-        if (!line) { line = { top: b.top, height: b.height, items: [] }; lines.push(line); }
-        line.items.push({ b: b, i: i });
-      }
-      if (lines.length === 0) return null;
-
-      var closestLine = null, closestDistY = Infinity;
-      for (var lj = 0; lj < lines.length; lj++) {
-        var midY = lines[lj].top + lines[lj].height / 2;
-        var dist = Math.abs(cy - midY);
-        if (dist < closestDistY) { closestDistY = dist; closestLine = lines[lj]; }
-      }
-      if (!closestLine) return null;
-      if (cy < closestLine.top || cy > closestLine.top + closestLine.height) return null;
-
-      var firstItem = closestLine.items[0], lastItem = closestLine.items[0];
-      for (var ii = 1; ii < closestLine.items.length; ii++) {
-        if (closestLine.items[ii].b.left < firstItem.b.left) firstItem = closestLine.items[ii];
-        if (closestLine.items[ii].b.left + closestLine.items[ii].b.width > lastItem.b.left + lastItem.b.width) lastItem = closestLine.items[ii];
-      }
-      var lineLeft = firstItem.b.left;
-      var lineRight = lastItem.b.left + lastItem.b.width;
-      if (cx < lineLeft) {
-        var tolLeft = Math.min(firstItem.b.width / 2, 50);
-        if (lineLeft - cx > tolLeft) return null;
-      } else if (cx > lineRight) {
-        var tolRight = Math.min(lastItem.b.width / 2, 50);
-        if (cx - lineRight > tolRight) return null;
-      }
-
-      var closest = null, closestDistX = Infinity;
-      for (var ik = 0; ik < closestLine.items.length; ik++) {
-        var _b = closestLine.items[ik].b;
-        var _midX = _b.left + _b.width / 2;
-        var _d = Math.abs(cx - _midX);
-        if (_d < closestDistX) { closestDistX = _d; closest = closestLine.items[ik]; }
-      }
-      if (!closest) return null;
-
-      var insertBefore = cx < closest.b.left + closest.b.width / 2;
-
-      if (!target) {
-        return { idx: closest.i };
-      }
-
-      var MARGIN = 6;
-      var markerX;
-      if (insertBefore) {
-        var leftNeighbor = null;
-        for (var il = 0; il < closestLine.items.length; il++) {
-          var _it = closestLine.items[il];
-          if (_it.i !== closest.i && _it.b.left + _it.b.width <= closest.b.left) {
-            if (!leftNeighbor || _it.b.left > leftNeighbor.b.left) leftNeighbor = _it;
-          }
-        }
-        markerX = leftNeighbor ? (leftNeighbor.b.left + leftNeighbor.b.width + closest.b.left) / 2 : closest.b.left - MARGIN;
-      } else {
-        var rightNeighbor = null;
-        for (var ir = 0; ir < closestLine.items.length; ir++) {
-          var _it2 = closestLine.items[ir];
-          if (_it2.i !== closest.i && _it2.b.left >= closest.b.left + closest.b.width) {
-            if (!rightNeighbor || _it2.b.left < rightNeighbor.b.left) rightNeighbor = _it2;
-          }
-        }
-        markerX = rightNeighbor ? (closest.b.left + closest.b.width + rightNeighbor.b.left) / 2 : closest.b.left + closest.b.width + MARGIN;
-      }
-
-      var tgt = closest.i, src = excludeIdx, insertAt;
-      if (tgt > src) insertAt = insertBefore ? tgt - 1 : tgt;
-      else insertAt = insertBefore ? tgt : tgt + 1;
-      if (insertAt === src) return null;
-
-      return { idx: closest.i, insertBefore: insertBefore, markerX: markerX, markerY: closestLine.top, markerH: closestLine.height };
+      hitBoxes.forEach(function (b, i) {
+        if (i === excludeIdx) return;
+        var line = lines.filter(function (l) { return Math.abs(l.top - b.top) <= 4; })[0];
+        if (!line) lines.push(line = { top: b.top, height: b.height, items: [] });
+        line.items.push({ i: i, from: b.left, to: b.left + b.width });
+      });
+      var line = _least(lines, function (l) { return Math.abs(cy - l.top - l.height / 2); });
+      if (!line || cy < line.top || cy > line.top + line.height) return null;
+      var its = line.items.sort(function (a, b) { return a.from - b.from; }), first = its[0], last = its[its.length - 1];
+      var room = function (it) { return Math.min((it.to - it.from) / 2, 50); };
+      if (cx < first.from - room(first) || cx > last.to + room(last)) return null;
+      var at = _insertAt(its, cx, 6, excludeIdx);
+      return at && { idx: at.idx, insertBefore: at.insertBefore, markerX: at.marker, markerY: line.top, markerH: line.height };
     },
 
     // _hecFindLegendLabel for a legend in a column (Chart.hecDrawLegendColumn): the label of
     // the row nearest cy, within the column; the insertion marker, horizontal, between rows
-    _hecFindColumnLabel: function (cx, cy, excludeIdx, target) {
+    _hecFindColumnLabel: function (cx, cy, excludeIdx) {
       var lg = this.legend, hb = lg.legendHitBoxes, rows = [];
       if (cx < lg.left - 6 || cx > lg.right + 6) return null;
-      for (var i = 0; i < hb.length; i++) if (hb[i].width > 0 && !(target && i === excludeIdx)) rows.push({ b: hb[i], i: i });
+      hb.forEach(function (b, i) { if (b.width > 0 && i !== excludeIdx) rows.push({ i: i, from: b.top, to: b.top + b.height }); });
       if (!rows.length) return null;
-      var near = rows[0];
-      rows.forEach(function (r) { if (Math.abs(cy - (r.b.top + r.b.height / 2)) < Math.abs(cy - (near.b.top + near.b.height / 2))) near = r; });
-      var _first = rows[0].b.top, _last = rows[rows.length - 1].b.top + rows[rows.length - 1].b.height;
-      if (cy < _first - near.b.height || cy > _last + near.b.height) return null;
-      if (!target) return { idx: near.i };
-      var insertBefore = cy < near.b.top + near.b.height / 2;
-      var _k = rows.indexOf(near), _next = insertBefore ? rows[_k - 1] : rows[_k + 1];
-      var markerY = insertBefore ? ( _next ? (_next.b.top + _next.b.height + near.b.top) / 2 : near.b.top - 2 )
-                                 : ( _next ? (near.b.top + near.b.height + _next.b.top) / 2 : near.b.top + near.b.height + 2 );
-      var tgt = near.i, src = excludeIdx, insertAt;
-      if (tgt > src) insertAt = insertBefore ? tgt - 1 : tgt;
-      else insertAt = insertBefore ? tgt : tgt + 1;
-      if (insertAt === src) return null;
-      return { idx: near.i, insertBefore: insertBefore, horizontal: true, markerX: lg.left, markerY: markerY, markerW: lg.right - lg.left };
+      var first = rows[0], last = rows[rows.length - 1];
+      if (cy < 2 * first.from - first.to || cy > 2 * last.to - last.from) return null;
+      var at = _insertAt(rows, cy, 2, excludeIdx);
+      return at && { idx: at.idx, insertBefore: at.insertBefore, horizontal: true, markerX: lg.left, markerY: at.marker, markerW: lg.right - lg.left };
     },
 
     // The insertion marker of a legend label found (_hecFindLegendLabel): vertical between
     // two labels in a row, horizontal between two rows of a column
     _hecShowLegendMarker: function (found, color) {
+      if (!found) { this._hecHideInsertionMarker(); return; }
       var _r = this.canvas.getBoundingClientRect();
       if (found.horizontal) this._hecShowInsertionMarker(_r.left + found.markerX, _r.top + found.markerY, found.markerW, 3, true, color);
       else this._hecShowInsertionMarker(_r.left + found.markerX + 2, _r.top + found.markerY, 3, found.markerH, false, color);
@@ -4644,20 +4550,15 @@
     // nothing over.
     // position:fixed on document.body (not the canvas's own parent) since the
     // ghost must follow the pointer anywhere on screen, not stay confined to
-    // the chart's own bounds. Gated by options.dragGhostEnabled, on by default.
+    // the chart's own bounds.
     _hecShowDragGhost: function (text, width, height, clientX, clientY, anchor, color) {
-      if (this.options.dragGhostEnabled === false) return;
       this._hecDestroyDragGhost();
-      var _el = document.createElement('div');
+      var _el = _div('position:fixed;pointer-events:none;z-index:9999;opacity:0.65;' +
+        'background:var(--card-background-color,#fff);border:2px solid ' + (color || 'var(--primary-color,#03a9f4)') + ';' +
+        'border-radius:4px;padding:2px 8px;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.25);' +
+        'transform:' + (anchor === 'topleft' ? 'translate(-9px,-18px)' : 'translate(-50%,-50%)') + ';' +
+        'width:' + width + 'px;height:' + height + 'px;display:flex;align-items:center;justify-content:center;overflow:hidden;text-overflow:ellipsis;');
       _el.id = '_hec_ghost';
-      var _transform = anchor === 'topleft' ? 'translate(-9px,-18px)' : 'translate(-50%,-50%)';
-      var _borderColor = color || 'var(--primary-color,#03a9f4)';
-      _el.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;opacity:0.65;' +
-        'background:var(--card-background-color,#fff);border:2px solid ' + _borderColor + ';' +
-        'border-radius:4px;padding:2px 8px;font-size:12px;white-space:nowrap;' +
-        'box-shadow:0 2px 8px rgba(0,0,0,0.25);transform:' + _transform + ';' +
-        'width:' + width + 'px;height:' + height + 'px;display:flex;align-items:center;justify-content:center;' +
-        'overflow:hidden;text-overflow:ellipsis;';
       _el.textContent = text || '';
       document.body.appendChild(_el);
       this._hecDragGhostEl = _el;
@@ -4679,7 +4580,6 @@
     // all charts at once.
     // (chain: a chain icon in its middle — a graph dropped into a group of linked graphs)
     _hecShowInsertionMarker: function (x, y, width, height, horizontal, color, chain) {
-      if (this.options.dragGhostEnabled === false) return;
       var _el = document.getElementById('_hec_insert');
       if (!_el) {
         _el = document.createElement('div');
@@ -4687,21 +4587,19 @@
         document.body.appendChild(_el);
       }
       var _c = color || 'var(--primary-color,#03a9f4)';
+      var _bar = function (left, top, w, h) {
+        _el.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;left:' + left + 'px;top:' + top + 'px;width:' + w + 'px;height:' + h + 'px;background:' + _c + ';border-radius:2px;';
+      };
       if (horizontal) {
-        _el.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;' +
-          'left:' + x + 'px;top:' + (y - 1) + 'px;width:' + width + 'px;height:3px;' +
-          'background:' + _c + ';border-radius:2px;';
+        _bar(x, y - 1, width, 3);
         _el.innerHTML = '<div style="position:absolute;left:-8px;top:-4px;width:0;height:0;' +
           'border-top:5px solid transparent;border-bottom:5px solid transparent;' +
           'border-left:8px solid ' + _c + ';"></div>' +
           ( chain ? '<div style="position:absolute;left:50%;top:1px;transform:translate(-50%,-50%);display:flex;padding:2px;border-radius:' + CTRL_H / 2 + 'px;background:' + _c + ';">' +
-                    '<svg width="' + CHAIN_W + '" height="' + CHAIN_H + '" viewBox="2.75 2.25 18.5 19.5"><path fill="var(--text-primary-color,#fff)" d="' + CHAIN_PATH + '"/></svg></div>' : '' );
+                    _chainIcon('var(--text-primary-color,#fff)') + '</div>' : '' );
       } else {
         var _h15 = Math.round(height * 1.5);
-        var _yOff = Math.round((height - _h15) / 2);
-        _el.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;' +
-          'left:' + (x - 6) + 'px;top:' + (y + _yOff) + 'px;width:3px;height:' + _h15 + 'px;' +
-          'background:' + _c + ';border-radius:2px;';
+        _bar(x - 6, y + Math.round((height - _h15) / 2), 3, _h15);
         _el.innerHTML = '<div style="position:absolute;top:-2px;left:-4px;width:0;height:0;' +
           'border-left:5px solid transparent;border-right:5px solid transparent;' +
           'border-top:5px solid ' + _c + ';"></div>';
@@ -4774,8 +4672,7 @@
     _hecZoomYTo: function (y0, y1) {
       var _lo = Math.max(y0, y1), _hi = Math.min(y0, y1);
       this._hecSetYRanges(this._hecValueYAxes().map(function (a) {
-        var _log = a.opts.type === 'logarithmic', _v = function (y) { var v = a.scale.getValueForPixel(y); return _log ? Math.log10(Math.max(v, 1e-12)) : v; };
-        return [_v(_lo), _v(_hi)];
+        return [_toRange(a, a.scale.getValueForPixel(_lo)), _toRange(a, a.scale.getValueForPixel(_hi))];
       }));
     },
 
@@ -4800,6 +4697,12 @@
       return _parent;
     },
 
+    _hecButtonOverlay: function (key, z) {
+      var el = this._hecTouchOverlay(key, 'pointer');
+      el.style.cssText += 'z-index:' + z + ';align-items:center;justify-content:center;border-radius:' + CTRL_H / 2 + 'px;';
+      return el;
+    },
+
     // A touch zone laid over part of the chart (see "The touch-action workaround" in
     // Chart Custom.js.md): created once and kept under this[key], it relays every
     // pointer event it gets to the canvas, so the gesture detector still does 100% of
@@ -4809,8 +4712,7 @@
       var me = this;
       var _el = me[key];
       if (!_el) {
-        _el = document.createElement('div');
-        _el.style.cssText = 'position:absolute;z-index:0;cursor:' + cursor + ';';
+        _el = _div('position:absolute;z-index:0;cursor:' + cursor + ';');
         var _forward = function (ev) {
           // A press here keeps the browser's default actions to itself: with a mouse or pen, no text selection (dragging
           // out of the zone would leave one behind on the page, and the next press on
@@ -4867,35 +4769,25 @@
         return _el;
       }
 
-      if (me.config.type === 'line' || me.config.type === 'bar') {
+      if (!_hasRows(me)) {
         if (me.legend && me.legend.legendHitBoxes && me.legend.legendHitBoxes.length) {
           // Tight bounding box of the actual legend items (legendHitBoxes),
           // not legend.left/right — those describe the full layout box
           // reserved for the legend, which spans the entire chart width for
           // a horizontal/fullWidth legend regardless of how much of it the
           // labels actually occupy.
-          var _hb = me.legend.legendHitBoxes;
-          var _lgLeft = Infinity, _lgRight = -Infinity, _lgTop = Infinity, _lgBottom = -Infinity;
-          for (var _hi = 0; _hi < _hb.length; _hi++) {
-            var _b = _hb[_hi];
-            if (_b.left < _lgLeft) _lgLeft = _b.left;
-            if (_b.left + _b.width > _lgRight) _lgRight = _b.left + _b.width;
-            if (_b.top < _lgTop) _lgTop = _b.top;
-            if (_b.top + _b.height > _lgBottom) _lgBottom = _b.top + _b.height;
-          }
-          var _lgMargin = 4;
-          var _lg = ensureOverlay('_hecLegendTouchEl');
-          _lg.style.left = (me.canvas.offsetLeft + _lgLeft - _lgMargin) + 'px';
-          _lg.style.top = (me.canvas.offsetTop + _lgTop - _lgMargin) + 'px';
-          _lg.style.width = (_lgRight - _lgLeft + _lgMargin * 2) + 'px';
-          _lg.style.height = (_lgBottom - _lgTop + _lgMargin * 2) + 'px';
+          var _hb = me.legend.legendHitBoxes, _margin = 4;
+          var _left = Math.min.apply(null, _hb.map(function (b) { return b.left; }));
+          var _top = Math.min.apply(null, _hb.map(function (b) { return b.top; }));
+          var _right = Math.max.apply(null, _hb.map(function (b) { return b.left + b.width; }));
+          var _bottom = Math.max.apply(null, _hb.map(function (b) { return b.top + b.height; }));
+          me._hecPlaceAt(ensureOverlay('_hecLegendTouchEl'), _left - _margin, _top - _margin, _right - _left + 2 * _margin, _bottom - _top + 2 * _margin);
         }
-      } else if (me.config.type === 'timeline' || me.config.type === 'arrowline') {
-        var _tl = ensureOverlay('_hecLabelTouchEl');
-        _tl.style.left = me.canvas.offsetLeft + 'px';
-        _tl.style.top = me.canvas.offsetTop + 'px';
-        _tl.style.width = me.chartArea.left + 'px';
-        _tl.style.height = me.canvas.offsetHeight + 'px';
+      } else if (_hasRows(me)) {
+        // (the label column, or each name above its row — a zone of its own: never over the blocks)
+        var _spots = me._hecRowNames() || [{ x: 0, y: 0, width: me.chartArea.left, height: me.canvas.offsetHeight }];
+        _spots.forEach(function (r, i) { me._hecPlaceAt(ensureOverlay('_hecLabelTouchEl' + i), r.x, r.y, r.width, r.height); });
+        for (var _k = _spots.length; me['_hecLabelTouchEl' + _k]; _k++) me._hecPlaceAt(me['_hecLabelTouchEl' + _k], 0, 0, 0, 0);
       }
 
       // Grouped lock+handle touch zone — over the lock+handle zone's box
@@ -4912,10 +4804,8 @@
       // toggle, which doesn't need touch-action changes at all).
       var _moVisible = me.options.moveHandleVisible !== false || !!me._hecHandleButtons();
       var _mo = ensureOverlay('_hecMoveHandleTouchEl');
-      _mo.style.left = (me.canvas.offsetLeft + (_moVisible ? me._hecLockAndHandleRect().x : 0)) + 'px';
-      _mo.style.top = me.canvas.offsetTop + 'px';
-      _mo.style.width = _moVisible ? me._hecLockAndHandleWidth() + 'px' : '0px';
-      _mo.style.height = _moVisible ? ( CTRL_TOP + CTRL_H + 4 ) + 'px' : '0px';
+      if (_moVisible) me._hecPlaceAt(_mo, me._hecLockAndHandleRect().x, 0, me._hecLockAndHandleWidth(), CTRL_TOP + CTRL_H + 4);
+      else me._hecPlaceAt(_mo, 0, 0, 0, 0);
       // (with handleButtons, a swipe there is theirs, never the page's)
       if (me._hecHandleButtons()) _mo.style.touchAction = 'none';
     }
@@ -4940,7 +4830,7 @@
   helpers.extend(Chart.Tooltip.prototype, {
     // Only a gesture (justMoved) opens it; a redraw (a refresh of the data) only updates one
     // shown. onEnd: what goes with it when it ends, whatever ends it (Chart.hecUi.endFloating).
-    _hecShowTooltip: function (content, x, y, anchorEl, backgroundColor, borderColor, textColor, caret, justMoved, onEnd) {
+    _hecShowTooltip: function (content, anchorEl, backgroundColor, borderColor, textColor, caret, justMoved, onEnd) {
       var me = this;
       var _el = this._hecHoverTooltipEl;
       if (!justMoved && !(_el && _el.parentNode)) return;
@@ -4958,79 +4848,61 @@
       _el._hecOnEnd = onEnd;
       if (!Chart.hecUi.attachFloating(_el, anchorEl)) return;
       _el.style.background = backgroundColor;
-      _el.style.border = borderColor ? (borderWidth(caret) + 'px solid ' + borderColor) : 'none';
+      _el.style.border = borderColor ? (caret.borderWidth + 'px solid ' + borderColor) : 'none';
       _el.style.color = textColor;
       _el.style.padding = '4px 8px';
 
       // (read before content goes in — a fragment is emptied once appended —, one row
       // after the other: their texts would run into each other)
-      var _readingTime = Chart.hecUi.readingTime(typeof content === 'string' ? content
-        : content ? Array.prototype.map.call(content.childNodes, function (n) { return n.textContent; }).join(' ') : '');
+      var _readingTime = Chart.hecUi.readingTime(Array.prototype.map.call(content.childNodes, function (n) { return n.textContent; }).join(' '));
       _el.innerHTML = '';
-      if (typeof content === 'string') {
-        _el.appendChild(document.createTextNode(content));
-      } else if (content) {
-        _el.appendChild(content);
-      }
+      _el.appendChild(content);
 
-      var _caretEl = null;
-      if (caret) {
-        var _cs = caret.size, _cr = caret.cornerRadius, _bw = caret.borderWidth;
-        _caretEl = document.createElement('div');
-        _caretEl.style.cssText = 'position:absolute;width:0;height:0;border:' + _cs + 'px solid transparent;left:auto;right:auto;top:auto;bottom:auto;margin:0;';
-        if (caret.yAlign === 'center') {
-          _caretEl.style.top = '50%';
-          _caretEl.style.marginTop = -_cs + 'px';
-          if (caret.xAlign === 'left') { _caretEl.style.left = -(_bw + 8 + _cs - 2) + 'px'; _caretEl.style.borderRightColor = backgroundColor; }
-          else { _caretEl.style.right = -(_bw + 8 + _cs - 2) + 'px'; _caretEl.style.borderLeftColor = backgroundColor; }
-        } else {
-          if (caret.xAlign === 'left') _caretEl.style.left = (_cr - 8) + 'px';
-          else if (caret.xAlign === 'right') _caretEl.style.right = (_cr - 8) + 'px';
-          else { _caretEl.style.left = '50%'; _caretEl.style.marginLeft = -_cs + 'px'; }
-          if (caret.yAlign === 'top') { _caretEl.style.top = -(_bw + 4 + _cs) + 'px'; _caretEl.style.borderBottomColor = backgroundColor; }
-          else { _caretEl.style.bottom = -(_bw + 4 + _cs) + 'px'; _caretEl.style.borderTopColor = backgroundColor; }
-        }
-        _el.appendChild(_caretEl);
+      var _cs = caret.size, _cr = caret.cornerRadius, _bw = caret.borderWidth;
+      var _caretEl = document.createElement('div');
+      _caretEl.style.cssText = 'position:absolute;width:0;height:0;border:' + _cs + 'px solid transparent;left:auto;right:auto;top:auto;bottom:auto;margin:0;';
+      if (caret.yAlign === 'center') {
+        _caretEl.style.top = '50%';
+        _caretEl.style.marginTop = -_cs + 'px';
+        if (caret.xAlign === 'left') { _caretEl.style.left = -(_bw + 8 + _cs - 2) + 'px'; _caretEl.style.borderRightColor = backgroundColor; }
+        else { _caretEl.style.right = -(_bw + 8 + _cs - 2) + 'px'; _caretEl.style.borderLeftColor = backgroundColor; }
+      } else {
+        if (caret.xAlign === 'left') _caretEl.style.left = (_cr - 8) + 'px';
+        else if (caret.xAlign === 'right') _caretEl.style.right = (_cr - 8) + 'px';
+        else { _caretEl.style.left = '50%'; _caretEl.style.marginLeft = -_cs + 'px'; }
+        if (caret.yAlign === 'top') { _caretEl.style.top = -(_bw + 4 + _cs) + 'px'; _caretEl.style.borderBottomColor = backgroundColor; }
+        else { _caretEl.style.bottom = -(_bw + 4 + _cs) + 'px'; _caretEl.style.borderTopColor = backgroundColor; }
       }
+      _el.appendChild(_caretEl);
 
       _el.style.display = 'block';
       // (beside the point it shows — caret.x, caret.y —, as Chart.js places its own: by the
       // element's real size, not the one Chart.js measured for its own drawing, which
       // differs, so that it stands as far from the point on either side)
-      if (caret && caret.x !== undefined) {
-        var _at = backgroundPoint(caret, _el.offsetWidth, _el.offsetHeight);
-        x = _at.x; y = _at.y;
-      }
-      var _origin = (_el.style.position === 'fixed') ? { left: 0, top: 0 } : _el.parentNode.getBoundingClientRect();
-      _el.style.left = (x - _origin.left) + 'px';
-      _el.style.top = (y - _origin.top) + 'px';
+      var _at = backgroundPoint(caret, _el.offsetWidth, _el.offsetHeight), _origin = _originOf(_el);
+      _el.style.left = (_at.x - _origin.left) + 'px';
+      _el.style.top = (_at.y - _origin.top) + 'px';
       // (the area to stay in: the card's, if it says which — floatingBoundsSelector)
-      var _boundsSel = me._chart && me._chart.options.floatingBoundsSelector;
-      Chart.hecUi.clampToViewport(_el, _boundsSel && anchorEl && anchorEl.closest ? anchorEl.closest(_boundsSel) : null);
+      Chart.hecUi.clampToViewport(_el, _boundsOf(anchorEl, me._chart));
       // (moved to stay within the card and the screen: its arrow still on the point, within
       // its rounded corners)
-      if (_caretEl && caret.x !== undefined) {
-        var _box = _el.getBoundingClientRect(), _half = caret.size, _in = caret.cornerRadius + _half;
-        var _clampIn = function (v, len) { return Math.max(_in, Math.min(v, len - _in)); };
-        if (caret.yAlign === 'center') {
-          _caretEl.style.top = (_clampIn(caret.y - _box.top, _box.height) - caret.borderWidth - _half) + 'px';
-          _caretEl.style.marginTop = '0px';
-        } else {
-          _caretEl.style.left = (_clampIn(caret.x - _box.left, _box.width) - caret.borderWidth - _half) + 'px';
-          _caretEl.style.right = 'auto';
-          _caretEl.style.marginLeft = '0px';
-        }
+      var _box = _el.getBoundingClientRect(), _half = caret.size, _in = caret.cornerRadius + _half;
+      var _clampIn = function (v, len) { return _clamp(v, _in, len - _in); };
+      if (caret.yAlign === 'center') {
+        _caretEl.style.top = (_clampIn(caret.y - _box.top, _box.height) - caret.borderWidth - _half) + 'px';
+        _caretEl.style.marginTop = '0px';
+      } else {
+        _caretEl.style.left = (_clampIn(caret.x - _box.left, _box.width) - caret.borderWidth - _half) + 'px';
+        _caretEl.style.right = 'auto';
+        _caretEl.style.marginLeft = '0px';
       }
       // (shown only while its point is on the screen — hecUi.showIfPointShown —, checked
       // again as the page scrolls)
-      if (caret && caret.x !== undefined) {
-        var _ar = anchorEl.getBoundingClientRect();
-        _el._hecPoint = { anchor: anchorEl, dx: caret.x - _ar.left, dy: caret.y - _ar.top };
-      } else _el._hecPoint = null;
+      var _ar = anchorEl.getBoundingClientRect();
+      _el._hecPoint = { anchor: anchorEl, dx: caret.x - _ar.left, dy: caret.y - _ar.top };
       Chart.hecUi.showIfPointShown(_el);
       Chart.hecUi.armAutoFade(_el, _readingTime, justMoved);
 
-      function borderWidth(_caret) { return _caret ? _caret.borderWidth : 1; }
       // The top-left corner of a box w × h beside the point (c.x, c.y), on the side its
       // alignment says — Chart.js's own rule (getBackgroundPoint in deps/Chart.js)
       function backgroundPoint(c, w, h) {
@@ -5109,15 +4981,19 @@
       var _chart = this._chart;
       this._hecShowTooltip(
         _content,
-        _canvasRect.left + _vm.x, _canvasRect.top + _vm.y,
         this._chart.canvas,
         _vm.backgroundColor, _vm.borderColor, _vm.bodyFontColor,
         { size: _vm.caretSize, xAlign: _vm.xAlign, yAlign: _vm.yAlign, cornerRadius: _vm.cornerRadius, borderWidth: _vm.borderWidth,
           padding: _vm.caretPadding, x: _canvasRect.left + _vm.caretX, y: _canvasRect.top + _vm.caretY },
         _justMoved,
-        // (as it ends, the hover ends with it: the highlighted point fades out)
+        // (as it ends, the hover ends with it)
         function () { _chart._hecEndHover(); }
       );
+      // (its points highlighted as long as it's there — _hecHighlighted —: painted again as it goes)
+      var _el = this._hecHoverTooltipEl;
+      if (!_el || !_el.parentNode) return;
+      _el._hecElements = _chart.active;
+      _el._hecOnGone = function () { _hecPaintOverlay(_chart); };
     }
   });
 })();

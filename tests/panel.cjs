@@ -190,5 +190,71 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The three formats in the dialog, as the card's: normal, small (the window), very small (the panel) ──
+    t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true }, height: 800 });
+    const size = async (win, w) => { await t.page.setViewportSize({ width: win, height: 800 }); await t.E(`document.body.style.width='${w}px'`); await t.wait(700); };
+    const look = () => t.E(`(()=>{ const g = inst().graphs[0], c = g.chart, texts = [], x = c.ctx, was = x.fillText; x.fillText = function(s, ...a) { texts.push([String(s), Math.abs(x.getTransform().b) < 1e-6]); return was.call(this, s, ...a); };
+        c.draw(); delete x.fillText; return [Math.round(c.chartArea.left), Math.round(c.width - c.chartArea.right), g.graphHeight, texts.filter(([s]) => s === 'W').map(([, across]) => across ? 'above' : 'along').join()].join(' '); })()`);
+    await t.step('its formats, as the card\'s: normal in a large window; small in a window under 640 px, the unit above its axis; very small, the panel under 300 px — opened so, or its width changed once open; back to normal: as before', async () => {
+        const at = {};
+        await size(1000, 600); await t.E(`openPanel('sensor.power')`); await t.wait(2500); at.normal = await look();
+        await size(390, 380); at.small = await look();
+        await size(280, 270); at.verySmall = await look();
+        await t.E(`P.remove(); openPanel('sensor.power')`); await t.wait(2500); at.openedVerySmall = await look();
+        await size(1000, 600); at.back = await look();
+        return JSON.stringify(at) === JSON.stringify({ normal: '60 5 250 along', small: '46 4 266 above', verySmall: '4 4 250 ', openedVerySmall: '4 4 250 ', back: '60 5 250 along' }) ? true : JSON.stringify(at);
+    });
+    done(await t.close());
+
+    // ── The toolbar, by the room there is, as the card's ──
+    t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true }, height: 800 });
+    await t.step('its toolbar, as the card\'s: on one line where it fits; each side whole; else "Curve ▾" centered under the date and the range; a line each on a panel narrower still; nothing cut, wrapped nor touching', async () => {
+        const at = async w => { await t.E(`document.body.style.width='${w}px'`); await t.wait(600);
+            return t.E(`(()=>{ const I = inst(), m = I.byId('maincard').getBoundingClientRect(), b = ['dl_0', 'dr_0', 'sl_0'].map(id => I.byId(id).getBoundingClientRect()), [d, r, c] = b;
+                const wrapped = ['dl_0', 'dr_0', 'sl_0'].some(id => I._naturalWidth(I.byId(id)) > I.byId(id).getBoundingClientRect().width + 1);
+                const over = (p, q) => p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
+                const out = wrapped || b.some(x => x.left < m.left - 0.5 || x.right > m.right + 0.5) || [[d, r], [d, c], [r, c]].some(([p, q]) => over(p, q));
+                return ( out ? 'cut ' : '' ) + ( r.top >= d.bottom ? 3 : c.top >= d.bottom ? 2 : 1 ); })()`); };
+        // (a curve, then states: no link)
+        const out = {}; for( const id of ['sensor.power', 'binary_sensor.a'] ) {
+            await t.E(`document.body.style.width='900px'`); await t.E(`window.P?.remove(); openPanel('${id}')`); await t.wait(2500);
+            const r = out[id] = []; for( const w of [900, 560, 348, 268, 180, 900] ) r.push(await at(w)); }
+        return Object.values(out).map(r => r.join()).join(' ') === '1,1,1,2,3,1 1,1,1,1,3,1' ? true : JSON.stringify(out);
+    });
+    done(await t.close());
+
+    // ── The dialog growing as it opens (Home Assistant's: scaled) ──
+    t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true }, height: 800 });
+    await t.step('opened while its dialog grows (scaled): the date and the range on one line once it\'s open', async () => {
+        await t.E(`(()=>{ document.body.style.transform = 'scale(0.7)'; openPanel('sensor.power'); setTimeout(() => document.body.style.transform = '', 300); })()`); await t.wait(2500);
+        const r = await t.E(`(()=>{ const b = inst().byId('bx_0'), x = document.createRange(); x.selectNodeContents(b); return new Set([...x.getClientRects()].map(q => Math.round(q.top))).size; })()`);
+        return r === 1 ? true : r + ' lines';
+    });
+    done(await t.close());
+
+    // ── The dialog opened again, the last value 9 minutes old, on a page without a card: its history asked once, never again and again ──
+    t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true, historyDelay: 50 }, clock: '2026-11-14T11:09:00.000Z', height: 800 });
+    await t.step('the dialog opened again, the last value 9 minutes old: a few requests at most, never one after the other without end', async () => {
+        await t.E(`openPanel('sensor.power')`); await t.wait(2500);
+        const asked = () => t.E(`__ws.filter(w => /history/.test(w.type)).length`), n0 = await asked();
+        await t.E(`P.remove(); openPanel('sensor.power')`); await t.wait(2500);
+        const n = await asked() - n0;
+        return n <= 6 ? true : `${n} requests`;
+    });
+    done(await t.close());
+
+    // ── A number without a unit, its sensor unavailable: told by its history, as on the card ──
+    t = await open('sensor.power');
+    await t.step('a number without a unit nor a state class, unavailable now: its display link there, as on the card; a text\'s: hidden', async () => {
+        const link = async (state) => {
+            await t.E(`(()=>{ const h = mkHass(), s = h.states['sensor.power']; h.states = { ...h.states, 'sensor.power': { ...s, state: '${state}', attributes: { friendly_name: 'Power' } } }; P.hass = h; })()`); await t.wait(500);
+            // (rendered again, as Home Assistant does when a state changes)
+            return t.E(`/id="tf_0" style="display:inline/.test(ser(P.render()))`);
+        };
+        const r = [await link('unavailable'), await link('open')];
+        return r[0] && !r[1] ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     return { passed, failed };
 };

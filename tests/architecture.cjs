@@ -161,7 +161,7 @@ const RULES = [
       check: s => {
           const _listed = ['KEPT_KEYS', 'DERIVED_KEYS'].flatMap(n => ( new RegExp('const ' + n + '\\s*=\\s*\\[([^\\]]*)\\]').exec(s)?.[1] ?? '' ).split(',').map(x => x.trim()));
           return [...[...s.matchAll(/(\w+_KEY)\s*=\s*'history-explorer[^']*'/g)].filter(m => !_listed.includes(m[1])).map(m => ( { index: m.index, text: m[1] + ' in neither list' } )),
-                  ...[...s.matchAll(/(?:setItem|getItem|removeItem|_readLocal)\(\s*'[^']*'/g)].map(m => ( { index: m.index, text: m[0] } ))];
+                  ...[...s.matchAll(/(?:setItem|getItem|removeItem|_readLocal|_writeLocal|_removeLocal)\(\s*'[^']*'/g)].map(m => ( { index: m.index, text: m[0] } ))];
       } },
     { id: 'store', why: 'the entity list changes only through the store',
       files: CARD.filter(f => f !== 'src/history-entity-store.js'), re: /pconfig\.entities\s*(=(?!=)|\.(push|splice|unshift|pop|shift|sort|reverse)\()/g },
@@ -171,7 +171,7 @@ const RULES = [
     { id: 'datasets', why: "a graph's datasets are made and changed by card-charts.js (card-datasets.js fills their data); the others ask it",
       files: CARD.filter(f => !['src/card-charts.js', 'src/card-datasets.js'].includes(f)), re: /chart\??\.data\??\.datasets/g },
     { id: 'menus', why: "a menu's elements are card-menus.js's (and the selector's own)",
-      files: CARD.filter(f => !['src/card-menus.js', 'src/card-toolbar.js'].includes(f)), re: /#(et|eo|ets|eoo)_/g },
+      files: CARD.filter(f => !['src/card-menus.js', 'src/card-toolbar.js'].includes(f)), re: /(#|byId\(['"`])(et|eo|ets|eoo)_/g },
     { id: 'rendering', why: "how something is drawn is Chart.js's (or the card's own toolbars' and menus' layout)",
       files: CARD, re: /getComputedStyle/g },
     { id: 'part-contracts', why: "a part calls another part's public methods only — its contract; a method starting with _ is its own",
@@ -291,6 +291,15 @@ const RULES = [
         }
         return out;
       } },
+    { id: 'state-read-once', why: "a state is read as a number in one way, everywhere: history-units.js numberOf / isNumber (an empty state, a text: none) — never Number(), parseFloat() or isNaN() on a state",
+      files: CARD.filter(f => f !== 'src/history-units.js'), re: /(?:\b(?:Number|parseFloat|isNaN)\(\s*|[^+\w)\]]\+)[\w.?[\]]*\.state\b/g },
+    { id: 'one-path', why: "a series' rows are read in one place, history-stats.js heldValues (its values, how long each lasts), then grouped and worked out there (groupValues, groupOf, meanOf): what is drawn or written never reads a row's state, time or statistics itself, nor works out a mean — else two displays of one sensor differ",
+      files: ['src/card-datasets.js', 'src/card-charts.js', 'src/card-values.js', 'deps/timeline.js'],
+      re: /\b(?:timeOf|isMissingValue)\(|\.last_changed\b|\.statistics\??\.(?:min|max|mean|end|period)\b|\bnumberOf\([^()]*\.state\)|\bMath\.atan2\b/g },
+    { id: 'ha-now', why: "the present is Home Assistant's: card-history.js askNow — never this device's clock (an elapsed time: performance.now)",
+      files: CARD.filter(f => f !== 'src/card-history.js'), re: /\bDate\.now\(\)|\bmoment\(\)|\bnew Date\(\)/g },
+    { id: 'types-once', why: "a kind of graph is told in one way: history-options.js isCurveType (line, bar), isRowType (timeline, arrowline)",
+      files: CARD.filter(f => f !== 'src/history-options.js'), re: /([\w.]+)\s*[!=]==?\s*(['"])(?:line\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2bar|bar\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2line|timeline\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2arrowline|arrowline\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2timeline)\2/g },
     { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
       files: ['src/card-menus.js', 'src/card-selector.js'], re: /\b(?:_?menuEl|subEl|_?box|b|_?menu|_?sub|dropdown)\.(?:offsetWidth|getBoundingClientRect\(\)\.width)\b/g },
 ];
@@ -305,7 +314,7 @@ const STOCK_OPTIONS = new Set(['scales', 'layout', 'legend', 'tooltips', 'elemen
 const EXCEPTIONS = [
     ['store', 'src/history-explorer-card.js', 'pconfig.entities             =', 'the card creates the list the store then manages'],
     ['chart-redraw', 'src/card-charts.js', 'g.chart.update(duration)', "redrawChart itself: the one place a chart is drawn again"],
-    ['stored-keys', 'src/card-storage.js', "removeItem('history-explorer-card')", "an old version's key (one for every card): let go, never written"],
+    ['stored-keys', 'src/card-storage.js', "_removeLocal('history-explorer-card')", "an old version's key (one for every card): let go, never written"],
     ['graph-gestures', 'src/history-explorer-card.js', 'addEventListener(', "the card's background's fade when the theme switches (transitionend): no gesture — its colors read again once it's over"],
     ['graph-gestures', 'src/card-gestures.js', 'addEventListener(', 'a mode (the cut, the magnifier): a press anywhere on the page or Escape ends it — the page, not a graph (listenOutsideGraphs)'],
     ['datasets', 'src/card-values.js', 'chart.data.datasets', "the values read a curve's own data there (its unit, its scale, its period, its color, hidden), never change it"],

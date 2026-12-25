@@ -481,8 +481,8 @@ module.exports = async function()
     // (each curve's values constant — rows —, in W: power 16 640 W, power2 300 W; power_kw 1.2 kW)
     const _rows = { 'sensor.power': [[7200, '16640']], 'sensor.power2': [[7200, '300']], 'sensor.power_kw': [[7200, '1.2']] };
     const _raw = { 'sensor.power': 16640, 'sensor.power2': 300, 'sensor.power_kw': 1200 };   // (in W)
-    // (every curve of every graph: its points' physical value (W) from its data, its tooltip and
-    // its axis; its unit in its axis' title; the units of each axis — a fault: its text)
+    const _own = { ..._raw, 'sensor.power_kw': 1.2 };   // (as Home Assistant gives them: the internal values)
+    // (every curve of every graph: its physical value (W) as its tooltip shows it and as read on its axis; its internal value; its unit in its axis' title; the units of each axis — a fault: its text)
     const physical = t => t.E(`(()=>{ const I = el.instance, P = { m: 1e-3, '': 1, k: 1e3, M: 1e6 }, BASES = ['W', 'Wh', 'VA', 'var'];
         const si = u => { for( const p of ['', 'k', 'M', 'm'] ) { const b = u.slice(p.length); if( u.startsWith(p) && BASES.includes(b) ) return { base: b, f: P[p] }; } return null; };
         const out = [];
@@ -494,8 +494,11 @@ module.exports = async function()
                 const y = ds.data[k].y, axisU = ds.axisUnit ?? ds.unit;
                 if( !titles[ds.yAxisID]?.includes(axisU) ) out.push(ds.entity_id + ': drawn in ' + axisU + ', its axis titled ' + titles[ds.yAxisID]?.join(' / '));
                 const tip = String(I._tooltipValue(g.type, ds, { datasetIndex: di, index: k, yLabel: y, xLabel: '' })).replace(/[\u00a0\u202f,]/g, '').trim();
-                const m = tip.match(/^(-?[0-9.]+)[ ]*([^ ]+)/), tw = m ? +m[1] * ( si(m[2])?.f ?? NaN ) : NaN, aw = y * ( si(axisU)?.f ?? NaN );
-                out.push({ id: ds.entity_id, axis: aw, tooltip: tw, unit: axisU, graph: I.graphsInDisplayOrder().indexOf(g) });
+                const m = tip.match(/^(-?[0-9.]+)[ ]*([^ ]+)/), tw = m ? +m[1] * ( si(m[2])?.f ?? NaN ) : NaN, f = si(axisU)?.f ?? NaN;
+                // (read on the axis as a person does: its place between two labels, in the axis' title's unit — a pixel or so of doubt)
+                const s = g.chart.scales[ds.yAxisID], ax = s.ticks.map((l, i) => ({ v: +String(l).replace(/[\u00a0\u202f, ]/g, ''), px: s.getPixelForTick(i) })).filter((x, i) => String(s.ticks[i]).trim() !== '' && isFinite(x.v)), A = ax[0], B = ax[ax.length - 1];
+                const py = g.chart.getDatasetMeta(di).data[k]._model.y, per = ( B.v - A.v ) / ( B.px - A.px ), aw = ( A.v + ( py - A.px ) * per ) * f;
+                out.push({ id: ds.entity_id, axis: aw, doubt: Math.abs(per * 2 * f), internal: y, tooltip: tw, unit: axisU, graph: I.graphsInDisplayOrder().indexOf(g) });
             });
         }
         return out; })()`);
@@ -503,7 +506,8 @@ module.exports = async function()
         const faults = r.filter(x => typeof x === 'string');
         for( const x of r.filter(x => typeof x === 'object') ) {
             const near = v => Math.abs(v - _raw[x.id]) <= 1e-6 * _raw[x.id];
-            if( !near(x.axis) || !near(x.tooltip) ) faults.push(`${x.id}: ${_raw[x.id]} W, its tooltip ${x.tooltip} W, read on its axis (${x.unit}) ${x.axis} W`);
+            if( Math.abs(x.internal - _own[x.id]) > 1e-9 * _own[x.id] ) faults.push(`${x.id}: its internal value ${x.internal}, not in its own unit (${_own[x.id]})`);
+            if( Math.abs(x.axis - _raw[x.id]) > x.doubt || !near(x.tooltip) ) faults.push(`${x.id}: ${_raw[x.id]} W, its tooltip ${x.tooltip} W, read on its axis (${x.unit}) ${x.axis} W`);
         }
         const n = new Set(r.filter(x => typeof x === 'object').map(x => x.graph)).size;
         if( graphs !== undefined && n !== graphs ) faults.push(`${n} graphs, ${graphs} expected`);
@@ -539,6 +543,72 @@ module.exports = async function()
     await t.step('siHarmonizeMultiple graph: the legend\'s values in that multiple too (kW) — homogeneous, never mixed', async () => {
         const v = await t.E(`el.instance.graphsInDisplayOrder().map(g => g.chart.data.datasets.map(d => el.instance._legendValue(d)).join()).join(' / ')`);
         return /^\([\d.,\s]+ kW\) \/ \([\d.,\s]+ kW\)$/.test(v) ? true : v;
+    });
+    done(await t.close());
+    // (8 600 W at most: its axis graduated up to 10 000, then to 9 000 at most in a window it stays low in)
+    const _peak = [...Array(48)].map((_, k) => [86400 - k * 1800, String(k === 10 ? 8600 : 300 + 40 * k)]);
+    t = await openCard(card({ graphs: [{ group: [{ type: 'line', height: 120, entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] }] }), { mock: { series: true, rows: { 'sensor.power': _peak, 'sensor.power2': [[86400, '200'], [3600, '300']] } } });
+    await t.wait(2500);
+    await t.step('the unit chosen from the axis\' graduations too: 8 600 W at most on an axis up to 10 000 — in kW, its linked graph too; the same over a shorter window its values stay low in', async () => {
+        const at = () => t.E(`el.instance.graphsInDisplayOrder().map(g => { const d = g.chart.data.datasets[0], s = g.chart.scales[d.yAxisID]; return d.axisUnit + ' ' + Math.max(...s.ticks.map(l => +String(l).replace(/,/g, '') || 0)); })`);
+        const all = await at();
+        await t.E(`(()=>{ const I = el.instance; I.setTimeRangeFromString('2h'); I.updateHistory(); })()`); await t.wait(2000);
+        const short = await at();
+        return /^kW 10,kW /.test(all.join()) && short.every(x => x.startsWith('kW ')) ? true : JSON.stringify({ all, short });
+    });
+    done(await t.close());
+    // (as the user's: two temperatures on the left, the power's graduations tied to theirs; its statistics
+    // — the values around the window kept for its scale, in the unit it's drawn in)
+    const _days = f => [...Array(288)].map((_, k) => [6 * 86400 - k * 1800, String(f(k))]);
+    const _heat = p => ({ series: true, rows: { 'sensor.temp': _days(k => (22 + 2.4 * Math.sin(k / 20)).toFixed(1)), 'sensor.power': _days(p) }, states: { 'sensor.temp': { state: 22, unit: '°C', state_class: 'measurement' } } });
+    const _axis = () => t.E(`(()=>{ const c = graphAt(0).chart, d = c.data.datasets[1]; return { unit: d.axisUnit, top: Math.max(...c.scales[d.yAxisID].ticks.map(l => +String(l).replace(/,/g, '') || 0)), most: Math.max(...d.data.map(p => p.yMax ?? p.y ?? 0)) }; })()`);
+    const _heated = (p, extra = {}) => openCard(card({ ...extra, statistics: { enabled: true, mode: 'mean' }, defaultTimeRange: '6d', refresh: { automatic: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }] }), { mock: _heat(p) });
+    t = await _heated(k => k % 40 === 5 ? 8300 : k % 40 < 5 ? 6000 : 36);
+    await t.wait(4000);
+    await t.step('its statistics shown, the axis up to 10 000 W: written in kW; the internal values in W, as high as the axis', async () => {
+        const r = await _axis();
+        return r.unit === 'kW' && r.top >= 9 && r.top < 20 && r.most > 6000 && r.most <= 8300 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+    t = await _heated(k => k % 40 < 5 ? 5200 : 36);
+    await t.wait(4000);
+    await t.step('the axis reaching 10 000 W later, the window following the present: in kW from then on', async () => {
+        const before = await _axis();
+        await t.E(`setState('sensor.power', '9300')`); await t.wait(5000);
+        const after = await _axis();
+        return before.unit === 'W' && before.top < 10000 && after.unit === 'kW' && after.top >= 9 && after.top < 20 ? true : JSON.stringify({ before, after });
+    });
+    done(await t.close());
+    // (the graph off the screen as its unit changes, drawn once it comes on it)
+    t = await openCard(card({ statistics: { enabled: true, mode: 'mean' }, defaultTimeRange: '6d', graphs: [{ type: 'line', height: 900, entities: [{ entity: 'sensor.temp' }] }, { type: 'line', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }] }), { height: 500, mock: _heat(k => k % 40 === 5 ? 8300 : k % 40 < 5 ? 6000 : 36) });
+    await t.wait(5000);
+    await t.step('its graph off the screen as its unit changes: written in kW once on it, the internal values in W', async () => {
+        await t.E('window.scrollTo(0, 5000)'); await t.wait(2500);
+        const r = await t.E(`(()=>{ const c = graphAt(1).chart, d = c.data.datasets[1]; return { unit: d.axisUnit, top: Math.max(...c.scales[d.yAxisID].ticks.map(l => +String(l).replace(/,/g, '') || 0)), most: Math.max(...d.data.map(p => p.yMax ?? p.y ?? 0)) }; })()`);
+        return r.unit === 'kW' && r.top >= 9 && r.top < 20 && r.most > 6000 && r.most <= 8300 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+    // (the YAML's bounds in the curve's unit, whatever the multiple written; an axis of several units: each as it is)
+    for( const [what, graph, unit, top] of [['ymax: 12000 for a sensor in W: 12 kW, written so', { ymax: 12000, entities: [{ entity: 'sensor.temp', yAxis: 'left' }, { entity: 'sensor.power', yAxis: 'right' }] }, 'kW', 12],
+        ['ymax: 500 for a sensor in W: 500 W', { ymax: 500, entities: [{ entity: 'sensor.temp', yAxis: 'left' }, { entity: 'sensor.power', yAxis: 'right' }] }, 'W', 500],
+        ['ymax: 12000 with siConversionFactor: 0.001 — a sensor in W written in kW: 12 kW', { ymax: 12000, entities: [{ entity: 'sensor.temp', yAxis: 'left' }, { entity: 'sensor.power', yAxis: 'right', siConversionFactor: 0.001 }] }, 'kW', 12],
+        ['ymax: 12 with unit: kW — Home Assistant\'s W overwritten: 12 kW', { ymax: 12, entities: [{ entity: 'sensor.temp', yAxis: 'left' }, { entity: 'sensor.power', yAxis: 'right', unit: 'kW' }] }, 'kW', 12],
+        ['one axis for °C and W: each unit as it is', { yAxis: 'left', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }, 'W', 10000]] ) {
+        t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: '6d', graphs: [{ type: 'line', ...graph }] }), { mock: _heat(k => k % 40 === 5 ? 8300 : 36) });
+        await t.wait(3000);
+        await t.step(what, async () => { const r = await _axis(); return r.unit === unit && r.top === top ? true : JSON.stringify(r); });
+        done(await t.close());
+    }
+    // (the padlock's range, kept with the page loaded again)
+    t = await _heated(k => k % 40 === 5 ? 8300 : k % 40 < 5 ? 6000 : 36, { enablePersistence: 'entities' });
+    await t.wait(4000);
+    await t.step('the padlock closed on an axis written in kW, the page loaded again: the same range', async () => {
+        const at = () => t.E(`(()=>{ const c = graphAt(0).chart, s = c.scales[c.data.datasets[1].yAxisID]; return { unit: c.data.datasets[1].axisUnit, min: Math.round(s.min), max: Math.round(s.max), locked: c.hecYAxisLocked() }; })()`);
+        await t.E('graphAt(0).chart.hecSetYAxisLocked(true)'); await t.wait(2500);
+        const a = await at(), name = await t.E('window.CFG.cardName'), cfg = await t.E('window.CFG');
+        await t.page.addInitScript(c => { window.CFG = c; }, { ...cfg, cardName: name }); await t.page.reload(); await t.wait(5000);
+        const b = await at();
+        return a.locked && b.locked && a.unit === 'kW' && a.max > 8000 && b.unit === 'kW' && a.min === b.min && a.max === b.max ? true : JSON.stringify({ a, b });
     });
     done(await t.close());
     t = await openCard(card({ siHarmonizeMultiple: 'none', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { mock: { series: true, rows: _rows } });

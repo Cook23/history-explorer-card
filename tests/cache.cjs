@@ -177,7 +177,7 @@ module.exports = async function()
             I._mergeLayer('hist', id, hist(ch, d0, now), d0, now, now);
             I._mergeLayer('fine', id, stats(ch, d0, end, P), d0, end, now);
             const d = draw().filter(p => p.y != null), last = d[d.length - 1], after = d.filter(p => tx(p) >= end);
-            return { source: I._sourceNeeded(), last: last.y, atNow: tx(last) >= now - 60e3, after: after.map(p => p.y), virtual: after.filter(p => p.hecVirtual).length, lastMean: stats(ch, d0, end, P).pop().state }; })()`);
+            return { source: sourceNeeded(I), last: last.y, atNow: tx(last) >= now - 60e3, after: after.map(p => p.y), virtual: after.filter(p => p.hecVirtual).length, lastMean: stats(ch, d0, end, P).pop().state }; })()`);
         return r.source === 'fine' && r.last === 99 && r.atNow && r.after.every(y => y === 99) ? true : JSON.stringify(r);
     });
     done(await t.close());

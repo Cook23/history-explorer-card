@@ -5,7 +5,7 @@ const load = () => import('../src/history-entity-store.js');
 
 module.exports = async function()
 {
-    const { EntityStore, keyOf, inYamlGroup } = await load();
+    const { EntityStore, keyOf, inYamlGroup, repairedGroupIds } = await load();
     let passed = 0, failed = 0;
     const step = (name, fn) => {
         let res;
@@ -110,32 +110,32 @@ module.exports = async function()
         st.moveBefore(new Set(['a']), new Set(['b']), false);
         return expect(show(st), 'b@2 a@1 c@3');
     });
-    step('normalizeGroupIds: dynamic ids below 1000 move above it, YAML ones stay', () => {
+    step('repairedGroupIds: dynamic ids below 1000 move above it, YAML ones stay', () => {
         const st = mk('!a@0', 'b@3', 'c@3', 'd@1005');
-        st.normalizeGroupIds(() => 'line');
+        st.list = repairedGroupIds(st.list, () => 'line'); st.setNextGroupId();
         return expect(show(st) + ' next ' + st.nextGroupId, 'a@0 b@1003 c@1003 d@1005 next 1006');
     });
-    step('normalizeGroupIds: ungrouped dynamic entities get one group per graph', () => {
+    step('repairedGroupIds: ungrouped dynamic entities get one group per graph', () => {
         const st = mk('a@1001', 'b', 'c', 'd');
         st.list[1].graphIndex = 2; st.list[2].graphIndex = 2; st.list[3].graphIndex = 3;
-        st.normalizeGroupIds(() => 'line');
+        st.list = repairedGroupIds(st.list, () => 'line'); st.setNextGroupId();
         return expect(show(st), 'a@1001 b@1002 c@1002 d@1003');
     });
-    step('normalizeGroupIds: a dynamic group of two same-type graphs is split', () => {
+    step('repairedGroupIds: a dynamic group of two same-type graphs is split', () => {
         const st = mk('a@1000', 'b@1000', 'c@1000');
         st.list[0].graphIndex = 1; st.list[1].graphIndex = 1; st.list[2].graphIndex = 2;
-        st.normalizeGroupIds(() => 'line');
+        st.list = repairedGroupIds(st.list, () => 'line'); st.setNextGroupId();
         return expect(show(st), 'a@1001 b@1001 c@1002');
     });
-    step('normalizeGroupIds: two graphs of different types stay linked', () => {
+    step('repairedGroupIds: two graphs of different types stay linked', () => {
         const st = mk('a@1000', 'b@1000');
         st.list[0].graphIndex = 1; st.list[1].graphIndex = 2;
-        st.normalizeGroupIds(e => e.entity === 'a' ? 'line' : 'timeline');
+        st.list = repairedGroupIds(st.list, e => e.entity === 'a' ? 'line' : 'timeline'); st.setNextGroupId();
         return expect(show(st), 'a@1000 b@1000');
     });
     step('newGroupId counts up from the highest id in use', () => {
         const st = mk('!a@2', 'b@1010');
-        st.normalizeGroupIds(() => 'line');
+        st.list = repairedGroupIds(st.list, () => 'line'); st.setNextGroupId();
         return st.newGroupId() === 1011 && st.newGroupId() === 1012 ? true : 'wrong ids';
     });
     // An entry moved without saving its placement: saved back where it was

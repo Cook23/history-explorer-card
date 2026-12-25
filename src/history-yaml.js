@@ -60,31 +60,34 @@ function _plain(t)
     return t;
 }
 
-// (text cut at a comment — a # first, or after a space — outside quotes)
-function _uncomment(t)
+// The first character of a text outside its quotes that test takes (the character, its index,
+// how deep in [ ] and { } it is), -1 without one
+function _outside(t, test)
 {
-    let q = null;
+    let depth = 0, q = null;
     for( let i = 0; i < t.length; i++ ) {
         const c = t[i];
         if( q ) { if( c === q && ( q === "'" || t[i - 1] !== '\\' ) ) q = null; continue; }
         if( c === '"' || c === "'" ) q = c;
-        else if( c === '#' && ( i === 0 || /\s/.test(t[i - 1]) ) ) return t.slice(0, i);
+        else if( test(c, i, depth) ) return i;
+        else if( c === '[' || c === '{' ) depth++;
+        else if( c === ']' || c === '}' ) depth--;
     }
-    return t;
+    return -1;
+}
+
+// (text cut at a comment — a # first, or after a space — outside quotes)
+function _uncomment(t)
+{
+    const i = _outside(t, (c, i) => c === '#' && ( i === 0 || /\s/.test(t[i - 1]) ));
+    return i < 0 ? t : t.slice(0, i);
 }
 
 // (t split at the commas of its level, outside quotes and brackets)
 function _splitFlow(t)
 {
-    const out = []; let depth = 0, q = null, start = 0;
-    for( let i = 0; i < t.length; i++ ) {
-        const c = t[i];
-        if( q ) { if( c === q && ( q === "'" || t[i - 1] !== '\\' ) ) q = null; continue; }
-        if( c === '"' || c === "'" ) q = c;
-        else if( c === '[' || c === '{' ) depth++;
-        else if( c === ']' || c === '}' ) depth--;
-        else if( c === ',' && !depth ) { out.push(t.slice(start, i)); start = i + 1; }
-    }
+    const out = []; let start = 0;
+    _outside(t, (c, i, depth) => { if( c === ',' && !depth ) { out.push(t.slice(start, i)); start = i + 1; } });
     out.push(t.slice(start));
     return out.map(s => s.trim()).filter(s => s !== '');
 }
@@ -92,16 +95,7 @@ function _splitFlow(t)
 // (the position of a key's colon in t — `: `, or `:` last — outside quotes and brackets; -1: none)
 function _keyColon(t)
 {
-    let depth = 0, q = null;
-    for( let i = 0; i < t.length; i++ ) {
-        const c = t[i];
-        if( q ) { if( c === q && ( q === "'" || t[i - 1] !== '\\' ) ) q = null; continue; }
-        if( c === '"' || c === "'" ) q = c;
-        else if( c === '[' || c === '{' ) depth++;
-        else if( c === ']' || c === '}' ) depth--;
-        else if( c === ':' && !depth && ( i === t.length - 1 || t[i + 1] === ' ' ) ) return i;
-    }
-    return -1;
+    return _outside(t, (c, i, depth) => c === ':' && !depth && ( i === t.length - 1 || t[i + 1] === ' ' ));
 }
 
 // (a scalar or a flow value written on one line — what opens it, a quote or a bracket, closed at

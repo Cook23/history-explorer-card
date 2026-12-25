@@ -17,7 +17,7 @@
 // Pure data: it knows nothing about graphs, charts, the DOM or Home Assistant. The graphs
 // on screen are built from it by the card.
 
-import { insertAll, maxOf } from "./history-arrays.js";
+import { insertAll, maxOf, entryOf } from "./history-arrays.js";
 
 // An entry is a plain string or an object with an .entity field
 export function entityIdOf(e)
@@ -25,7 +25,14 @@ export function entityIdOf(e)
     return typeof e === 'string' ? e : e.entity;
 }
 
+// Whether a group id is one (a graph alone: none)
+export const isGroup = id => id !== null && id !== undefined;
 const isObj = e => typeof e === 'object' && e !== null;
+
+// Field k of entry src taken over on dst: missing, it was cleared (a curve hidden back to
+// visible drops 'hidden' from what's saved) — cleared too, not skipped: skipping it would
+// silently lose that change
+export const takeField = (dst, src, k) => { if( src[k] === undefined ) delete dst[k]; else dst[k] = src[k]; };
 
 // Is entry e in the group the YAML declares it in (yaml: the YAML's entries, as it declares
 // them)? true: there — within it, in one graph or several, the graphs of a group being only
@@ -115,9 +122,7 @@ export class EntityStore
         const out = this.list.filter(e => !e?.unsavedFrom);
         for( const e of this.list.filter(e => e?.unsavedFrom) ) {
             const { unsavedFrom: u, ...saved } = e;
-            for( const k of PLACEMENT_FIELDS ) {
-                if( u[k] === undefined ) delete saved[k]; else saved[k] = u[k];
-            }
+            for( const k of PLACEMENT_FIELDS ) takeField(saved, u, k);
             const inGroup = k => isObj(out[k]) && out[k].groupId === u.groupId;
             const after = test => {
                 for( let j = u.preceding.length - 1; j >= 0; j-- ) {
@@ -252,8 +257,7 @@ export class EntityStore
         const groups = new Map();
         for( const e of this.list ) {
             const key = (isObj(e) ? e.groupId : undefined) ?? Symbol();
-            if( !groups.has(key) ) groups.set(key, []);
-            groups.get(key).push(e);
+            entryOf(groups, key).push(e);
         }
         this.list = [...groups.values()].flat();
     }
@@ -292,7 +296,7 @@ export class EntityStore
     // order is what carries the layout of a block of linked graphs across reloads and devices.
     syncGroupOrder(groupId, shownKeys)
     {
-        if( groupId === null || groupId === undefined ) return;
+        if( !isGroup(groupId) ) return;
         const mine = e => isObj(e) && e.groupId === groupId;
         const first = this.list.findIndex(mine);
         if( first < 0 ) return;
@@ -322,14 +326,6 @@ export class EntityStore
         this.list = rest;
     }
 
-    // Repairs the group ids of a loaded list (older versions' bugs: repairedGroupIds), then
-    // sets nextGroupId
-    normalizeGroupIds(typeOf)
-    {
-        this.list = repairedGroupIds(this.list, typeOf);
-        this.setNextGroupId();
-    }
-
     // The next free dynamic group id: above every id in use, 1000 at least
     setNextGroupId()
     {
@@ -347,7 +343,7 @@ export class EntityStore
 export function repairedGroupIds(list, typeOf)
 {
     const dyn = e => !e.isStatic;
-    const grouped = e => e.groupId !== null && e.groupId !== undefined;
+    const grouped = e => isGroup(e.groupId);
 
     // Dynamic groups used ids below 1000, which could collide with the YAML ones
     // (assigned 0, 1, 2... in order): moved to id + 1000. (null is "no group", not
@@ -365,8 +361,7 @@ export function repairedGroupIds(list, typeOf)
         list = list.map(e => {
             if( !dyn(e) || grouped(e) ) return e;
             const k = e.graphIndex ?? Symbol();
-            if( !byIndex.has(k) ) byIndex.set(k, n++);
-            return { ...e, groupId: byIndex.get(k) };
+            return { ...e, groupId: entryOf(byIndex, k, () => n++) };
         });
     }
 
@@ -380,10 +375,7 @@ export function repairedGroupIds(list, typeOf)
     const groups = new Map();
     for( const e of list ) {
         if( !dyn(e) || !grouped(e) || e.graphKey !== undefined ) continue;
-        if( !groups.has(e.groupId) ) groups.set(e.groupId, new Map());
-        const graphs = groups.get(e.groupId);
-        const k = e.graphIndex ?? Symbol();
-        if( !graphs.has(k) ) graphs.set(k, typeOf(e));
+        entryOf(entryOf(groups, e.groupId, () => new Map()), e.graphIndex ?? Symbol(), () => typeOf(e));
     }
     let n = next();
     for( const [groupId, graphs] of groups ) {

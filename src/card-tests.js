@@ -7,7 +7,7 @@
 import { Version } from "./version.js";
 import { PROBE_INFO } from "./card-history.js";
 import { REDRAW_CAUSES } from "./card-perf.js";
-import { minOf, maxOf } from "./history-arrays.js";
+import { minOf, maxOf, countsOf } from "./history-arrays.js";
 const Chart = window.HXLocal_Chart;
 
 const ISSUE_URL = 'https://github.com/Cook23/history-explorer-card/issues/new';
@@ -482,7 +482,7 @@ const PERF_SETTLE_MS = 500;        // a choice or a gesture over once no frame w
 
 // The browser of a user agent: the Home Assistant app (its version, the web view it runs in),
 // Firefox, Edge, Opera, Samsung Internet, Chrome, Safari — its name and version
-export function browserOf(ua)
+function browserOf(ua)
 {
     const v = re => ua.match(re)?.[1];
     const _chrome = v(/Chrome\/(\d+)/);
@@ -512,7 +512,7 @@ function buildPerformanceTest(body, card)
     let stopped = false, pulse = 0;
 
     // (what is recorded: every card's steps, each with its time, and the freezes of the page —
-    // a pause of the pulse while the page was hidden, or across its return (shownAt): away from
+    // a pause of the pulse while the page was hidden, or across its return (_shownAt): away from
     // it, not a freeze)
     let rec = null, _shownAt = -Infinity;
     const _onShown = () => { if( document.visibilityState === 'visible' ) _shownAt = performance.now(); };
@@ -535,8 +535,7 @@ function buildPerformanceTest(body, card)
     const freezes = r => `${r.freezes.length} freezes, ${sec(sum(r.freezes))} in all (${Math.round(100 * sum(r.freezes) / Math.max(1, r.ms))} % of the time), the longest ${ms(max(r.freezes))}`;
     // (the graphs drawn again in record r: how many times, how long, and what had them drawn — each cause, how many times)
     const drawn = r => {
-        const d = of(r, 'redraw'), n = new Map();
-        for( const e of d ) n.set(e.info?.cause, ( n.get(e.info?.cause) ?? 0 ) + 1);
+        const d = of(r, 'redraw'), n = countsOf(d.map(e => e.info?.cause));
         return `the graphs drawn again ${d.length} times${d.length ? `: ${ms(sum(d))} in all, the longest ${ms(max(d))} (${[...n].map(([c, k]) => `${c} ${k}`).join(', ')})` : ''}`;
     };
     // (after each answer put in the cache: the cache's size kept — purged past its bound —, what's
@@ -789,9 +788,9 @@ function buildPerformanceTest(body, card)
                 await timed('the pointer along a curve, the cursor line and the tooltips on every graph', () => _along(g0()));
                 _back(); await wait(500);
             }
-            const _range = [card.activeRange.timeRangeHours, card.activeRange.timeRangeMinutes];
-            await timed('a zoom (the window halved)', () => _range[0] > 1 ? card.applyTimeRange(Math.max(1, Math.round(_range[0] / 2)), true) : card.applyTimeRangeMinutes(Math.max(1, Math.round(( _range[1] || 60 ) / 2)), true));
-            await timed('the window back to its length', () => _range[0] ? card.applyTimeRange(_range[0], true) : card.applyTimeRangeMinutes(_range[1], true));
+            const _range = card.activeRange.minutes;
+            await timed('a zoom (the window halved)', () => card.setRange(Math.round(_range / 2), true));
+            await timed('the window back to its length', () => card.setRange(_range, true));
         } finally {
             card.writeLocalState = _save;
         }

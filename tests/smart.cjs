@@ -28,7 +28,7 @@ const draw = f => `(()=>{
     I.generateGraphDataFromCache();
     const d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null && p.y !== undefined);
     const t = p => typeof p.x === 'number' ? p.x : Date.parse(p.x);
-    return { source: I._sourceNeeded(), n: d.length,
+    return { source: sourceNeeded(I), n: d.length,
              back: d.findIndex((p, i) => i > 0 && t(p) < t(d[i - 1])),
              plateaus: d.filter(p => p.hecPlateauEnd).length,
              wrong: d.filter((p, i) => i > 0 && p.hecPlateauEnd && p.y !== d[i - 1].y).map(p => p.y),

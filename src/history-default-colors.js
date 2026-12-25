@@ -1,4 +1,6 @@
 
+import { numberOf } from "./history-units.js";
+
 // --------------------------------------------------------------------------------------
 // Default colors for line graphs
 // --------------------------------------------------------------------------------------
@@ -389,7 +391,6 @@ function _parseThresholdText(s)
 }
 
 const _isColor = c => typeof c === 'string' && c !== '' && ( typeof CSS === 'undefined' || !CSS.supports || CSS.supports('color', c) );
-const _number = v => typeof v === 'number' ? v : ( typeof v === 'string' && v.trim() !== '' ) ? Number(v) : NaN;
 
 // A series a color is read from (no CSS color has a dot): an entity_id, or one of its
 // attributes after it (climate.salon.hvac_action) — see card-datasets.js optionSeriesOf
@@ -401,7 +402,7 @@ export const isColorSeries = s => typeof s === 'string' && /^[a-z_]+\.[a-z0-9_]+
 // have one gets its value spaced evenly between them
 function _thresholdList(list)
 {
-    const _stops = list.map(x => typeof x === 'string' ? { value: NaN, color: x } : ( x && typeof x === 'object' ) ? { value: _number(x.value), color: x.color ?? x.fill } : null)
+    const _stops = list.map(x => typeof x === 'string' ? { value: NaN, color: x } : ( x && typeof x === 'object' ) ? { value: numberOf(x.value), color: x.color ?? x.fill } : null)
                        .filter(x => x && x.color !== undefined);
     for( let i = 0; i < _stops.length; i++ ) {
         if( !isNaN(_stops[i].value) ) continue;
@@ -438,7 +439,7 @@ function _colorLeaf(v)
 // A fill value itself: light (the curve's color, light — true its alias), solid (its color
 // itself), false (none), fade, or a color — written as text too (an entity's state: 'true',
 // 'Fade') —, or undefined
-export function fillLeaf(v)
+function fillLeaf(v)
 {
     if( v === true ) return 'light';
     if( v === false ) return false;
@@ -471,13 +472,16 @@ export function indirectYaml(v, leafOut = x => x)
     return o;
 }
 
+// Has a spec (see normalizeIndirect) anything to say: a threshold, a state, a default?
+export const hasRules = spec => spec.thresholds.length > 0 || Object.keys(spec.states).length > 0 || spec.default !== undefined;
+
 // An option read directly or indirectly — a color (normalizeColor), a fill (normalizeFill) —
 // in its one form, its values themselves read by leaf (the value, or undefined)
 export function normalizeIndirect(v, leaf)
 {
     if( v === undefined || v === null ) return undefined;
     if( typeof v === 'string' && v.trim().startsWith('{') ) v = _parseThresholdText(v.trim()) ?? v;
-    if( Array.isArray(v) ) v = v.length >= 3 && v.slice(0, 3).every(x => !isNaN(_number(x))) ? parseColor(v) : _thresholdList(v);
+    if( Array.isArray(v) ) v = v.length >= 3 && v.slice(0, 3).every(x => !isNaN(numberOf(x))) ? parseColor(v) : _thresholdList(v);
     if( v && typeof v === 'object' ) {
         if( Array.isArray(v.thresholds) ) return v;
         const spec = { thresholds: [], states: {}, default: undefined };
@@ -486,11 +490,11 @@ export function normalizeIndirect(v, leaf)
             const c = leaf(c0);
             if( c === undefined ) continue;
             if( k === 'default' ) spec.default = c;
-            else if( !isNaN(_number(k)) ) spec.thresholds.push([_number(k), c]);
+            else if( !isNaN(numberOf(k)) ) spec.thresholds.push([numberOf(k), c]);
             else spec.states[k] = c;
         }
         spec.thresholds.sort((a, b) => a[0] - b[0]);
-        return spec.thresholds.length || Object.keys(spec.states).length || spec.default !== undefined ? spec : undefined;
+        return hasRules(spec) ? spec : undefined;
     }
     if( isColorSeries(v) ) return v.trim();
     return leaf(v);
@@ -528,10 +532,8 @@ export function fillKept(fill)
 }
 
 // The fill of a curve of color `color` (both in their one form), as it's drawn: `fill` —
-// light (true its alias), its color as transparent as the palette's fills (for a color that
-// varies — thresholds, an entity's — only that transparency, each point's fill taking its own
-// color: see _fillLike); false, none; any other value as it is (solid: its color itself, see
-// fillStyle)
+// light (true its alias), its color as transparent as the palette's fills; false, none; any other
+// value as it is (solid, fade, a color that varies: see card-datasets.js fillStyle)
 export function fillValue(fill, color)
 {
     if( fill === false ) return NO_FILL;
@@ -555,7 +557,7 @@ export function isBlendable(spec)
 export function blendedColorForValue(spec, value)
 {
     if( !isBlendable(spec) ) return colorForValue(spec, value);
-    const n = _number(value), t = spec.thresholds;
+    const n = numberOf(value), t = spec.thresholds;
     if( isNaN(n) ) return spec.default;
     if( n <= t[0][0] ) return t[0][1];
     if( n >= t[t.length - 1][0] ) return t[t.length - 1][1];
@@ -575,7 +577,7 @@ export function colorForValue(spec, value)
     if( !spec ) return undefined;
     if( spec.color !== undefined ) return spec.color;
     if( spec.states && Object.prototype.hasOwnProperty.call(spec.states, String(value)) ) return spec.states[String(value)];
-    const n = _number(value);
+    const n = numberOf(value);
     if( spec.thresholds.length && !isNaN(n) ) {
         let c = spec.thresholds[0][1];
         for( const [k, col] of spec.thresholds ) if( n >= k ) c = col;

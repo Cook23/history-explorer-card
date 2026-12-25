@@ -174,6 +174,21 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── A fill in the color of its value, wherever that varies: a curve's, a bar's, an arrowline's ──
+    const _look = { color: { 0: 'blue', 300: 'red' }, aggregateFunc: 'avg' };
+    t = await openCard(card({ defaultTimeRange: '24h', statistics: { enabled: false }, graphs: [
+        ...['light', 'solid', 'fade'].map(fill => ({ type: 'line', entities: [{ entity: 'sensor.power', color: _look.color, fill }] })),
+        ...['light', 'solid'].map(fill => ({ type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar', ..._look, fill }] })),
+        { type: 'arrowline', entities: [{ entity: 'sensor.wind', color: { 0: 'blue', 180: 'red' }, fill: 'light' }] } ] }), { mock: { series: true }, height: 1400 });
+    await t.wait(1500);
+    await t.step('a color by thresholds: the fill (light, solid, fade) in the color of each value, on a curve, bars, arrows', async () => {
+        const r = await t.E(`(()=>{ const uniq=l=>[...new Set(l.map(f=>typeof f==='object' ? 'fade:'+f.fade : f))].sort().join(' '), d=i=>graphAt(i).chart.data.datasets[0];
+            return [0,1,2].map(i=>uniq(d(i).colorSteps.map(x=>x.backgroundColor))).concat([3,4].map(i=>uniq(d(i).backgroundColor)), uniq(d(5).arrowBackgrounds)); })()`);
+        const light = 'rgba(0, 0, 255, 0.15) rgba(255, 0, 0, 0.15)';
+        return JSON.stringify(r) === JSON.stringify([light, 'blue red', 'fade:blue fade:red', light, 'blue red', light]) ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     // ── The automatic color told apart in a group of linked graphs (set by the user, #361): two
     // powers in two graphs of one group: its class's color, then the next; in two graphs not
     // linked: each its class's first ──

@@ -23,7 +23,7 @@
 // nearest outside included, or null for none.
 // --------------------------------------------------------------------------------------
 
-export const STEADY = 0.5;
+const STEADY = 0.5;
 
 // (the zone looked at on each side at steady 1, in windows, in BANDS bands — each its weight;
 // how far the window's edges travel, in windows, between two release steps)
@@ -36,7 +36,7 @@ export const HORIZON = 4;
 // The values' range as the axis must show it: at least minSpan high (yrange), else, a
 // single value, 2 high (Chart.js: 1 on each side) — widened evenly, but never across 0 when
 // the values don't cross it (a rain at 0 shown from 0, not from -1)
-export function shownRange(r, minSpan, zero = true)
+function shownRange(r, minSpan, zero = true)
 {
     // (a span lost in the values' rounding — 0.03 and 0.03000000000000001 —: a single value)
     const s = r.hi - r.lo, one = s <= Math.max(Math.abs(r.lo), Math.abs(r.hi)) * 1e-9;

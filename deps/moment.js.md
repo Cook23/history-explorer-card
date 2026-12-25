@@ -11,5 +11,5 @@ Latest: 2.30.1 [2023-12-27]
 
 ## Changes
 Comparing to source at: https://raw.githubusercontent.com/moment/moment/2.18.1/moment.js
-Only change is to register the moment library at `window.HXLocal_moment`, rather than `window.moment`
-Makes sense, avoids overlaps with other versions of the moment library on the page.
+- The moment library registered at `window.HXLocal_moment`, rather than `window.moment`: avoids overlaps with other versions of the moment library on the page.
+- `startOf` (`hour`, `minute`, `second`): taken off the time itself, as moment 2.24 does — 2.18.1 set the local time, an hour too early in the night the clocks go back.

@@ -124,7 +124,7 @@ module.exports = async function()
         await search('power');
         await t.pickEntity(0, 'sensor.power'); await t.wait(400);
         const r = [await t.E(`location.href`)]; await closeAll();
-        await t.page.click('#eh_0'); await t.wait(400);
+        await t.page.click('#bx_0'); await t.wait(400);
         r.push(await t.E(`location.href`)); await closeAll();
         return r.every(h => h === _href) ? true : JSON.stringify(r);
     });
@@ -136,7 +136,7 @@ module.exports = async function()
     await t.step('a weather entity: its attributes in the units Home Assistant shows them in (wind_gust_speed in wind_speed_unit, humidity in %, wind_bearing in °), no X_unit offered', async () => {
         await closeAll(); await search('villeveyrac'); await t.pickEntity(0, 'weather.villeveyrac'); await t.wait(400);
         const v = await sub(); await closeAll();
-        return v === 'Value (rainy) ▸* | Temperature (21.7 °C) ▸ | Apparent temperature (29 °C) ▸ | Humidity (85 %) ▸ | Pressure (1,016.4 hPa) ▸ | Wind bearing (130 °) ▸ | Wind gust speed (0 km/h) ▸ | Wind speed (14.4 km/h) ▸ | Forecast ▸' ? true : v;
+        return v === 'Value (rainy) ▸* | Temperature (21.7 °C) ▸ | Apparent temperature (29 °C) ▸ | Humidity (85 %) ▸ | Pressure (1,016 hPa) ▸ | Wind bearing (130 °) ▸ | Wind gust speed (0 km/h) ▸ | Wind speed (14.4 km/h) ▸ | Forecast ▸' ? true : v;
     });
     await t.step('sub-attributes: a list of dictionaries marked ▸, opening its items in a submenu over the attributes, each ▸ too, then their values in one over it (a date not offered, a temperature in its unit); ← closes the last one; the entity\'s line again: its attributes', async () => {
         await closeAll(); await search('villeveyrac'); await t.pickEntity(0, 'weather.villeveyrac'); await t.wait(400);

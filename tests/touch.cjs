@@ -49,7 +49,7 @@ module.exports = async function()
     });
     await step('tap then drag a timeline label of a YAML graph: moved, never split', async () => {
         const n0 = (await t.graphs()).length; const i = (await t.graphs()).findIndex(x => x.startsWith('t:'));
-        const s0 = (await t.graphs())[i]; const a = await E(`tlPt(${i},0)`); const c = await E(`tlPt(${i},1)`);
+        const s0 = (await t.graphs())[i]; const a = await E(`tlPt(${i},0)`); const c = await E(`tlDropPt(${i},1)`);
         await t.tapDrag(a, { x: c.x, y: c.y + 10 });
         const g1 = await t.graphs();
         return g1.length === n0 && g1[i] !== s0 ? true : `${s0} -> ${g1.join(' | ')}`;
@@ -298,7 +298,7 @@ module.exports = async function()
         await t2.tap(p); await t2.wait(900);
         const label = await E2('reveal()'), hidden = await E2('!!graphAt(0).chart.data.datasets[0].hidden');
         await t2.tap(p); await t2.wait(4000);
-        const row = await E2(`(()=>{ const q=tlPt(1,0), c=graphAt(1).chart, r=c.canvas.getBoundingClientRect(); return { x: r.left+c.chartArea.left-15, y: q.y }; })()`);
+        const row = await E2('tlPt(1,0)');
         await t2.tap(row); await t2.wait(900);
         const name = await E2('reveal()');
         return label === 'Ecowitt Vitesse du vent (Filtered) (400 W)' && hidden && /garden shed near the pool/.test(name || '') ? true : JSON.stringify({ label, hidden, name });

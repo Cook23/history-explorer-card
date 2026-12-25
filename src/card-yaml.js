@@ -12,8 +12,8 @@
 //               curve alone, none —, each with its own; no entityOptions: each curve says
 //               what they give it; each curve its name, as it's shown
 
-import { OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
-         CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS } from "./history-options.js";
+import { isBlock, OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
+         CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
 import { LOCAL_ONLY_FIELDS } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
 import { NO_FILL, indirectYaml } from "./history-default-colors.js";
@@ -29,13 +29,12 @@ const GRAPH_KEYS = [...GRAPH_STORED_KEYS.filter(k => !_LOCAL.has(k)), 'interval'
 const CARD_APART = new Set(['type', 'look', 'graphs', 'entities', 'entityOptions']);
 
 // (two values the same — whatever their keys' order, a key undefined as one absent)
-const _plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
-const _canon = v => JSON.stringify(v ?? null, (k, x) => _plain(x) ? Object.fromEntries(Object.keys(x).sort().filter(n => x[n] !== undefined).map(n => [n, x[n]])) : x);
+const _canon = v => JSON.stringify(v ?? null, (k, x) => isBlock(x) ? Object.fromEntries(Object.keys(x).sort().filter(n => x[n] !== undefined).map(n => [n, x[n]])) : x);
 const _same = (a, b) => _canon(a) === _canon(b);
 // (what v says that base doesn't — a block (an object) key by key —, undefined: nothing)
 function _diff(v, base)
 {
-    if( _plain(v) && _plain(base) ) {
+    if( isBlock(v) && isBlock(base) ) {
         const o = {};
         for( const k in v ) { const d = _diff(v[k], base[k]); if( d !== undefined ) o[k] = d; }
         return Object.keys(o).length ? o : undefined;
@@ -49,7 +48,6 @@ const _intervalName = code => BAR_INTERVALS.find(i => i.code === code)?.yaml ?? 
 // '~', a value read indirectly — thresholds, a series — as written: see indirectYaml)
 // (a graph's options kept under names of their own — cursorMode… — written in their block:
 // cursor.mode…, see GRAPH_BLOCK_KEYS; the card's, as its YAML writes them: its blocks)
-const _BLOCK_NAMES = new Set(Object.values(GRAPH_BLOCK_KEYS).flatMap(b => Object.values(b)));
 function _inBlocks(o)
 {
     for( const [block, keys] of Object.entries(GRAPH_BLOCK_KEYS) )
@@ -92,8 +90,8 @@ export class CardYaml
         // its name and show_graph, written as that graph's)
         const _ownGraph = Array.isArray(x.raw.entities) ? ['name', 'showGraph'] : [];
         for( const k in _src ) {
-            if( CARD_APART.has(k) || _ownGraph.includes(k) || _BLOCK_NAMES.has(k) ) continue;
-            const _base = x.full ? OPTION_DEFAULTS[k] : _plain(x.look[k]) ? { ...OPTION_DEFAULTS[k], ...x.look[k] } : x.look[k] ?? OPTION_DEFAULTS[k];
+            if( CARD_APART.has(k) || _ownGraph.includes(k) || GRAPH_BLOCK_FIELDS.includes(k) ) continue;
+            const _base = x.full ? OPTION_DEFAULTS[k] : isBlock(x.look[k]) ? { ...OPTION_DEFAULTS[k], ...x.look[k] } : x.look[k] ?? OPTION_DEFAULTS[k];
             const v = x.full && k in x.look ? _src[k] : _diff(_src[k], _base);
             if( v !== undefined ) o[k] = _yamlValue(k, v);
         }

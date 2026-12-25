@@ -51,7 +51,6 @@ A highly interactive way to view the history of the entities in Home Assistant: 
     - [Timeline and arrowline entity management](#timeline-and-arrowline-entity-management)
   - [Legend / entity labels](#legend--entity-labels)
     - [Showing current sensor values](#showing-current-sensor-values)
-    - [Rounding](#rounding)
   - [Y axis scaling](#y-axis-scaling)
     - [The automatic scale](#the-automatic-scale)
     - [Bounds](#bounds)
@@ -86,7 +85,10 @@ A highly interactive way to view the history of the entities in Home Assistant: 
   - [Data decimation and aggregation](#data-decimation-and-aggregation)
     - [Data decimation](#data-decimation)
     - [Aggregation](#aggregation)
-  - [Scaling values: scale, unit and valueFactor](#scaling-values-scale-unit-and-valuefactor)
+  - [A value, its unit, how it's written](#a-value-its-unit-how-its-written)
+    - [1. The value: scale, process](#1-the-value-scale-process)
+    - [2. Its unit: unit](#2-its-unit-unit)
+    - [3. How it's written](#3-how-its-written)
   - [Custom data processing functions](#custom-data-processing-functions)
   - [Auto refresh](#auto-refresh)
   - [Configuring the UI](#configuring-the-ui)
@@ -97,6 +99,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
     - [The cursor line](#the-cursor-line)
     - [Changing the UI layout](#changing-the-ui-layout)
     - [Graph sizes](#graph-sizes)
+    - [The card's formats](#the-cards-formats)
     - [A narrow card](#a-narrow-card)
     - [The clock](#the-clock)
     - [Changing the horizontal time tick density](#changing-the-horizontal-time-tick-density)
@@ -490,6 +493,8 @@ The entity selector lists the types of data — by what an entity is, never by i
 
 Clicking a line opens its submenu, a display type adds the entity.
 
+An entity's value now, after its name, is written with its `scale`, `process`, `unit`, `siConversionFactor` and `rounding`, as `entityOptions` and the card set them — its multiple never chosen automatically, there is no axis to choose it by.
+
 An entity can also be shown through one of its attributes (a thermostat's measured temperature, its setpoint, what it's doing…):
 - **The submenu** — an entity with attributes that can be shown opens a submenu first, over the list, level with the entity (in bold while it's open): *Value* (its own state) first, pre-selected — Enter opens its display types —, then each attribute with its current value;
 - **Keys** — the arrows move through it, Enter or a click chooses, ← or Escape goes back to the list;
@@ -696,7 +701,7 @@ combineSameUnits: true
 
 With `combineSameUnits`, entities of compatible SI units (W and kW, m and km) go into the same graph, on one Y axis in one unit.
 
-An item of `graphs:` whose entities have compatible but different units (W and kW) is shown the same way. The axis' unit is written for a person, as the values are (see [Rounding](#rounding)).
+An item of `graphs:` whose entities have compatible but different units (W and kW) is shown the same way. The axis' unit is written for a person, as the values are (see [3. How it's written](#3-how-its-written)).
 
 Timelines are always grouped when they can be; the items of `graphs:` never are — their YAML sets their grouping.
 
@@ -781,7 +786,7 @@ Dragged near the top or bottom edge of the screen, a graph or a curve scrolls th
 A long-press (or a right click) on the ⠿ zone of a graph opens its menu, titled with the graph's `title` — or, without one, with the first two words of each curve's name (a word: two letters or digits at least — the `:` of an attribute's curve, `salon : Current…`, is kept but not counted), each start once. It is one zone: a click there toggles the Y axis lock, a double-click takes the graph out of its block, a drag moves the graph, a long-press opens the menu — so that what a gesture does there is also in a menu:
 - **Add ▸** — an entity added to this graph: the same field as the card's *Add an entity* (its attributes ▸, a `*` pattern and Enter for every entity it shows), then the display types this graph can show it as. The graph takes it as a curve dragged onto it: one the graph already shows, or a state that isn't a number on a graph other than a timeline, is refused (⊜ struck out, greyed, its tooltip saying why); one shown in another graph is added as a second curve (⊜), as from the card's field; the menu widened while it's open;
 - **Display ▸** — open with the menu (*Behavior* when *Display* isn't shown): the display types that fit every entity of the graph, the one they all share in bold: chosen, every entity of the graph is shown that way, saved with each, and the graph stays one graph, in its place (three curves made a timeline: one timeline of three rows). Not shown when one of them can only be a timeline;
-- **Appearance ▸** — as in the curve menu (its color aside, but for a graph of arrows), for all the graph's curves at once: a switch on, or a value in bold, when all of them have it; and *Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [Rounding](#rounding));
+- **Appearance ▸** — as in the curve menu (its color aside, but for a graph of arrows), for all the graph's curves at once: a switch on, or a value in bold, when all of them have it; and *Alignment ▸* (*Auto*, *None*, *Left*, *Justified*: see [Two Y axes](#two-y-axes)), for any graph, *SI multiples ▸* (*Common (graph)*, *Per curve*: `siHarmonizeMultiple`, see [3. How it's written](#3-how-its-written));
 - **Interpolation ▸** — the algorithm for all the graph's curves in *Curve* or *Smart* mode (the only ones it applies to), in bold when they all share it; shown when the graph has such a curve;
 - **Behavior ▸** — *Tooltip ▸*, *Cursor ▸* (see [The cursor line](#the-cursor-line)) and *Y axis ▸* for all its curves — in it, *Locked* (a switch, as a click on the padlock — not on a timeline or arrowline graph, which have no lock) —, *Merge back* (a linked graph put back into the one above, as a click on the chain icon), *Link to the graph above* (its block joins the group above), *Unlink from the graph above* (as a double-click on the chain icon), *Take out of the group* (as a double-click on its ⠿ zone), *Cut* (the graph moved elsewhere, as a drag of its ⠿ zone), *Delete* (a graph added from the card, as two clicks on its × button);
 - **Export ▸** — *History*, *Statistics ▸* (by the period chosen) and *Entities list*, as the [options menu's](#exporting-data-as-csv), for the graph's own entities, and *YAML ▸* (*Simplified*, *Complete*): the graph's YAML (see [Exporting the configuration as YAML](#exporting-the-configuration-as-yaml));
@@ -831,7 +836,7 @@ legendVisible: false
 
 On an entity, `legendVisible: false` leaves only that entity out of the legend: its curve is drawn, the other labels take its room.
 
-`legendPosition: left` (on the card or an item; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`, see [Graph sizes](#graph-sizes)), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. The labels are centred in the column's height; with room to spare, their rows spread — their spacing at most doubled — toward two thirds of it. The left axis' unit stands right of the labels, half a line from its graduations. A label is dragged up or down to reorder the curves:
+`legendPosition: left` (on the card or an item; default `top`) puts the labels in a column left of the left Y axis' labels, in the room they leave (widened by `labelAreaWidth`), the plot keeping its width, starting below the handle and the padlock: one label a row, with its color's mark, on two lines when too wide, cut with '…' when still too wide; too many rows for the graph's height, one line each, shortened; still too many, the last row '…', the labels it hides shown on a hover or a click. The labels are centred in the column's height; with room to spare, their rows spread — their spacing at most doubled — toward two thirds of it. The left axis' unit stands right of the labels, half a line from its graduations. A label is dragged up or down to reorder the curves:
 
 ```yaml
 type: custom:history-explorer-card
@@ -867,42 +872,6 @@ showCurrentValues: false
 ```
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/current-values.png" alt="The current value beside the label" width="412">
-
-#### Rounding
-
-`rounding` sets how many decimals the values are written with — in the legend, the tooltip, over the graph and in the entity selector: exactly that many (`rounding: 1` gives `20.0`, `rounding: 0` none), in the entity's unit. It can be set on the card, in `entityOptions`, on an item or on an entity — the most specific one wins.
-
-Not set, a curve's values are written for a person:
-- **4 significant digits** (`21.35`, `1234`), 3 decimals at most (`0.0004 W` is `0 W`);
-- **an SI prefix** for an SI unit (W, Wh, V, A, g, m, L…), one per curve — in the tooltip and over the graph; in the legend and on the Y axis, its axis' (see below): the smallest keeping the values it usually takes under 10 000 — `1.234 kW` is `1234 W`, `12345 W` is `12.35 kW`. Never below Home Assistant's unit: no mW nor mWh, a rain in mm stays in mm. Other units (°C, %, hPa…) unchanged;
-- **a meter** (state class `total`, `total_increasing`) in Home Assistant's unit, with 7 significant digits — an index read in kWh;
-- a curve whose `unit` is set, or whose values `scale` (with `unit`) or `valueFactor` change, in that unit.
-
-**On a Y axis** — an axis is graduated in one unit, the one its title shows; never two multiples of one SI unit on it. The curves of an SI unit take their multiple there by `siHarmonizeMultiple` (on the card, in `entityOptions`, on an item or on an entity — or *Appearance ▸ SI multiples* in a graph's menu or the card's):
-- **`graph`** — the default: one multiple for the curves set so in the graph and its linked graphs, the best for the largest of their values (300 W beside 16 640 W: both in kW);
-- **`none`** — each curve its own best multiple: two on a graph, each on its own Y axis.
-
-A curve's value in the legend, beside its label, is written in its axis' multiple — the curves of an axis read alike.
-
-`siConversionFactor`, on an entity or in `entityOptions`, imposes its multiple and wins over both: its values are multiplied by it on its Y axis (`1000`: W into mW, `0.001`: W into kW), however unusual the result — each multiple imposed on its own axis, more than two of one unit on a graph: the graph split into linked graphs. A meter's curve, or one whose `unit` or `scale` is set, keeps its unit.
-
-```yaml
-type: custom:history-explorer-card
-siHarmonizeMultiple: none          # each curve in its own multiple
-graphs:
-  - type: line
-    entities:
-      - entity: sensor.ev_power
-        siConversionFactor: 0.001  # this one in kW, whatever its values
-      - entity: sensor.fridge_power
-```
-
-Numbers are written in the user's number format of Home Assistant (`12 345,6` in French). The entity selector shows each entity's value as Home Assistant gives it, rounded to 2 decimals (`rounding` when set); the CSV export keeps its own format.
-
-```yaml
-type: custom:history-explorer-card
-rounding: 1
-```
 
 ### Y axis scaling
 
@@ -946,6 +915,8 @@ graphs:
       ystepSize: 5  # a label every 5
       ylock: true   # no pan nor zoom of the Y axis by hand
 ```
+
+Every bound, step and range — `ymin`, `ymax`, `yrange`, `ystepSize`, their right axis' ones — is in **the unit of the curve's values**: Home Assistant's, or its `unit` option's (see [A value, its unit, how it's written](#a-value-its-unit-how-its-written)). Never the multiple the axis is written in: for a sensor in W, `ymax: 15000` is 15 000 W, its axis graduated up to 15 kW. On an axis of several curves in W and kW, the unit of the first one.
 
 `ystepSize` sets the step between the Y axis' labels — unless, at the graph's height, they would overlap: the axis then takes its automatic step, and a warning in the browser's console says so (`ystepSize: 5 — ignored on graph '…'`). Without `ystepSize`, the axis takes the tightest round step (1, 2, 5, 10, 20…) its labels have room for.
 
@@ -1173,8 +1144,7 @@ graphs:
       - entity: sensor.energy_consumed      # total_increasing (kWh) → bars
       - entity: sensor.power                # measurement (W) → curve
         lineMode: smart
-        scale: 0.001                        # W → kW, comparable with the kWh bars
-        unit: kW                            # the unit shown in the legend and tooltip
+        siConversionFactor: 0.001           # written in kW, beside the kWh bars
 ```
 
 Bars and curves follow the same rule: energy bars and a power curve, two groups of units, get an axis each — the bars on the left, the curve on the right. Compatible units (W and kW...) share an axis, converted automatically.
@@ -1466,7 +1436,7 @@ On an arrowline, `circular` sets what a full turn of the arrows is: with `circul
 - **Within the history's retention** — an angle is loaded as any other curve (see [Long term statistics](#long-term-statistics)); when the window is drawn from the statistics, its history over the window is asked first of what is loaded in the background (one request at a time, with the same pause after each one), from the right, and drawn as it comes — the history's values in a column of pixels giving its mean, min and max;
 - **Past it** — the angle is drawn from the statistics.
 
-The mean of an angle — a column of pixels, the average over a graph (`showStats`) — is the same as Home Assistant's statistics of an angle (state class `measurement_angle`) and the [lowpass_dt](https://github.com/Cook23/lowpass_dt) integration's: each value a unit vector at its angle, counting for as long as it lasted, the mean the direction of their sum (the mean of 350° and 10° is 0°); a column's min and max are the mean plus the largest differences to it each way, the shortest way round.
+The mean of an angle — a column of pixels, the average over a graph (`showStats`) — is the same as Home Assistant's statistics of an angle (state class `measurement_angle`) and the [lowpass_dt](https://github.com/Cook23/lowpass_dt) integration's: each value a unit vector at its angle, counting for as long as it lasted, the mean the direction of their sum (the mean of 350° and 10° is 0°); its min and max — a column's, `showStats`' — are the values the furthest from it each way, the shortest way round (from 350° to 10°: min 350°, max 10°).
 
 #### Line stroke style
 
@@ -1676,7 +1646,7 @@ template:
 - **The same color** — two curves of one graph whose `color` is set to the same value both keep it; only a color the card chose itself is changed to tell a curve from the others.
 
 **Blended thresholds** — `colorTransition`:
-- `smooth` (`look: mini`'s default) — number thresholds blended from one to the next, as mini-graph-card draws them: at a threshold its color, between two a mix of both by where the value is between them, below the lowest and above the highest their own color; the line is a gradient along the Y axis, each point its own blended color, the legend the color of the value now. Thresholds with states, or compared on another entity, aren't blended;
+- `smooth` (`look: mini`'s default) — number thresholds blended from one to the next: the line a gradient along the Y axis, each point, bar and arrow its own blended color, the legend the color of the value now; below the lowest threshold and above the highest, their own color. Thresholds with states, or compared on another entity, aren't blended;
 - `hard` — each value the color of its threshold.
 
 ```yaml
@@ -1719,7 +1689,7 @@ A graph can show, over its plot:
 - **`showState: true`** — each curve's value now, in large, in its color and unit (the first one on the left, the last one on the right), updated with the entity; the times shown over a graph are written as the time axis writes them (`hour24`, else Home Assistant's own setting);
 - **(hover)** — a hover on a curve shows, in place of its value now, the value it's on with its time, as mini-graph-card does; a value or a name cut (a narrow card) is shown in full while hovered, and on a click; a click on a value opens its entity's dialog (with the info panel when it's on);
 - **`showStats`** — each curve's statistics over the time window shown: `min`, `average`, `max` (a name or a list; `true`: all three), on a row — the minimum and the maximum with their time (the hour on a window of a day or less, else the date and the hour). For curves (lines) only:
-  - **Taken from the values loaded** — the history, or the statistics where the curve is drawn from them (each hour's own minimum and maximum), never from the points drawn, between the start of the window and its end (or now); the average weighted by time;
+  - **Taken from the values loaded** — the history, or the statistics where the curve is drawn from them (each hour's own minimum and maximum), never from the points drawn, between the start of the window and its end (or now); the average weighted by time — a gap shown (`showUnavailable`, `showMissingState`) not counted;
   - **Kept up to date** — recomputed as the window moves or zooms, and when new values arrive;
   - **Several curves** — each row named after its curve.
 
@@ -1955,8 +1925,7 @@ A long time window holds far more values than the graph has pixels: a week of a 
 - **Aggregated — groups chosen** — see [Aggregation](#aggregation): a point a day, an hour, or `pointsPerHour` points an hour, each the function chosen.
 - **Timelines — merged under 2 pixels** — states following each other that are each narrower than 2 pixels (too thin to tell apart, or to point at) are merged into one *multiple* block; zoom in and they appear:
   - a state 2 pixels wide or more is always drawn, and a short state alone, between two longer ones, keeps its own color;
-  - a timeline with a `process` function is never merged;
-  - a timeline of directions (`arrowline`) keeps a state per column of pixels at most: the one in force at the column's middle, the one its arrow shows.
+  - a timeline of directions (`arrowline`) keeps a row per column of pixels at most: its values' mean — a direction's, circular —, with their min and max, as a curve's.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/decimation.png" alt="Five days of a value every minute, one point per column of pixels" width="912">
 
@@ -1991,35 +1960,123 @@ graphs:
         aggregateFunc: min
 ```
 
-### Scaling values: scale, unit and valueFactor
+### A value, its unit, how it's written
 
-Three options of an entity (`valueFactor`: also of a graph, the card or `entityOptions`) multiply its values. They overlap; what differs is how the factor is written and what is shown:
+A value goes from Home Assistant to the screen in three steps. Each option belongs to one of them, and changes nothing else:
 
-| | `scale` | `valueFactor` (`value_factor`) |
+| Step | The question | Options |
 |---|---|---|
-| Written as | the factor itself (`0.001`, `-1`) | a power of 10 (`-3`: × 10⁻³) |
-| Without `unit` | only the curve drawn is multiplied: the legend, the tooltip and the values over the graph show the entity's real value — to make a small curve visible next to larger ones, or to flip it with a negative factor | the values drawn **and** shown are multiplied (400 W shows 0.4 W) |
-| With `unit` | a conversion: the values drawn and shown are multiplied, in that unit (`scale: 0.001` and `unit: kW` for a power in W) | the same, in that unit |
+| **1. The value** | Is Home Assistant's number right? | `scale`: times a factor<br>`process`: by a formula |
+| **2. Its unit** | Is Home Assistant's unit right? | `unit`: another in its place |
+| **3. How it's written** | Which way is it easiest to read? | nothing to set; else `siConversionFactor`, `siHarmonizeMultiple`, `rounding` |
 
-`valueFactor: -3` thus gives the same as `scale: 0.001` with `unit` set to the entity's own unit. Both can be set together: the values are drawn multiplied by `scale` × 10^`valueFactor`, and shown multiplied by the same with `unit`, by 10^`valueFactor` alone without it.
+Steps 1 and 2 give the card its value and its unit: the curve, its scale and its bounds (`ymin`, `ymax`, `yrange`, `ystepSize`) are worked out in them. Step 3 only changes the text shown.
+
+#### 1. The value: scale, process
+
+What they give is the value, everywhere: the curve, the legend, the tooltip, the values over the graph, the thresholds of a color.
+
+**`scale`** multiplies it — a power measured on one phase, for three:
 
 ```yaml
 type: custom:history-explorer-card
 graphs:
   - type: line
     entities:
-      - entity: sensor.power            # in W
-        scale: 0.001
-        unit: kW                        # shown and drawn in kW
-      - entity: sensor.energy_meter     # in Wh
-        valueFactor: -3                 # shown and drawn divided by 1000, its unit kept
-      - entity: sensor.small_signal
-        scale: 100                      # only drawn larger: its real value shown
+      - entity: sensor.phase_1_power
+        scale: 1.732
 ```
+
+A negative one turns the curve over: its values are then negative, written so.
+
+**`process`** does the same by a formula, where a factor isn't enough — an offset, from °C to °F:
+
+```yaml
+type: custom:history-explorer-card
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.outside_temperature
+        process: state * 1.8 + 32
+        unit: °F
+```
+
+Both set, `process` first, then `scale`. More on it: [Custom data processing functions](#custom-data-processing-functions).
+
+`valueFactor` is `scale` written as mini-graph-card does (`value_factor`), as a power of 10: `-3` is `scale: 0.001`. Both set, both multiply.
+
+#### 2. Its unit: unit
+
+`unit` replaces Home Assistant's unit, which then exists nowhere; the number doesn't change — Home Assistant says W, the values are in fact in kW:
+
+```yaml
+type: custom:history-explorer-card
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.heat_pump_power
+        unit: kW
+```
+
+**Converting into another unit** takes both steps, the number and its unit — from km/h to m/s:
+
+```yaml
+type: custom:history-explorer-card
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.wind_speed
+        scale: 0.2778
+        unit: m/s
+```
+
+From W to kW, nothing to convert: that's step 3.
+
+#### 3. How it's written
+
+Nothing to set: the card writes a value for a person.
+- **The multiple** — for an SI unit (W, Wh, V, A, g, m, L…), the one keeping what the curve usually shows at most 9999.99: 8 500 W stays in W, 12 345 W is written 12.35 kW, and 1.2 kW is written 1200 W. Never mW nor mWh: a unit under the SI one only when it's the value's own (a rain in mm stays in mm). Other units (°C, %, hPa…) have no multiple. A meter (state class `total`, `total_increasing`) stays in its unit.
+- **The decimals** — 4 significant digits (`21.35`, `1234`), 3 decimals at most; 7 significant digits for a meter.
+- **The number format** — the user's in Home Assistant (`12 345,6` in French).
+
+**On a Y axis**, one multiple for all: its labels, its title, and the values in the legend. It's chosen for its labels too: an axis up to 10 000 W is written in kW. An axis of several units (°C and W) writes each as it is. **In the tooltip** and over the graph, each curve has its own best multiple (or the one `siConversionFactor` imposes).
+
+To choose it yourself:
+
+| Option | What it sets |
+|---|---|
+| `siHarmonizeMultiple` | `graph`, the default: one multiple for the curves of the graph and its linked graphs (300 W beside 16 640 W: both in kW). `none`: each curve its own, on its own Y axis. Also *Appearance ▸ SI multiples* in a graph's menu or the card's |
+| `siConversionFactor` | the multiple imposed on a curve, wherever its values are written — see below |
+| `rounding` | exactly that many decimals, in the value's unit: `1` writes `20.0`, `0` none |
+
+```yaml
+type: custom:history-explorer-card
+siHarmonizeMultiple: none          # each curve in its own multiple
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.ev_power
+        siConversionFactor: 0.001  # this one always written in kW
+      - entity: sensor.fridge_power
+        rounding: 0
+```
+
+`siConversionFactor` is counted from the value's unit — Home Assistant's, or its `unit` option's:
+
+| `siConversionFactor` | Written in | In W | In kW |
+|---|---|---|---|
+| not set | the best multiple, chosen by the card | W or kW | W or kW |
+| `1` | the unit itself, always | W | kW |
+| `0.001` | the multiple 1000 times larger, always | kW | MW |
+| `1000` | the one 1000 times smaller, always | mW | W |
+
+It wins over `siHarmonizeMultiple`. Two different multiples of a same unit take an axis each; more than two, the graph is split into linked graphs.
+
+The CSV export keeps its own format.
 
 ### Custom data processing functions
 
-`process` is a JavaScript expression changing each value right before it's drawn — to filter or shape the data, scale it non-linearly, or turn it into another graph type's. It receives the value as `state` (a string or a number, by the graph and the source) and gives the new one. A complex expression slows the drawing down. 
+`process` gives the value by a JavaScript expression, as `scale` does by a factor (see [1. The value](#1-the-value-scale-process)) — an offset, a filter, a shape of its own, or a state another graph type shows. It receives the value as `state` (a string or a number, by the graph and the source). A complex expression slows the drawing down. 
 
 It works for the entities added from the card, the items of `graphs:` and the info panel's.
 
@@ -2195,12 +2252,12 @@ uiLayout:
   invertZoom: true
 ```
 
-`labelAreaWidth` sets the width of the label area left of the graphs, `labelsVisible: false` hides the names left of the timelines' rows (the Y axes' labels: `labelsLeft` and `labelsRight`, see [Y axis scaling](#y-axis-scaling)):
+`labelAreaWidth` sets the width of the Y labels' area beside the graphs (`auto` by default: 55 px, 42 px on a small screen — see [The card's formats](#the-cards-formats)), `labelsVisible: false` hides the timelines' rows' names (the Y axes' labels: `labelsLeft` and `labelsRight`, see [Y axis scaling](#y-axis-scaling)):
 
 ```yaml
 type: custom:history-explorer-card
-labelsVisible: false   # no entity names left of the timelines' rows, their room given to the plot
-labelAreaWidth: 90     # the width of the label area in pixels, default is 65
+labelsVisible: false   # no entity names above the timelines' rows
+labelAreaWidth: 90     # the width of the label area in pixels, default is auto
 ```
 
 #### Graph sizes
@@ -2228,6 +2285,23 @@ graphs:
       height: 200      # explicitly set the height of this manually defined graph
     entities:
       - entity: sensor.outside_temperature
+```
+
+#### The card's formats
+
+The card lays its graphs out by the room it has, so that the curves take the most of it:
+
+| Format | When | What changes |
+|---|---|---|
+| **Normal** | the others | the Y axes' units along them |
+| **Small** | the browser's window under 640 px wide | the Y axes' units above them, written across, the plots wider — each graph a little higher for it |
+| **Very small** | the card under 300 px wide | as mini-graph-card: the Y labels in the plot — see [A narrow card](#a-narrow-card) |
+
+The side margins are 4 px, up to a card 560 px wide; on a wider one they grow with it, up to 16 px at 1400 px — in line with the card's title. A timeline's or arrowline's rows have their name above them in every format. `yLabels` sets where a graph's Y labels are, whatever the format: `outside` (as normal; a timeline's names left of its rows), `above` (as small) or `inside` (as very small):
+
+```yaml
+type: custom:history-explorer-card
+yLabels: above
 ```
 
 #### A narrow card
@@ -2261,7 +2335,7 @@ hour24: true
 
 #### Changing the horizontal time tick density
 
-By default, the time ticks' density is automatic, by the card's width. Whatever the density, the time labels always fit side by side: when they wouldn't, the step between two grows (two hours instead of one, a week instead of a day, two months instead of one…) until they do. It's a compromise between looking good (no clipping), being readable on every screen, from a phone to a wall-sized 8k TV, and taste: the default suits most cases; `timeTicks` sets another density.
+By default, the time ticks' density is automatic, by the card's width. Whatever the density, the time labels always fit side by side: when they wouldn't, the step between two grows (two hours instead of one, a week instead of a day, two months instead of one…) until they do. Every graph of the card has the same step, the narrowest plot's: a time reads alike from one graph to the next. It's a compromise between looking good (no clipping), being readable on every screen, from a phone to a wall-sized 8k TV, and taste: the default suits most cases; `timeTicks` sets another density.
 
 The year of the window's left end is shown in bold, in the margin left of the plot, on the line of the time labels — on every graph that shows its time labels and has room for it there (none when its Y labels are inside the plot, as on a narrow card). When the axis already shows that year at its left end (a window ticked by month starting on 1 January), the margin shows none.
 
@@ -2626,7 +2700,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`stateAdaptiveColor`**<br>*`state_adaptive_color`* | **Default** `true`<br>`false`: the values over the graph drawn in the text's color instead of their curve's color — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
 | **`alignState`**<br>*`align_state`* | **Default** `left`<br>Where the values over the graph go: `left`, `center` or `right` — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`fontSize`**<br>*`font_size`* | **Default** `100`<br>The size of the values over the graph, in % of their usual size (`150`: half as large again) — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
-| **`rounding`**<br>*`decimals`* | **Default** not set: written for a person<br>How many decimals the values are written with, in the legend, the tooltip and over the graph: set, exactly that many (`1`: 20.0); not set, 4 significant digits and an SI prefix — see [Rounding](#rounding) |
+| **`rounding`**<br>*`decimals`* | **Default** not set: written for a person<br>How many decimals the values are written with, exactly (`1`: 20.0); not set, 4 significant digits — see [3. How it's written](#3-how-its-written) |
 | **`stateTextMode`** | **Default** `auto`<br>The states' names in the timelines: `auto`, Home Assistant's for the device class (*Open*, *Detected*); `raw`, the state itself (`on`); `hide`, none — see [Timeline graphs](#timeline-graphs) — *the card's only* |
 | **`showName`**<br>*`show_name`* | **Default** the item's `title`, when it has one<br>The header shows a name: `true`, the item's `title`, else its first curve's name; `false`, none — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
 | **`showIcon`**<br>*`show_icon`* | **Default** `false`<br>`true`: the header shows an icon — `iconImage`, else `icon`, else the entity's own icon — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) — *the card and an item only* |
@@ -2644,7 +2718,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | Option | Description |
 |---|---|
 | **`yAxis`**<br>*`y_axis`* | **Default** `auto-unit`<br>The Y axis of a line or bar curve: `left`, `right`, or automatic — a second axis for several groups of units (`auto-unit`), for a curve shown ten times higher on its own axis (`auto-scale`), or for either (`auto`). `primary` is `left`, `secondary` is `right`. Also *Behavior ▸ Y axis* in the curve menu (left, right) — see [Two Y axes](#two-y-axes) |
-| **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' minimum and maximum when the card opens; it can still be moved by hand, and the padlock brings them back. `~` and a value (`~0`): a soft bound — that value, unless the values go past it — see [Bounds](#bounds) |
+| **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' minimum and maximum when the card opens, in the unit of the curve's values; it can still be moved by hand, and the padlock brings them back. `~` and a value (`~0`): a soft bound — that value, unless the values go past it — see [Bounds](#bounds) |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `yminRight`: the same as `ymin`; `ymaxRight`: the same as `ymax`<br>The right Y axis' minimum and maximum when the card opens; `~` and a value: a soft bound. Not set, `ymin` and `ymax` apply to it too — see [Two Y axes](#two-y-axes) |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** `yrange`: not set; `yrangeRight`: the same as `yrange`<br>The smallest range the Y axis shows (`yrangeRight`: the right axis), widened on the sides not fixed — so a nearly constant value isn't drawn as if it varied a lot — see [The automatic scale](#the-automatic-scale) |
 | **`yScaleSteadiness` / `yScaleSteadinessRight`**<br>*`yScaleSteadinessLeft` / —* | **Default** `yScaleSteadiness`: `50`; `yScaleSteadinessRight`: the same as `yScaleSteadiness`<br>How the automatic Y axis balances, from 0 to 100 (`yScaleSteadinessRight`: the right axis): 0 follows the values shown; 100 keeps a steady scale while panning. The values fill at least 100 − this % of the height — see [The automatic scale](#the-automatic-scale) |
@@ -2654,7 +2728,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, shown; `false`, none, the plot taking their room; `hover`, shown while the pointer is over the graph (3 s after a tap on a touch screen) — see [Y axis scaling](#y-axis-scaling) |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, shown; `false`, none; `hover`, shown while the pointer is over the graph — see [Two Y axes](#two-y-axes) |
 | **`alignment`** | **Default** `auto` (`none` with `look: mini`; `justified` between the graphs of a block)<br>`auto`: `left`, `none` on a card narrower than 300 px; `none`: the room its own axes leave it; `left`: its left side lined up with the others of its level that line up; `justified`: both sides — see [Two Y axes](#two-y-axes) |
-| **`yLabels`** | **Default** `auto`<br>`auto`: beside the plot, inside it on a card narrower than 300 px; `inside`: the Y labels drawn inside the plot, which then takes the whole width (no label area); `outside`: beside the plot — see [A narrow card](#a-narrow-card) |
+| **`yLabels`** | **Default** `auto`<br>`auto`: by the card's format; `outside`: beside the plot, their unit along them; `above`: beside the plot, their unit above them; `inside`: the Y labels drawn inside the plot, which then takes the whole width (no label area) — see [The card's formats](#the-cards-formats) |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`axisAddMarginMin: true`: a margin under a line graph's values; `axisAddMarginMax: true`: over them — room for a smooth curve overshooting the values — *the card's only* |
 
 #### Tooltip options
@@ -2671,16 +2745,16 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`tooltip.showLabel`** | **Default** `true`<br>`false`: the tooltip shows the values without the curves' names — see [Tooltip](#tooltip) — *the card's only* |
 | **`tooltip.showDuration`**<br>*`tooltipShowDuration`* | **Default** `false`<br>`true`: a timeline's or arrowline's tooltip shows how long the state lasted, after its time span — see [Tooltip](#tooltip) — *the card's only* |
 | **`tooltip.showColorsLine` / `tooltip.showColorsTimeline`**<br>*`showTooltipColorsLine` / `showTooltipColorsTimeline`* | **Default** `true`<br>`false`: no color boxes before the names in the tooltips — `showColorsLine` in every graph but the timelines, `showColorsTimeline` in the timelines — see [Tooltip](#tooltip) — *the card's only* |
-| **`tooltip.stateTextMode`** | **Default** `stateTextMode`'s<br>The states' names in the tooltip: `auto`, Home Assistant's for the device class; `raw`, the state itself; `hide`, none — see [Tooltip](#tooltip) — *the card's only* |
+| **`tooltip.stateTextMode`** | **Default** `stateTextMode`'s<br>The states' names in the tooltip: `auto`, Home Assistant's for the device class; `raw`, the state itself; with `stateTextMode: hide`, Home Assistant's name — see [Tooltip](#tooltip) — *the card's only* |
 
 #### Data options
 
 | Option | Description |
 |---|---|
-| **`unit`** | **Default** the entity's own unit<br>The unit shown instead of the entity's own, in the legend, the tooltip and on the Y axis. With `scale`, the values are converted into it — see [Scaling values: scale, unit and valueFactor](#scaling-values-scale-unit-and-valuefactor) |
-| **`scale`** | **Default** `1`<br>The values multiplied by this factor. Without `unit`, only the drawing changes (to compare it with larger values, or to flip it with a negative factor); the legend and the tooltip show the real value. With `unit`, it converts into that unit: the converted value is shown — see [Scaling values: scale, unit and valueFactor](#scaling-values-scale-unit-and-valuefactor) |
-| **`valueFactor`**<br>*`value_factor`* | **Default** `0`<br>The values drawn and shown multiplied by 10 to this power, the unit kept: `-3` shows 400 W as 0.4 — see [Scaling values: scale, unit and valueFactor](#scaling-values-scale-unit-and-valuefactor) |
-| **`process`** | **Default** not set: the values as they are<br>A JavaScript expression applied to each value (`state`) before it's drawn: `state * 1.8 + 32` — see [Custom data processing functions](#custom-data-processing-functions) |
+| **`unit`** | **Default** Home Assistant's<br>The unit the values are in, replacing Home Assistant's; the number doesn't change — see [2. Its unit](#2-its-unit-unit) |
+| **`scale`** | **Default** `1`<br>The factor the values are multiplied by, everywhere; the unit doesn't change — see [1. The value](#1-the-value-scale-process) |
+| **`valueFactor`**<br>*`value_factor`* | **Default** `0`<br>`scale` written as a power of 10 (`-3`: `0.001`) — see [1. The value](#1-the-value-scale-process) |
+| **`process`** | **Default** not set: the values as they are<br>The value given by a formula, a JavaScript expression of `state`: `state * 1.8 + 32` — see [Custom data processing functions](#custom-data-processing-functions) |
 | **`pointsPerHour`**<br>*`points_per_hour`* | **Default** not set: a point per column of pixels<br>A point per group of 1 / `pointsPerHour` hours (`2`: every half hour, `0.5`: every two hours), instead of one per column of pixels. Each group's value is given by `aggregateFunc` — see [Aggregation](#aggregation) |
 | **`groupBy`**<br>*`group_by`* | **Default** `interval`<br>What a point groups: `interval`, the groups of `pointsPerHour` (else a column of pixels); `hour`, an hour each; `date`, a day each — see [Aggregation](#aggregation) |
 | **`aggregateFunc`**<br>*`aggregate_func`* | **Default** `avg`<br>A group's value: `avg` (the mean, weighted by how long each value lasted), `median`, `min`, `max`, `first`, `last`, `sum`, `delta` (highest minus lowest) or `diff` (last minus first) — see [Aggregation](#aggregation) |
@@ -2689,8 +2763,8 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`statistics.force`** | **Default** `false`<br>`true`: the long term statistics only (the 5-minute ones included) — the history only for the last minutes, and for entities without statistics — see [Long term statistics](#long-term-statistics) — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: the graphs not refreshed as new values come in (at most every 2 s) — only at a reload, or every `refresh.interval` — see [Auto refresh](#auto-refresh) — *the card's only* |
 | **`refresh.interval`** | **Default** not set<br>The graphs refreshed every so many seconds, whatever comes in — see [Auto refresh](#auto-refresh) — *the card's only* |
-| **`siConversionFactor`** | **Default** not set: the multiple `siHarmonizeMultiple` gives<br>The factor the entity's values are multiplied by on its Y axis, imposing its multiple (`1000`: W into mW, `0.001`: W into kW), over `siHarmonizeMultiple` — see [Rounding](#rounding) — *an entity and `entityOptions` only* |
-| **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple of an SI unit its curves take on their Y axis: `graph`, one for the curves set so in the graph and its linked graphs, the best for the largest of their values; `none`, each curve its own, on its own Y axis. Also *Appearance ▸ SI multiples* in a graph's or the card's menu; a `siConversionFactor` wins over it — see [Rounding](#rounding) |
+| **`siConversionFactor`** | **Default** not set: the card chooses<br>The multiple a curve's values are written in, everywhere (its Y axis, the legend, the tooltip, over the graph), counted from its unit: `1`, the unit itself; `0.001`, W in kW; `1000`, kW in W — see [3. How it's written](#3-how-its-written) — *an entity and `entityOptions` only* |
+| **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple the curves of an SI unit are written in: `graph`, one for the graph and its linked graphs; `none`, each curve its own, on its own Y axis — see [3. How it's written](#3-how-its-written) |
 | **`decimation`** | **Default** — (accepted, no effect)<br>Accepted, without effect: the card draws what the screen can show, one point per column of pixels — see [Data decimation](#data-decimation) |
 | **`statistics.mode` / `statistics.retention`** | **Default** —<br>Accepted, without effect: the card loads what the screen can show — see [Long term statistics](#long-term-statistics) — *the card's only* |
 
@@ -2715,7 +2789,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`barGraphHeight`** | **Default** `150`<br>The height of every bar graph, in px; a graph's own `height` wins — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>The height of a timeline's row, in px — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarSpacing`** | **Default** `40`<br>The distance from the top of a timeline's row to the top of the next one, in px; minus `timelineBarHeight`, the gap between the rows — see [Graph sizes](#graph-sizes) — *the card's only* |
-| **`labelAreaWidth`** | **Default** `65`<br>The width of the area left of the plots, for the Y labels and the timelines' names, in px — see [Graph sizes](#graph-sizes) — *the card's only* |
+| **`labelAreaWidth`** | **Default** `auto`<br>The width of the area beside the plots, for the Y labels, in px; `auto`: 55, 42 with their unit above — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** `rgba(255, 255, 255, 0.1)` (dark), `rgba(0, 0, 0, 0.1)` (light)<br>The color of the grid lines — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The color of the cursor line, the vertical line following the pointer — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.labels`** | **Default** `#9b9b9b` (dark), `#333` (light)<br>The color of the card's labels — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |

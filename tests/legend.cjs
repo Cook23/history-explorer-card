@@ -1,11 +1,8 @@
 // The shorter forms of curve names for a narrow legend (src/legend-names.js) on their own —
 // no browser
-const fs = require('fs');
-const path = require('path');
 
-// The module is ESM with no imports: loaded as is
-const load = () => import('data:text/javascript;base64,' +
-    Buffer.from(fs.readFileSync(path.join(__dirname, '../src/legend-names.js'))).toString('base64'));
+// The module is ESM: loaded by its path, its imports (history-arrays.js) with it
+const load = () => import('../src/legend-names.js');
 
 module.exports = async function()
 {

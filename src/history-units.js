@@ -48,8 +48,14 @@ export function formatNumber(v, rounding, nl)
     return rounding !== undefined ? localNumber(Number(v), nl, rounding, true) : localNumber(Number(v), nl, 2);
 }
 
-// Whether a state tells nothing of its entity: unavailable, unknown (Home Assistant's)
-export const isMissingState = s => s === 'unavailable' || s === 'unknown';
+// Whether a state tells nothing of its entity: unavailable, unknown (Home Assistant's), empty, none
+export const isMissingState = s => s === undefined || s === null || s === '' || s === 'unavailable' || s === 'unknown';
+
+// A state as a number — the one way to read one: a text that isn't one (unavailable, '' or none), NaN
+export const numberOf = s => typeof s === 'number' ? s : typeof s === 'boolean' || typeof s === 'string' && s.trim() !== '' ? Number(s) : NaN;
+
+// Whether a state is one
+export const isNumber = s => Number.isFinite(numberOf(s));
 
 // The unit of an entity's state (state: Home Assistant's, or an attribute's made as one):
 // its unit_of_measurement — "unknown", in any case, none: no unit is named so (an
@@ -67,7 +73,7 @@ export function unitOfState(state)
 const SI_PREFIXES = { 'm': 1e-3, '': 1, 'k': 1e3, 'M': 1e6 };
 
 // --------------------------------------------------------------------------------------
-// A value written for a person (humanValue): its unit given the prefix that keeps its number
+// A value written for a person (humanValues): its unit given the prefix that keeps its number
 // at most HUMAN_MAX — set by the user: 9999.99 read at a glance, no digits to count —, its
 // number with that many significant digits (MEASURE_DIGITS; a total's, TOTAL_DIGITS: a
 // meter's hundredths kept)
@@ -95,7 +101,7 @@ export function siUnitOf(unit)
 // The unit unit's values are in once multiplied by factor (a curve's siConversionFactor): its
 // base with the prefix it gives (W × 1000: mW) → { unit, factor: from the base to it }; none (not
 // an SI unit, or a factor no prefix gives): null
-export function unitOfFactor(unit, factor)
+function unitOfFactor(unit, factor)
 {
     const si = siUnitOf(unit), _to = si && factor ? si.factor / factor : NaN;
     const p = _PREFIX_ORDER.find(q => Math.abs(SI_PREFIXES[q] / _to - 1) < 1e-9);
@@ -111,7 +117,7 @@ export function imposedUnit(unit, factor)
 }
 
 // The most decimals a value written for a person has (significant): near 0, 0.0004 W is 0 W
-export const MAX_DECIMALS = 3;
+const MAX_DECIMALS = 3;
 // The prefixes a value is written with, the smallest first — set by the user: the SI unit and
 // its multiples (W, kW, MW), a submultiple only when Home Assistant gives the value in it
 // (natives: the prefixes of the units it gives — mm, a rain's; never mWh, 0.3 W rather than
@@ -153,7 +159,7 @@ export function humanValues(vs, unit, digits, usual, nl)
 // whether its siConversionFactor imposes it (imposedUnit) } — set by the user: never two multiples
 // of one SI unit on one axis (mW and kW imposed: two axes); a curve whose unit isn't imposed
 // takes the axis' unit (areSICompatible: W and kW, its values converted)
-export function axisCompatible(a, b)
+function axisCompatible(a, b)
 {
     return a.imposed && b.imposed ? a.unit === b.unit : areSICompatible(a.unit, b.unit);
 }
@@ -173,7 +179,7 @@ export function areSICompatible(unitA, unitB)
 // (card-charts.js _axisGain): a curve that is shown no higher (a flat one, one the second axis
 // wouldn't enlarge) never goes —; back on the first once that gain falls under AXIS_JOIN
 // (the hysteresis — no curve going from one axis to the other at each window)
-export const AXIS_SPLIT = 10, AXIS_JOIN = 3;
+const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 
 // The Y axis of each of a graph's curves — curves, in order: { unit, imposed (axisCompatible), lo, hi: its least and its
 // most usually (all the card knows of it), in its unit's SI base (none known: undefined), side: the one it was on,
@@ -206,8 +212,7 @@ export function yAxisSides(curves, gainOf = null)
     const _groups = unitGroups(curves);
     if( !_secondAxis(curves, _groups, gainOf, _amp) ) return curves.map(c => c.own ?? 'left');
     if( _groups.length === 1 ) {
-        const _known = _groups[0].filter(i => _amp([i]) !== undefined);
-        const _main = _known.reduce((m, i) => m === undefined || _amp([i]) > _amp([m]) ? i : m, undefined);
+        const _main = _largest(_groups[0], _amp);
         for( const i of _groups[0] ) {
             // (the largest on the left; an amplitude not known yet: the side it was on)
             if( i === _main ) _side.set(i, 'left');
@@ -242,6 +247,10 @@ export function yAxisSides(curves, gainOf = null)
     return curves.map((c, i) => c.own ?? _side.get(i));
 }
 
+// The one of the curves idx (indices) of the largest amplitude (amp, as yAxisSides'), the first of
+// them; undefined when none is known
+const _largest = (idx, amp) => idx.filter(i => amp([i]) !== undefined).reduce((m, i) => m === undefined || amp([i]) > amp([m]) ? i : m, undefined);
+
 // Whether curves (yAxisSides) need a second Y axis — groups: their groups of units
 // (unitGroups), amp(indices): their amplitude: several groups of units for a curve in auto-unit
 // or auto; a curve, in auto-scale or auto, gainOf it AXIS_SPLIT at least against the curve of
@@ -256,8 +265,7 @@ function _secondAxis(curves, groups, gainOf, amp)
     if( groups.length > 1 && _free.some(i => curves[i].mode !== 'auto-scale') ) return true;
     const _join = curves.some(c => c.side === 'right');
     if( !gainOf ) return _join;
-    const _known = curves.map((_, i) => i).filter(i => amp([i]) !== undefined);
-    const _main = _known.reduce((m, i) => m === undefined || amp([i]) > amp([m]) ? i : m, undefined);
+    const _main = _largest(curves.map((_, i) => i), amp);
     return _main !== undefined && _free.some(i => i !== _main && curves[i].mode !== 'auto-unit' && amp([i]) !== undefined
                                                  && gainOf(i, _main) >= ( _join ? AXIS_JOIN : AXIS_SPLIT ));
 }
@@ -265,7 +273,7 @@ function _secondAxis(curves, groups, gainOf, amp)
 // Curves ({ unit, imposed }), in order, by group of curves that can share one Y axis
 // (axisCompatible: each with every one of its group): each group, the indices of its curves, in
 // the order the groups first appear
-export function unitGroups(curves)
+function unitGroups(curves)
 {
     const _groups = [];
     curves.forEach((c, i) => {

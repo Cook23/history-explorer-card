@@ -14,6 +14,8 @@
 
 const Chart = window.HXLocal_Chart;
 
+import { optionNumber } from "./history-options.js";
+
 export const GESTURE_SETTINGS = {
     longPress      : { pointer: 'mouse', key: 'longPressMs', def: 500, min: 200, max: 2000, step: 50, unit: 'ms', label: 'ui.menu.gesture_long_press' },
     longPressTouch : { pointer: 'touch', key: 'longPressMs', def: 500, min: 200, max: 2000, step: 50, unit: 'ms', label: 'ui.menu.gesture_long_press_touch' },
@@ -27,8 +29,8 @@ export const GESTURE_SETTINGS = {
 export function clampGesture(name, v)
 {
     const _s = GESTURE_SETTINGS[name];
-    const _n = Number(v);
-    if( !_s || v === null || v === undefined || v === '' || !isFinite(_n) ) return undefined;
+    const _n = optionNumber(v);
+    if( !_s || _n === undefined ) return undefined;
     return Math.min(_s.max, Math.max(_s.min, Math.round(_n / _s.step) * _s.step));
 }
 

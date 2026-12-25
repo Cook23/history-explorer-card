@@ -99,14 +99,14 @@ module.exports = async function()
     // statistics — the same rule as the hourly and the 5-minute ones ──
     t = await openCard(card({ statistics: { enabled: true }, defaultTimeRange: '1y', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true } });
     await t.wait(2000);
-    const hours = () => t.E('el.instance.activeRange.timeRangeHours');
+    const hours = () => t.E('el.instance.activeRange.minutes / 60');
     const dayAsked = () => t.E(`window.__ws.filter(${OWN}).some(w => w.type === 'recorder/statistics_during_period' && w.period === 'day')`);
     await t.step('the menu of the ranges: 1, 2, 5 and 10 years listed; 3, 4 and 6 to 9 years not listed (reached by the magnifiers)', async () => {
         const r = await t.E(`(()=>{ el.instance.rangeMenuSetVisibility(0, true); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
         return r === '1 2 5 10' ? true : r;
     });
     await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in one request over the window and a month before it — nothing coarser asked', async () => {
-        const r = { source: await t.E('el.instance._sourceNeeded()'), day: await dayAsked(), month: await t.E(`window.__ws.some(w => w.period === 'month')`),
+        const r = { source: await t.E('sourceNeeded(el.instance)'), day: await dayAsked(), month: await t.E(`window.__ws.some(w => w.period === 'month')`),
                     hour: await t.E(`window.__ws.filter(w => w.period === 'hour').map(w => Math.round(( Date.parse(el.instance.startTime) - Date.parse(w.start) ) / 864e5))`) };
         return r.source === 'stats' && !r.month && !r.day && r.hour.length >= 1 && r.hour[0] >= 29 && r.hour[0] <= 32 ? true : JSON.stringify(r);
     });
@@ -123,7 +123,7 @@ module.exports = async function()
             // within a column of pixels of it, the columns on a grid of time fixed from 1970)
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x), s = Date.parse(I.startTime), w = d.filter(p => x(p) >= s);
             const column = ( Date.parse(I.endTime) - s ) / I.graphs[0].chart.hecPlotWidth();
-            return { source: I._sourceNeeded(), reaches: I.cache.from <= s, n: d.length, first: w.length ? ( x(w[0]) - s ) / column : null,
+            return { source: sourceNeeded(I), reaches: I.cache.from <= s, n: d.length, first: w.length ? ( x(w[0]) - s ) / column : null,
                      title: p ? I._tooltipTitle(p, '') : null }; })()`);
         r.day = await dayAsked();
         return r.source === 'day' && r.reaches && r.n > 300 && r.first !== null && r.first <= 1 && r.day && /^Statistics 1 d: /.test(r.title ?? '') ? true : JSON.stringify(r);
@@ -136,7 +136,7 @@ module.exports = async function()
         t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: range, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), {});
         await t.wait(1000);
         await t.step(`defaultTimeRange: ${range} — ${says}`, async () => {
-            const h = await t.E('el.instance.activeRange.timeRangeHours');
+            const h = await t.E('el.instance.activeRange.minutes / 60');
             return h === want ? true : h;
         });
         done(await t.close());
@@ -978,10 +978,10 @@ module.exports = async function()
         return t.E(`(()=>{ const c=i=>graphAt(i).chart, bd=i=>c(i)._hecControlsBackdropEl, shown=e=>!!e&&e.style.display!=='none';
             const lm=c(1)._hecLinkMarkerRect();
             return { boxes: [0,1,2].map(i=>shown(bd(i))).join(), boxColor: shown(bd(0)) ? getComputedStyle(bd(0)).backgroundColor : null,
-                     chainColor: getComputedStyle(c(1)._hecLinkMarkerEl).backgroundColor, chainLeft: lm && lm.left, zone: c(1)._hecLockAndHandleWidth(), box: (b => b && b.x + b.width)(c(1)._hecLockAndHandleRect()),
+                     chainColor: getComputedStyle(c(1)._hecLinkMarkerEl).backgroundColor, chainLeft: lm && lm.x, zone: c(1)._hecLockAndHandleWidth(), box: (b => b && b.x + b.width)(c(1)._hecLockAndHandleRect()),
                      firstLabel: Math.round(c(0).legend.legendHitBoxes[0].left), firstTop: Math.round(c(0).legend.legendHitBoxes[0].top),
                      timelineTop: Math.round(c(1).chartArea.top), legendH: Math.round(c(0).legend.height), legendLeft: c(0).legend.leftMargin, boxRight: (b => b.x + b.width)(c(0)._hecLockAndHandleRect()),
-                     unit: c(0).options.scales.yAxes[0].scaleLabel.display, yColumn: Math.round(c(0).chartArea.left) }; })()`);
+                     unit: c(0).options.scales.yAxes[0].scaleLabel.display, yColumn: Math.round(c(0).chartArea.left), margin: el.instance.edgeRoom() }; })()`);
     };
     await t.step('the chain icon takes no room: hidden or shown, nothing moves; it stays right of the handle and the padlock\'s box, far enough for their sensitive zones never to meet', async () => {
         const tops = () => t.E(`[0,1,2].map(i=>Math.round(graphAt(i).canvas.getBoundingClientRect().top)+'/'+Math.round(graphAt(i).chart.chartArea.top)).join()`);
@@ -994,7 +994,7 @@ module.exports = async function()
     });
     await t.step('a narrow card: the handle, the padlock and the chain icon in boxes as opaque as the Y labels\', over the legend or the rows, which keep no room for them; wider: half see-through boxes, beside the legend\'s first line, the room they need, the Y axis\' unit and labels kept, a timeline\'s first row at its top, the handle over it; wide again: as before', async () => {
         const wide = await controlsAt(1000), narrow = await controlsAt(168), back = await controlsAt(1000);
-        return wide.boxes === 'true,true,true' && wide.chainColor === wide.boxColor && wide.boxColor !== narrow.boxColor && wide.legendLeft === wide.boxRight + 4 && wide.timelineTop < 10 && wide.unit && wide.yColumn > 40
+        return wide.boxes === 'true,true,true' && wide.chainColor === wide.boxColor && wide.boxColor !== narrow.boxColor && wide.legendLeft + wide.margin === wide.boxRight + 4 && wide.timelineTop < 10 && wide.unit && wide.yColumn > 40
             && narrow.boxes === 'true,true,true' && /^rgba\(.*, 0\.8\)$/.test(narrow.boxColor) && narrow.chainColor === narrow.boxColor
             && narrow.legendLeft === 4 && narrow.firstLabel < wide.firstLabel && narrow.firstTop < 12 && narrow.timelineTop < 10 && !narrow.unit
             && JSON.stringify(back) === JSON.stringify(wide) ? true : JSON.stringify({ wide, narrow, back });
@@ -1025,9 +1025,9 @@ module.exports = async function()
         const chain = await t.E(`(()=>{ const s=getComputedStyle(graphAt(1).chart._hecLinkMarkerEl); return s.width+' '+s.height; })()`);
         const both = await box();
         await set({ moveHandleVisible: false }); await t.wait(300); const lockOnly = await box();
-        await t.E('(()=>{ const c=graphAt(0).chart; c.options.yAxisLockEnabled=false; c.update(); })()'); await t.wait(300);
+        await t.E('(()=>{ const c=graphAt(0).chart; c._hecLockIconShown=()=>false; c.update(); })()'); await t.wait(300);
         const none = await t.E('graphAt(0).chart._hecTopTargetAt(20, 14)');
-        await set({ moveHandleVisible: true, yAxisLockEnabled: true }); await t.wait(300);
+        await t.E('delete graphAt(0).chart._hecLockIconShown'); await set({ moveHandleVisible: true }); await t.wait(300);
         return top < 28 && !l0 && l1 && none !== 'lockAndHandle' && lockOnly === '19px 21px 10.5px' && chain === '19px 21px' && both === '33px 21px 10.5px'
             ? true : JSON.stringify({ top, l0, l1, none, both, lockOnly, chain });
     });
@@ -1053,21 +1053,21 @@ module.exports = async function()
         await t.E(`el.instance.addCurves(['sensor.wind_rad'], 'default')`); await t.wait(1500);
         const look = () => t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder(), c=g[g.length-1].chart, e=c._hecCloseButtonEl, s=e&&getComputedStyle(e), r=c._hecCloseButtonRect(), cr=c.canvas.getBoundingClientRect(), er=e.getBoundingClientRect();
             return { yaml: g.slice(0,-1).map(x=>!!x.chart._hecCloseButtonRect()||!!(x.chart._hecCloseButtonEl&&x.chart._hecCloseButtonEl.style.display!=='none')).join(), text: e.querySelector('svg path') ? '×' : e.textContent, symbol: (r => r.width+'x'+r.height)(e.querySelector('svg').getBoundingClientRect()), box: s.width+' '+s.height+' '+s.borderRadius,
-                     right: Math.round(cr.right-er.right), edge: (C => Math.max(C.hecGestures('mouse').slop, C.hecGestures('touch').slop) / 2)(c.constructor), top: Math.round(er.top-cr.top), margin: c.legend.rightMargin, zone: c._hecTopTargetAt(r.x+12, r.y+12), old: !!el.querySelector('[id^="bc-"]') }; })()`);
+                     right: Math.round(cr.right-er.right), edge: c.options.layout.padding.right, start: c.legend.left, top: Math.round(er.top-cr.top), margin: c.legend.rightMargin, zone: c._hecTopTargetAt(r.x+12, r.y+12), old: !!el.querySelector('[id^="bc-"]') }; })()`);
         const wide = await look();
         await controlsAt(168); const narrow = await look(); await controlsAt(1000);
         const p = await t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder(), c=g[g.length-1].chart, r=c._hecCloseButtonRect(), b=c.canvas.getBoundingClientRect(); return { x: b.left+r.x+12, y: b.top+r.y+12 }; })()`);
         const n0 = await t.E('el.instance.graphs.length');
         // (armed: the × in a circle, red; the graph still there)
         const armed = () => t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder(), e=g[g.length-1].chart._hecCloseButtonEl; const h=g[g.length-1].chart._hecMoveHandleIconEl.querySelector('svg'), d=Math.hypot(+h.getAttribute('width'), +h.getAttribute('height'));
-            return !!e.querySelector('svg circle') && /error-color/.test(e.querySelector('svg path').getAttribute('stroke')) && Math.abs(e.querySelector('svg').getBoundingClientRect().width - d) < 0.1; })()`);
+            return !!e.querySelector('svg circle') && /error-color/.test(e.querySelector('svg path').closest('[stroke]').getAttribute('stroke')) && Math.abs(e.querySelector('svg').getBoundingClientRect().width - d) < 0.1; })()`);
         await t.page.mouse.click(p.x, p.y); await t.wait(200);
         const once = { n: await t.E('el.instance.graphs.length'), armed: await armed() };
         await t.wait(1200);
         const later = { n: await t.E('el.instance.graphs.length'), armed: await armed() };
         await t.page.mouse.click(p.x, p.y); await t.wait(800); await t.page.mouse.click(p.x, p.y); await t.wait(1200);
         const n1 = await t.E('el.instance.graphs.length'), stored = await t.E(`el.instance.store.has('sensor.wind_rad')`);
-        return wide.yaml === 'false,false,false' && wide.text === '×' && wide.box === '19px 21px 10.5px' && wide.symbol === '10x10' && wide.right === wide.edge && wide.top === 3 && wide.margin === 19 + wide.edge + 4 && wide.zone === 'closeButton' && !wide.old
+        return wide.yaml === 'false,false,false' && wide.text === '×' && wide.box === '19px 21px 10.5px' && wide.symbol === '10x10' && wide.right === Math.round(wide.edge - 4.5) && wide.top === 3 && Math.abs(wide.margin - ( 19 + wide.edge - 4.5 - wide.start + 4 )) < 0.6 && wide.zone === 'closeButton' && !wide.old
             && narrow.margin === 4 && narrow.zone === 'closeButton' && once.n === n0 && once.armed && later.n === n0 && !later.armed && n1 === n0 - 1 && !stored ? true : JSON.stringify({ wide, narrow, n0, once, later, n1, stored });
     });
     await t.step('the legend\'s first line never left empty: its first label, value included, too wide beside the controls — a shorter form there', async () => {
@@ -1112,7 +1112,7 @@ module.exports = async function()
     await t.step('a first label too wide beside the handle and the close button: no room kept for them, the icons over the labels in opaque boxes — the label on the first line; wide enough: room kept beside it, half see-through boxes', async () => {
         const at = async w => { await t.E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`); await t.wait(1200);
             return t.E(`(()=>{ const c=graphAt(0).chart, L=c.legend, b=L.legendHitBoxes[0];
-                return { line: Math.round(b.top - L.top), margins: L.leftMargin+'/'+L.rightMargin, boxRight: (r => r.x + r.width)(c._hecLockAndHandleRect()), box: getComputedStyle(c._hecControlsBackdropEl).backgroundColor }; })()`); };
+                return { line: Math.round(b.top - L.top), margins: L.leftMargin+'/'+L.rightMargin, boxRight: (r => r.x + r.width)(c._hecLockAndHandleRect()) - el.instance.edgeRoom(), box: getComputedStyle(c._hecControlsBackdropEl).backgroundColor }; })()`); };
         const narrowish = await at(330), wide = await at(1000);
         return narrowish.line < 14 && narrowish.margins === '4/4' && /rgba\(.*, 0\.8\)$/.test(narrowish.box) && wide.line < 14 && wide.margins === (wide.boxRight + 4) + '/4' && wide.box !== narrowish.box
             ? true : JSON.stringify({ narrowish, wide });
@@ -1139,7 +1139,7 @@ module.exports = async function()
     // ── The date: a click opens the calendar, a double-click goes back to real time; the
     // range: a double-click brings the default range back ──
     t = await openCard(card({ defaultTimeRange: '24', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true } });
-    const win = () => t.E(`[el.instance.startTime, el.instance.endTime, el.instance.activeRange.timeRangeHours]`);
+    const win = () => t.E(`[el.instance.startTime, el.instance.endTime, el.instance.activeRange.minutes / 60]`);
     const at = sel => t.E(`(()=>{ const r=el.querySelector('${sel}').getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
     await t.step('a click on the date: the browser\'s calendar, once a double-click can\'t follow, the window\'s first day preselected; the day chosen starts the window, the range kept', async () => {
         await t.E(`(()=>{ window.__picker=0; HTMLInputElement.prototype.showPicker = function(){ __picker++; }; })()`);
@@ -1150,7 +1150,7 @@ module.exports = async function()
         const day = await t.E(`(()=>{ const d=new Date(); d.setDate(d.getDate()-3); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })()`);
         await t.E(`(()=>{ const i=el.querySelector('#bx_0').parentNode._pickers.date; i.value='${day}'; i.dispatchEvent(new Event('change')); })()`); await t.wait(1200);
         const [t0, t1, h] = await win(), live = await t.E('el.instance.isLive()');
-        return soon === 0 && later === 1 && shown[0] === shown[1] && t0 === day + 'T00:00:00' && h === 24 && !live ? true : JSON.stringify({ soon, later, shown, t0, t1, day, h, live });
+        return soon === 0 && later === 1 && shown[0] === shown[1] && t0 === day + 'T00:00:00Z' && h === 24 && !live ? true : JSON.stringify({ soon, later, shown, t0, t1, day, h, live });
     });
     await t.step('the calendar: a day whose window reaches the present — real time, the range kept', async () => {
         const day = await t.E(`(()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })()`);
@@ -1170,7 +1170,7 @@ module.exports = async function()
     await t.step('a double-click on the range: the default range back, the zoom mode as it was; in real time, kept there — as every range change: the buttons, the duration menu', async () => {
         const live = async () => { const [, t1] = await win(); return await t.E('el.instance.isLive()') && await t.E(`Math.abs(Date.now() - new Date(${JSON.stringify(t1)}).getTime()) < 120e3`); };
         await t.E('el.instance.todayNoReset()'); await t.wait(1200);
-        await t.E('(()=>{ el.instance.applyTimeRange(6, true); })()'); await t.wait(1200);
+        await t.E('(()=>{ el.instance.setRange(60 * 6, true); })()'); await t.wait(1200);
         const l6 = await live();
         const z = await at('#by_0'); await t.page.mouse.dblclick(z.x, z.y); await t.wait(1200);
         const [, , h] = await win(), mode = await t.E('!!el.instance.state.zoomMode'), l24 = await live();
@@ -1180,7 +1180,7 @@ module.exports = async function()
         await t.E('el.instance.showDay("2026-01-10")'); await t.wait(1200);
         await t.E('el.instance.decZoom()'); await t.wait(1200);
         const [h0, h1] = await win();
-        return h === 24 && mode === false && l6 && l24 && lInc && lDec && h0 === '2026-01-09T12:00:00' && h1 === '2026-01-11T12:00:00' ? true : JSON.stringify({ h, mode, l6, l24, lInc, lDec, h0, h1 });
+        return h === 24 && mode === false && l6 && l24 && lInc && lDec && h0 === '2026-01-09T12:00:00Z' && h1 === '2026-01-11T12:00:00Z' ? true : JSON.stringify({ h, mode, l6, l24, lInc, lDec, h0, h1 });
     });
     await t.step('the three magnifiers, 20 px: each twice as large under the mouse, drawn over its neighbours — every box of the toolbar keeping its place and its size; back to its size once left', async () => {
         const size = id => t.E(`(()=>{ const r=el.querySelector('#${id} svg').getBoundingClientRect(); return Math.round(r.width); })()`);
@@ -1222,7 +1222,7 @@ module.exports = async function()
         const t = await openCard(card({ defaultTimeRange: '7d', decimation: dec, statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', showMinMax }] }] }),
             { mock: { series: true, historyStep: 60 } });
         await t.wait(4000);
-        const r = await t.E(`(()=>{ const g=graphAt(0), c=g.chart, ds=c.data.datasets[0], d=ds.data, A=c.chartArea, v=g.valueSamples[0].map(p=>p.v);
+        const r = await t.E(`(()=>{ const g=graphAt(0), c=g.chart, ds=c.data.datasets[0], d=ds.data, A=c.chartArea, v=g.valueSamples[0].map(p=>p.y);
             const agg=d.filter(p=>p.columnFrom!=null);
             const count=()=>{ let n=0; const f=c.ctx.fill; c.ctx.fill=function(){ n++; return f.apply(this,arguments); }; c.draw(); c.ctx.fill=f; return n; };
             const on=count(); const _m=ds.showMinMax; ds.showMinMax=false; const off=count(); ds.showMinMax=_m;
@@ -1505,7 +1505,7 @@ module.exports = async function()
         await t.E('el.instance.reloadHistory()'); await t.wait(100);
         const loading = await t.E('el.instance.state.loading');
         await t.E(`chooseRange(168)`); await t.wait(200);
-        const now = await t.E(`({ h: el.instance.activeRange.timeRangeHours, sel: el.querySelector('#by_0 span').textContent, span: Math.round((+new Date(el.instance.endTime) - +new Date(el.instance.startTime)) / 36e5) })`);
+        const now = await t.E(`({ h: el.instance.activeRange.minutes / 60, sel: el.querySelector('#by_0 span').textContent, span: Math.round((+new Date(el.instance.endTime) - +new Date(el.instance.startTime)) / 36e5) })`);
         await t.wait(8000);
         const r = await firstShown(t);
         return loading && now.h === 168 && /^1 (Week|Semaine)$/.test(now.sel) && now.span === 168 && r.first !== null && r.first <= r.start + 86400e3 && !r.loading ? true : JSON.stringify({ loading, now, r });
@@ -1767,10 +1767,10 @@ module.exports = async function()
         const year = (await drawnTexts(0)).texts.filter(x => /^\d{4}$/.test(x.text)).map(x => x.text).join(), first = await firstLabel(0);
         return year === '2026' && first === '2026' ? true : JSON.stringify({ year, first });
     });
-    await t.step('no room — a card so narrow its Y labels are inside the plot: no year on its curves\' graph, the timeline\'s (its rows\' names beside it) still has it', async () => {
+    await t.step('no room — a card so narrow its Y labels are inside the plot: no year, on its curves\' graph nor its timeline (its rows\' names above them)', async () => {
         await t.E(`(()=>{ document.body.style.width='260px'; document.getElementById('host').style.width='260px'; })()`); await t.wait(1500);
         const r = [await drawnTexts(0), await drawnTexts(1)].map(d => d.texts.filter(x => /^\d{4}$/.test(x.text)).map(x => x.text).join());
-        return r[0] === '' && r[1] === '2025' ? true : JSON.stringify(r);
+        return r[0] === '' && r[1] === '' ? true : JSON.stringify(r);
     });
     done(await t.close());
     t = await yearCard({ showTimeLabels: false });
@@ -1894,7 +1894,7 @@ module.exports = async function()
                     dl=q('#dl_0').getBoundingClientRect(), dr=q('#dr_0').getBoundingClientRect(), bo=q('#bo_0').getBoundingClientRect(), es=q('#es_0'), m=es.getBoundingClientRect(), W=I.entityLineWidths();
                     // (a line's lines: its text's, counted by their tops — never by its height, a symbol from another font, ▸, making a line taller)
                     const lines=[...es.children];
-                    return { most: W.most, all: W.all, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
+                    return { most: W.most, all: W.all, bar: q('#tb_0').clientWidth, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
                         // (the room between the date and the range, the middle column centered — as the toolbar lays it
                         // out: card-toolbar.js roomA — the date's and the range's widths as it measures them, their
                         // margins, the options' chevron, its CORRECTION, 23 px)
@@ -1904,7 +1904,7 @@ module.exports = async function()
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
                 await t.page.keyboard.press('Escape'); await t.page.mouse.click(2, 2); await t.wait(200);
                 const _layout = r.oneLine ? r.gap >= r.most - 10 : r.gap < r.most + 10;
-                const _width = r.field <= r.all + 4 && ( r.field >= r.all - 4 || r.field >= Math.min(r.most, w - 80) - 4 );
+                const _width = r.field <= r.all + 4 && ( r.field >= r.all - 4 || r.field >= Math.min(r.most, r.bar - 80) - 4 );
                 return r.most > 0 && _layout && _width && Math.abs(r.menu - r.field) <= 2 && !r.out && !r.twice && !r.tall ? true : JSON.stringify(r);
             });
         }
@@ -1945,7 +1945,7 @@ module.exports = async function()
             { type: 'timeline', entities: [{ entity: 'sensor.tank' }, { entity: 'sensor.days_to_watering' }] }] }), { height: 1100 });
         await t.step('3 rows filling the graph — a timeline, an arrowline —: moved down by 5 px, the graph 5 px higher; a single row: as it was', async () => {
             const r = await t.E(`[0, 1, 2].map(i => { const c = graphAt(i).chart; return [c.height, c.chartArea.top]; })`);
-            return JSON.stringify(r) === JSON.stringify([[159, 11], [130, 6], [159, 11]]) ? true : JSON.stringify(r);
+            return JSON.stringify(r) === JSON.stringify([[159, 11], [130, 6], [177, 11]]) ? true : JSON.stringify(r);
         });
         await t.step('a timeline of numbers: each state in its unit, in its row and in its tooltip; a state that isn\'t a number as it is', async () => {
             const r = await t.E(`(()=>{ const c = graphAt(3).chart, I = el.instance, f = c.options.elements.textFunction, ds = c.data.datasets;
@@ -1980,9 +1980,9 @@ module.exports = async function()
             const r = await t.E(`({ y: ${ds(1, 0)}.data.map(p => p.y), tip: [0, 1, 2].map(y => el.instance._tooltipValue('line', ${ds(1, 0)}, { index: 0, yLabel: y }).trim()) })`);
             return JSON.stringify(r.y.filter((y, i) => y !== r.y[i - 1])) === '[0,1,2,0]' && JSON.stringify(r.tip) === '["Off","heat","cool"]' ? true : JSON.stringify(r);
         });
-        await t.step('valueFactor -3: the values drawn and shown divided by 1000, the unit kept (400 → 0.4 kW)', async () => {
+        await t.step('valueFactor -3: the values divided by 1000, their unit unchanged (400 kW → 0.4 kW), written in the best multiple: 400 W', async () => {
             const r = await t.E(`({ y: [...new Set(${ds(2, 0)}.data.map(p => p.y))], tip: el.instance._tooltipValue('line', ${ds(2, 0)}, { index: 0, yLabel: 0.4 }) })`);
-            return JSON.stringify(r.y) === '[0.4,0.8]' && r.tip === '0.4 kW' ? true : JSON.stringify(r);
+            return JSON.stringify(r.y) === '[0.4,0.8]' && r.tip === '400 W' ? true : JSON.stringify(r);
         });
         await t.step('netBars: a total that goes down drawn as a negative bar (10, 12, 11, 15 → +2, −1, +4); without it, a decrease is a reset — no negative bar', async () => {
             const r = await t.E(`[0, 1].map(k => ${ds(3, 'k')}.data.map(p => Math.round((p.y ?? p) * 100) / 100).filter(v => v !== 0))`);
@@ -2306,7 +2306,7 @@ module.exports = async function()
         const zeroAfterMean = r => r.some(([, y]) => y > 20 && y < 25) && r.some(([x, y]) => y === 0 && x > at('2026-11-14T01:05:35') && x < at('2026-11-14T02:20:00'));
         for( const mode of ['lines', 'stepped'] ) {
             t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.pulse', lineMode: mode }] }] }),
-                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(579) });
+                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(577) });
             await t.wait(3000);
             await t.step(`${mode}: a column holding 30 for 2 min, then 0 (a plot of 514 px over a day): its mean, then 0 in the next column — never the mean held until the next point`, async () => {
                 const r = { pw: await t.E('graphAt(0).chart.hecPlotWidth()'), pts: await t.E(pts) };
@@ -2318,7 +2318,7 @@ module.exports = async function()
             { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin' });
         await t.wait(3000);
         const before = await t.E(pts);
-        await t.E(`(()=>{ document.body.style.width = '579px'; document.getElementById('host').style.width = '579px'; })()`); await t.wait(2000);
+        await t.E(`(()=>{ document.body.style.width = '577px'; document.getElementById('host').style.width = '577px'; })()`); await t.wait(2000);
         await t.step('the card narrower (a plot of 935 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
             const r = { before, after: await t.E(pts) };
             return !before.some(([, y]) => y > 20 && y < 25) && zeroAfterMean(r.after) ? true : JSON.stringify(r);
@@ -2536,9 +2536,9 @@ module.exports = async function()
         const r = await t.E(`(()=>{ const I = el.instance, host = el.querySelector('#maincard'), de = document.documentElement;
             const texts = Array.from({ length: 5000 }, (_, k) => 'x'.repeat(k % 7 ? 10 : 200) + k);
             const ref = texts.slice(0, 20).map(t => { const d = document.createElement('span'); d.style.cssText = 'position:absolute;white-space:nowrap;visibility:hidden'; d.textContent = t; host.appendChild(d); const w = Math.ceil(d.getBoundingClientRect().width); d.remove(); return w; });
-            const before = [de.scrollWidth, de.scrollHeight], g = Element.prototype.getBoundingClientRect; let during = null;
-            Element.prototype.getBoundingClientRect = function() { if( during === null ) during = [de.scrollWidth, de.scrollHeight]; return g.call(this); };
-            let w; try { w = I.textWidths(texts); } finally { Element.prototype.getBoundingClientRect = g; }
+            const before = [de.scrollWidth, de.scrollHeight], g = window.getComputedStyle; let during = null;
+            window.getComputedStyle = (...a) => { if( during === null ) during = [de.scrollWidth, de.scrollHeight]; return g(...a); };
+            let w; try { w = I.textWidths(texts); } finally { window.getComputedStyle = g; }
             return { same: w.slice(0, 20).every((x, i) => Math.abs(x - ref[i]) <= 1), widest: Math.max(...w), before, during, after: [de.scrollWidth, de.scrollHeight] }; })()`);
         return r.same && r.widest > r.before[0] && JSON.stringify(r.during) === JSON.stringify(r.before) && JSON.stringify(r.after) === JSON.stringify(r.before) ? true : JSON.stringify(r);
     });

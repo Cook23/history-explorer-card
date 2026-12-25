@@ -480,6 +480,8 @@ timeTicks:
   density: high        # auto (default), low, medium, high, higher, highest
 ```
 
+**Three formats** — the graphs are laid out by the room there is: normal, small (a window under 640 px: the Y axes' units above them, the plots wider), very small (a card under 300 px). The margins, small, grow on a card wider than 560 px.
+
 **A narrow card** — under 300 px wide, it stays readable, as mini-graph-card does: the toolbar on several lines, the Y labels inside the plot, smaller text, shortened names, a slim tooltip.
 
 📖 [Configuring the UI](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#configuring-the-ui)
@@ -640,7 +642,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
 | **`alignment`** | **Default** `auto`: `left`, `none` on a card narrower than 300 px<br>The plot lined up with the other graphs': `none`, `left`, `justified` (both sides); beside a `group:`, the group's own, its items `justified` together — see *1 |
-| **`yLabels`** | **Default** `auto`: beside the plot, inside on a card narrower than 300 px<br>The Y labels `inside` the plot, or `outside` — see *1 |
+| **`yLabels`** | **Default** `auto`: by the card's format<br>The Y labels `outside` the plot, their unit along them; `above`, their unit above them; `inside` the plot — see *1 |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`true`: room added under / over a line graph's values, for curves going past them — *the card's only* |
 
 *1 — an option of the graph itself (its Y axis, its stacking, its bars' spacing, its height, its time labels, its grid, its Y labels): set on an entity or in `entityOptions`, it applies to the graph the entity is shown in; beside a `group:`, to its items' graphs; the item's own value wins.
@@ -667,10 +669,10 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 
 | Option | Description |
 |---|---|
-| **`unit`** | **Default** the entity's own unit<br>The unit shown instead of the entity's — see *1 |
-| **`scale`** | **Default** `1`<br>The values multiplied by this factor — see *1 |
-| **`valueFactor`**<br>*`value_factor`* | **Default** `0`<br>The values multiplied by 10 to this power (`-3`: 400 W shown as 0.4) — see *1 |
-| **`process`** | **Default** not set: the values as they are<br>A JavaScript expression changing each value (`state`) before it's drawn — see [Custom data processing functions](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#custom-data-processing-functions) |
+| **`unit`** | **Default** Home Assistant's<br>The unit the values are in, replacing Home Assistant's; the number doesn't change — see *1 |
+| **`scale`** | **Default** `1`<br>The factor the values are multiplied by; the unit doesn't change — see *1 |
+| **`valueFactor`**<br>*`value_factor`* | **Default** `0`<br>`scale` written as a power of 10 (`-3`: `0.001`) — see *1 |
+| **`process`** | **Default** not set: the values as they are<br>The value by a formula, a JavaScript expression of `state` (`state * 1.8 + 32`) — see [Custom data processing functions](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#custom-data-processing-functions) |
 | **`pointsPerHour`**<br>*`points_per_hour`* | **Default** not set: a point per column of pixels<br>Points per hour (`2`: one per half hour), instead of one per column of pixels |
 | **`groupBy`**<br>*`group_by`* | **Default** `interval`<br>A point per `interval` (see `pointsPerHour`), per `hour`, or per `date` (day) |
 | **`aggregateFunc`**<br>*`aggregate_func`* | **Default** `avg`<br>A group's value: `avg`, `median`, `min`, `max`, `first`, `last`, `sum`, `delta`, `diff` |
@@ -679,12 +681,12 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`statistics.force`** | **Default** `false`<br>`true`: the statistics only, the history only for the last minutes — *the card's only* |
 | **`refresh.automatic`** | **Default** `true`<br>`false`: no refresh as new values come in — *the card's only* |
 | **`refresh.interval`** | **Default** not set<br>A refresh every so many seconds — *the card's only* |
-| **`siConversionFactor`** | **Default** not set: the multiple `siHarmonizeMultiple` gives<br>The factor imposing the entity's multiple on its Y axis (`0.001`: W into kW) — *an entity and `entityOptions` only* |
+| **`siConversionFactor`** | **Default** not set: the card chooses<br>The multiple a curve's values are written in: `1`, its unit itself; `0.001`, W in kW; `1000`, kW in W — see *1 — *an entity and `entityOptions` only* |
 | **`siHarmonizeMultiple`** | **Default** `graph`<br>The multiple of an SI unit (W, kW) on a Y axis: `graph`, one for the graph and its linked graphs; `none`, each curve its own |
 | **`decimation`** | **Default** —<br>Accepted, no effect |
 | **`statistics.mode` / `statistics.retention`** | **Default** —<br>Accepted, no effect — *the card's only* |
 
-*1 — `scale` multiplies what is drawn; with `unit`, what is shown too (`scale: 0.001`, `unit: kW` for a power in W). `valueFactor` multiplies both by a power of 10, the unit kept. 📖 [Scaling values](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#scaling-values-scale-unit-and-valuefactor)
+*1 — Three steps: the value (`scale` multiplies it, `process` gives it by a formula), its unit (`unit` replaces it), how it's written (the card chooses W or kW, `siConversionFactor` imposes it). Converting takes the first two: `scale: 0.2778`, `unit: m/s` for a speed in km/h. 📖 [A value, its unit, how it's written](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#a-value-its-unit-how-its-written)
 
 ### Card options
 
@@ -707,7 +709,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`barGraphHeight`** | **Default** `150`<br>The bar graphs' height, in px — see *1 — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>A timeline row's height, in px — *the card's only* |
 | **`timelineBarSpacing`** | **Default** `40`<br>The distance between the tops of two timeline rows, in px — *the card's only* |
-| **`labelAreaWidth`** | **Default** `65`<br>The width of the Y labels' area, in px — *the card's only* |
+| **`labelAreaWidth`** | **Default** `auto`: 55, 42 with their unit above<br>The width of the Y labels' area, in px — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** faint white (dark), faint black (light)<br>The grid lines' color — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The cursor line's color — *the card's only* |
 | **`uiColors.labels`** | **Default** `#9b9b9b` (dark), `#333` (light)<br>The labels' color — *the card's only* |
@@ -716,7 +718,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`uiColors.closeButton`** | **Default** `#0000001f`<br>The bar interval selector's background — *the card's only* |
 | **`cursor.mode`** | **Default** `auto`<br>The cursor line: on the graph pointed at (`auto`), on every graph in `all` at once (`all`), none (`hide`) — see *2 |
 | **`cursor.types`** | **Default** `[timeline]`<br>The graph types the cursor line follows the pointer over, `all` for every type — see *2 |
-| **`timeTicks.density`**<br>*`timeTicks.densityOverride`, `timeTickDensity`* | **Default** `auto`: by the card's width<br>How many time labels: `low`, `medium`, `high`, `higher`, `highest`, as many as fit side by side at most — *the card's only* |
+| **`timeTicks.density`**<br>*`timeTicks.densityOverride`, `timeTickDensity`* | **Default** `auto`: by the card's width<br>How many time labels: `low`, `medium`, `high`, `higher`, `highest`, as many as fit side by side at most, the same on every graph — *the card's only* |
 | **`timeTicks.dateFormat`** | **Default** `normal`<br>`short`: shorter dates under the graphs — *the card's only* |
 | **`defaultInfoPanel`** | **Default** not set: the menu's switch<br>`true`: the card replaces the history of Home Assistant's more info popup — *the card's only* |
 | **`infoPanel`** | **Default** not set<br>The info panel's own options, as the card's — *the card's only* |

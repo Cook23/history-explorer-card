@@ -2,6 +2,8 @@
 // names, and which options can be set at which level (card, entityOptions, graph, entity).
 
 import { normalizeColor, normalizeFill, normalizeIndirect, isColorSeries } from "./history-default-colors.js";
+import { numberOf } from "./history-units.js";
+import { asList } from "./history-arrays.js";
 
 // The domains whose entities are on / off only — the entity selector's binary types — and those
 // of a list of choices — never a number, an option a digit or not (isTimelineState) — set by
@@ -64,9 +66,10 @@ export function oneOf(option, values, { synonyms = {}, other, expected } = {})
 // oneOf(option, values, o), the unknown ones left out
 export function listOf(option, values, o)
 {
-    const _one = oneOf(option, values, o);
-    return v => ( Array.isArray(v) ? v : [v] ).map(_one).filter(x => x !== undefined);
+    return eachOf(oneOf(option, values, o));
 }
+// An option whose value is one or several: each read by fn, those it leaves out (undefined) gone
+const eachOf = fn => v => asList(v).map(x => fn(x)).filter(x => x !== undefined);
 
 // The line modes (lineMode), in the order the Display submenu shows them, each with the label
 // it gives it (ui.menu.*): smart (curves while the source reports, flat dashed plateaus over
@@ -81,12 +84,15 @@ const normalizeLineMode = oneOf('lineMode', LINE_MODES, { synonyms: { lines: ['l
 // primary and secondary are aliases of left and right
 const normalizeYAxis = oneOf('yAxis', () => [...Y_AXIS_SIDES, ...Y_AXIS_AUTO], { synonyms: { left: ['primary'], right: ['secondary'] } });
 
+// A graph's type: of curves or bars, on Y axes; of rows, one for each entity
+export const isCurveType = type => type === 'line' || type === 'bar';
+export const isRowType = type => type === 'timeline' || type === 'arrowline';
+
 // Can entities of types a and b share one graph? Lines and bars can (curves drawn over the
 // bars); a timeline or an arrowline only ever holds its own type
 export function typesCompatible(a, b)
 {
-    const _xy = t => t === 'line' || t === 'bar';
-    return a === b || ( _xy(a) && _xy(b) );
+    return a === b || ( isCurveType(a) && isCurveType(b) );
 }
 
 // (an interpolation by its names: akima is makima; Catmull-Rom and B-spline as the
@@ -178,9 +184,10 @@ export const CURVE_TOOLTIP_FIELDS = Object.values(CURVE_TOOLTIP_KEYS).filter(k =
 // the card keeps them under, read through the one chain (CardConfig.resolveOption)
 export const GRAPH_BLOCK_KEYS = { cursor: { mode: 'cursorMode', types: 'cursorTypes' }, tooltip: { mode: 'tooltipMode' } };
 export const GRAPH_BLOCK_FIELDS = Object.values(GRAPH_BLOCK_KEYS).flatMap(b => Object.values(b));
-const _isBlock = v => !!v && typeof v === 'object' && !Array.isArray(v);
+// (a block of options: an object, not a list)
+export const isBlock = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// How a group of values gives its point (aggregateFunc, see card-datasets.js _aggregate),
+// How a group of values gives its point (aggregateFunc, see history-stats.js groupOf),
 // and how values are grouped (groupBy) — mini-graph-card's
 const AGGREGATE_FUNCS = ['avg', 'median', 'min', 'max', 'first', 'last', 'sum', 'delta', 'diff'];
 const GROUP_BY = ['interval', 'hour', 'date'];
@@ -202,7 +209,16 @@ const GRAPH_TYPES = ['line', 'bar', 'timeline', 'arrowline'];
 // card's width, see card-timerange.js computeTickDensity; a place's sides: 1 top, 2 bottom — see
 // history-explorer-card.js)
 export const TICK_DENSITIES = { low: 4, medium: 3, high: 2, higher: 1, highest: 0 };
-const HA_PERIODS = ['5minute', 'hour', 'day', 'week', 'month'];
+// The statistics export's periods, in the order its menu shows them: Home Assistant's period
+// (its 5-minute statistics, short-term; the others, long-term), its label (ui.interval.*)
+export const STATS_EXPORT_PERIODS = [
+    { period: '5minute', label: '_5m' },
+    { period: 'hour',    label: 'hourly' },
+    { period: 'day',     label: 'daily' },
+    { period: 'week',    label: 'weekly' },
+    { period: 'month',   label: 'monthly' },
+];
+const HA_PERIODS = STATS_EXPORT_PERIODS.map(p => p.period);
 export const UI_PLACES = { hide: 0, top: 1, bottom: 2, both: 3 };
 const BLOCK_VALUES = {
     tooltip   : { size: oneOf('tooltip.size', ['full', 'compact', 'slim', 'auto']), stateTextMode: oneOf('tooltip.stateTextMode', STATE_TEXT_MODES),
@@ -226,17 +242,24 @@ export const DASH_MODES = { solid: undefined, points: [1, 5], shortlines: [5, 5]
 // A dashMode written as CSS writes dashes and gaps ('10,10', '10 5'): as a list
 const _dashList = v => ( typeof v === 'string' && /^[\d.\s,]+$/.test(v) && /\d/.test(v) ) ? v.trim().split(/[\s,]+/).map(Number) : v;
 
+// A number an option gives, for which ok(n) — the one way to read one: a number, or its text; true,
+// false, '' or any other text isn't one: not set
+export function optionNumber(v, ok = () => true)
+{
+    const n = typeof v === 'boolean' ? NaN : numberOf(v);
+    return Number.isFinite(n) && ok(n) ? n : undefined;
+}
+
 // A Y axis bound: a number — fixed —, or '~' and a number — soft: the bound, unless the
 // values go past it ({ soft }); else not set
 function _yBound(v)
 {
     if( typeof v === 'string' && v.trim().startsWith('~') ) {
-        const n = Number(v.trim().slice(1));
-        return isFinite(n) && v.trim().length > 1 ? { soft: n } : undefined;
+        const n = optionNumber(v.trim().slice(1));
+        return n === undefined ? undefined : { soft: n };
     }
     if( v && typeof v === 'object' && isFinite(v.soft) ) return v;
-    const n = Number(v);
-    return v !== '' && v !== true && v !== false && isFinite(n) ? n : undefined;
+    return optionNumber(v);
 }
 
 // A bound as its YAML writes it: soft ({ soft }), '~' and its value; else as it is
@@ -249,8 +272,8 @@ export function boundText(v)
 // 100 (a warning outside) —, or undefined
 function _lengthLeaf(v)
 {
-    const n = Number(v);
-    if( v === '' || v === null || v === true || v === false || !isFinite(n) ) return undefined;
+    const n = optionNumber(v);
+    if( n === undefined ) return undefined;
     if( n < 0 || n > 100 ) configWarning('arrowLength', v, 'out of 0 to 100, kept within');
     return Math.min(100, Math.max(0, n));
 }
@@ -266,7 +289,7 @@ function _arrowLength(v)
     return L;
 }
 
-// A state a stateMap doesn't list, once mapped (see processOf): no value — a gap in the curve
+// A state a stateMap doesn't list, once mapped (see card-history.js valueFunctionOf): no value — a gap in the curve
 // with showMissingState, else the curve goes over it
 export const STATE_NOT_LISTED = '\u0000not listed';
 
@@ -295,9 +318,9 @@ const SHOWN_FOR = ['all', 'first'];
 const _tooltipBehavior = name => oneOf(name, TOOLTIP_BEHAVIORS);
 
 // A number > 0, else not set
-const _positive = v => Number(v) > 0 ? Number(v) : undefined;
+const _positive = v => optionNumber(v, n => n > 0);
 // A percentage from 0 to 100 — a number, or a string with or without its '%' —, else not set
-const _percent = v => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v.trim().replace(/%$/, '')) : typeof v === 'number' ? v : NaN; return n >= 0 && n <= 100 ? n : undefined; };
+const _percent = v => optionNumber(typeof v === 'string' ? v.trim().replace(/%$/, '') : v, n => n >= 0 && n <= 100);
 
 // (showStats' names: avg is average; a bar interval's YAML names)
 const _shownStats = listOf('showStats', STATS, { synonyms: { average: ['avg'] } });
@@ -318,14 +341,14 @@ export const SI_HARMONIZE_VALUES = ['graph', 'none'];
 const OPTION_VALUES = {
     // (a curve's samples' dots: hover, true, false — a number, a radius in its former form:
     // see card-charts.js pointsDiameterOf —; their diameter, in pixels)
-    showPoints    : oneOf('showPoints', () => POINTS_VALUES, { other: v => typeof v !== 'boolean' && Number(v) > 0 ? Number(v) : undefined,
+    showPoints    : oneOf('showPoints', () => POINTS_VALUES, { other: _positive,
                                                               expected: 'false, hover, true or a diameter > 0' }),
-    sizePoints    : v => Number(v) > 0 ? Number(v) : undefined,
+    sizePoints    : _positive,
     ymin          : _yBound,
     ymax          : _yBound,
     // (an arrowline's arrows' length: a part of their whole length, in % — kept within 0 to
     // 100, with a warning —, or the series whose value gives it, see card-datasets.js
-    // arrowLengthOf; the value giving the whole length, as ymax)
+    // _arrowLengths; the value giving the whole length, as ymax)
     arrowLength   : _arrowLength,
     arrowMax      : _yBound,
     // (an arrowline's arrows' direction over their zone: weighted by their length, by its time only)
@@ -340,9 +363,10 @@ const OPTION_VALUES = {
     yScaleSteadinessRight : _percent,
     // (an axis' labels: false hides them, hover shows them while the pointer is over the
     // graph — see card-charts.js _chartYAxis)
-    // (where a curve's or a bar's Y labels are drawn: auto — beside the plot, inside it on a
-    // narrow card —, inside, outside — card-charts.js _yLabelsInside)
-    yLabels       : oneOf('yLabels', ['auto', 'inside', 'outside']),
+    // (where a graph's Y labels are drawn: auto — beside the plot; their unit above them on a
+    // small screen; inside it on a narrow card —, inside, above, outside — card-charts.js
+    // yLabelsPlace)
+    yLabels       : oneOf('yLabels', ['auto', 'inside', 'above', 'outside']),
     labelsLeft    : _labelsShown('labelsLeft'),
     labelsRight   : _labelsShown('labelsRight'),
     // (how a graph's plot lines up with the others of its level — the blocks and graphs alone
@@ -358,13 +382,13 @@ const OPTION_VALUES = {
     legendPosition: oneOf('legendPosition', ['top', 'left']),
     logarithmic   : v => v === true,
     // (a power of ten: an integer)
-    valueFactor   : v => Number.isInteger(Number(v)) ? Number(v) : undefined,
+    valueFactor   : v => optionNumber(v, Number.isInteger),
     // (each state, a text or { value, label }: its value's place in the list is the value
     // drawn, its label the one shown — the value itself without one)
     stateMap      : v => Array.isArray(v) ? v.map(x => ( x && typeof x === 'object' ) ? { value: String(x.value), label: String(x.label ?? x.value) }
                                                                                        : { value: String(x), label: String(x) }) : undefined,
     // (a color, or a list of them: the entities' colors, in their order)
-    lineColor     : v => ( Array.isArray(v) ? v : [v] ).map(normalizeColor).filter(c => c !== undefined),
+    lineColor     : eachOf(normalizeColor),
     colorTransition : oneOf('colorTransition', ['smooth', 'hard']),
     showLine      : v => v !== false,
     hour24        : v => v === true || v === false ? v : undefined,
@@ -387,7 +411,7 @@ const OPTION_VALUES = {
     // or line is the graph's type: drawn)
     showGraph     : v => v !== false,
     // (the room between two bars, in px)
-    barSpacing    : v => v !== null && v !== '' && Number(v) >= 0 ? Number(v) : undefined,
+    barSpacing    : v => optionNumber(v, n => n >= 0),
     // (its last value drawn flat over the whole window — see card-datasets.js _lineSamples)
     fixedValue    : v => v === true,
     // (the values over a graph: for every curve, or for the first one and those setting their
@@ -405,7 +429,7 @@ const OPTION_VALUES = {
     // (a color, or fade, true — the curve's color, light — or false)
     fill          : oneOf('fill', [false, 'fade', 'light', 'solid'], { synonyms: { light: [true] }, other: normalizeFill, expected: 'false, fade, light (alias true), solid, a color, thresholds or an entity' }),
     // (the decimals: a whole number ≥ 0, else not set)
-    rounding      : v => ( v !== null && v !== '' && Number.isInteger(Number(v)) && Number(v) >= 0 ) ? Number(v) : undefined,
+    rounding      : v => optionNumber(v, n => Number.isInteger(n) && n >= 0),
     // (an action's name alone stands for it)
     tapAction     : v => typeof v === 'string' ? { action: v } : ( v && typeof v === 'object' ) ? v : undefined,
     // (true: all of them; a name or a list of names — avg for average —, in STATS' order)
@@ -420,7 +444,7 @@ const OPTION_VALUES = {
     // (true: everywhere; states is history)
     showMinMax    : v => minMaxValue(v),
     // (a number of points an hour > 0, else not set)
-    pointsPerHour : v => Number(v) > 0 ? Number(v) : undefined,
+    pointsPerHour : _positive,
     aggregateFunc : oneOf('aggregateFunc', AGGREGATE_FUNCS),
     groupBy       : oneOf('groupBy', GROUP_BY),
     largeScreenTooltip : _tooltipBehavior('largeScreenTooltip'),
@@ -438,8 +462,8 @@ const OPTION_VALUES = {
         if( v === false ) return false;
         const t = String(v).replace(/\s+/g, '').toLowerCase();
         if( t === 'none' ) return undefined;
-        const P = t === '2pi' ? 2 * Math.PI : t === '' ? NaN : Number(t);
-        if( isFinite(P) && P > 0 ) return P;
+        const P = t === '2pi' ? 2 * Math.PI : optionNumber(t, n => n > 0);
+        if( P !== undefined ) return P;
         configWarning('circular', v, "expected false, none, a period > 0 or '2pi' — circular display disabled");
         return false;
     },
@@ -470,30 +494,27 @@ export function normalizeOptions(o)
     // winning; a curve's tooltip options under the names the card keeps them)
     for( const [block, keys] of Object.entries(BLOCK_SYNONYMS) )
         for( const [k, flats] of Object.entries(keys) ) {
-            if( _isBlock(r[block]) && r[block][k] !== undefined ) continue;
+            if( isBlock(r[block]) && r[block][k] !== undefined ) continue;
             const f = flats.find(f => r[f] !== undefined);
-            if( f ) r[block] = { ...( _isBlock(r[block]) ? r[block] : {} ), [k]: r[f] };
+            if( f ) r[block] = { ...( isBlock(r[block]) ? r[block] : {} ), [k]: r[f] };
         }
     for( const [block, keys] of Object.entries(BLOCK_KEY_SYNONYMS) )
         for( const [k, others] of Object.entries(keys) ) {
-            if( !_isBlock(r[block]) || r[block][k] !== undefined ) continue;
+            if( !isBlock(r[block]) || r[block][k] !== undefined ) continue;
             const a = others.find(a => r[block][a] !== undefined);
             if( a ) r[block] = { ...r[block], [k]: r[block][a] };
         }
-    if( _isBlock(r.tooltip) )
+    if( isBlock(r.tooltip) )
         for( const [k, name] of Object.entries(CURVE_TOOLTIP_KEYS) ) if( r.tooltip[k] !== undefined ) r[name] = r.tooltip[k];
     // (grouped by day or by hour: a bar graph's interval too, unless set — as mini-graph-card
     // draws its bars)
     if( r.interval === undefined && ( r.groupBy === 'date' || r.groupBy === 'hour' ) ) r.interval = r.groupBy === 'date' ? 'daily' : 'hourly';
-    for( const [name, fn] of Object.entries(OPTION_VALUES) ) if( r[name] !== undefined && r[name] !== null ) r[name] = fn(r[name]);
-    for( const [block, keys] of Object.entries(BLOCK_VALUES) ) {
-        if( !_isBlock(r[block]) ) continue;
-        const b = { ...r[block] };
-        for( const [k, fn] of Object.entries(keys) ) if( b[k] !== undefined && b[k] !== null ) b[k] = fn(b[k]);
-        r[block] = b;
-    }
+    // (o's values given, each read by its name's function)
+    const _read = (o, readers) => { for( const [k, fn] of Object.entries(readers) ) if( o[k] !== undefined && o[k] !== null ) o[k] = fn(o[k]); return o; };
+    _read(r, OPTION_VALUES);
+    for( const [block, keys] of Object.entries(BLOCK_VALUES) ) if( isBlock(r[block]) ) r[block] = _read({ ...r[block] }, keys);
     for( const [block, keys] of Object.entries(GRAPH_BLOCK_KEYS) )
-        if( _isBlock(r[block]) ) for( const [k, name] of Object.entries(keys) ) if( r[block][k] !== undefined && r[block][k] !== null ) r[name] = r[block][k];
+        if( isBlock(r[block]) ) for( const [k, name] of Object.entries(keys) ) if( r[block][k] !== undefined && r[block][k] !== null ) r[name] = r[block][k];
     // (tooltipBehavior: the default of largeScreenTooltip and smallScreenTooltip — auto, theirs)
     if( r.tooltipBehavior && r.tooltipBehavior !== 'auto' ) { r.largeScreenTooltip ??= r.tooltipBehavior; r.smallScreenTooltip ??= r.tooltipBehavior; }
     return r;
@@ -512,11 +533,11 @@ export const OPTION_DEFAULTS = {
     alignment: 'auto', legendPosition: 'top', yLabels: 'auto', siHarmonizeMultiple: 'graph',
     // (a graph's header — CardConfig.graphOption)
     showIcon: false, alignHeader: 'center',
-    // (a bar graph's interval — CardConfig.applyConfig, defaultInterval)
+    // (a bar graph's interval — CardConfig.applyConfig)
     interval: 1,
     // (the card's — CardConfig.applyConfig; the info panel gives some its own, see
     // history-info-panel.js)
-    labelAreaWidth: 65, labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'auto',
+    labelAreaWidth: 'auto', labelsVisible: true, stateColorSeed: 137, stateTextMode: 'auto', nameMode: 'auto',
     interpolation: 'monotone', lineWidth: 2.0,
     lineGraphHeight: 250, barGraphHeight: 150, timelineBarHeight: 24, timelineBarSpacing: 40,
     showUnavailable: false, showMissingState: false, showCurrentValues: true, axisAddMarginMin: false, axisAddMarginMax: false, recordedEntitiesOnly: false,
@@ -551,12 +572,12 @@ export const ENTITY_OPTION_KEYS = ['color', 'hidden', 'name', 'scale', 'siConver
 // STANDARD), each for its reason: `type` on the card is Home Assistant's (the card's type), on a
 // graph the graph's own (written apart: `type:` beside its `entities:`); `name` on the card is
 // mini-graph-card's (its graph's title), on a graph it would name every curve alike (its `title`
-// names the graph); siConversionFactor is an entity's own factor (rarely set: the card works one
-// out for its Y axis, never kept on the curve — card-charts.js siFactorOf)
+// names the graph); siConversionFactor is an entity's own factor (the multiple it's written in on
+// its Y axis, rarely set: the card chooses the best — card-charts.js _axisUnits)
 export const ENTITY_ONLY_KEYS = ['type', 'name', 'siConversionFactor'];
 // The options of every curve the card can set (CardConfig.resolveOption: the entity's, else
 // its graph's, else entityOptions', else the card's, else OPTION_DEFAULTS)
-export const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 'showLine', 'showIndicator', 'showGraph', 'fixedValue', 'stateAdaptiveColor', 'nameMode',
+const CURVE_OPTION_KEYS = ['valueFactor', 'stateMap', 'colorTransition', 'showLine', 'showIndicator', 'showGraph', 'fixedValue', 'stateAdaptiveColor', 'nameMode',
     'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'sizePoints', 'siHarmonizeMultiple',
     // (its aggregation — mini-graph-card's: a property of the curve, it follows it — see resolveAggregation)
     'pointsPerHour', 'aggregateFunc', 'groupBy'];
@@ -567,6 +588,8 @@ export const CURVE_GRAPH_KEYS = ['yAxis', 'showState', 'showStats', 'showStateFo
 // _levelFields — resolveOption): its own from then on, kept when it's moved to another graph
 export const CURVE_LEVEL_KEYS = ['dashMode', 'lineWidth', 'lineMode', 'interpolation', 'scale', 'netBars', 'showPoints', 'showMinMax', 'name', 'arrowLength', 'arrowMax', 'arrowWeighting',
     'siConversionFactor', 'unit', 'process', 'circular', 'rounding', 'tapAction', 'showCurrentValues', ...CURVE_OPTION_KEYS];
+// (those its values are worked out and written by)
+export const CURVE_VALUE_KEYS = ['scale', 'valueFactor', 'process', 'unit', 'siConversionFactor', 'circular', 'rounding', 'stateMap'];
 // A curve's options given when it's added besides the levels' (card-graphs.js
 // _applyEntityDefaults: the palette's when none is set)
 export const CURVE_LOOK_KEYS = ['type', 'color', 'fill'];
@@ -666,16 +689,10 @@ export const TIME_RANGES = [
     ...Array.from({ length: MAX_RANGE_YEARS - 1 }, (_, k) => k + 2).map(n => ({ hours: YEAR_HOURS * n, label: 'n_years', n, menu: [2, 5, MAX_RANGE_YEARS].includes(n) })),
 ];
 
-// The statistics export's periods, in the order its menu shows them: Home Assistant's period
-// (its 5-minute statistics, short-term; the others, long-term), its label (ui.interval.*)
-export const STATS_EXPORT_PERIODS = [
-    { period: '5minute', label: '_5m',     ms: 300e3 },
-    { period: 'hour',    label: 'hourly',  ms: 3600e3 },
-    { period: 'day',     label: 'daily',   ms: 86400e3 },
-    { period: 'week',    label: 'weekly',  ms: 7 * 86400e3 },
-    { period: 'month',   label: 'monthly', ms: 30 * 86400e3 },
-];
-export const barInterval = code => BAR_INTERVALS.find(i => i.code == code);
+const barInterval = code => BAR_INTERVALS.find(i => i.code == code);
+
+// The columns of a bar graph: its interval, hourly when it has none of a set length
+export const barColumns = g => barInterval(g.interval)?.length ? barInterval(g.interval) : barInterval(1);
 
 // How the graphs of a block of linked graphs line up with each other, unless a graph of a YAML
 // group: sets its own alignment (card-timerange.js _axisRoom) — an exception agreed by the

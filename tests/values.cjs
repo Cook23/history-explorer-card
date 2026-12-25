@@ -33,7 +33,16 @@ module.exports = async function()
     t = await openCard(card({ graphs: [{ type: 'timeline', entities: [{ entity: 'binary_sensor.a' }, { entity: 'binary_sensor.b' }] },
         { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }] }), { mock: { series: true }, height: 700 });
     await t.wait(1500);
-    await t.step('the names of a timeline\'s and an arrowline\'s rows drawn beside them', async () => {
+    await t.step('the names of a timeline\'s and an arrowline\'s rows above them, whole, from the plot\'s left edge, clear of each band', async () => {
+        const n = await t.E(`el.instance.graphsInDisplayOrder().map(g=>{ const c=g.chart, a=c.chartArea, r=c.canvas.width/c.width;
+            return c._hecRowNames().map((n,i)=>{ const v=c.getDatasetMeta(i).data[0]._view, d=c.ctx.getImageData(n.x*r, n.y*r, n.width*r, n.height*r).data; let k=0; for(let p=3;p<d.length;p+=4) if(d[p]>128) k++;
+                return { whole: n.text===c.data.labels[i], left: n.x===a.left, above: n.y+n.height<=v.y+1 && n.y>=a.top-1, ink: k>30 }; }); }).flat()`);
+        return n.length === 3 && n.every(x => x.whole && x.left && x.above && x.ink) ? true : JSON.stringify(n);
+    });
+    done(await t.close());
+    t = await openCard(card({ yLabels: 'outside', graphs: [{ type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] }, { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }] }), { mock: { series: true }, height: 700 });
+    await t.wait(1500);
+    await t.step('yLabels: outside — the names of a timeline\'s and an arrowline\'s rows drawn beside them', async () => {
         const n = await t.E(`el.instance.graphsInDisplayOrder().map(g=>{ const c=g.chart; const a=c.chartArea; const r=window.devicePixelRatio||1;
             const d=c.ctx.getImageData(0, a.top*r, Math.max(1,(a.left-4)*r), (a.bottom-a.top)*r).data; let k=0; for(let i=3;i<d.length;i+=4) if(d[i]>0) k++; return g.type+':'+k; })`);
         return n.every(x => Number(x.split(':')[1]) > 100) ? true : n.join(' ');

@@ -108,7 +108,7 @@ export class CardToolbar
             // (the top one under Home Assistant's header: HEADER_BOTTOM; the bottom one above the
             // room the device keeps at the bottom — a phone's navigation bar, the page under it)
             const threshold = i ? 'bottom:var(--safe-area-inset-bottom, 0px)' : `top:${HEADER_BOTTOM}`;
-            html = `<div data-sticky="${i ? 'bottom' : 'top'}" style="position:sticky;${threshold};padding-top:${this.ui.hideHeader ? 0 : 15}px;padding-bottom:10px;margin-top:-${this.ui.hideHeader ? 0 : 15}px;z-index:1;background-color:var(--card-background-color);line-height:0px;">`;
+            html = `<div data-sticky="${i ? 'bottom' : 'top'}" style="position:sticky;${threshold};padding-top:${this.ui.hideHeader ? 0 : 15}px;padding-bottom:10px;margin:-${this.ui.hideHeader ? 0 : 15}px var(--hec-edge) 0;z-index:1;background-color:var(--card-background-color);line-height:0px;">`;
         } else if( tools || selector ) {
             // Always wrap in a div, sticky or not — _footerAnchor()'s walk-up-to-gl's-
             // direct-child loop already targets this wrapper automatically (same mechanism
@@ -117,7 +117,7 @@ export class CardToolbar
             // being inserted before this whole block can never end up between them.
             // Bottom toolbar: margin-top (space above it); top toolbar: margin-bottom
             // (space below it). 0 when sticky — the wrapper's own padding already covers it.
-            html = `<div style="margin-${i ? 'top' : 'bottom'}:8px;">`;
+            html = `<div style="margin:${i ? 8 : 0}px var(--hec-edge) ${i ? 0 : 8}px;">`;
         }
 
         if( tools || selector ) html += `<div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;">`;
@@ -154,12 +154,12 @@ export class CardToolbar
     showRealTime()
     {
         for( let i = 0; i < 2; i++ ) {
-            const _b = this._this?.querySelector(`#b2_${i}`);
+            const _b = this.byId(`b2_${i}`);
             if( !_b ) continue;
             const _end = !!this.state.nothingAfter;
             _b.disabled = _end;
             _b.style.cursor = _end ? 'default' : '';
-            const _a = this._this.querySelector(`#ra_${i}`), _rt = this._this.querySelector(`#rt_${i}`);
+            const _a = this.byId(`ra_${i}`), _rt = this.byId(`rt_${i}`);
             if( _a ) _a.style.opacity = _end ? '0.38' : '';
             if( _rt ) _rt.style.display = this.state.autoScroll ? 'block' : 'none';
         }
@@ -169,21 +169,21 @@ export class CardToolbar
     // one, with fewer controls — those it lacks are skipped)
     wireToolbar(i)
     {
-        this._this.querySelector(`#b1_${i}`)?.addEventListener('click', () => this.stepDay(-1), false);
-        this._this.querySelector(`#b2_${i}`)?.addEventListener('click', () => this.stepDay(1), false);
+        this.byId(`b1_${i}`)?.addEventListener('click', () => this.stepDay(-1), false);
+        this.byId(`b2_${i}`)?.addEventListener('click', () => this.stepDay(1), false);
         this.showRealTime();
-        this._this.querySelector(`#b4_${i}`)?.addEventListener('click', this.decZoom.bind(this), false);
-        this._this.querySelector(`#b5_${i}`)?.addEventListener('click', this.incZoom.bind(this), false);
+        this.byId(`b4_${i}`)?.addEventListener('click', this.decZoom.bind(this), false);
+        this.byId(`b5_${i}`)?.addEventListener('click', this.incZoom.bind(this), false);
         // (the date: a single click opens the calendar, a double-click goes back to real time —
         // Chart.hecUi.clicks; its link's navigation never followed — see entitySelectorEntryClicked)
-        const _date = this._this.querySelector(`#bx_${i}`);
+        const _date = this.byId(`bx_${i}`);
         if( _date ) {
             _date.addEventListener('click', (e) => e.preventDefault(), false);
             Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.todayNoReset());
         }
         // (the range: a single click opens or closes the menu of the ranges, a double-click goes
         // back to the default range — Chart.hecUi.clicks, as the magnifier)
-        const _range = this._this.querySelector(`#by_${i}`);
+        const _range = this.byId(`by_${i}`);
         // (its chevron: opening and closing the menu — listenMenuButton, as the options')
         this.listenMenuButton(_range, 'range', i, { double: () => this.defaultRange() });
         this.initRangeMenu(i);
@@ -192,21 +192,21 @@ export class CardToolbar
         // would follow the device's primary pointer only, a tablet's pen left out; a pen still
         // or gone out of range: back to its size, moving again: large again — Chart.hecUi.hover)
         for( const id of ['bz', 'b4', 'b5'] ) {
-            const b = this._this.querySelector(`#${id}_${i}`);
+            const b = this.byId(`${id}_${i}`);
             if( b ) Chart.hecUi.hover(b, () => b.classList.add('hec-big'), () => b.classList.remove('hec-big'));
         }
         // (the magnifier: a click toggles the zoom mode, at once — the default range back is the
         // range's double-click, set by the user)
-        this._this.querySelector(`#bz_${i}`)?.addEventListener('click', () => this.toggleZoom(), false);
+        this.byId(`bz_${i}`)?.addEventListener('click', () => this.toggleZoom(), false);
         // (the magnifier: a long press — or a right click, a pen's button — opens the menu of its
         // modes, ez_N: what the elastic box zooms; another closes it — listenMenuButton, as the others)
-        this.listenMenuButton(this._this.querySelector(`#bz_${i}`), 'zoom', i, { long: true });
+        this.listenMenuButton(this.byId(`bz_${i}`), 'zoom', i, { long: true });
         this.initZoomMenu(i);
         // (the options' chevron: opening and closing their menu — listenMenuButton, as the range's)
-        this.listenMenuButton(this._this.querySelector(`#bo_${i}`), 'options', i);
+        this.listenMenuButton(this.byId(`bo_${i}`), 'options', i);
         // A click on the toolbar beside its small buttons — none under it: the one picked
         // (Chart.hecUi.pick: the nearest, unless about halfway between two)
-        this._this.querySelector(`#tb_${i}`)?.addEventListener('click', (e) => {
+        this.byId(`tb_${i}`)?.addEventListener('click', (e) => {
             if( ![`tb_${i}`, `dl_${i}`, `dr_${i}`].includes(e.target.id) ) return;
             const _buttons = [...this._this.querySelectorAll(`#dl_${i} button, #dr_${i} button`)].filter(b => b.offsetParent);
             const _k = Chart.hecUi.pick(e.clientX, e.clientY, _buttons, e.pointerType || 'mouse');
@@ -214,11 +214,11 @@ export class CardToolbar
         }, false);
         this.initOptionsMenu(i);
 
-        this.bindEntitySelector(i, this._this.querySelector(`#b7_${i}`));
+        this.bindEntitySelector(i, this.byId(`b7_${i}`));
 
-        this.ui.dateSelector[i] = this._this.querySelector(`#bx_${i}`);
-        this.ui.rangeSelector[i] = this._this.querySelector(`#by_${i}`);
-        this.ui.zoomButton[i] = this._this.querySelector(`#bz_${i}`);
+        this.ui.dateSelector[i] = this.byId(`bx_${i}`);
+        this.ui.rangeSelector[i] = this.byId(`by_${i}`);
+        this.ui.zoomButton[i] = this.byId(`bz_${i}`);
     }
 
     // A long press on a button (the pointer's long-press delay, as the graphs' gestures), or
@@ -243,14 +243,14 @@ export class CardToolbar
     insertUIHtmlText(i)
     {
         // The entity field's prompt: "Loading…" until its list is built (see requestEntityCollection)
-        const _in = this._this.querySelector(`#b7_${i}`);
+        const _in = this.byId(`b7_${i}`);
         if( _in ) _in.placeholder = i18n(this.entityListReady() ? 'ui.label.type_to_search' : 'ui.label.loading');
-        const by = this._this.querySelector(`#by_${i}`);
+        const by = this.byId(`by_${i}`);
         if( by ) this.showRangeText(by);
     }
 
     // The range's button (by) showing the range (rangeText) before its chevron, its text as wide
-    // whatever the range it shows (keepWidest: the list's, rangeTexts)
+    // whatever the range it shows (_keepWidest: the list's, rangeTexts)
     showRangeText(by)
     {
         const _text = by.querySelector('span');
@@ -282,7 +282,7 @@ export class CardToolbar
         return `date|${fmt}|${moment(this.startTime).year()}|${moment.locale()}`;
     }
 
-    // Every date format fmt can write, for the widest of them (keepWidest): a day of two
+    // Every date format fmt can write, for the widest of them (_keepWidest): a day of two
     // digits, every month, every day of the week
     _dateTexts(fmt)
     {
@@ -294,9 +294,10 @@ export class CardToolbar
     {
         const w = this.cardWidth();
 
-        if( Math.abs(this.lastWidth - w) > 2 ) {
+        if( Math.abs(this.lastWidth - w) > 2 || this._onSmallScreen !== this.smallScreen() ) {
             const _t = performance.now();
             this.lastWidth = w;
+            this._onSmallScreen = this.smallScreen();
             // (the time labels' step as the density and the new width allow — setStepSize —, set on
             // each graph before it's drawn at its new size: drawn once with it)
             this.setStepSize(false);
@@ -315,7 +316,7 @@ export class CardToolbar
 
         this.resizeSelector();
         // (its menus open placed again, now that it's laid out — the window's height alone
-        // changed: watchMenusOnResize)
+        // changed: watchWindow)
         this.placeOpenMenus();
     }
     // The width of el on one line, unwrapped
@@ -329,10 +330,10 @@ export class CardToolbar
         return nw;
     }
 
-    // The start date of toolbar i shown in format fmt
-    _showStartDate(bxEl, i, fmt)
+    // The time window's start shown in a toolbar's date button bxEl, in format fmt
+    _showStartDate(bxEl, fmt)
     {
-        bxEl.innerHTML = `<a id="eh_${i}" href="#" style="display:block;text-decoration:none;color:inherit">${moment(this.startTime).format(fmt)}</a>`;
+        bxEl.innerHTML = moment(this.startTime).format(fmt);
         this._keepWidest(bxEl, this._datesNamed(fmt), () => this._dateTexts(fmt));
     }
 
@@ -345,11 +346,11 @@ export class CardToolbar
     {
         const _mw = el => this._naturalWidth(el);
         // (measured long — the range's maxWidth 83px —, then short — 50px)
-        if( bxEl && this.i18n._styleDateLong ) this._showStartDate(bxEl, i, this.i18n._styleDateLong);
+        if( bxEl && this.i18n._styleDateLong ) this._showStartDate(bxEl, this.i18n._styleDateLong);
         if( byEl ) byEl.style.maxWidth = '83px';
         const dlwLong = _mw(dl);
         const drwLong = _mw(dr);
-        if( bxEl && this.i18n._styleDateShort ) this._showStartDate(bxEl, i, this.i18n._styleDateShort);
+        if( bxEl && this.i18n._styleDateShort ) this._showStartDate(bxEl, this.i18n._styleDateShort);
         if( byEl ) byEl.style.maxWidth = '50px';
         const dlwShort = _mw(dl);
         const drwShort = _mw(dr);
@@ -365,7 +366,7 @@ export class CardToolbar
         const { fmt, dlw, drw, range } = _forms[_k];
         if( bxEl && fmt ) {
             this.ui.dateFormat = fmt;
-            this._showStartDate(bxEl, i, fmt);
+            this._showStartDate(bxEl, fmt);
         }
         if( byEl ) byEl.style.maxWidth = range;
         return { dlwNow: dlw, drwNow: drw, dlwShort, drwShort };
@@ -374,24 +375,27 @@ export class CardToolbar
 
     resizeSelector()
     {
+        // (the toolbars' side margins: the graphs' own — edgeRoom)
+        this.byId('graphlist')?.style.setProperty('--hec-edge', this.edgeRoom() + 'px');
         const w = this.cardWidth();
 
         for( let i = 0; i < 2; ++i ) {
-            const tb = this._this.querySelector(`#tb_${i}`);
-            const dl = this._this.querySelector(`#dl_${i}`);
-            const dr = this._this.querySelector(`#dr_${i}`);
-            const input = this._this.querySelector(`#b7_${i}`);
-            const sl = this._this.querySelector(`#sl_${i}`);
+            const tb = this.byId(`tb_${i}`);
+            const dl = this.byId(`dl_${i}`);
+            const dr = this.byId(`dr_${i}`);
+            const input = this.byId(`b7_${i}`);
+            const sl = this.byId(`sl_${i}`);
 
-            const tbwNow = tb ? tb.clientWidth : w;
-            const bxEl = this._this.querySelector(`#bx_${i}`);
+            const _width = () => tb ? tb.clientWidth : w, tbwNow = _width();
+            const bxEl = this.byId(`bx_${i}`);
             // (the range's text, before its chevron: the part shortened)
             const byEl = this._this.querySelector(`#by_${i} span`);
             const { dlwNow, drwNow, dlwShort, drwShort } = this._fitDateForm(i, tbwNow, dl, dr, bxEl, byEl);
 
             const totNow = dlwNow + drwNow || 1;
-            const dlFrNow = Math.round(dlwNow / totNow * 100);
-            const drFrNow = 100 - dlFrNow;
+            const dlFrNow = Math.round(dlwNow / totNow * 100), _sides = `${dlFrNow}fr ${100 - dlFrNow}fr`;
+            const _lay = (columns, areas) => { if( tb ) Object.assign(tb.style, { gridTemplateColumns: columns, gridTemplateAreas: areas }); };
+            const _showField = () => Object.assign(sl.style, { display: 'flex', alignItems: 'center', justifyContent: 'center' });
 
             // (a narrow card — even the compact date and range don't fit side by side: each on
             // a line of its own, centered, never wrapped — layout D below)
@@ -413,72 +417,54 @@ export class CardToolbar
             // as the field changes while it's open)
             const _setInputW = room => {
                 input.style.boxSizing = 'border-box'; input.style.width = _inputW(room) + 'px';
-                if( this._this.querySelector(`#es_${i}`)?.style.display === 'block' ) this.fitEntityLines(i, input.getBoundingClientRect().width);
+                if( this.selectorListOpen(i) ) this.fitEntityLines(i, input.getBoundingClientRect().width);
             };
 
-            // Layout C : no selector, just dl and dr
+            // Layout C : no selector — dl, dr, and the info panel's curve link (sl): on one line,
+            // each side as wide as it needs; else as with a selector: the link on a line of its own
+            // (B), a line each (D)
             if( !input || !sl ) {
-                if( tb && (dl || dr) ) {
-                    tb.style.gridTemplateColumns = narrow ? '1fr' : `${dlFrNow}fr ${drFrNow}fr`;
-                    tb.style.gridTemplateAreas = narrow ? "'dl' 'dr'" : "'dl dr'";
-                }
+                if( narrow ) _lay('1fr', "'dl' 'dr' 'sl'");
+                else if( totNow + this._naturalWidth(sl) <= tbwNow ) _lay('auto 1fr auto', "'dl sl dr'");
+                else _lay(_sides, "'dl dr' 'sl sl'");
                 continue;
             }
 
             // Ensure sl is visible and in layout B first so it has dimensions
             if( sl.style.display === 'none' ) {
-                if( tb ) {
-                    tb.style.gridTemplateColumns = `${dlFrNow}fr ${drFrNow}fr`;
-                    tb.style.gridTemplateAreas = "'dl dr' 'sl sl'";
-                }
-                sl.style.display = 'flex';
-                sl.style.alignItems = 'center';
-                sl.style.justifyContent = 'center';
-                input.style.width = _inputW((tb ? tb.clientWidth : w) - 80) + 'px';
+                _lay(_sides, "'dl dr' 'sl sl'");
+                _showField();
+                input.style.width = _inputW(_width() - 80) + 'px';
             }
 
             // sl buttons
-            const bo = this._this.querySelector(`#bo_${i}`);
+            const bo = this.byId(`bo_${i}`);
             const bow = this._naturalWidth(bo);
-            const slCSS = getComputedStyle(sl);
-            const slPad = parseFloat(slCSS.paddingLeft||0)+parseFloat(slCSS.paddingRight||0);
-            const slBtnsW = bow + slPad;
+            const _bothSides = (el, k) => { const cs = el ? getComputedStyle(el) : {}; return ( parseFloat(cs[k + 'Left']) || 0 ) + ( parseFloat(cs[k + 'Right']) || 0 ); };
+            const slBtnsW = bow + _bothSides(sl, 'padding');
 
             // Get actual margins of dl and dr
-            const dlMargin = dl ? (parseFloat(getComputedStyle(dl).marginLeft||0)+parseFloat(getComputedStyle(dl).marginRight||0)) : 0;
-            const drMargin = dr ? (parseFloat(getComputedStyle(dr).marginLeft||0)+parseFloat(getComputedStyle(dr).marginRight||0)) : 0;
             // unexplained = gaps between flex children in sl (gap:normal resolves to ~5px in HA)
             // Measure it: sl natural width - sum of children - padding
-            const CORRECTION = 23; // inputExtra(~8) + flex gap(~5) + safety margin(10)
+            const CORRECTION = 23; // the inputs' own extra width (~8) + the flex gap (~5) + a safety margin (10)
 
             // (the room between the date and the range, the toolbar's middle column centered)
-            const roomA = tbwNow - 2*(Math.max(dlwNow, drwNow) + Math.max(dlMargin, drMargin)) - slBtnsW - CORRECTION;
+            const roomA = tbwNow - 2*(Math.max(dlwNow, drwNow) + Math.max(_bothSides(dl, 'margin'), _bothSides(dr, 'margin'))) - slBtnsW - CORRECTION;
 
             if( roomA >= _minW ) {
                 // Layout A : dl | sl | dr on one line
-                if( tb ) {
-                    tb.style.gridTemplateColumns = '1fr auto 1fr';
-                    tb.style.gridTemplateAreas = "'dl sl dr'";
-                }
-                sl.style.display = 'flex';
-                sl.style.alignItems = 'center';
-                sl.style.justifyContent = 'center';
+                _lay('1fr auto 1fr', "'dl sl dr'");
+                _showField();
                 _setInputW(roomA);
             } else if( !narrow ) {
                 // Layout B : dl | dr on line 1, sl centered on line 2
-                if( tb ) {
-                    tb.style.gridTemplateColumns = `${dlFrNow}fr ${drFrNow}fr`;
-                    tb.style.gridTemplateAreas = "'dl dr' 'sl sl'";
-                }
-                _setInputW((tb ? tb.clientWidth : w) - slBtnsW - CORRECTION);
+                _lay(_sides, "'dl dr' 'sl sl'");
+                _setInputW(_width() - slBtnsW - CORRECTION);
             } else {
                 // Layout D (a narrow card) : dl, dr and sl each on a line, the input as wide
                 // as the card leaves beside the options button
-                if( tb ) {
-                    tb.style.gridTemplateColumns = '1fr';
-                    tb.style.gridTemplateAreas = "'dl' 'dr' 'sl'";
-                }
-                _setInputW((tb ? tb.clientWidth : w) - slBtnsW - 16);
+                _lay('1fr', "'dl' 'dr' 'sl'");
+                _setInputW(_width() - slBtnsW - 16);
             }
         }
     }
@@ -500,8 +486,7 @@ export class CardToolbar
     // a message at `at` ({ clientX, clientY }) when there's no file (history-csv-exporter.js)
     exportFile(ids = seriesOfGraphs(this.graphs), at)
     {
-        this.menuSetVisibility(0, false);
-        this.menuSetVisibility(1, false);
+        this.closeOptionsMenus();
 
         this.csvExporter.exportFile(this, ids, at);
     }
@@ -510,8 +495,7 @@ export class CardToolbar
     // file (entityRows)
     exportEntities(ids)
     {
-        this.menuSetVisibility(0, false);
-        this.menuSetVisibility(1, false);
+        this.closeOptionsMenus();
 
         this.entitiesExporter.exportFile(this, ids);
     }
@@ -521,8 +505,7 @@ export class CardToolbar
     // through a selection —, a message at `at` ({ clientX, clientY }) saying whether it is
     exportYaml(scope, full, at)
     {
-        this.menuSetVisibility(0, false);
-        this.menuSetVisibility(1, false);
+        this.closeOptionsMenus();
 
         const _text = this.yamlText(scope, full);
         this._saveYaml(_text, full);
@@ -534,7 +517,7 @@ export class CardToolbar
     // Complete)
     _saveYaml(text, full)
     {
-        saveFile([text], 'text/yaml', `History explorer - ${i18n(full ? 'ui.menu.export_yaml_full' : 'ui.menu.export_yaml_simple')} - ${fileTime(Date.now())}.yaml`);
+        saveFile([text], 'text/yaml', `History explorer - ${i18n(full ? 'ui.menu.export_yaml_full' : 'ui.menu.export_yaml_simple')} - ${fileTime(this.askNow())}.yaml`);
     }
 
     // The card's YAML saved to a file, complete — what's shown now —, before a change of it
@@ -550,8 +533,7 @@ export class CardToolbar
     // can't read, a message at `at` ({ clientX, clientY }) saying why
     importYaml(at)
     {
-        this.menuSetVisibility(0, false);
-        this.menuSetVisibility(1, false);
+        this.closeOptionsMenus();
 
         const _input = Object.assign(document.createElement('input'), { type: 'file', accept: '.yaml,.yml,text/yaml' });
         _input.addEventListener('change', async () => {
@@ -574,8 +556,7 @@ export class CardToolbar
     // the menu's (setExportStatsPeriod); at: see exportFile
     exportStatistics(period = this.exportStatsPeriod(), ids = seriesOfGraphs(this.graphs), at)
     {
-        this.menuSetVisibility(0, false);
-        this.menuSetVisibility(1, false);
+        this.closeOptionsMenus();
 
         this.setExportStatsPeriod(period);
         this.statsExporter.exportFile(this, ids, at, period);
@@ -611,10 +592,10 @@ export class CardToolbar
     // (showDay), as the date reads; the first day shown preselected, no later than today
     openCalendar(i)
     {
-        const _bx = this._this.querySelector(`#bx_${i}`);
+        const _bx = this.byId(`bx_${i}`);
         if( !_bx ) return;
         this.openNativePicker(_bx.parentNode, 'date', _bx.offsetLeft, _bx.offsetTop + _bx.offsetHeight,
-                              moment(this.startTime).format('YYYY-MM-DD'), v => this.showDay(v), { max: moment().format('YYYY-MM-DD') });
+                              moment(this.startTime).format('YYYY-MM-DD'), v => this.showDay(v), { max: moment(this.askNow()).format('YYYY-MM-DD') });
     }
 
     // The browser's own picker of an input of type (date, color), at (left, top) in parent —
@@ -647,8 +628,7 @@ export class CardToolbar
     showDate()
     {
         const fmt = this.ui.dateFormat ?? this.i18n._styleDateLong;
-        for( const i of this.ui.dateSelector )
-            if( i ) { i.innerHTML = moment(this.startTime).format(fmt); this._keepWidest(i, this._datesNamed(fmt), () => this._dateTexts(fmt)); }
+        for( const bxEl of this.ui.dateSelector ) if( bxEl ) this._showStartDate(bxEl, fmt);
     }
 
     // The width of a bar graph's interval selector (px)

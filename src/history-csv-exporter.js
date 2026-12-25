@@ -1,9 +1,9 @@
 
 import "../deps/moment.js";
 import "../deps/FileSaver.js";
-import { HA_ATTRIBUTES } from "./history-series.js";
-import { STATS_EXPORT_PERIODS } from "./history-options.js";
+import { HA_ATTRIBUTES, PERIOD_MS } from "./history-series.js";
 import { i18n } from "./languages.js";
+import { isNumber, numberOf } from "./history-units.js";
 
 var moment = window.HXLocal_moment;
 
@@ -25,12 +25,10 @@ export function fileTime(t)
     return moment(t).format('YYYY-MM-DD HH-mm');
 }
 
-function isNumber(n) { return !isNaN(parseFloat(n)) && !isNaN(n-0); }
-
 function localizeNumber(state, nf) 
 {
-    if( !nf || state === undefined || state === null || state === '' || !isNumber(state) ) return state;
-    return nf.format(+state);
+    if( !nf || !isNumber(state) ) return state;
+    return nf.format(numberOf(state));
 }
 
 // A cell of the file: nothing for no value (a value of 0 written); a list or an object (an
@@ -96,6 +94,30 @@ class CSVExporter {
         return this.numberLocale ? new Intl.NumberFormat(this.numberLocale, { maximumSignificantDigits: 20 }) : null;
     }
 
+    // A line of the file: its cells, separated
+    _line(cells)
+    {
+        return cells.map(x => escapeSeperator(this.separator, x)).join(this.separator) + '\r\n';
+    }
+
+    // The file of series by entity: its columns' names after the time's, then for each entity
+    // its id and its titles, and a line per row — cells(row, titles): its time (ms or a
+    // date), then its values, their numbers as the file writes them
+    _saveSeries(result, columns, titles, cells)
+    {
+        const data = [this._line(['Time stamp', ...columns])], nf = this.numberFormat();
+        for( const [entity, rows] of Object.entries(result) ) {
+            if( !rows.length ) continue;
+            const _titles = titles(entity);
+            data.push(this._line([entity, ..._titles]));
+            for( const r of rows ) {
+                const [t, ...values] = cells(r, _titles);
+                data.push(this._line([moment(t).format(this.timeFormat), ...values.map(x => localizeNumber(x, nf))]));
+            }
+        }
+        this.save(data);
+    }
+
     // The file saved, its lines data, named as the tooltip's first line: its source — History,
     // Statistics and their period —, then the window: its start, its end (its time alone on
     // the same day) — 'Statistics 1 h - 2026-11-01 00-00 - 2026-11-09 11-15.csv' (no ':' in a
@@ -139,49 +161,10 @@ export class HistoryCSVExporter extends CSVExporter {
 
     exportCallback(result)
     {
-        const data = [], nf = this.numberFormat();
-        let attributes = [];
-
-        data.push(`Time stamp${this.separator}State\r\n`);
-
-        for( let entity in result ) {
-
-            const r = result[entity];
-            if( !r.length ) continue;
-
-            let v = entity;
-
-            if( this.saveAttributes ) {
-                attributes = [];
-                if( this._hass.states[entity] ) {
-                    v += `${this.separator}State`;
-                    for( let a in this._hass.states[entity].attributes ) {
-                        if( !HA_ATTRIBUTES.includes(a) ) {
-                            attributes.push(a);
-                            v += this.separator + escapeSeperator(this.separator, a);
-                        }
-                    }
-                }
-            }
-
-            data.push(v + "\r\n");
-
-            for( let e of r ) {
-                const t = moment(e.lu * 1000).format(this.timeFormat);
-                let state = localizeNumber(e.s, nf);
-                let v = t + this.separator + escapeSeperator(this.separator, state);
-                if( this.saveAttributes ) {
-                    for( let a of attributes ) {
-                        state = localizeNumber(e.a?.[a], nf);
-                        v += this.separator + escapeSeperator(this.separator, state);
-                    }
-                }
-                data.push(v + "\r\n");
-            }
-
-        }
-
-        this.save(data);
+        const _attributes = this.saveAttributes ? entity => this._hass.states[entity]?.attributes : () => null;
+        this._saveSeries(result, ['State'],
+            entity => _attributes(entity) ? ['State', ...Object.keys(_attributes(entity)).filter(a => !HA_ATTRIBUTES.includes(a))] : [],
+            (e, titles) => [e.lu * 1000, e.s, ...titles.slice(1).map(a => e.a?.[a])]);
     }
 
 }
@@ -209,27 +192,12 @@ export class StatisticsCSVExporter extends CSVExporter {
     // (the file's source: Statistics and their period)
     sourceOf(cardstate)
     {
-        return cardstate.sourceLabel(STATS_EXPORT_PERIODS.find(p => p.period === this.period)?.ms ?? 0);
+        return cardstate.sourceLabel(PERIOD_MS[this.period] ?? 0);
     }
 
     exportCallback(result)
     {
-        const data = [], nf = this.numberFormat();
-
-        data.push(`Time stamp${this.separator}State${this.separator}Mean${this.separator}Min${this.separator}Max\r\n`);
-
-        for( let entity in result ) {
-            const r = result[entity];
-            if( !r.length ) continue;
-            data.push(entity + "\r\n");
-            for( let e of r ) {
-                const t = moment(e.start).format(this.timeFormat);
-                const _cell = x => escapeSeperator(this.separator, localizeNumber(x, nf));
-                data.push(t + this.separator + [e.state, e.mean, e.min, e.max].map(_cell).join(this.separator) + "\r\n");
-            }
-        }
-
-        this.save(data);
+        this._saveSeries(result, ['State', 'Mean', 'Min', 'Max'], () => [], e => [e.start, e.state, e.mean, e.min, e.max]);
     }
 
 }
@@ -244,7 +212,8 @@ export class EntitiesCSVExporter extends CSVExporter {
     // (l: entity ids; the file's time: now)
     _request(cardstate, l)
     {
-        this.window = [Date.now(), Date.now()];
+        const _now = cardstate.askNow();
+        this.window = [_now, _now];
         return Promise.resolve(cardstate.entityRows(l));
     }
 
@@ -256,10 +225,9 @@ export class EntitiesCSVExporter extends CSVExporter {
 
     exportCallback(rows)
     {
-        const S = this.separator, nf = this.numberFormat();
-        const data = [['Device', 'Name', 'Entity ID', 'Integration', 'Device class', 'State class', 'Unit', 'State', 'Type'].join(S) + '\r\n'];
-        for( const r of rows ) data.push(r.map((v, k) => escapeSeperator(S, k === 7 ? localizeNumber(v, nf) : v)).join(S) + '\r\n');
-        this.save(data);
+        const nf = this.numberFormat();
+        this.save([['Device', 'Name', 'Entity ID', 'Integration', 'Device class', 'State class', 'Unit', 'State', 'Type'],
+                   ...rows.map(r => r.map((v, k) => k === 7 ? localizeNumber(v, nf) : v))].map(l => this._line(l)));
     }
 
 }

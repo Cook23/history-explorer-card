@@ -7,12 +7,14 @@ import { maxOf } from "./history-arrays.js";
 import { paintMagnifier } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { i18n } from "./languages.js";
-import { ZOOM_BOX_MODES, TICK_DENSITIES, TIME_RANGES, MAX_RANGE_YEARS, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
+import { HOUR_MS, utcText } from "./history-series.js";
+import { ZOOM_BOX_MODES, TICK_DENSITIES, TIME_RANGES, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
-// The time ranges the magnifier's zoom steps through, in hours (TIME_RANGES)
-const ranges = TIME_RANGES.filter(r => r.step !== false).map(r => r.hours);
+// The time ranges the magnifier's zoom steps through, in minutes (TIME_RANGES) — as every length of
+// the window (activeRange.minutes) —, from an hour
+const RANGES = TIME_RANGES.filter(r => r.step !== false).map(r => 60 * r.hours);
 // The room Chart.js keeps between two time labels (autoSkipPadding, card-charts.js)
 export const TICK_LABEL_GAP_PX = 8;
 // A window ending this close to the end (realTimeEnd) ends there (its end is set to the second)
@@ -27,6 +29,45 @@ const STEP_MOST = 0.9, STEP_LEAST = 0.8;
 // finer one when none of its round times keeps the move within STEP_LEAST to STEP_MOST)
 const STEP_UNITS = [['month', 1], ['isoWeek', 1], ['day', 1], ['hour', 1], ['minute', 10], ['minute', 1]];
 const STEP_ROUND_FROM = [[1, 5], [6, 4], [72, 3], [336, 2], [2184, 1], [Infinity, 0]];
+
+// realTimeStep by its letter: that many units after now, or (fromStart) after the start of the
+// present hour, day, month or year
+const REAL_TIME_STEPS = {
+    m: { unit: 'minute' },
+    h: { unit: 'hour' },
+    d: { unit: 'day' },
+    w: { unit: 'week' },
+    o: { unit: 'month' },
+    y: { unit: 'year' },
+    H: { unit: 'hour', fromStart: true },
+    D: { unit: 'day', fromStart: true },
+    O: { unit: 'month', fromStart: true },
+    Y: { unit: 'year', fromStart: true },
+};
+
+// The time labels' step — a number and its unit (m: minutes, h: hours, d: days, o: months) —,
+// by density (TICK_DENSITIES: from the most labels to the fewest), one per range of TICK_RANGES
+// (hours); beyond them, see setStepSize
+const _columns = s => s.trim().split(/ +/);
+const TICK_RANGES = _columns(
+    '  1   2   3   4   5   6   7   8   9  10  11  12  24  48  72 96 120 144 168 336 504 720 2184 4368 8760').map(Number);
+const TICK_STEPS = [
+    ' 2m  5m  5m  5m  5m 10m 10m 10m 10m 15m 15m 15m 30m  1h  2h 2h  3h  3h  6h 12h 12h  1d   1o   1o   1o',
+    ' 2m  5m 10m 10m 10m 15m 15m 20m 20m 30m 30m 30m  1h  2h  3h 3h  6h  6h 12h  1d  1d  1d   1o   1o   1o',
+    ' 5m 10m 15m 30m 30m 30m 30m 30m 30m  1h  1h  1h  2h  4h  6h 6h 12h 12h 12h  1d  2d  2d   1o   1o   1o',
+    '10m 20m 30m  1h  1h  1h  1h  1h  1h  2h  2h  2h  4h  8h 12h 1d  1d  1d  2d  3d  4d  7d   1o   1o   1o',
+    '20m 30m  1h  2h  2h  2h  2h  2h  2h  4h  4h  4h  6h 12h  1d 2d  2d  2d  4d  7d  7d 14d   1o   1o   1o'
+].map(_columns);
+
+// Under an hour, by density too: a time label every minute for a window up to every1UpTo
+// minutes, every 10 minutes from every10From, every 5 between
+const MINUTE_STEPS = [
+    { every1UpTo: Infinity, every10From: Infinity },
+    { every1UpTo: Infinity, every10From: Infinity },
+    { every1UpTo: 20, every10From: Infinity },
+    { every1UpTo: 10, every10From: 30 },
+    { every1UpTo: 5, every10From: 25 },
+];
 
 export class CardTimeRange
 {
@@ -57,19 +98,9 @@ export class CardTimeRange
         // the end, this device's clock behind; see card-history.js askNow)
         let endTime = moment(this.askNow());
         if( this.pconfig.realTimeStep ) {
-            const s = this.pconfig.realTimeStep.slice(0, -1);
-            switch( this.pconfig.realTimeStep.slice(-1)[0] ) {
-                case 'm': endTime = endTime.add(s, 'minute'); break;
-                case 'h': endTime = endTime.add(s, 'hour'); break;
-                case 'd': endTime = endTime.add(s, 'day'); break;
-                case 'w': endTime = endTime.add(s, 'week'); break;
-                case 'o': endTime = endTime.add(s, 'month'); break;
-                case 'y': endTime = endTime.add(s, 'year'); break;
-                case 'H': endTime = moment(endTime.format('YYYY-MM-DDTHH:00:00')).add(s, 'hour'); break;
-                case 'D': endTime = moment(endTime.format('YYYY-MM-DDT00:00:00')).add(s, 'day'); break;
-                case 'O': endTime = moment(endTime.format('YYYY-MM-01T00:00:00')).add(s, 'month'); break;
-                case 'Y': endTime = moment(endTime.format('YYYY-01-01T00:00:00')).add(s, 'year'); break;
-            }
+            const _count = this.pconfig.realTimeStep.slice(0, -1), _step = REAL_TIME_STEPS[this.pconfig.realTimeStep.slice(-1)];
+            if( _step?.fromStart ) endTime.startOf(_step.unit);
+            if( _step ) endTime.add(_count, _step.unit);
         }
         return endTime;
     }
@@ -79,15 +110,15 @@ export class CardTimeRange
     setEndWindow(gap = 0, follow = false)
     {
         const t1 = this.realTimeEnd().add(gap, 'ms').startOf('second');
-        this._setWindow(moment(t1).subtract(this.activeRange.timeRangeHours, "hour").subtract(this.activeRange.timeRangeMinutes, "minute"), t1, follow);
+        this._setWindow(moment(t1).subtract(this.rangeMs(), 'ms'), t1, follow);
     }
 
-    // The window set from t0 to t1 (to the second), then settled (_settleWindow) — follow: the
+    // The window set from t0 to t1 (to the second, UTC: utcText), then settled (_settleWindow) — follow: the
     // window following the present (real time), not one the user sets (see windowSets)
     _setWindow(t0, t1, follow = false)
     {
-        this.startTime = moment(t0).format('YYYY-MM-DDTHH:mm:ss');
-        this.endTime = moment(t1).format('YYYY-MM-DDTHH:mm:ss');
+        this.startTime = utcText(t0);
+        this.endTime = utcText(t1);
         if( !follow ) this._windowSets = this.windowSets() + 1;
         this._settleWindow();
     }
@@ -111,8 +142,8 @@ export class CardTimeRange
     {
         const _end = this.realTimeEnd(), _limit = moment(_end).add(this.graduationMs(), 'ms'), _over = moment(this.endTime).diff(_limit);
         if( _over > 0 ) {
-            this.startTime = moment(this.startTime).subtract(_over, 'ms').format('YYYY-MM-DDTHH:mm:ss');
-            this.endTime = _limit.format('YYYY-MM-DDTHH:mm:ss');
+            this.startTime = utcText(moment(this.startTime).subtract(_over, 'ms'));
+            this.endTime = utcText(_limit);
         }
         const _after = moment(this.endTime).diff(_end);
         this.state.nothingAfter = moment(this.endTime).diff(_limit) > -END_MS;
@@ -139,13 +170,13 @@ export class CardTimeRange
     {
         if( !day ) return;
         const t0 = moment(day).startOf('day');
-        if( moment(t0).add(this.timeRangeSeconds(), 'second') >= this.realTimeEnd() ) return this.todayNoReset();
+        if( moment(t0).add(this.rangeMs(), 'ms') >= this.realTimeEnd() ) return this.todayNoReset();
         this.moveTimeWindow(t0);
         this.applyTimeAxes();
     }
 
     // Back to the default range (defaultTimeRange) — a double-click on the magnifier; in real
-    // time, kept there (applyTimeRange)
+    // time, kept there (setRange)
     defaultRange()
     {
         this.setTimeRangeFromString(this.pconfig.defaultTimeRange, true);
@@ -186,7 +217,7 @@ export class CardTimeRange
     _roundStart(t, span, t0, dir)
     {
         const _in = x => { const d = dir * ( x - t0 ); return d >= STEP_LEAST * span && d <= STEP_MOST * span; };
-        for( const [unit, n] of STEP_UNITS.slice(STEP_ROUND_FROM.find(([h]) => span < h * 3600e3)[1]) ) {
+        for( const [unit, n] of STEP_UNITS.slice(STEP_ROUND_FROM.find(([h]) => span < h * HOUR_MS)[1]) ) {
             const m = moment(t).startOf(unit === 'minute' ? 'minute' : unit);
             if( unit === 'minute' ) m.minute(Math.floor(m.minute() / n) * n);
             const a = m.valueOf(), b = a === t ? a : m.add(n, unit === 'isoWeek' ? 'week' : unit).valueOf();
@@ -255,7 +286,7 @@ export class CardTimeRange
         if( save ) this.writeLocalState();
     }
 
-    // The zoom buttons and the duration menu: where the window goes, applyTimeRange's rule
+    // The zoom buttons and the duration menu: where the window goes, setRange's rule
     decZoom()
     {
         this.decZoomStep();
@@ -271,15 +302,15 @@ export class CardTimeRange
     // A range chosen in the menu of the ranges (hours)
     rangeChosen(hours)
     {
-        this.applyTimeRange(hours, true);
+        this.setRange(60 * hours, true);
         this.writeLocalState();
     }
 
     // The range shown, as its button writes it, ▾ after it: a range of the list (TIME_RANGES)
-    // by its name — a range of minutes as under an hour —, another by its hours
+    // by its name — one under an hour, as 0 —, another by its hours
     rangeText()
     {
-        const _h = this.activeRange?.timeRangeMinutes ? 0 : this.activeRange?.timeRangeHours;
+        const _h = this.activeRange.minutes < 60 ? 0 : this.activeRange.minutes / 60;
         return this.rangeLabel(TIME_RANGES.find(x => x.hours === _h) ?? { label: 'n_hours', n: _h });
     }
 
@@ -304,9 +335,8 @@ export class CardTimeRange
 
     // Where a range change without a point of its own keeps the window: [time, position
     // along it] — the end in real time: it stays where it is (endAnchor); its middle
-    // when looking at the history. The one rule of every range change (applyTimeRange,
-    // applyTimeRangeMinutes): the buttons, the duration menu, the magnifier's default range,
-    // a zoom gesture in real time keeping the end (onTimeZoom)
+    // when looking at the history. The one rule of every range change (setRange): the
+    // buttons, the duration menu, the magnifier's default range, a zoom gesture in real time keeping the end (onTimeZoom)
     _rangeAnchor()
     {
         return this.isLive() ? this.endAnchor() : [moment((moment(this.startTime) + moment(this.endTime)) / 2), 0.5];
@@ -324,37 +354,18 @@ export class CardTimeRange
     // Stepped zooming
     // --------------------------------------------------------------------------------------
 
+    // A longer range: under an hour, twice as long, then the next one (RANGES)
     decZoomStep(t_center = null, t_position = 0.5)
     {
-        if( !this.activeRange.timeRangeHours ) {
-            this.activeRange.timeRangeMinutes *= 2;
-            if( this.activeRange.timeRangeMinutes >= 60 ) {
-                this.activeRange.timeRangeMinutes = 0;
-                this.activeRange.timeRangeHours = 0;
-            }
-        }
-
-        if( !this.activeRange.timeRangeMinutes ) {
-
-            let i = ranges.findIndex(e => e >= this.activeRange.timeRangeHours);
-            if( i >= 0 ) {
-                if( ranges[i] > this.activeRange.timeRangeHours ) i--;
-                if( i < ranges.length-1 )
-                    this.applyTimeRange(ranges[i+1], true, t_center, t_position);
-            }
-
-        } else
-
-            this.applyTimeRangeMinutes(this.activeRange.timeRangeMinutes, true, t_center, t_position);
+        const m = this.activeRange.minutes, _next = 2 * m < 60 ? 2 * m : RANGES.find(r => r > m);
+        if( _next ) this.setRange(_next, true, t_center, t_position);
     }
 
+    // A shorter one: the one before, half as long from an hour on
     incZoomStep(t_center = null, t_position = 0.5)
     {
-        const i = ranges.findIndex(e => e >= this.activeRange.timeRangeHours);
-        if( i > 0 )
-            this.applyTimeRange(ranges[i-1], true, t_center, t_position);
-        else
-            this.applyTimeRangeMinutes((this.activeRange.timeRangeHours * 60 + this.activeRange.timeRangeMinutes) / 2, true, t_center, t_position);
+        const m = this.activeRange.minutes;
+        this.setRange(RANGES.findLast(r => r < m) ?? m / 2, true, t_center, t_position);
     }
 
     // --------------------------------------------------------------------------------------
@@ -380,44 +391,22 @@ export class CardTimeRange
 
         const tdensity = this.computeTickDensity(width);
 
-        if( this.activeRange.timeRangeHours ) {
+        if( this.activeRange.minutes >= 60 ) {
 
-            const range = this.activeRange.timeRangeHours;
-
-            const stepSizes = [];
-            stepSizes.push({ '1': '2m', '2': '5m', '3': '5m', '4': '5m', '5': '5m', '6': '10m', '7': '10m', '8': '10m', '9': '10m', '10': '15m', '11': '15m', '12': '15m', '24': '30m', '48': '1h', '72': '2h', '96': '2h', '120': '3h', '144': '3h', '168': '6h', '336': '12h', '504': '12h', '720': '1d', '2184': '1o', '4368': '1o', '8760': '1o' });
-            stepSizes.push({ '1': '2m', '2': '5m', '3': '10m', '4': '10m', '5': '10m', '6': '15m', '7': '15m', '8': '20m', '9': '20m', '10': '30m', '11': '30m', '12': '30m', '24': '1h', '48': '2h', '72': '3h', '96': '3h', '120': '6h', '144': '6h', '168': '12h', '336': '1d', '504': '1d', '720': '1d', '2184': '1o', '4368': '1o', '8760': '1o' });
-            stepSizes.push({ '1': '5m', '2': '10m', '3': '15m', '4': '30m', '5': '30m', '6': '30m', '7': '30m', '8': '30m', '9': '30m', '10': '1h', '11': '1h', '12': '1h', '24': '2h', '48': '4h', '72': '6h', '96': '6h', '120': '12h', '144': '12h', '168': '12h', '336': '1d', '504': '2d', '720': '2d', '2184': '1o', '4368': '1o', '8760': '1o' });
-            stepSizes.push({ '1': '10m', '2': '20m', '3': '30m', '4': '1h', '5': '1h', '6': '1h', '7': '1h', '8': '1h', '9': '1h', '10': '2h', '11': '2h', '12': '2h', '24': '4h', '48': '8h', '72': '12h', '96': '1d', '120': '1d', '144': '1d', '168': '2d', '336': '3d', '504': '4d', '720': '7d', '2184': '1o', '4368': '1o', '8760': '1o' });
-            stepSizes.push({ '1': '20m', '2': '30m', '3': '1h', '4': '2h', '5': '2h', '6': '2h', '7': '2h', '8': '2h', '9': '2h', '10': '4h', '11': '4h', '12': '4h', '24': '6h', '48': '12h', '72': '1d', '96': '2d', '120': '2d', '144': '2d', '168': '4d', '336': '7d', '504': '7d', '720': '14d', '2184': '1o', '4368': '1o', '8760': '1o' });
+            const range = this.activeRange.minutes / 60;
 
             // (beyond a year: a tick every few months — 1, 2, 3, 6 or 12 —, about as many per
             // year as a year's own at this density, spread over the years)
             const _perYear = [12, 12, 8, 6, 4][tdensity], _years = range / YEAR_HOURS;
-            const _step = stepSizes[tdensity][range] ?? ( [1, 2, 3, 6, 12].find(m => 12 / m * _years <= _perYear * 1.5) ?? 12 ) + 'o';
+            const _step = TICK_STEPS[tdensity][TICK_RANGES.indexOf(range)] ?? ( [1, 2, 3, 6, 12].find(m => 12 / m * _years <= _perYear * 1.5) ?? 12 ) + 'o';
             this.activeRange.tickStepSize = _step.slice(0, -1);
-            switch( _step.slice(-1)[0] ) {
-                case 'm': this.activeRange.tickStepUnit = 'minute'; break;
-                case 'h': this.activeRange.tickStepUnit = 'hour'; break;
-                case 'd': this.activeRange.tickStepUnit = 'day';  break;
-                case 'o': this.activeRange.tickStepUnit = 'month';  break;
-            }
-
-        } else if( this.activeRange.timeRangeMinutes ) {
-
-            switch( tdensity ) {
-                case 0: this.activeRange.tickStepSize = 1; break;
-                case 1: this.activeRange.tickStepSize = 1; break;
-                case 2: this.activeRange.tickStepSize = ( this.activeRange.timeRangeMinutes <= 20 ) ? 1 : 5; break;
-                case 3: this.activeRange.tickStepSize = ( this.activeRange.timeRangeMinutes <= 10 ) ? 1 : ( this.activeRange.timeRangeMinutes < 30 ) ? 5 : 10; break;
-                case 4: this.activeRange.tickStepSize = ( this.activeRange.timeRangeMinutes <= 5 ) ? 1 : ( this.activeRange.timeRangeMinutes < 25 ) ? 5 : 10; break;
-            }
-            this.activeRange.tickStepUnit = 'minute';
+            this.activeRange.tickStepUnit = { m: 'minute', h: 'hour', d: 'day', o: 'month' }[_step.slice(-1)];
 
         } else {
 
-            this.activeRange.tickStepSize = 24;
-            this.activeRange.tickStepUnit = 'hour';
+            const _minutes = this.activeRange.minutes, { every1UpTo, every10From } = MINUTE_STEPS[tdensity];
+            this.activeRange.tickStepSize = _minutes <= every1UpTo ? 1 : _minutes < every10From ? 5 : 10;
+            this.activeRange.tickStepUnit = 'minute';
 
         }
 
@@ -437,39 +426,25 @@ export class CardTimeRange
     // Activate a given time range
     // --------------------------------------------------------------------------------------
 
-    // The range of `range` hours: itself under 12 hours (an hour, or one the selector holds
-    // unlisted), else the shortest of the ranges at least that long — the longest at most
-    validateRange(range)
+    // The range of minutes at least that long: itself under 12 hours (one the selector holds
+    // unlisted), else the shortest of RANGES — the longest at most
+    rangeAtLeast(minutes)
     {
-        if( range > 0 && range < 12 ) return range;
-        return ranges.find(r => r >= range) ?? ranges[ranges.length - 1];
+        return minutes < 12 * 60 ? minutes : RANGES.find(r => r >= minutes) ?? RANGES[RANGES.length - 1];
     }
 
-    // The time range set — from the toolbar, a gesture, the saved state (card-storage.js),
+    // The time range set, in minutes (one at least, the longest range at most), its buttons showing it
+    // (rangeText) — from the toolbar, a gesture, the saved state (card-storage.js),
     // whatever is loading: a change asked is always applied, never dropped (the last one to
     // speak wins; the loading follows the window shown). update: the window changed too — around t_center, at
     // t_position along it, else where _rangeAnchor keeps it
-    applyTimeRange(range, update, t_center = null, t_position = 0.5)
-    {
-        range = Math.max(range, 1);
-        this._applyRange(range, 0, update, t_center, t_position);
-    }
-
-    // (as applyTimeRange)
-    applyTimeRangeMinutes(range, update, t_center = null, t_position = 0.5)
-    {
-        this._applyRange(0, Math.max(range, 1), update, t_center, t_position);
-    }
-
-    // The range of `hours` and `minutes` set, the range's buttons showing it (rangeText)
-    _applyRange(hours, minutes, update, t_center, t_position)
+    setRange(minutes, update, t_center = null, t_position = 0.5)
     {
         if( update && !t_center ) [t_center, t_position] = this._rangeAnchor();
 
         t_position = Math.min(Math.max(t_position, 0.0), 1.0);
 
-        this.activeRange.timeRangeHours = hours;
-        this.activeRange.timeRangeMinutes = minutes;
+        this.activeRange.minutes = Math.min(Math.max(minutes, 1), RANGES[RANGES.length - 1]);
 
         this.setStepSize(!update);
 
@@ -477,9 +452,8 @@ export class CardTimeRange
 
         if( update ) {
 
-            const _unit = hours ? "hour" : "minute", _length = hours || minutes;
-            const t1 = moment(t_center).add(_length * (1.0 - t_position), _unit);
-            this._setWindow(moment(t1).subtract(_length, _unit), t1);
+            const t1 = moment(t_center).add(this.rangeMs() * (1.0 - t_position), 'ms');
+            this._setWindow(moment(t1).subtract(this.rangeMs(), 'ms'), t1);
 
             // (each graph's time axis set as it's drawn with its data — applyTimeAxis, from
             // buildChartData —: drawn once, never first with the data it had)
@@ -500,12 +474,29 @@ export class CardTimeRange
         _time.stepSize = this.activeRange.tickStepSize;
         _time.min = this.startTime;
         _time.max = this.endTime;
+        _time.hecStepRoom = this._timeStepRoom();
         const _changed = JSON.stringify([_o.hecAxisRoom, _time]) !== _was;
         if( !draw ) return _changed;
         const _t = performance.now();
         this.redrawChart(g);
         perf.add('chart', performance.now() - _t, { graph: this.graphs.indexOf(g) });
         return _changed;
+    }
+
+    // Graph g's own Y axes' room on side ('left', 'right'), px
+    _ownAxisRoom(g, side)
+    {
+        return Math.max(0, maxOf(g.chart?.options.scales.yAxes.filter(a => a.position === side && a.display !== false).map(a => a.hecWidth ?? 0) ?? []));
+    }
+
+    // The room every graph chooses its time labels' step with — Chart.js time.hecStepRoom, px —:
+    // their side margins, the widest left Y axes of the card's graphs and the widest right ones. The same number for
+    // all: the same step on every graph, whatever its own axes and its alignment (set by the
+    // user), each still choosing it on its own, for the narrowest plot there can be — its labels
+    // fit on a wider one. A graph's Y axes changed: applyTimeAxes gives it again
+    _timeStepRoom()
+    {
+        return ['left', 'right'].reduce((sum, side) => sum + maxOf([0, ...this.graphs.map(x => this._ownAxisRoom(x, side))]), 2 * this.edgeRoom());
     }
 
     // The room of the Y axes on side ('left', 'right') of graph g's plot — Chart.js hecAxisRoom,
@@ -519,7 +510,7 @@ export class CardTimeRange
     {
         // (auto: left, none on a narrow card — the curves' room before a look lined up)
         const _lines = a => { const _a = a === 'auto' ? ( this.narrowCard() ? 'none' : 'left' ) : a; return _a === 'justified' || ( side === 'left' && _a === 'left' ); };
-        const _own = x => Math.max(0, maxOf(x.chart?.options.scales.yAxes.filter(a => a.position === side && a.display !== false).map(a => a.hecWidth ?? 0) ?? []));
+        const _own = x => this._ownAxisRoom(x, side);
         // (an element: a block — its graphs lined up there, its alignment the group's: its
         // curves' own, else its YAML group's, else the card's —, or a graph alone)
         const _inner = x => this.linkedBlock(x).filter(y => _lines(this.graphConfig(y)?.alignment ?? GROUP_ALIGNMENT));
@@ -548,40 +539,31 @@ export class CardTimeRange
     // — m, h, d, w, o (months), y
     setTimeRangeFromString(range, update = false, t_center = null)
     {
-        this.setTimeRange(this.rangeFromString(range), update, t_center);
+        this.setRange(this.rangeFromString(range), update, t_center);
     }
 
-    // The time range `range` in its one form (see setTimeRangeFromString) → { hours, minutes }:
-    // an hour or more, hours — the shortest range at least that long (validateRange) —, else
-    // minutes (in minutes a month 30 days, a year 365, at most the longest range)
+    // The time range `range` in its one form (see setTimeRangeFromString) → its minutes: whole
+    // hours from an hour on, the shortest range at least that long (rangeAtLeast) — a month 30 days, a year
+    // 365
     rangeFromString(range)
     {
-        const s = range.slice(0, -1);
-        const _minutes = { m: 1, h: 60, d: 24*60, w: 7*24*60, o: 30*24*60, y: YEAR_HOURS*60 }[range.slice(-1)[0]] ?? 0;
-        const t = Math.min(Math.max(s*1, 0) * _minutes, MAX_RANGE_YEARS*YEAR_HOURS*60);
-        const h = Math.floor(t / 60);
-        return h > 0 ? { hours: this.validateRange(h), minutes: 0 } : { hours: 0, minutes: t };
-    }
-
-    // A time range { hours, minutes } set (rangeFromString's): its hours, else its minutes
-    setTimeRange({ hours, minutes }, update = false, t_center = null)
-    {
-        if( hours > 0 ) this.applyTimeRange(hours, update, t_center);
-        else this.applyTimeRangeMinutes(minutes, update, t_center);
+        const _unit = { m: 1, h: 60, d: 24*60, w: 7*24*60, o: 30*24*60, y: YEAR_HOURS*60 }[range.slice(-1)[0]] ?? 0;
+        const t = Math.max(range.slice(0, -1)*1, 0) * _unit;
+        return t < 60 ? t : this.rangeAtLeast(Math.floor(t / 60) * 60);
     }
 
     // Moves the time window (same length) to start at t0, then redraws, what it newly shows
     // asked (whatever is loading)
     moveTimeWindow(t0)
     {
-        this._setWindow(t0, moment(t0).add(this.activeRange.timeRangeHours, "hour").add(this.activeRange.timeRangeMinutes, "minute"));
+        this._setWindow(t0, moment(t0).add(this.rangeMs(), 'ms'));
         this.updateHistory(true);
     }
 
-    // Length of the time window, in seconds
-    timeRangeSeconds()
+    // The time range: how long the window is, in ms
+    rangeMs()
     {
-        return 3600.0 * this.activeRange.timeRangeHours + 60.0 * this.activeRange.timeRangeMinutes;
+        return this.activeRange.minutes * 60e3;
     }
 
     factorToTimecode(f)
@@ -601,11 +583,8 @@ export class CardTimeRange
         const tm = (moment(st1) + moment(st0)) / 2;
         const dt = moment.duration(st1 - st0).asMinutes();
 
-        if( dt < 60 ) this.applyTimeRangeMinutes(Math.ceil(dt), true, tm);
-        else {
-            const _covering = TIME_RANGES.filter(r => r.hours > 0 && r.hours * 60 >= dt);
-            this.applyTimeRange(( _covering[0] ?? TIME_RANGES[TIME_RANGES.length - 1] ).hours, true, tm);
-        }
+        // (the longest range at most: setRange)
+        this.setRange(dt < 60 ? Math.ceil(dt) : 60 * ( TIME_RANGES.find(r => r.hours * 60 >= dt)?.hours ?? Infinity ), true, tm);
 
         this.writeLocalState();
     }

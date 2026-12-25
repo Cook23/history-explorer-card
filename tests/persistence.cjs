@@ -233,7 +233,7 @@ module.exports = async function()
 
     // ── The time range, enable_multidevice_persistence: range ──
     t = await openCard(YAML({ enable_multidevice_persistence: 'range', defaultTimeRange: '24' }), { mock: { series: true }, height: 1200 });
-    const range = () => t.E('[el.instance.activeRange.timeRangeHours, el.instance.activeRange.timeRangeMinutes].join(":")');
+    const range = () => t.E('el.instance.activeRange.minutes');
     await t.step('range: zoomed out on this device, kept after a reload and on another device', async () => {
         const r0 = await range();
         await t.E('el.instance.decZoom()'); await t.wait(1500);
@@ -255,7 +255,7 @@ module.exports = async function()
     await t.step('range: a change of defaultTimeRange in the YAML wins', async () => {
         await reload(YAML({ enable_multidevice_persistence: 'range', defaultTimeRange: '12' }));
         const r = await range();
-        return r.startsWith('12:') ? true : r;
+        return r === 12 * 60 ? true : r;
     });
     await t.step('the magnifier\'s mode: a change of defaultMagnifierMode in the YAML wins, then the next choice made on the card', async () => {
         const mode = () => t.E('el.instance.state.zoomBox + "/" + graphAt(0).chart.options.zoomBoxAxes');
@@ -272,7 +272,7 @@ module.exports = async function()
         const r0 = await range(), m0 = await mode();
         await reload(YAML({ enable_multidevice_persistence: 'range' }));
         const r1 = await range(), m1 = await mode();
-        return !r0.startsWith('24:') && m0 === 'y/y' && r1.startsWith('24:') && m1 === 'xy/xy' ? true : [r0, m0, r1, m1].join(' → ');
+        return r0 !== 24 * 60 && m0 === 'y/y' && r1 === 24 * 60 && m1 === 'xy/xy' ? true : [r0, m0, r1, m1].join(' → ');
     });
     done(await t.close());
 
@@ -395,13 +395,13 @@ module.exports = async function()
     await t.step('Initial configuration confirmed: back to the YAML — added graphs, changes, hidden curves, time range — on another device too (hidden: this device\'s own)', async () => {
         await add2('sensor.tank'); await t.wait(1200);
         await setType('sensor.power2', 'line', 'stepped'); await toggleHidden('sensor.power');
-        await t.E(`(()=>{ el.instance.applyTimeRange(48, true); el.instance.writeLocalState(); })()`); await t.wait(800);
-        const before = { ids: await ids(), mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.timeRangeHours') };
+        await t.E(`(()=>{ el.instance.setRange(60 * 48, true); el.instance.writeLocalState(); })()`); await t.wait(800);
+        const before = { ids: await ids(), mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.minutes / 60') };
         await cardAction('initial'); await t.E(`el.querySelector('#eo_0_initial_ok').click()`); await t.wait(1500); await keep(true);
         const here = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, mode: (await entry('sensor.power2')).lineMode,
-                       hidden: (await shown('sensor.power')).hidden, range: await t.E('el.instance.activeRange.timeRangeHours') };
-        await reload(); const reloaded = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, range: await t.E('el.instance.activeRange.timeRangeHours') };
-        await newDevice(); const other = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.timeRangeHours') };
+                       hidden: (await shown('sensor.power')).hidden, range: await t.E('el.instance.activeRange.minutes / 60') };
+        await reload(); const reloaded = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, range: await t.E('el.instance.activeRange.minutes / 60') };
+        await newDevice(); const other = { ids: await ids(), interp: (await entry('sensor.power')).interpolation, mode: (await entry('sensor.power2')).lineMode, range: await t.E('el.instance.activeRange.minutes / 60') };
         const yaml = x => x.ids === 'energy,power,power2' && x.interp === 'monotone' && x.range === 24;
         return /tank/.test(before.ids) && /rain/.test(before.ids) && before.mode === 'stepped' && before.range === 48 && yaml(here) && here.mode === 'curves' && !here.hidden
             && yaml(reloaded) && yaml(other) && other.mode === 'curves' ? true : JSON.stringify({ before, here, reloaded, other });
@@ -444,11 +444,11 @@ module.exports = async function()
     await t.wait(2500);
     const key = await t.E(`'history-explorer_card_' + el.instance.id`);
     const saved = () => t.E(`(async()=>{ const ha=(await el.instance._hass.callWS({ type: 'frontend/get_user_data', key: '${key}' })).value, l=JSON.parse(localStorage.getItem('${key}'));
-        return { shown: el.instance.activeRange.timeRangeHours, ha: ha?.timeRangeHours, local: l?.timeRangeHours, image: l?.ha_timeRangeHours }; })()`);
+        return { shown: el.instance.activeRange.minutes / 60, ha: ha?.timeRangeHours, local: l?.timeRangeHours, image: l?.ha_timeRangeHours }; })()`);
     const anotherDevice = h => t.E(`(async()=>{ const hs=el.instance._hass, v=(await hs.callWS({ type: 'frontend/get_user_data', key: '${key}' })).value;
         v.timeRangeHours=${h}; v.timeRangeMinutes=0; await hs.callWS({ type: 'frontend/set_user_data', key: '${key}', value: v }); })()`);
     await t.step('slow Home Assistant: another device changed the range, it answers while the history loads — the range taken, Home Assistant not overwritten', async () => {
-        await t.E('(()=>{ el.instance.applyTimeRange(6, true); el.instance.writeLocalState(); })()'); await t.wait(3500);
+        await t.E('(()=>{ el.instance.setRange(60 * 6, true); el.instance.writeLocalState(); })()'); await t.wait(3500);
         await anotherDevice(12);
         await t.page.reload(); await t.wait(6000);
         const s = await saved();
@@ -464,7 +464,7 @@ module.exports = async function()
     });
     await t.step('slow Home Assistant: a change made on the card before it answers is kept, and saved there', async () => {
         await t.page.reload(); await t.wait(400);
-        await t.E(`(()=>{ const I=el.instance, g=I.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.power')); I.setInterpolation([{ g, entities: g.entities.filter(e=>e.entity==='sensor.power') }], 'makima'); })()`);
+        await t.E(`(()=>{ const I=el.instance, g=I.graphs.find(g=>g.entities.some(e=>e.entity==='sensor.power')); I.setInterpolation([{ g, curves: g.entities.filter(e=>e.entity==='sensor.power') }], 'makima'); })()`);
         await t.wait(5000);
         const b = await entry('sensor.power');
         const ha = await t.E(`(async()=>{ const v=(await el.instance._hass.callWS({ type: 'frontend/get_user_data', key: '${key}' })).value; return (v.entities||[]).find(e=>(e.entity??e)==='sensor.power')?.interpolation; })()`);
@@ -493,7 +493,7 @@ module.exports = async function()
         await t.drag(pt, { x: pt.x, y: pt.y + 60 }); await t.wait(900);
         const a = await lock();
         await reload(); const b = await lock();
-        await t.E(`(()=>{ const g = graphAt(0); el.instance.setInterpolation([{ g, entities: g.entities }], 'makima'); })()`); await t.wait(900);
+        await t.E(`(()=>{ const g = graphAt(0); el.instance.setInterpolation([{ g, curves: g.entities }], 'makima'); })()`); await t.wait(900);
         const c = await lock();
         return a.startsWith('locked') && b === a && c === a ? true : JSON.stringify({ a, b, c });
     });
@@ -532,7 +532,7 @@ module.exports = async function()
         await t.E(`(async()=>{ const hs=el.instance._hass, v=(await hs.callWS({ type: 'frontend/get_user_data', key: '${key}' })).value;
             v.timeRangeHours=48; v.timeRangeMinutes=0; await hs.callWS({ type: 'frontend/set_user_data', key: '${key}', value: v }); localStorage.removeItem('history-explorer_probes'); })()`);
         await t.page.reload(); await t.wait(8000);
-        const r = await t.E(`({ fine: el.instance._relevant('sensor.power', 300e3), range: el.instance.activeRange.timeRangeHours, kept: JSON.parse(localStorage.getItem('history-explorer_probes') ?? '{}')['sensor.power']?.fine })`);
+        const r = await t.E(`({ fine: el.instance._relevant('sensor.power', 300e3), range: el.instance.activeRange.minutes / 60, kept: JSON.parse(localStorage.getItem('history-explorer_probes') ?? '{}')['sensor.power']?.fine })`);
         return first && r.fine && r.range === 48 && r.kept === true ? true : JSON.stringify({ first, r });
     });
     done(await t.close());
@@ -666,7 +666,13 @@ module.exports = async function()
             const r = { before, ...await live('sensor.power'), reachable: await t.E('el.instance.menusReachable()') };
             return r.color === before && r.color !== '#123456' && r.hidden && r.reachable === false && !t.errors.length ? true : JSON.stringify(r);
         });
-        done(await t.close());
+        await t.step('what this device kept can\'t be read (cut short): as on a new device, the card shown', async () => {
+        await t.E(`localStorage.setItem('history-explorer_card_' + el.instance.id, '{oops')`);
+        await t.page.reload(); await t.wait(3500);
+        const r = await t.E(`({ graphs: el.instance?.graphs?.length ?? 0, values: el.instance?.graphs?.[0]?.chart?.data.datasets[0]?.data.length ?? 0 })`);
+        return r.graphs > 0 && r.values > 0 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
     }
 
     return { passed, failed };

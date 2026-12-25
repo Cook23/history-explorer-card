@@ -90,7 +90,7 @@ export class CardGestures
     // hidden, persisted
     _onGraphSingleClick(info, g)
     {
-        if( info.zone === 'linkMarker' ) return this._refused(this.mergeGraphUp(g), info, g);
+        if( info.zone === 'linkMarker' ) return this.sayRefused(this.mergeGraphUp(g), info, g);
         if( info.legendIndex < 0 ) return;
         if( info.legendPart === 'value' ) this._onValueClick(g.entities[info.legendIndex], g);
         else this.toggleCurveHidden(g, info.legendIndex);
@@ -173,10 +173,11 @@ export class CardGestures
         else g.chart.hecArmClose(CLOSE_CONFIRM_MS);
     }
 
-    // An operation refused (its reason, else null): said where the gesture was, on graph g
-    _refused(reason, info, g)
+    // An operation refused (its reason, else null): said where it was asked (at: { clientX,
+    // clientY }, a gesture's, a menu's anchor), on graph g
+    sayRefused(reason, at, g)
     {
-        if( reason ) this.showMessage(reason, info.clientX, info.clientY, 'left', g.canvas);
+        if( reason ) this.showMessage(reason, at.clientX, at.clientY, 'left', g.canvas);
     }
 
     // Long press on a label — or the browser's context menu: a right click, a tap with a
@@ -195,7 +196,7 @@ export class CardGestures
         if( !_r ) return;
         if( info.legendIndex >= 0 && !this.isRowGraph(g) ) {
             const _entity = g.entities[info.legendIndex];
-            if( _entity && this.isNumericEntity(_entity.entity) )
+            if( _entity )
                 this.showEntityCurveMenu(0, _entity.entity, g, { from: 'label', clientX: _r.left + 30, clientY: _r.bottom });
         } else if( info.yAxisIndex >= 0 && this.isRowGraph(g) ) {
             const _entity = g.entities[info.yAxisIndex];
@@ -281,11 +282,11 @@ export class CardGestures
         if( !_tgt ) return;
         if( d.kind === 'graph' ) {
             const _place = this.graphDropPlace(d.g, _tgt, _drop.dropFactor);
-            return this._refused(this.moveGraph(d.g, _tgt, _place.before, _place.linked), info, d.g);
+            return this.sayRefused(this.moveGraph(d.g, _tgt, _place.before, _place.linked), info, d.g);
         }
         // (a curve dropped on its own graph: only next to one of its labels — a row, anywhere)
         if( d.kind === 'curve' && _tgt === d.g && _drop.index < 0 ) return;
-        this._refused(this.moveCurve(d.g, d.idx, _tgt, this._dropInsertIndex(_drop)), info, d.g);
+        this.sayRefused(this.moveCurve(d.g, d.idx, _tgt, this._dropInsertIndex(_drop)), info, d.g);
     }
 
     // panX: a drag (or the fingers of a pinch) moves the time window — phase 'start', 'move'
@@ -305,7 +306,7 @@ export class CardGestures
             return;
         } else if( info.phase === 'move' ) {
             // (the window starts on a whole second: the remainder carries over to the next move)
-            const _ms = this._panRestMs - info.deltaFactor * this.timeRangeSeconds() * 1000;
+            const _ms = this._panRestMs - info.deltaFactor * this.rangeMs();
             const _s = Math.trunc(_ms / 1000);
             this._panRestMs = _ms - _s * 1000;
             if( _s ) this.moveTimeWindow(moment(this.startTime).add(_s, "second"));
@@ -347,7 +348,7 @@ export class CardGestures
 
     // A short message near a point (Chart.hecUi.showMessage), kept within the card
     showMessage(label, clientX, clientY, align = 'left', anchorEl = document.body, frame = undefined) {
-        Chart.hecUi.showMessage(label, clientX, clientY, align, anchorEl, this._this?.querySelector('#maincard'), frame);
+        Chart.hecUi.showMessage(label, clientX, clientY, align, anchorEl, this.byId('maincard'), frame);
     }
 
     _getScrollContainer() {
@@ -468,9 +469,9 @@ export class CardGestures
         // (a graph: as a drop at that graph's top or bottom edge — graphDropPlace)
         const _place = idx === null ? this.graphDropPlace(src, g, id === 'above' ? 0 : 1) : null;
         const _paste = () => id === 'paste' ? this.moveCurve(src, idx, g, -1) : this.moveGraph(src, g, _place.before, _place.linked);
-        if( _btn.disabled ) return this._refused(this.curveMoveRefusal(src, idx, g), info, g);
+        if( _btn.disabled ) return this.sayRefused(this.curveMoveRefusal(src, idx, g), info, g);
         this._endCut();
-        if( id !== 'cancel' ) this._refused(_paste(), info, g);
+        if( id !== 'cancel' ) this.sayRefused(_paste(), info, g);
     }
 
     // The cut over: the graphs' zones back to their handle and padlock

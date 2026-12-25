@@ -60,12 +60,17 @@ module.exports = async function()
         const words = await E(`${JSON.stringify(r0.text)}.split(/[\\s_]+/).filter(graphAt(0).chart.constructor.hecUi.isWord).length`);
         await t.wait(ms - 800);
         const shown = await tip();
-        await t.wait(800 + 1000 + 500);
-        const r1 = await E(`(()=>{ const c=graphAt(0).chart, o=c._hecOverlay, d=o ? o.getContext('2d').getImageData(0, 0, o.width, o.height).data : [];
+        // (the point highlighted on the overlay: up to the end of the tooltip's fade, 1 s)
+        const overlay = () => E(`(()=>{ const c=graphAt(0).chart, o=c._hecOverlay, d=o ? o.getContext('2d').getImageData(0, 0, o.width, o.height).data : [];
             let inked = 0; for( let i = 3; i < d.length; i += 4 ) if( d[i] > 0 ) inked++;
             return { active: c.active.length, draws: __draws, overlay: !!o, inked }; })()`);
+        const opacity = () => E(`+getComputedStyle(graphAt(0).chart.tooltip._hecHoverTooltipEl).opacity`);
+        let dim = 1; for( let i = 0; i < 40 && dim === 1; i++ ) { await t.wait(50); dim = await opacity(); }
+        const fading = await overlay();
+        await t.wait(1000 + 500);
+        const r1 = await overlay();
         const gone = await tip();
-        return ms === 500 + 400 * words && words > 0 && shown && gone === null && r1.active === 0 && r1.draws === 0 && r1.overlay && r1.inked === 0 ? true : JSON.stringify({ ms, shown, gone, r0, r1 });
+        return ms === 500 + 400 * words && words > 0 && shown && dim < 1 && fading.active === 0 && fading.inked > 0 && gone === null && r1.active === 0 && r1.draws === 0 && r1.overlay && r1.inked === 0 ? true : JSON.stringify({ ms, shown, dim, fading, gone, r0, r1 });
     });
     await t.step('picking a label: on it, just beside it; none clearly beside, halfway between two, or on the curves', async () => {
         const r = await E(`(()=>{ const c=graphAt(0).chart; const b=c.legend.legendHitBoxes; const at=(x,y)=>c._hecLegendIndexAt(x,y);
@@ -174,10 +179,13 @@ module.exports = async function()
         return !names(g1[0]).includes(name) && names(g1[1]).includes(name) && g2.join() === g0.join() ? true : JSON.stringify({ g0, g1, g2 });
     });
     await t.step('click a truncated timeline label shows its full name, in place', async () => {
+        const size = async w => { await E(`(()=>{ document.body.style.width='${w}'; document.getElementById('host').style.width='${w}'; })()`); await t.wait(1000); };
+        await size('200px');
         const i = (await t.graphs()).findIndex(x => x.startsWith('t:'));
         const a = await E(`tlPt(${i},0)`);
         await t.page.mouse.click(a.x, a.y); await t.wait(500);
         const tip = await E('reveal()');
+        await size('');
         return /garden shed near the pool/.test(tip || '') ? true : 'message=' + tip;
     });
     await t.step('reorder curve labels within a graph (time range untouched)', async () => {
@@ -214,7 +222,7 @@ module.exports = async function()
         const r1 = (await t.state()).range;
         const mode = await E('el.instance.state.zoomMode');
         const tooltips = await E(`el.instance.graphsInDisplayOrder()[${li}].chart.options.tooltips.enabled`);
-        return r1[0] < r0[0] && mode === false && tooltips === true ? true : JSON.stringify({ r0, r1, mode, tooltips });
+        return r1 < r0 && mode === false && tooltips === true ? true : JSON.stringify({ r0, r1, mode, tooltips });
     });
     // ── The elastic box: a mouse's or a pen's drag mostly vertical over the plot ──
     const boxGraph = async () => (await t.graphs()).findIndex(x => x.startsWith('l:'));
@@ -240,16 +248,16 @@ module.exports = async function()
     await t.step('the elastic box, whatever its time (40 min, 3 h 10, 10, 15, 25, 40, 100 and 300 days, 6 years): the time range the first of the time ranges covering it — under an hour, its minutes —, centred on it', async () => {
         const out = [];
         for( const h of [2 / 3, 3 + 1 / 6, 240, 360, 600, 960, 2400, 7200, 6 * 8760] ) {
-            const r = await E(`(()=>{ const I = el.instance; I.applyTimeRange(10 * 8760, true); const s0 = +new Date(I.startTime), s1 = +new Date(I.endTime), m = ( s0 + s1 ) / 2, w = ${h} * 3600e3;
+            const r = await E(`(()=>{ const I = el.instance; I.setRange(60 * 10 * 8760, true); const s0 = +new Date(I.startTime), s1 = +new Date(I.endTime), m = ( s0 + s1 ) / 2, w = ${h} * 3600e3;
                 const f = t => ( t - s0 ) / ( s1 - s0 ); I.zoomToSelection(f(m - w / 2), f(m + w / 2));
-                return { a: +new Date(I.startTime), b: +new Date(I.endTime), lo: m - w / 2, hi: m + w / 2, hours: I.activeRange.timeRangeHours, minutes: I.activeRange.timeRangeMinutes }; })()`);
+                return { a: +new Date(I.startTime), b: +new Date(I.endTime), lo: m - w / 2, hi: m + w / 2, minutes: I.activeRange.minutes, hours: I.activeRange.minutes / 60 }; })()`);
             out.push({ h, ...r });
         }
         const ranges = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 24, 48, 72, 96, 120, 144, 168, 336, 504, 720, 2184, 4368];
         const ok = out.every(x => x.a <= x.lo + 1000 && x.b >= x.hi - 1000 && ( x.h < 1 ? x.minutes == Math.ceil(x.h * 60) : ranges.includes(+x.hours) || +x.hours % 8760 === 0 ))
             && +out[1].hours === 4 && +out[2].hours === 336 && +out[7].hours === 8760 && +out[8].hours === 6 * 8760;
         // (back to the last 24 hours — a range change keeps the window's centre: years ago, out of the history)
-        await E('el.instance.applyTimeRange(24, true, Date.now(), 1)'); await t.wait(300);
+        await E('el.instance.setRange(60 * 24, true, Date.now(), 1)'); await t.wait(300);
         return ok ? true : JSON.stringify(out);
     });
     await t.step('a mouse drag mostly horizontal: the time panned as ever, no box, the Y axis as it was', async () => {
@@ -276,7 +284,7 @@ module.exports = async function()
         await manualDrag({ x: a.x, y: a.y - 30 }, { x: a.x + 3, y: a.y + 50 });
         const r1 = (await t.state()).range, y1 = await E(`yRange(${li})`);
         await unlock(li);
-        return r1.join() === r0.join() && span(y1) < span(y0) ? true : JSON.stringify({ r0, r1, y0, y1 });
+        return r1 === r0 && span(y1) < span(y0) ? true : JSON.stringify({ r0, r1, y0, y1 });
     });
     await t.step('a box the plot area\'s whole height: the time zoomed, the Y axis not zoomed by it — automatic, holding what is shown —, the padlock open (a box hardly smaller than the plot area that way leaves it)', async () => {
         const li = await boxGraph(); await unlock(li);
@@ -296,7 +304,7 @@ module.exports = async function()
         const r0 = (await t.state()).range, y0 = await E(`yRange(${li})`), a = await E(`graphPtAt(${li},0.4)`);
         await manualDrag({ x: a.x - 40, y: a.y - 40 }, { x: a.x + 40, y: a.y + 60 }, () => t.page.keyboard.press('Escape'));
         const r1 = (await t.state()).range, y1 = await E(`yRange(${li})`), gone = await E(`!graphAt(${li}).chart._hecZoomSelectionEl`);
-        return r1.join() === r0.join() && y1.join() === y0.join() && gone ? true : JSON.stringify({ r0, r1, y0, y1, gone });
+        return r1 === r0 && y1.join() === y0.join() && gone ? true : JSON.stringify({ r0, r1, y0, y1, gone });
     });
     await t.step('a pen\'s drag mostly vertical: no box — the page\'s (a pen\'s vertical move scrolls it, as a finger\'s)', async () => {
         const li = await boxGraph(); await unlock(li);
@@ -366,7 +374,7 @@ module.exports = async function()
         const r1 = (await t.state()).range, y1 = await E(`yRange(${li})`);
         await unlock(li);
         await t.longPress(await bz()); await t.E(`el.querySelector('#ez_0_xy').click()`); await t.wait(900);
-        return r1.join() === r0.join() && span(y1) < span(y0) ? true : JSON.stringify({ r0, r1, y0, y1 });
+        return r1 === r0 && span(y1) < span(y0) ? true : JSON.stringify({ r0, r1, y0, y1 });
     });
     await t.step('a narrow card (the handle over the plot area — alignment auto: none there, the timeline\'s row names\' room not kept by the other graphs): a vertical drag on the handle moves its graph — the object first, never the box', async () => {
         const width = w => E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`);
@@ -477,7 +485,7 @@ module.exports = async function()
         return shown === 'Ecowitt Vitesse du vent (Filtered) (400 W)' && p.text !== shown && b.r > p.right && after === null ? true : JSON.stringify({ p, shown, b, after });
     });
     await t3.step('a hover on a cut timeline row name shows it in full; on one shown whole, nothing', async () => {
-        const row = i => E3(`(()=>{ const p=tlPt(1,${i}), c=graphAt(1).chart, r=c.canvas.getBoundingClientRect(); return { x: r.left+c.chartArea.left-15, y: p.y }; })()`);
+        const row = i => E3(`tlPt(1,${i})`);
         const cut = await hover(await row(0)); await away();
         const whole = await hover(await row(1)); await away();
         return /garden shed near the pool/.test(cut || '') && whole === null ? true : JSON.stringify({ cut, whole });

@@ -10,7 +10,7 @@
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf, inYamlGroup } from "./history-entity-store.js";
+import { keyOf, inYamlGroup, isGroup } from "./history-entity-store.js";
 import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown } from "./history-options.js";
 import { fillKept } from "./history-default-colors.js";
 
@@ -35,8 +35,16 @@ export class CardOperations
     curveMoveRefusal(src, idx, tgt)
     {
         const _e = src.entities[idx];
-        if( tgt !== src && tgt.entities.some(e => e.entity === _e.entity) ) return i18n('ui.label.already_exists');
-        return this.typeInto(src, idx, tgt) ? null : i18n('ui.label.incompatible_type');
+        return tgt === src ? null : this.seriesRefusal(_e.entity, _e.type ?? src.type, _e.lineMode, tgt);
+    }
+
+    // Why series id, shown as type (lineMode), can't go into graph tgt — a curve moved there
+    // (curveMoveRefusal), a series added there (card-menus.js addRefusal) —: tgt shows it already, or can't
+    // (shownIn); null when it can
+    seriesRefusal(id, type, lineMode, tgt)
+    {
+        if( tgt.entities.some(e => e.entity === id) ) return i18n('ui.label.already_exists');
+        return this.shownIn(id, type, lineMode, tgt) ? null : i18n('ui.label.incompatible_type');
     }
 
     // How entity idx of graph src is shown in graph tgt → { type, lineMode }, null when tgt
@@ -412,7 +420,7 @@ export class CardOperations
         if( _copy ) _entry.copy = _copy;
         this.addGraph(id, { entry: _entry, into });
         const _g = this.graphs.find(g => g.entities.includes(_entry));
-        if( _g && ( _g.groupId === null || _g.groupId === undefined ) ) {
+        if( _g && !isGroup(_g.groupId) ) {
             // (a brand-new graph: a group of its own)
             const _gid = this.store.newGroupId();
             _g.groupId = _gid;
@@ -503,13 +511,13 @@ export class CardOperations
         }
     }
 
-    // The entities of pairs ([{ g, entities }]: some of a graph's) drawn with the interpolation
+    // The entities of pairs ([{ g, curves }]: some of a graph's) drawn with the interpolation
     // algorithm algo — those it applies to (see isInterpolated) — saved so, once for them all
     setInterpolation(pairs, algo)
     {
-        for( const { g, entities } of pairs ) {
+        for( const { g, curves } of pairs ) {
             // (a graph drawn again only when it changes there)
-            const _apply = entities.filter(e => this.isInterpolated(e, g) && e.interpolation !== algo);
+            const _apply = curves.filter(e => this.isInterpolated(e, g) && e.interpolation !== algo);
             if( !_apply.length ) continue;
             // (g.entities' are the store's own entries: saved with them)
             for( const e of _apply ) e.interpolation = algo;
@@ -623,7 +631,7 @@ export class CardOperations
     // from the Points submenu)
     toggleCurvePoints(g, entities)
     {
-        const _curves = entities.filter(e => this.isCurve(g, g.entities.indexOf(e)));
+        const _curves = this.curvesAmong(g, entities);
         if( _curves.length ) this.setCurvesLook([{ g, curves: _curves }], 'showPoints', _curves.every(e => allPointsShown(this.resolveOption(e, 'showPoints'))) ? 'hover' : true);
     }
 
@@ -635,7 +643,7 @@ export class CardOperations
         const _f = this.tooltipFields();
         for( const { g, curves } of pairs ) {
             // (a graph given it again only when it changes there)
-            const _set = curves.filter(e => this.isCurve(g, g.entities.indexOf(e)) && this.tooltipBehaviorOf(e) !== behavior);
+            const _set = this.curvesAmong(g, curves).filter(e => this.tooltipBehaviorOf(e) !== behavior);
             if( !_set.length ) continue;
             for( const e of _set ) e[this.tooltipFieldOf(e, _f)] = behavior;
             this.applyTooltipBehaviors(g);
@@ -821,7 +829,7 @@ export class CardOperations
     // per-device position (see readLocalState).
     _syncGroupOrder(groupId)
     {
-        if( groupId === null || groupId === undefined ) return;
+        if( !isGroup(groupId) ) return;
         this.store.syncGroupOrder(groupId, this.graphsInDisplayOrder().filter(g => g.groupId === groupId).flatMap(g => g.entities.map(keyOf)));
     }
 }

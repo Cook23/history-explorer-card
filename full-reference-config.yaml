@@ -104,16 +104,14 @@ graphs:
         # $.yAxis. Wins over the graph's, $.entityOptions' and the card's
         yAxis: auto-unit
 
-        # Can be used to scale this entity's value by the given factor
-        # Without `unit`, it only changes how the curve is drawn: the legend and tooltip show the real value.
-        # With `unit`, it's a conversion into that unit: the legend and tooltip show the converted value.
+        # The factor the values are multiplied by, everywhere; the unit doesn't change
         scale: 1.0
 
-        # The factor imposing the entity's multiple of an SI unit on its Y axis (0.001: W into kW), over
-        # $.siHarmonizeMultiple; not set, the multiple that one gives. On an entity or in $.entityOptions only
+        # The multiple the values are written in, everywhere, counted from their unit (1: the unit
+        # itself; 0.001: W written in kW; 1000: kW written in W), over $.siHarmonizeMultiple; not set, the card chooses. On an entity or in $.entityOptions only
         siConversionFactor: null
 
-        # Overrides the unit of measurement shown for this entity, instead of the one reported by HA
+        # The unit the values are in, replacing Home Assistant's; the number doesn't change
         unit: null
 
         # (line graph and arrowline) A lighter min/max band around the mean curve: all (alias true), max or min (its half above or below the curve), statistics or history (only where the curve comes from them), or false;
@@ -219,8 +217,9 @@ graphs:
       # False: no grid lines on the graph
       showGrid: True
 
-      # The Y labels: inside the plot, which then takes the whole width (no label area); outside, beside it; auto
-      # (the default), beside it, inside on a card narrower than 300 px
+      # The Y labels: outside, beside the plot, their unit along them; above, beside it, their unit above them; inside
+      # the plot, which then takes the whole width (no label area); auto (the default), outside — above in a window
+      # narrower than 640 px, inside on a card narrower than 300 px
       yLabels: auto
 
       # The legend: top, over the plot; left, in a column left of the left Y axis' labels
@@ -336,15 +335,13 @@ entityOptions:
     # (line and bar entities) The Y axis of the matching entities — see $.yAxis
     yAxis: null
 
-    # Can be used to scale a specified entity's value by the given factor
-    # Without `unit`, it only changes how the curve is drawn: the legend and tooltip show the real value.
-    # With `unit`, it's a conversion into that unit: the legend and tooltip show the converted value.
+    # The factor the values are multiplied by, everywhere; the unit doesn't change
     scale: 1.0
 
-    # The factor imposing the entity's multiple of an SI unit on its Y axis — see $.graphs.entities.siConversionFactor
+    # The multiple the values are written in — see $.graphs.entities.siConversionFactor
     siConversionFactor: null
 
-    # Overrides the unit of measurement shown for this entity, instead of the one reported by HA
+    # The unit the values are in, replacing Home Assistant's; the number doesn't change
     unit: null
 
     # (bar graph only) If true, specifies that an entity should be considered to be net-metering for bar charts, and that the value can go down as well as up (rather than being interpreted as the state being reset)
@@ -356,8 +353,8 @@ entityOptions:
     # Default interval of the graph created when a user adds this entity. See $.graphs.options.interval
     interval: "hourly"
 
-# Width of the Y-axis label area on the left side of the graph
-labelAreaWidth: 65
+# Width of the Y-axis label area beside the graph, in px (auto: 55, 42 with their unit above)
+labelAreaWidth: auto
 
 # Whether to show the names left of the timelines' rows, else their room given to the plot (the Y axes' labels:
 # labelsLeft, labelsRight)
@@ -493,8 +490,8 @@ dashMode: "solid"
 # overridden at the graph or entity level — see $.graphs.entities.showMinMax for its values
 showMinMax: False
 
-# Values (also on a graph, an entity or in entityOptions): valueFactor, the values shown and drawn multiplied
-# by 10 to that power (-3: 400 W shows 0.4); stateMap, a text state drawn as a curve — a list of states
+# Values (also on a graph, an entity or in entityOptions): valueFactor, scale written as a power of 10
+# (-3: 0.001); stateMap, a text state drawn as a curve — a list of states
 # (off, or { value: off, label: Off }), each at its place (0, 1, 2…), its label shown
 valueFactor: 0
 stateMap: null

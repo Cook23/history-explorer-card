@@ -168,6 +168,10 @@ their boxes and everything around them take only the room the curves can spare.
     would name every curve alike (its `title` names the graph); `siConversionFactor` is an
     entity's own factor, rarely set (its graph's multiple: `siHarmonizeMultiple`). `lineColor` (a color by place
     in a graph) is a graph's or the card's: an entity has no place of its own to give it.
+  - **The type an entity takes when nothing sets it isn't the same in the YAML and added from the
+    card** (`card-config.js` `baseTypePure`, `detectDefaultType`): an angle is a line in the YAML,
+    arrows from the card; a `total` of energy, gas or water a line, bars. Kept so by the user ("on
+    garde comme ça"): one rule would change how YAML graphs without a `type` look.
   - **Under WebKit, a finger's or a pen's tap on the curves acts at its `singleclick`, not at its
     `click`** (`deps/chart-hec.js` `WEBKIT`, `tapAtSingleClick`: the tooltip, the point, the
     tooltip mode half a second later). The user's reason (#342: on an iPhone and an iPad the
@@ -292,6 +296,11 @@ it each time. So:
   the more logical; when two logics conflict, the choice is justified, where it's made;
 - before writing code, say which part it belongs to and why; never put a behavior where it
   is quickest to write;
+- **having to add an exchange of information between functions, or between modules, questions
+  the split itself** (set by the user): before adding it, ask whether the split is the right
+  one — is it this function, this module, that logically has the responsibility of this part? A
+  right split keeps the exchanges to the fewest. An exchange kept is one that's justified: said
+  who is in charge of what, and why neither can do without the other;
 - run `node tests/run.cjs lint architecture` after every change, before anything else;
 - never add an exception to `tests/architecture.cjs`, nor loosen a rule, without the
   user's explicit approval — ask, giving the reason;
@@ -672,6 +681,46 @@ without this rule.
 The steps stay 1, 2, 5 × 10ⁿ, on both axes (set by the user: an oscilloscope's, proven by decades
 of use to look at curves); 2.5 measured: 2 to 4 points of height more, for labels less round.
 
+### A value is in its one unit, everywhere
+
+Set by the user, after the same conversion errors came back again and again (W read as kW: "une
+maison n'est pas une centrale nucléaire"): **a value and its unit never follow different paths.**
+The user had asked for the best unit *to display*; Claude coded a conversion of the values, the
+word "display" ignored: every one of these errors came from it.
+
+- **A basic rule of coding, not one of units only** (the user's words): everything is worked out in
+  one same unit, and the user is shown something comfortable to read — a time is computed in
+  Unix time and shown as a calendar date (see *Time*), never the other way round; a power is
+  computed in its unit and shown in kW.
+- Two words, never mixed (the user's): an **internal value** and a **displayed value** — "a
+  point" says neither.
+- **An internal value** is in **its one unit, everywhere, always**: Home Assistant's, unless the
+  YAML's `unit` overwrites it — `card-charts.js` `valueUnitOf`. What a curve is drawn from, the scales, the bounds kept, the padlock's range,
+  `ymin` / `ymax` / `yrange` / `ystepSize`.
+- **A displayed value** is an internal one written for a person, in the best multiple (kW for W, at
+  most 9999.99) — a text, made where it's shown: an axis' labels and title, the legend
+  (`_axisUnits`, `_writeAxisUnits`), a tooltip (`humanText`) —: never kept, compared, nor given to
+  another function as a value.
+- **Three options, three roles, never mixed** (the user's words):
+  - `unit` overwrites the native unit: Home Assistant says W, they are in fact kW (or km/h, or
+    mbar) — Home Assistant's then exists nowhere; the numbers don't change;
+  - `siConversionFactor` changes neither the values nor their unit: it only imposes the displayed
+    multiple, instead of the one chosen for 9999.99;
+  - `scale` corrects the values' scale (a single-phase power into three-phase: × √3), `process` by a
+    formula: the value, everywhere (`card-history.js` `internalValue`); nothing to do with a unit,
+    nor with a multiple. (`valueFactor`: `scale` as mini-graph-card writes it.)
+- W and kW on one axis: each curve in its own unit; the axis places it (Chart.js `hecOnAxis`).
+- A bound the user sets is in a unit they know: never one the card chooses behind them.
+
+### The time labels: the same step on every graph of the card
+
+Set by the user ("il n'y a aucune raison pour avoir une graduation en x différente selon les axes
+si la logique est homogène"; "oui mais proprement. Les graphes sont des objets indépendants"):
+every graph has the same time labels' step, whatever its own Y axes, its width and its group. Each
+graph chooses it on its own, by the one rule (`Chart.hecTimeTicks`), with the same number given
+by the card: the room of the widest Y axes (`card-timerange.js` `_timeStepRoom`). No label of the
+step chosen is ever left out.
+
 ### The card's room: the priorities
 
 The general rule: the best use of the room, the functional interests first ("on cherche la
@@ -702,6 +751,23 @@ logic homogeneous on every option (set by the user).
 Two rules with it (set by the user): **a doubt — keep things as they are**; and **no breaking
 change for its own sake**.
 
+### The three formats, the margins
+
+Set by the user ("il y a déjà des marges HA, pourquoi on rajoute des marges carte si larges ?"; "on
+peut beaucoup gagner sans faire des trucs compliqués genre largeur variable de la zone d'affichage
+des graduations Y"). By the room to display:
+- **normal**: the unit along its axis;
+- **small** — a window (never the device's physical screen) under 640 px, `SMALL_SCREEN_PX`: the
+  units above the axes, height lost (the page scrolls) for width won;
+- **very small** — a card under 300 px, `NARROW_CARD_PX`: as mini-graph-card.
+
+The dead margins are as small as can be (4 px), and grow with the room to spare on a card wider than
+560 px, up to the title's (16 px): proportional, never a threshold (set by the user: "des marges
+mortes proportionnelles qui grossissent si plus grand que normal").
+
+The Y labels' column has a fixed width by format (`card-charts.js` `LABEL_AREA_PX`), never one worked
+out from the labels.
+
 ### Floating icons
 
 The floating icons (the handle, the padlock, the chain, the close button) never reserve room
@@ -714,9 +780,9 @@ the clicks up to ½ × max(mouse precision, finger precision) around their boxes
 (`deps/chart-hec.js` `_hecIconMargin`, `_hecTopTargetAt`). Free room, where there is some,
 is better used ("normally") than the fallback ("otherwise"): using the free room as well as
 possible is a goal, not an obligation — a particular case where it isn't optimal may exist,
-and clean code comes first (see "No patch for a special case"). Their boxes sit that
-picking margin from the card's left and right edges, their targets whole on the card — a
-compromise: ¼ × max(…) would do if ½ took too much room.
+and clean code comes first (see "No patch for a special case"). Their symbols are in line with
+what is drawn at the edge — the units, the toolbar, a plot without an axis there (set by the user:
+"bord gauche poignée = bord gauche unité") —, their target cut a little by the card's edge.
 Never propose to reserve room for them: on a small screen room is short, and the card is
 there to show curves, not boxes of buttons.
 
@@ -1025,7 +1091,7 @@ Decided by the user about the silence detection:
 
 | card 1.3 | Home Assistant | lowpass_dt |
 |---|---|---|
-| every mean of an angle: a column's point and its min/max (`card-datasets.js`), the average over a graph (`showStats`), an arrowline's arrow (`deps/timeline.js`), the turn an angle's curve is shown in (`card-datasets.js` `_unwrapCircular`, given to `Chart.hecCircular.place`, which works out none) — the one rule in `history-stats.js` `circularMean` | `sensor/recorder.py` `_time_weighted_circular_mean`, `recorder/statistics.py` `weighted_circular_mean` (its statistics of a `measurement_angle`) | `filter.py` `update_from_source` — the same rule (its weights its EMA's: each value's duration times exp(−age / tau)), checked by its session against Home Assistant's `weighted_circular_mean` |
+| every mean of an angle: a column's point and its min/max (`card-datasets.js`), the average over a graph (`showStats`), an arrowline's arrow (`deps/timeline.js`), the turn an angle's curve is shown in (`card-datasets.js` `_placeCircular`, given to `Chart.hecCircular.place`, which works out none) — the one rule in `history-stats.js` `meanOf` | `sensor/recorder.py` `_time_weighted_circular_mean`, `recorder/statistics.py` `weighted_circular_mean` (its statistics of a `measurement_angle`) | `filter.py` `update_from_source` — the same rule (its weights its EMA's: each value's duration times exp(−age / tau)), checked by its session against Home Assistant's `weighted_circular_mean` |
 
 Home Assistant's circular mean is the one to use (set by the user, 1.2.90: it replaced
 lowpass_dt's shortest-way mean, `Σ w · wrap(x − m) = 0` — a mean with several solutions when

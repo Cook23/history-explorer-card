@@ -4,6 +4,59 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.2] - 2026-12-25
+
+### Changed
+- The graphs laid out in three formats, by the room there is: normal, small (a window under 640 px), very small (a card under 300 px)
+- On a small screen, the Y axes' units above them: with two axes, the plot 39 % wider on a phone 360 px wide; `yLabels: above` asks for it anywhere
+- The side margins 4 px instead of 16, growing on a card wider than 560 px, up to 16 px at 1400 px; the handle, the units, the close button and the toolbar in line with each other
+- A timeline's and an arrowline's names above their rows, whole, instead of cut left of them (`yLabels: outside`: left of them)
+- `labelAreaWidth` is `auto` by default: 55 px, 42 px with the units above, instead of 65
+- The time labels' step is the same on every graph of the card, the narrowest plot's
+- The SI multiple of a Y axis chosen from its graduations too: an axis up to 10 000 W is in kW
+- `scale` and `process` give the value everywhere: the curve, the legend, the tooltip, the values over the graph, the thresholds of a color
+- `unit` replaces Home Assistant's unit and nothing else: its values are written in the best multiple, as any other's (`siConversionFactor: 0.001`: always in kW)
+- `siConversionFactor` sets how the values are written, everywhere, without multiplying them
+- `ymin`, `ymax`, `yrange`, `ystepSize` and the padlock's range: in the unit of the curve's values, always, not in the multiple chosen for the axis
+- A timeline's numbers written as a curve's (12345.678 W: 12.35 kW)
+- An angle's turn is in the value's unit, `scale` or not: 360 for one in °, in a curve as in an arrowline
+- An arrow keeps the last direction known while its sensor is unavailable, as a curve does; `showUnavailable: true`, a gap
+- A timeline with `process`: its blocks under 2 px merged, as any other's
+- The point a tooltip shows stays highlighted up to the end of the tooltip's fade-out
+- The card's file 10 % smaller: the parts of Chart.js no graph uses taken out, what the code wrote several times written once
+
+### Fixed
+- A sensor's mean not the same on a curve, in bars, on arrows and over a graph, where it was unavailable
+- `aggregateFunc`, `groupBy` with `showUnavailable`: a group's point lost next to a gap
+- `scale` negative: the minimum and the maximum of the statistics swapped; a meter's increases taken for resets
+- An angle whose curve goes past 0° or 360°: its color's thresholds and `showStats` taken from its place on the graph (*Max 370°*), one made negative by `scale` or `process` written -10° in the legend
+- `stateMap` with `scale`: the states' labels lost in the tooltip; with a unit: the unit after the label (`high W`)
+- `showState` of a text: a unit after it, and the state as it is instead of its name in Home Assistant
+- `fill`: `light`, `solid`, `fade` in the color of the last value all along a curve whose color varies, bars and arrows too
+- `colorTransition: smooth` without effect on the arrows and the bars
+- `true` read as 1 by an option expecting a number; `unit` left empty: the curve's automatic color not its unit's
+- The legend not written in its axis' unit with `siConversionFactor: 1`
+- The present taken from this device's clock instead of Home Assistant's
+- The night the clocks go back: the window one hour behind for an hour
+- On a narrow card, linked graphs with different time labels, some of them missing
+- A small empty box in the plot on a very small card, for a right graduation without its label
+- The legend's first label under the chain icon of linked graphs
+- The entity selector's values: `scale`, `process`, `unit`, `siConversionFactor` and `rounding` ignored, a state as it is (`on`) instead of its name in Home Assistant, one with a digit shown as an hour (`Track 3`: 00:00)
+- A long-press on the label of a curve whose state is a text: no curve menu
+- The card left empty when what this device kept for it couldn't be read
+- This device's storage full: the card's state no longer synced in Home Assistant either
+- The info panel opened again on a page without a card, the entity's last value old: its history asked again without end, the page blocked
+- The info panel's *Display* link missing for a number without a unit while its sensor is unavailable
+- The info panel's toolbar: its date on two lines in a dialog just opened, its last button cut on a very narrow one
+- `defaultInfoPanel` set in the YAML: the info panel stayed off on a device that never showed the card
+
+### Tests
+- The three formats, the margins growing with the card, a phone and a tablet turned: the units, the columns, the margins, what is in line, the window alone crossing 640 px, a gesture on a row's name
+- The time labels of every graph, linked or not, with a right Y axis or not, on cards 290 to 430 px wide, over the last 24 hours and from midnight to midnight: the same ones, all shown, never touching; a curve moved to the left axis and back
+- The three formats in the info panel; the info panel opened again; `defaultInfoPanel` on another device
+- The point highlighted during the tooltip's fade; a state's name in the selector; the curve menu of a curve of states
+- An error the card catches as its content is built now fails the test; every text checked in every language; the color box of an arrow's and of a state's tooltip
+
 ## [v1.3.1] - 2026-12-23
 
 ### Changed

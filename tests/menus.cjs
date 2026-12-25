@@ -45,6 +45,22 @@ module.exports = async function()
     const curve = async () => { await t.longPress(await t.E('legendPt(0,0)')); };
     const graph = async () => { await t.longPress(await t.E('moPt(0)')); };
     const A = '#et_0_appearance_sub';
+    await t.step('the selector\'s texts beside a name: a state\'s text as it is, its digits included; an empty one empty; a date and time alone as an hour', async () => {
+        const r = await t.E(`['Track 3', 'Living room 5', '', '2026-11-14T10:00:00Z', '12.5'].map(state => { const I = el.instance, h = I._hass; I._hass = { ...h, states: { ...h.states, 'sensor.x': { entity_id: 'sensor.x', state, attributes: {} } } };
+            try { return I._valueText('sensor.x'); } finally { I._hass = h; } })`);
+        return r[0] === 'Track 3' && r[1] === 'Living room 5' && r[2] === '' && /^\d{1,2}:\d{2}/.test(r[3]) && /^12[.,]5/.test(r[4]) ? true : JSON.stringify(r);
+    });
+    await t.step('the selector\'s values as the card writes them: scale, unit, siConversionFactor of entityOptions — no multiple chosen without siConversionFactor', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, h = I._hass, o = I.pconfig.entityOptions, of = x => { I.pconfig.entityOptions = { 'sensor.x': x }; return I._valueText('sensor.x'); };
+            I._hass = { ...h, states: { ...h.states, 'sensor.x': { entity_id: 'sensor.x', state: '12345.678', attributes: { unit_of_measurement: 'W', state_class: 'measurement' } } } };
+            try { return [of({}), of({ scale: 2 }), of({ siConversionFactor: 0.001 }), of({ unit: 'kW' })]; } finally { I._hass = h; I.pconfig.entityOptions = o; } })()`);
+        return JSON.stringify(r) === '["12,346 W","24,691 W","12.35 kW","12,346 kW"]' ? true : JSON.stringify(r);
+    });
+    await t.step('the selector\'s states under Home Assistant\'s names, as everywhere', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, h = I._hass; I._hass = { ...h, localize: k => k.endsWith('.state.on') || k.endsWith('_.on') ? 'Allumé' : '', states: { ...h.states, 'switch.x': { entity_id: 'switch.x', state: 'on', attributes: {} } } };
+            try { return I._valueText('switch.x'); } finally { I._hass = h; } })()`);
+        return r === 'Allumé' ? true : r;
+    });
     await t.step('a curve\'s menu: Display, Interpolation, every Appearance choice — open half a second, then closed', async () => all([
         () => choice('Display Curve', curve, ['#et_0_1']),
         () => choice('Display Smart', curve, ['#et_0_0']),
@@ -533,6 +549,16 @@ module.exports = async function()
         return menu && sub && fits6(l) && sub.top >= menu.top && l.some(b => b.scrolls) ? true : JSON.stringify(l);
     });
     done(await t6.close());
+
+    // ── A curve of states (stateMap): its menu, as any curve's ──
+    t = await openCard({ type: 'custom:history-explorer-card', graphs: [{ type: 'line', entities: [{ entity: 'sensor.clim_mode', stateMap: [{ value: 'cold', label: 'Cold' }, { value: 'hot', label: 'Hot' }] }, { entity: 'sensor.power' }] }] }, { mock: { series: true }, height: 700 });
+    await t.wait(1500);
+    await t.step('a long-press on the label of a curve whose state is a text: its curve menu', async () => {
+        await t.longPress(await t.E('legendPt(0,0)')); await t.wait(400);
+        const r = await t.E(`(()=>{ const m = el.querySelector('#et_0'); return [m.style.display, !!m.querySelector('#et_0_appearance'), m.querySelector('#et_0_title').textContent]; })()`);
+        return r[0] === 'block' && r[1] && r[2] === 'sensor.clim_mode' ? true : JSON.stringify(r);
+    });
+    done(await t.close());
 
     return { passed, failed };
 };

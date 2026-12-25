@@ -24,7 +24,7 @@ module.exports = async function()
         return v === '1:sensor.power,sensor.rain:Power' ? true : v;
     });
     await t.step('hours_to_show: the time range', async () => {
-        const v = await t.E(`Math.round(el.instance.timeRangeSeconds()/3600)`);
+        const v = await t.E(`Math.round(el.instance.rangeMs()/36e5)`);
         return v === 12 ? true : 'hours: ' + v;
     });
     await t.step('line_width wins over the look\'s; smoothing: false — straight lines; show: points — the dots', async () => {
@@ -154,15 +154,16 @@ module.exports = async function()
     // ── Aggregation: points_per_hour, aggregate_func, group_by (mini-graph-card's) ──
     // (each curve's points: [time, value], and its groups' start and end)
     const pts = (i = 0) => t.E(`el.instance.graphsInDisplayOrder()[0].chart.data.datasets.map(d=>d.data.map(p=>[+new Date(p.x), p.y, p.columnFrom, p.columnTo]))`);
+    // (at noon: a day just begun holds one value, its min its max)
     t = await openCard({ type: 'custom:history-explorer-card', statistics: { enabled: false }, hours_to_show: 168, group_by: 'date',
         entities: [{ entity: 'sensor.power', aggregate_func: 'max', name: 'Max' }, { entity: 'sensor.power2', aggregate_func: 'min', name: 'Min' }, { entity: 'sensor.watering_cycle', name: 'Avg' }] },
-        { mock: { series: true, historyStep: 600 }, height: 700 });
+        { mock: { series: true, historyStep: 600 }, height: 700, clock: '2026-11-20T12:00:00Z' });
     await t.wait(3000);
     await t.step('group_by: date — a point a day, from midnight to midnight; aggregate_func max: the day\'s highest value, min: its lowest, none: its mean (time-weighted), between them', async () => {
         // (the groups of the window — before it, the value carried from the day before)
         const r = await t.E(`(()=>{ const g=el.instance.graphsInDisplayOrder()[0], t0=Date.parse(el.instance.startTime);
             return g.chart.data.datasets.map((d,k)=>{ const raw=(g.valueSamples?.[k]??[]);
-                return d.data.filter(p=>p.columnTo>t0).map(p=>{ const v=raw.filter(x=>x.t>=p.columnFrom && x.t<p.columnTo).map(x=>x.v);
+                return d.data.filter(p=>p.columnTo>t0).map(p=>{ const v=raw.filter(x=>x.t>=p.columnFrom && x.t<p.columnTo).map(x=>x.y);
                     return { from: p.columnFrom, to: p.columnTo, y: p.y, lo: v.length?Math.min(...v):null, hi: v.length?Math.max(...v):null }; }); }); })()`);
         const [mx, mn, av] = r;
         const midnight = x => new Date(x).getHours() === 0 && new Date(x).getMinutes() === 0;
@@ -525,8 +526,8 @@ module.exports = async function()
         color_thresholds: [{ value: 0, color: '#3498db' }, { value: 400, color: '#c0392b' }], entities: ['sensor.power', { entity: 'sensor.rain', y_axis: 'secondary' }] },
         { mock: { series: true }, height: 700 });
     await t.wait(1500);
-    await t.step('fill: fade with color_thresholds (hard): the curves drawn, their fill fading, no error', async () => {
-        const r = await t.E(`(()=>{ const c=graphAt(0).chart; return { fade: c.getDatasetMeta(0).dataset._model.backgroundColor instanceof CanvasGradient, n: c.getDatasetMeta(1).data.length }; })()`);
+    await t.step('fill: fade with color_thresholds (hard): the curves drawn, their fill fading, each part in its value\'s color, no error', async () => {
+        const r = await t.E(`(()=>{ const c=graphAt(0).chart; return { fade: c.data.datasets[0].colorSteps.map(x=>x.backgroundColor.fade).filter((f,i,l)=>l.indexOf(f)===i).sort().join() === '#3498db,#c0392b' && c.getDatasetMeta(0).dataset._model.backgroundColor instanceof CanvasPattern, n: c.getDatasetMeta(1).data.length }; })()`);
         return r.fade && r.n > 10 && !t.errors.length ? true : JSON.stringify({ r, errors: t.errors });
     });
     done(await t.close());
@@ -534,9 +535,9 @@ module.exports = async function()
     // ── look: mini — its time labels hidden, out of the layout: the plot fills the card (#307) ──
     t = await openCard({ type: 'custom:history-explorer-card', look: 'mini', height: 100, statistics: { enabled: false }, entities: ['sensor.power'] }, { mock: { series: true }, height: 600 });
     await t.wait(1200);
-    await t.step('look: mini: the plot reaches the card\'s sides and nearly its bottom — the hidden time labels take no room (#307)', async () => {
-        const a = await t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[0].chart, a=c.chartArea; return { l: Math.round(a.left), r: Math.round(a.right), b: Math.round(a.bottom), w: c.width, h: c.height }; })()`);
-        return a.l === 0 && a.r === a.w && a.h - a.b <= 6 ? true : JSON.stringify(a);
+    await t.step('look: mini: the plot reaches the card\'s side margins and nearly its bottom — the hidden time labels take no room (#307)', async () => {
+        const a = await t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[0].chart, a=c.chartArea; return { l: Math.round(a.left), r: Math.round(a.right), b: Math.round(a.bottom), w: c.width, h: c.height, m: el.instance.edgeRoom() }; })()`);
+        return a.l === a.m && a.r === a.w - a.m && a.h - a.b <= 6 ? true : JSON.stringify(a);
     });
     done(await t.close());
 

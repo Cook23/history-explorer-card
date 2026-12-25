@@ -99,6 +99,16 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The night the clocks go back: 2:30 comes twice — the second one, 1:30 UTC ──
+    t = await openCard(card({ defaultTimeRange: '24h' }), { mock: { series: true }, clock: '2026-10-25T01:30:00Z', timezone: 'Europe/Paris' });
+    await t.wait(1000);
+    await t.step('the night the clocks go back, the hour that comes twice: the window ends now, 24 hours long; realTimeStep 1H, at the end of the hour', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, at = () => I.windowTimes().map(x => Math.round(( x - Date.parse('2026-10-25T01:30:00Z') ) / 60000)), now = at();
+            I.pconfig.realTimeStep = '1H'; I.today(); return [now, at()]; })()`);
+        return JSON.stringify(r) === '[[-1440,0],[-1410,30]]' ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     // ── The automatic refresh: the graphs drawn again by what it brings, never for nothing — a
     // move of the window of less than a column of pixels draws nothing again ──
     t = await openCard(card({ defaultTimeRange: '1y', statistics: { enabled: true } }), { mock: { series: true, historyDelay: 300 } });

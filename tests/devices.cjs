@@ -34,9 +34,9 @@ const COMMON = [
     ['a curve dropped onto a graph of another type', null, drop('sensor.power_kw', 'binary_sensor.a')],
     ['a timeline row moved before another', null, drop('binary_sensor.b', 'binary_sensor.a', 0)],
     ['a curve moved before another', null, drop('sensor.power_kw', 'sensor.power', 0)],
-    ['an interpolation', null, `I.setInterpolation([{ g: G('sensor.power'), entities: [G('sensor.power').entities[0]] }], 'makima')`],
+    ['an interpolation', null, `I.setInterpolation([{ g: G('sensor.power'), curves: [G('sensor.power').entities[0]] }], 'makima')`],
     ['a curve added', null, `I.addCurves(['sensor.rain'], 'default')`],
-    ['the time range', null, `I.applyTimeRange(48, true); I.writeLocalState()`],
+    ['the time range', null, `I.setRange(60 * 48, true); I.writeLocalState()`],
 ];
 const DYNAMIC_ONLY = [
     ['a curve deleted', null, `I.deleteCurve(G('sensor.power_kw'), X(G('sensor.power_kw'), 'sensor.power_kw'))`],
@@ -68,7 +68,7 @@ module.exports = async function()
                 const entry = e => typeof e === 'string' ? e : Object.fromEntries(Object.keys(e).filter(k => !LOCAL.includes(k)).sort().map(k => [k, e[k]]));
                 return JSON.stringify(Object.keys(v).filter(k => !/^(ha|yaml)_/.test(k)).sort().map(k => [k, k === 'entities' ? v[k].map(entry) : v[k]]));
             };
-            const look = async () => (await t.graphs()).map(g => g.split('@')[0]).join(' | ') + ` — ${await t.E('el.instance.activeRange.timeRangeHours')} h, ${await t.E('el.instance.state.zoomBox')}`;
+            const look = async () => (await t.graphs()).map(g => g.split('@')[0]).join(' | ') + ` — ${await t.E('el.instance.activeRange.minutes / 60')} h, ${await t.E('el.instance.state.zoomBox')}`;
             const local = v => t.E(v === null ? `localStorage.removeItem(${JSON.stringify(key)})` : `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(v)})`);
             const reload = async () => { await t.page.reload(); await t.wait(3500); };
             await t.step(`${label}: ${what} — the same after a reload, on a new device, on a device that saw the card before; Home Assistant left as it was by a device that only loads it`, async () => {

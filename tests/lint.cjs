@@ -10,7 +10,7 @@ const acorn = require('acorn');
 // script)
 const FILES = [
     ...fs.readdirSync(path.join(__dirname, '..', 'src')).filter(f => f.endsWith('.js')).sort().map(f => ['src/' + f, 'module']),
-    ['deps/chart-hec.js', 'script'],
+    ['deps/chart-hec.js', 'module'],
 ];
 
 // Browser globals the sources use, and those the bundled deps/ scripts set

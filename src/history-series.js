@@ -51,6 +51,9 @@ const NOT_SERIES_ATTRIBUTES = [
     "code_format", "code_arm_required", "passive", "radius",
 ];
 
+// An entity's domain (sensor.power: sensor)
+export const domainOf = entity => entity.slice(0, entity.indexOf('.'));
+
 // Series id → { entity, attribute (null for the entity's state) }
 export function seriesOf(id)
 {
@@ -64,11 +67,15 @@ export function seriesId(entity, attribute)
     return attribute ? entity + '.' + attribute : entity;
 }
 
+// A name of Home Assistant's (an attribute, a device class, an integration) as people read it,
+// when it has none in the user's language: its words apart, the first one capitalized
+export const readableName = name => { const _w = name.replace(/_/g, ' '); return _w.charAt(0).toUpperCase() + _w.slice(1); };
+
 // An attribute as people read it: current_temperature → Current temperature; a
 // sub-attribute, each level so: forecast.0.temperature → Forecast › 0 › Temperature
 export function attributeLabel(attribute)
 {
-    return attribute.split('.').map(k => { const _s = k.replace(/_/g, ' '); return _s.charAt(0).toUpperCase() + _s.slice(1); }).join(' › ');
+    return attribute.split('.').map(readableName).join(' › ');
 }
 
 // The value of attributes at path — an attribute, or a sub-attribute (see above), each
@@ -182,7 +189,7 @@ const TEMPERATURE_ATTRIBUTES = ['temperature', 'current_temperature', 'target_te
 // What Home Assistant knows of attribute of entity (in DOMAIN_UNITS): { unit, factor }, or undefined
 function _domainUnit(entity, attribute)
 {
-    const _u = DOMAIN_UNITS[entity.split('.')[0]]?.[attribute];
+    const _u = DOMAIN_UNITS[domainOf(entity)]?.[attribute];
     return typeof _u === 'string' ? { unit: _u, factor: 1 } : _u;
 }
 
@@ -314,6 +321,20 @@ export function attributeHistories(ids, entityHistories)
 // A time of the history in ms, in whatever form it comes: ms (Home Assistant's websocket), a
 // date text, a Date or a moment
 export const msOf = tc => typeof tc === 'number' ? tc : typeof tc === 'string' ? Date.parse(tc) : +tc;
+// A time as a text, UTC, to the second — "2026-11-24T23:00:00Z": as Home Assistant is asked, as the
+// time window is kept (never a local time: the same twice in the night the clocks go back)
+export const utcText = t => new Date(Math.floor(msOf(t) / 1000) * 1000).toISOString().replace('.000Z', 'Z');
+
+// The lengths of time the card counts in, in ms: an hour, a day, and Home Assistant's statistics'
+// periods (a month: 30 days)
+export const HOUR_MS = 3600e3, DAY_MS = 86400e3;
+export const PERIOD_MS = { '5minute': 300e3, hour: HOUR_MS, day: DAY_MS, week: 7 * DAY_MS, month: 30 * DAY_MS };
+
+// The time (ms) a row of the history holds from
+export const timeOf = row => msOf(row.last_changed);
+
+// Whether a series is an attribute's, not an entity's state
+export const isAttribute = id => !!seriesOf(id).attribute;
 
 // The series of graphs' curves, each once — what an export of them exports
 export const seriesOfGraphs = graphs => [...new Set(graphs.flatMap(g => g.entities.map(e => e.entity)))];

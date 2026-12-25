@@ -19,7 +19,7 @@ import { CardOperations } from "./card-operations.js";
 import { CardToolbar } from "./card-toolbar.js";
 import { CardSelector } from "./card-selector.js";
 import { CardDatasets } from "./card-datasets.js";
-import { seriesOf } from "./history-series.js";
+import { seriesOf, seriesOfGraphs, msOf } from "./history-series.js";
 import { CardGestures } from "./card-gestures.js";
 import { CardMenus, watchDensity, repaintMagnifierStrokes, MENU_MAX_HEIGHT_VH } from "./card-menus.js";
 import { CardStorage } from "./card-storage.js";
@@ -111,11 +111,8 @@ export class HistoryCardState {
         this._lastBuildMs = 0;   // what drawing the graphs again last took (scheduleAutoRefresh)
         this._drawTid = 0;       // the graphs to be drawn again from the cache (_drawSoon)
 
-        this.activeRange = {};
-        this.activeRange.timeRangeHours  = 24;
-        this.activeRange.timeRangeMinutes= 0;
-        this.activeRange.tickStepSize    = 1;
-        this.activeRange.tickStepUnit    = 'hour';
+        // (the time range, in minutes, and the time labels' step asked for it: card-timerange.js)
+        this.activeRange = { minutes: 24 * 60, tickStepSize: 1, tickStepUnit: 'hour' };
 
         this.statistics = {};
         this.statistics.enabled = false;
@@ -147,9 +144,19 @@ export class HistoryCardState {
 
 
         this.databaseCallback = null;
-
     }
 
+    // An element of the card by its id
+    byId(id)
+    {
+        return this._this?.querySelector('#' + id) ?? null;
+    }
+
+    // The window shown: its start and its end (ms)
+    windowTimes()
+    {
+        return [msOf(this.startTime), msOf(this.endTime)];
+    }
 
     // --------------------------------------------------------------------------------------
     // Color queries
@@ -184,7 +191,7 @@ export class HistoryCardState {
     // Assistant doesn't say is
     _darkBackground()
     {
-        const bgcol = getComputedStyle(this._this.querySelector('#maincard')).backgroundColor.match(/^rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+        const bgcol = getComputedStyle(this.byId('maincard')).backgroundColor.match(/^rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
         return !!( bgcol && bgcol.length == 4 && (((+bgcol[1]) + (+bgcol[2]) + (+bgcol[3])) / 3 <= 100) );
     }
 
@@ -225,7 +232,7 @@ export class HistoryCardState {
             // (the card's background changing in a fade when the theme switches — Home
             // Assistant's ha-card: transition all 0.3 s —: read again once at its color, the
             // frame after the switch finding it still dark, see followTheme)
-            this._this.querySelector('#maincard')?.addEventListener('transitionend', e => {
+            this.byId('maincard')?.addEventListener('transitionend', e => {
                 if( e.target.id === 'maincard' && /background/.test(e.propertyName) && this.contentValid ) this.followTheme(this._darkBackground());
             });
 
@@ -266,10 +273,10 @@ export class HistoryCardState {
             // (the content's own: the one of a content made before stopped — see letGo)
             this._resizeObserver?.disconnect();
             this._resizeObserver = new ResizeObserver(() => { this.resize(); });
-            this._resizeObserver.observe(this._this.querySelector('#maincard'));
-            // (its menus open placed again as the window is resized — the content's own, as above)
-            this._menusWatch?.();
-            this._menusWatch = this.watchMenusOnResize();
+            this._resizeObserver.observe(this.byId('maincard'));
+            // (laid out again as the window is resized — the content's own, as above)
+            this._windowWatch?.();
+            this._windowWatch = this.watchWindow();
 
             // Update the info panel config in the browser local storage to sync with the YAML
             this.writeInfoPanelConfig();
@@ -295,7 +302,7 @@ export class HistoryCardState {
         clearInterval(this._refreshTimer); this._refreshTimer = null;
         this._resizeObserver?.disconnect(); this._resizeObserver = null;
         this._densityWatch?.(); this._densityWatch = null;
-        this._menusWatch?.(); this._menusWatch = null;
+        this._windowWatch?.(); this._windowWatch = null;
         this.clearGraphs();
         this.stopWatchingShown();
         this.stopClosingPointedOut();
@@ -327,7 +334,7 @@ export class HistoryCardState {
 
         setLanguage(locale);
         // (the default title in the user's language: "(new)" translated)
-        if( this.ui.defaultTitle && versionIsNew ) this._this?.querySelector('#maincard')?.setAttribute('header', defaultTitle());
+        if( this.ui.defaultTitle && versionIsNew ) this.byId('maincard')?.setAttribute('header', defaultTitle());
 
         this.ui.wideInterval = ['da', 'nl', 'sv', 'sk', 'ru'].includes(locale);
 
@@ -401,7 +408,7 @@ export class HistoryCardState {
     noteAskedStates(request)
     {
         const _ids = new Set(request.entity_ids ?? request.statistic_ids ?? []);
-        for( const id of [...this.graphs.flatMap(g => g.entities.map(e => e.entity)), ...this.optionSeriesIds()] ) if( _ids.has(seriesOf(id).entity) ) this._seeState(id);
+        for( const id of [...seriesOfGraphs(this.graphs), ...this.optionSeriesIds()] ) if( _ids.has(seriesOf(id).entity) ) this._seeState(id);
     }
 
 
@@ -426,7 +433,7 @@ function isSingleSymbol(s)
 
 function getLocalizedDateString(locale, style)
 {
-    let s = new Intl.DateTimeFormat(locale, style).formatToParts(new Date());
+    let s = new Intl.DateTimeFormat(locale, style).formatToParts();
 
     return s.map(part => {
         switch( part.type ) {
@@ -712,9 +719,10 @@ class HistoryExplorerCard extends HTMLElement
         // Generate card html
 
         // Header
+        // (without a title, what comes first clear of the card's top edge and its rounded corners)
         let html = `
             <ha-card id="maincard" header="${this.instance.ui.hideHeader ? '' : header}">
-            <div id='graphlist' class='card-content' style='margin-top:0px;padding-top:0px;'>
+            <div id='graphlist' class='card-content' style='margin-top:0px;padding:${this.instance.ui.hideHeader ? 8 : 0}px 0 8px;'>
             ${this.instance.addUIHtml(tools & 1, selector & 1, bgcol, inputStyle, invertZoom, 0)}
             ${selector & 1 ? '' : this.instance.menusOnlyHtml()}
         `;

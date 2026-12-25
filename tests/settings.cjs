@@ -8,6 +8,12 @@ const { openCard } = require('./lib.cjs');
 const YAML = (extra = {}) => ({ type: 'custom:history-explorer-card', defaultTimeRange: '24', statistics: { enabled: false },
     graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.rain' }] }], ...extra });
 
+// The card's translations (src/translations): { language: its texts }
+const translations = () => {
+    const fs = require('fs'), dir = require('path').join(__dirname, '../src/translations');
+    return Object.fromEntries(fs.readdirSync(dir).map(f => [f.replace('.json', ''), JSON.parse(fs.readFileSync(dir + '/' + f, 'utf8'))]));
+};
+
 module.exports = async function()
 {
     let passed = 0, failed = 0;
@@ -152,16 +158,20 @@ module.exports = async function()
 
     // ── Every language's options menu no wider than the French one (the one tried on screen) ──
     t = await openCard(YAML(), { mock: { series: true } });
+    await t.step('every text in every language, the same ones', () => {
+        const _names = (o, path = '') => Object.entries(o).flatMap(([k, v]) => typeof v === 'object' ? _names(v, path + k + '.') : typeof v === 'string' && v !== '' ? [path + k] : []);
+        const langs = translations(), _en = _names(langs.en).join();
+        const bad = Object.keys(langs).filter(l => _names(langs[l]).join() !== _en);
+        return Object.keys(langs).length >= 10 && !bad.length ? true : bad.join();
+    });
     await t.step('the options menu and its submenus, a bar graph\'s intervals: in every language, no wider than in French (5 % more at most)', async () => {
-        const src = require('fs').readFileSync(require('path').join(__dirname, '../src/languages.js'), 'utf8');
         const MENUS = { options: ['options_export', 'options_reset', 'options_all'], export: ['export_csv', 'export_stats'],
                         reset: ['reset_additions', 'reset_initial'], confirm: ['confirm_ok', 'confirm_cancel'],
                         interval: ['_10m', '_30m', 'hourly', 'daily', 'weekly', 'monthly', 'rawline'] };
-        const langs = {};
-        for( const m of src.matchAll(/const lang_(\w+) =([\s\S]*?)\n};?\n/g) ) {
-            langs[m[1]] = {};
-            for( const k of Object.values(MENUS).flat() ) { const r = new RegExp('"' + k + '"\\s*:\\s*"([^"]*)"').exec(m[2]); if( r ) langs[m[1]][k] = r[1]; }
-        }
+        const langs = Object.fromEntries(Object.entries(translations()).map(([l, texts]) => {
+            const _all = Object.assign({}, ...Object.values(texts.ui));
+            return [l, Object.fromEntries(Object.values(MENUS).flat().map(k => [k, _all[k]]))];
+        }));
         const wider = await t.E(`(()=>{ const L=${JSON.stringify(langs)}, M=${JSON.stringify(MENUS)}, c=document.createElement('canvas').getContext('2d');
             c.font='14px Roboto, Noto, sans-serif'; const w=(m,t)=>c.measureText(t+(m==='options'?' ▸':'')).width; const out=[];
             for( const m in M ) { const fr=Math.max(...M[m].map(k=>w(m,L.fr[k])));

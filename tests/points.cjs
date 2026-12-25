@@ -158,7 +158,7 @@ module.exports = async function()
         // beside one 20 px from its bottom: moved back inside — the arrow never in its
         // rounded corners)
         const at = (xAlign, yAlign, x, y) => t.E(`(()=>{ const c=graphAt(0).chart, tt=c.tooltip;
-            tt._hecShowTooltip('a long enough text for the tooltip to be moved', 0, 0, c.canvas, '#333', null, '#fff',
+            const text=document.createDocumentFragment(); text.append('a long enough text for the tooltip to be moved'); tt._hecShowTooltip(text, c.canvas, '#333', null, '#fff',
                 { size: 5, xAlign: '${xAlign}', yAlign: '${yAlign}', cornerRadius: 6, borderWidth: 0, padding: 8, x: ${x}, y: ${y} }, true, null);
             const e=document.getElementById('hec-tooltip-hover'), a=[...e.children].pop().getBoundingClientRect(), b=e.getBoundingClientRect();
             const r={ moved: '${yAlign}'==='center' ? b.bottom <= innerHeight + 1 : b.right <= innerWidth + 1,

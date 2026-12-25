@@ -42,7 +42,7 @@ module.exports = async function()
         await t.step('values narrower than a column: a row a column — their circular mean, weighted by how long each lasts, with their lowest and highest around it (350° and 10° each a minute, 20-minute columns: 0°, −10°, +10°)', async () => {
             const r = await t.E(`(()=>{ const t0=Date.parse('2026-01-01T00:00:00Z'), t1=t0+7*86400e3, data=[];
                 for( let t=t0, k=0; t<t1; t+=60e3, k++ ) data.push({ last_changed: t, state: String(k % 2 ? 10 : 350) });
-                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, data, undefined, { start: t0, end: t1, now: t1 }, 504);
+                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, el.instance._heldValues(data, t1).values, { start: t0, end: t1, now: t1 }, 504);
                 const d=v=>Math.min(Math.abs(v), Math.abs(360-v));
                 return { n: o.length, mean: Math.max(...o.map(x=>d(x[2]))), lo: Math.max(...o.map(x=>Math.abs(x[4].lo+10))), hi: Math.max(...o.map(x=>Math.abs(x[4].hi-10))) }; })()`);
             return r.n === 504 && r.mean < 1e-6 && r.lo < 1e-6 && r.hi < 1e-6 ? true : JSON.stringify(r);
@@ -50,15 +50,15 @@ module.exports = async function()
         await t.step('an entity that isn\'t circular (circular: false): a number\'s mean, lowest and highest — 350 and 10: 180, 10, 350; circular: 400 (grads) — 390 and 10: 0, in its own period', async () => {
             const r = await t.E(`(()=>{ const t0=Date.parse('2026-01-01T00:00:00Z'), t1=t0+7*86400e3, mk=(a,b)=>{ const d=[]; for( let t=t0, k=0; t<t1; t+=60e3, k++ ) d.push({ last_changed: t, state: String(k % 2 ? b : a) }); return d; };
                 const w={ start: t0, end: t1, now: t1 }, I=el.instance;
-                const p=I._arrowColumns({ entity: 'sensor.wind', circular: false }, mk(350, 10), undefined, w, 504)[3];
-                const g=I._arrowColumns({ entity: 'sensor.wind_grad', circular: 400 }, mk(390, 10), undefined, w, 504)[3];
+                const p=I._arrowColumns({ entity: 'sensor.wind', circular: false }, I._heldValues(mk(350, 10), t1).values, w, 504)[3];
+                const g=I._arrowColumns({ entity: 'sensor.wind_grad', circular: 400 }, I._heldValues(mk(390, 10), t1).values, w, 504)[3];
                 return { plain: [p[2], p[2]+p[4].lo, p[2]+p[4].hi].map(v=>Math.round(v*1000)/1000), grads: Math.round(Math.min(g[2], 400-g[2])*1000)/1000 }; })()`);
             return JSON.stringify(r.plain) === '[180,10,350]' && r.grads === 0 ? true : JSON.stringify(r);
         });
         await t.step('a value alone over several columns: one row, as long as it lasts (its own, as the tooltip shows it)', async () => {
             const r = await t.E(`(()=>{ const t0=Date.parse('2026-01-01T00:00:00Z'), t1=t0+86400e3, h=3600e3;
                 const data=[{ last_changed: t0, state: '90' }, { last_changed: t0+6*h, state: '180' }, { last_changed: t0+6*h+60e3, state: '270' }];
-                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, data, undefined, { start: t0, end: t1, now: t1 }, 480);
+                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, el.instance._heldValues(data, t1).values, { start: t0, end: t1, now: t1 }, 480);
                 return o.map(x=>[(x[0]-t0)/60e3, (x[1]-t0)/60e3, Math.round(x[2])]); })()`);
             // (480 columns of 3 min: 90 alone to 6 h; the column of 6 h — 180 a minute, then 270 —, one row; 270 alone after it)
             const s = JSON.stringify(r);
@@ -230,7 +230,7 @@ module.exports = async function()
             const clipped = gi => t.E(`(()=>{ const c=graphAt(${gi}).chart, ctx=c.ctx, A=c.chartArea, r={ inClip: 0, outClip: 0, arrowsInClip: 0, arrows: 0 }, o={ rect: ctx.rect, clip: ctx.clip, save: ctx.save, restore: ctx.restore, fill: ctx.fill };
                 let last=null, depth=0, clipAt=-1;
                 ctx.rect=function(...a){ last=a; return o.rect.apply(this,a); };
-                ctx.clip=function(...a){ const ok=last && Math.abs(last[0]-A.left)<0.5 && Math.abs(last[0]+last[2]-A.right)<0.5 && Math.abs(last[3]-30)<0.5 && Math.abs(last[1]+15-c.getDatasetMeta(0).data[0].getMidPosition())<0.5; if( ok ) clipAt=depth; return o.clip.apply(this,a); };
+                ctx.clip=function(...a){ const ok=last && Math.abs(last[0]-A.left)<0.5 && Math.abs(last[0]+last[2]-A.right)<0.5 && Math.abs(last[3]-30)<0.5 && Math.abs(last[1]+15-c.getDatasetMeta(0).data[0].getCenterPoint().y)<0.5; if( ok ) clipAt=depth; return o.clip.apply(this,a); };
                 ctx.save=function(){ depth++; return o.save.call(this); };
                 ctx.restore=function(){ if( clipAt===depth ) clipAt=-1; depth--; return o.restore.call(this); };
                 ctx.fill=function(...a){ const light=/0[.]3[)]$/.test(String(this.fillStyle)); if( a.length ) { r.arrows++; if( clipAt>=0 ) r.arrowsInClip++; } else if( light ) { if( clipAt>=0 ) r.inClip++; else r.outClip++; } return o.fill.apply(this,a); };
@@ -263,5 +263,20 @@ module.exports = async function()
         });
         const r = await t.close(); passed += r.passed; failed += r.failed;
     }
+    // ── The tooltip's color box ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', graphs: [{ type: 'arrowline', entities: [{ entity: 'sensor.wind_bearing' }] }, { type: 'timeline', entities: [{ entity: 'sun.sun' }] }] },
+        { mock: { series: true, states: { 'sensor.wind_bearing': { state: 123, unit: '°', state_class: 'measurement_angle' } } } });
+    await t.step("the color box of an arrow's and of a state's tooltip: 12 px wide with its border, as a curve's", async () => {
+        const out = [];
+        for( const g of [0, 1] ) {
+            const p = await t.E(`(()=>{ const c = graphAt(${g}).chart, b = c.canvas.getBoundingClientRect(), v = c.getDatasetMeta(0).data[0]._view; return { x: b.left + c.chartArea.left + 60, y: b.top + v.y + v.height / 2 }; })()`);
+            await t.page.mouse.move(p.x, p.y, { steps: 3 }); await t.wait(400);
+            out.push(await t.E(`(()=>{ const s = [...el.querySelectorAll('#hec-tooltip-hover span')].find(e => e.offsetWidth); return s ? s.offsetWidth + ' ' + getComputedStyle(s).borderStyle : 'none'; })()`));
+            await t.page.mouse.move(2, 2); await t.wait(1500);
+        }
+        return out.join() === '12 solid,12 solid' ? true : out.join();
+    });
+    const r = await t.close(); passed += r.passed; failed += r.failed;
+
     return { passed, failed };
 };

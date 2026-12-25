@@ -27,6 +27,8 @@ async function openCard(cfg, opts = {})
     await page.exposeFunction('__setUD', (k, v) => { userData[k] = v; });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    // (an error the card catches as its content is built, and writes in the console: a card left half made)
+    page.on('console', m => { if( m.type() === 'error' && /createContent error/.test(m.text()) ) errors.push(m.text()); });
     // (the card's cache checked against its rules after each change: see card-history.js _checkCache)
     let init = 'window.__HEC_CHECK_CACHE=true;window.__HEC_CACHE_ERRORS=[];window.CFG=' + JSON.stringify({ ...cfg, cardName: (cfg.cardName || 'test') + Date.now() }) + ';';
     if( opts.mock ) init += 'window.MOCK=' + JSON.stringify(opts.mock) + ';';

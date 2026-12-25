@@ -5,32 +5,25 @@
 // may be decimated). Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { formatNumber, humanValues, significant, MEASURE_DIGITS, TOTAL_DIGITS, withUnit } from "./history-units.js";
-import { msOf } from "./history-series.js";
-import { timeWeightedMean, circularMean } from "./history-stats.js";
-import { stateLabel } from "./history-options.js";
+import { formatNumber, humanValues, numberOf, significant, MEASURE_DIGITS, TOTAL_DIGITS, withUnit, isNumber } from "./history-units.js";
+import { msOf, DAY_MS } from "./history-series.js";
+import { asList } from "./history-arrays.js";
+import { meanOf, wrap } from "./history-stats.js";
+import { stateLabel, CHOICE_DOMAINS } from "./history-options.js";
 const moment = window.HXLocal_moment;
 
 
-// A curve's minimum, average (weighted by time: each value counts for as long as it lasted;
-// an angle's — P its period —, Home Assistant's circular mean, in [0, P)) and maximum over [t0, t1]
-// (ms) — samples: { t, v } in time order, the first one possibly before t0 (the value in
-// effect at t0); null when there's none
-function curveStats(samples, t0, t1, P = 0)
+// A curve's minimum, average (weighted by time: each value counts for as long as it lasted; an
+// angle's — P its period —, Home Assistant's circular mean, in [0, P)) and maximum over [t0, t1]
+// (ms) — values: heldValues', the first one possibly before t0 (the value in effect at t0) —,
+// meanOf's; null when there's none
+function curveStats(values, t0, t1, P = 0)
 {
     // (each value over the part of [t0, t1] it lasted: from the one in effect at t0 on)
-    const _spans = samples.map((s, i) => ({ s, a: Math.max(s.t, t0), b: Math.min(i + 1 < samples.length ? samples[i + 1].t : t1, t1) }))
-                          .filter(x => !( x.b < x.a || ( x.b === x.a && x.s.t < t0 ) ));
-    let min = null, max = null;
-    for( const { s, a } of _spans ) {
-        const lo = s.vMin ?? s.v, hi = s.vMax ?? s.v;
-        if( min === null || lo < min.v ) min = { v: lo, t: a };
-        if( max === null || hi > max.v ) max = { v: hi, t: a };
-    }
-    if( min === null ) return null;
-    const _mean = timeWeightedMean(_spans, x => x.s.v, x => x.a, x => x.b);
-    const average = P > 0 ? ( ( circularMean(_spans, x => x.s.v, x => x.a, x => x.b, P, _mean).mean % P ) + P ) % P : _mean;
-    return { min, max, average: { v: average } };
+    const _parts = values.map(v => ({ v, a: Math.max(v.t, t0), b: v.open ? Math.max(v.t, t1) : Math.min(v.end, t1) }))
+                         .filter(p => p.b > p.a || ( p.b === p.a && p.v.t >= t0 ));
+    const m = meanOf(_parts, P, p => p.v.y, p => p.b - p.a, p => p.v.min, p => p.v.max), _shown = v => P ? wrap(v, P) : v;
+    return m && { min: { v: _shown(m.lo), t: _parts[m.iLo].a }, max: { v: _shown(m.hi), t: _parts[m.iHi].a }, average: { v: _shown(m.mean) } };
 }
 
 export class CardValues
@@ -44,17 +37,10 @@ export class CardValues
         return this.resolveOption(e, key);
     }
 
-    // The history of entity j of graph g kept for its values (its samples as numbers, in the
-    // value shown — see shownScale), from its history rows and its process function
-    keepValueSamples(g, j, rows, process)
+    // The values of entity j of graph g (heldValues'), kept for those shown over it
+    keepValueSamples(g, j, values)
     {
-        g.valueSamples ??= [];
-        const _scale = g.chart.data.datasets[j]?.shownScale ?? 1;
-        const _num = x => Number(this.process(x, process)) * _scale;
-        // (an hour of statistics: its mean, with its min and max)
-        g.valueSamples[j] = ( rows ?? [] ).map(r => r.statistics ? { t: msOf(r.last_changed), v: _num(r.state), vMin: _num(r.statistics.min), vMax: _num(r.statistics.max) }
-                                                              : { t: msOf(r.last_changed), v: _num(r.state) })
-                                          .filter(p => !isNaN(p.v));
+        ( g.valueSamples ??= [] )[j] = values;
     }
 
     // The values over graph g, given to its chart to show (Chart.js hecSetValues — it draws
@@ -80,30 +66,25 @@ export class CardValues
         // (its curve's color — or with stateAdaptiveColor: false, the text's)
         const _curveColor = x => typeof x.d.borderColor === 'string' ? x.d.borderColor : this.entityColor(x.e);
         const _color = x => this.resolveOption(x.e, 'stateAdaptiveColor') ? _curveColor(x) : 'var(--primary-text-color)';
-        const t0 = msOf(this.startTime), t1 = Math.min(msOf(this.endTime), Date.now());
+        const [t0, _end] = this.windowTimes(), t1 = Math.min(_end, this.askNow());
         // (a time as the time axis writes it — the card's clock: hour24, else Home Assistant's)
-        const _time = t => moment(t).format(t1 - t0 <= 86400e3 ? this.i18n.styleTimeTicks : this.i18n.styleDateTicks + ', ' + this.i18n.styleTimeTicks);
+        const _time = t => moment(t).format(t1 - t0 <= DAY_MS ? this.i18n.styleTimeTicks : this.i18n.styleDateTicks + ', ' + this.i18n.styleTimeTicks);
         const states = _states.map(x => {
-            const s = this.stateOf(x.e.entity)?.state;
-            // (a state_map's state: its label)
             // (show_indicator: a dot in its curve's color before it)
             const _ind = this.resolveOption(x.e, 'showIndicator') ? _curveColor(x) : false;
-            if( x.d.stateMap?.length ) return { curve: x.j, key: x.e.entity, color: _color(x), unit: '', indicator: _ind, text: stateLabel(x.d.stateMap, String(s ?? '')) ?? String(s ?? '') };
-            if( isNaN(Number(s)) ) return { curve: x.j, key: x.e.entity, color: _color(x), unit: x.d.unit ?? '', indicator: _ind, text: String(s ?? '') };
-            const h = this._roundedValue(Number(s) * ( x.d.shownScale ?? 1 ), x.d);
-            return { curve: x.j, key: x.e.entity, color: _color(x), unit: h.unit, indicator: _ind, text: h.text };
+            return { curve: x.j, key: x.e.entity, color: _color(x), indicator: _ind, ...this.valueText(x.d, this.valueNow(x.e), { named: this.pconfig.stateTextMode !== 'raw' }) };
         });
         const stats = _stats.map(x => {
-            const st = curveStats(g.valueSamples?.[x.j] ?? [], t0, t1, ( this.circularPeriodOf(x.e) ?? 0 ) * Math.abs(x.d.shownScale ?? 1));
+            const st = curveStats(g.valueSamples?.[x.j] ?? [], t0, t1, this.circularPeriodOf(x.e) ?? 0);
             return st && { curve: x.j, key: x.e.entity, color: _color(x), name: _stats.length > 1 ? ( x.d.name ?? x.e.entity ) : null,
-                           cells: x.which.map(k => { const h = this._roundedValue(st[k].v, x.d);
+                           cells: x.which.map(k => { const h = this.valueText(x.d, st[k].v);
                                return { stat: k, label: i18n('ui.values.' + k), value: withUnit(h.text, h.unit), time: k !== 'average' ? _time(st[k].t) : null }; }) };
         }).filter(x => x);
         // (a value at a point of curve j — the point hovered: as its value now, with its time;
         // a circular curve's given by Chart.js in [0, period), as its labels show it)
         const format = (j, y, x) => {
             const d = g.chart.data.datasets[j];
-            const h = this._roundedValue(Number(y), d);
+            const h = this.valueText(d, Number(y));
             return { text: h.text, unit: h.unit, time: _time(msOf(x)) };
         };
         // (the icon with them, alignIcon: state; their place, alignState; their size, fontSize
@@ -112,35 +93,48 @@ export class CardValues
             align: o('alignState'), fontSize: o('fontSize'), icon: this.graphStateIcon(g) });
     }
 
-    // A value of dataset d as the values over a graph show it: written for a person (humanText)
-    // — with a state_map, the label of the state drawn there → { text, unit }
-    _roundedValue(v, d)
+    // What dataset d's internal values vs (one, or several in one unit) are written as, wherever they're
+    // shown — the one way: its legend, its tooltip, its timeline's blocks, the values over its graph —
+    // → { text, texts, unit ('' for none) }: with a stateMap, the label of the state (a text) or of the
+    // place drawn (a number) — one it doesn't list, as it is —; a number, written for a person (humanText;
+    // unit: another one than the curve's; choose: false, written in it as it is); a text — a
+    // choice's name (CHOICE_DOMAINS), a digit or not —, named as Home Assistant names it (getLocalizedState;
+    // named: false, as it is); prefix: false, no multiple chosen (humanText)
+    valueText(d, vs, { unit, choose, named = true, prefix } = {})
     {
-        if( d?.stateMap?.length ) return { text: stateLabel(d.stateMap, Math.round(v)) ?? '', unit: '' };
-        const h = this.humanText(d, v);
-        return { text: h.text, unit: h.unit ?? '' };
+        const _list = asList(vs), _texts = texts => ({ text: texts[0], texts, unit: '' });
+        if( d.stateMap?.length ) return _texts(_list.map(v => stateLabel(d.stateMap, typeof v === 'number' ? Math.round(v) : v) ?? ( typeof v === 'number' ? '' : String(v) )));
+        if( !_list.every(isNumber) || CHOICE_DOMAINS.includes(d.domain) )
+            return _texts(_list.map(v => named ? this.getLocalizedState(String(v), d.domain, d.device_class, d.entity_id) : String(v)));
+        const h = this.humanText(d, _list.map(numberOf), unit, choose, prefix);
+        return { ...h, unit: h.unit ?? '' };
     }
 
-    // Values vs of curve d (dataset: its unit, rounding, asGiven, total, entity_id) written for
+    // Values vs of curve d (dataset: its unit, rounding, total, entity_id, toInternal, imposedAs) written for
     // a person (a legend's value, a tooltip, the values over a graph…), in one unit → { text,
     // texts, unit }: the curve's rounding when set (the YAML's: its decimals, its unit as it is),
-    // as it is when its options give its unit or a factor shown (asGiven), a meter's in its unit
-    // (total); else written as people
+    // a meter's in its unit (total); else written as people
     // read them (history-units.js humanValues: one prefix for the curve, from what it usually
     // takes — knownRange, all the card knows of it: none known yet, its unit as it is —, 4
     // significant digits, 7 for a total). unit: another one than the curve's (an arrow's
-    // length): as it is, the curve's values saying nothing of it
-    humanText(d, vs, unit = d?.unit)
+    // length): as it is, the curve's values saying nothing of it. choose: false — the unit already
+    // chosen elsewhere (the legend's: its axis'), written in it, never another multiple. prefix: false —
+    // set by the user: no multiple chosen for a value alone, without a curve (the entity selector's);
+    // siConversionFactor's kept
+    humanText(d, vs, unit = d?.unit, choose = unit === d?.unit, prefix = true)
     {
-        const _list = Array.isArray(vs) ? vs : [vs], _digits = d?.total ? TOTAL_DIGITS : MEASURE_DIGITS, nl = this.numberLocale();
+        // (the multiple the YAML imposes — siConversionFactor —: written in it, none chosen)
+        const _as = choose ? d?.imposedAs : undefined;
+        if( _as ) return this.humanText(d, asList(vs).map(v => v / _as.multiple), _as.unit, false);
+        const _list = asList(vs), _digits = d?.total ? TOTAL_DIGITS : MEASURE_DIGITS, nl = this.numberLocale();
         const _fixed = d?.rounding !== undefined;
         // (the YAML's: as it is; a meter — total, total_increasing —: its unit as Home Assistant
         // gives it, set by the user: an index read in kWh, as its meter and Home Assistant show it)
-        if( _fixed || d?.asGiven || d?.total ) {
+        if( _fixed || d?.total ) {
             const texts = _list.map(v => _fixed ? formatNumber(v, d.rounding, nl) : significant(v, _digits, nl));
             return { text: texts[0], texts, unit };
         }
-        const r = unit === d?.unit && d?.entity_id ? this.knownRange(d.entity_id) : null;
+        const r = choose && prefix && d?.entity_id ? this.internalRange(d.entity_id, d.toInternal ?? Number) : null;
         const h = humanValues(_list, unit, _digits, r ? Math.max(Math.abs(r.lo), Math.abs(r.hi)) : undefined, nl);
         return { text: h.texts[0], texts: h.texts, unit: h.unit };
     }

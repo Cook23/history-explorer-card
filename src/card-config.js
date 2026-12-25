@@ -3,9 +3,10 @@
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { parseColor } from "./history-default-colors.js";
-import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, slugOf } from "./history-series.js";
+import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, slugOf, domainOf } from "./history-series.js";
 import { shortNames, nameKey, foldText } from "./legend-names.js";
-import { unitOfState, isMissingState, numberLocale } from "./history-units.js";
+import { unitOfState, isMissingState, numberLocale, isNumber } from "./history-units.js";
+import { naturalOrder, countsOf, entryOf } from "./history-arrays.js";
 import { yamlGraphKey } from "./history-entity-store.js";
 import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, ENTRY_OPTION_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS, CHOICE_DOMAINS } from "./history-options.js";
 
@@ -13,11 +14,6 @@ import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRA
 // history-info-panel.js before an HistoryCardState instance exists (its very first
 // render can happen before its instance is created). HistoryCardState's own methods
 // (CardConfig) just delegate to these, so there's one implementation, not two.
-export function getDomainForEntityPure(entity)
-{
-    return entity.substr(0, entity.indexOf("."));
-}
-
 export function getDeviceClassPure(hass, entity)
 {
     return seriesState(hass, entity)?.attributes?.device_class;
@@ -27,12 +23,10 @@ export function getDeviceClassPure(hass, entity)
 // of choices (CHOICE_DOMAINS: its option a digit or not); else no state class, no unit
 // (unitOfState), its state not a number — one that tells nothing (unavailable, unknown)
 // isn't one: the two others decide
-export function isTimelineState(state)
+function isTimelineState(state)
 {
-    if( CHOICE_DOMAINS.includes(getDomainForEntityPure(state?.entity_id ?? '')) ) return true;
-    const s = state?.state;
-    const _number = s !== undefined && s !== null && String(s).trim() !== '' && !isNaN(Number(s));
-    return state?.attributes?.state_class == null && unitOfState(state) == null && !_number;
+    if( CHOICE_DOMAINS.includes(domainOf(state?.entity_id ?? '')) ) return true;
+    return state?.attributes?.state_class == null && unitOfState(state) == null && !isNumber(state?.state);
 }
 
 // An entity's state to decide its type by: its state now — one that tells nothing
@@ -41,6 +35,13 @@ export function isTimelineState(state)
 function typeState(state, usable)
 {
     return state && isMissingState(state.state) && usable !== undefined ? { ...state, state: usable } : state;
+}
+
+// Whether an entity is a number (see CardConfig.isNumericEntity) — its state telling nothing now,
+// by its last one that does (usable), if any
+export function isNumericPure(hass, entity, usable)
+{
+    return !isTimelineState(typeState(seriesState(hass, entity), usable));
 }
 
 // The type an entity is shown as when nothing sets it (a YAML entity, the info panel): a
@@ -153,11 +154,6 @@ export class CardConfig
     // Entity queries
     // --------------------------------------------------------------------------------------
 
-    getDomainForEntity(entity)
-    {
-        return getDomainForEntityPure(entity);
-    }
-
     // The type entity id is shown as when nothing sets it (baseTypePure), its state telling
     // nothing now: by the last one that does in the cache (lastUsableState)
     baseTypeOf(id)
@@ -220,9 +216,8 @@ export class CardConfig
     // once (a series shown in two graphs is alike with no other)
     nameCounts(ids = seriesOfGraphs(this.graphs))
     {
-        const own = new Map(), full = new Map(), _add = (m, s) => { const k = nameKey(s); m.set(k, ( m.get(k) ?? 0 ) + 1); };
-        for( const id of ids ) { _add(own, this._entityNameOf(id)); _add(full, this._fullNameOf(id)); }
-        return { own, full };
+        const _ids = [...ids];
+        return { own: countsOf(_ids.map(id => nameKey(this._entityNameOf(id)))), full: countsOf(_ids.map(id => nameKey(this._fullNameOf(id)))) };
     }
 
     // Series id's full name: Home Assistant's friendly name, else its id
@@ -279,9 +274,19 @@ export class CardConfig
         return getDeviceClassPure(this._hass, entity);
     }
 
-    getUnitOfMeasure(entity, manualUnit)
+    // Home Assistant's unit of an entity
+    getUnitOfMeasure(entity)
     {
-        return ( manualUnit === undefined ) ? unitOfState(this.stateOf(entity)) : manualUnit;
+        return unitOfState(this.stateOf(entity));
+    }
+
+    // The unit curve e's internal values are in, everywhere — set by the user: Home Assistant's,
+    // unless its YAML's `unit` overwrites it (Home Assistant's then exists nowhere). A multiple of
+    // it is a displayed value's only, a text (_axisUnits, humanText): never a conversion of them,
+    // its siConversionFactor's included
+    valueUnitOf(e)
+    {
+        return e.unit ?? this.getUnitOfMeasure(e.entity);
     }
 
     getStateClass(entity)
@@ -296,7 +301,7 @@ export class CardConfig
             const dc = this.getDeviceClass(entity);
             c = dc ? entityOptions?.[dc] : undefined;
             if( !c ) {
-                const dm = this.getDomainForEntity(entity);
+                const dm = domainOf(entity);
                 c = dm ? entityOptions?.[dm] : undefined;
             }
         }
@@ -386,19 +391,11 @@ export class CardConfig
         return this.resolveOption(e, 'showCurrentValues') !== false;
     }
 
-    // The factor entity e's values are drawn with: its scale, times 10 to the power of its
-    // valueFactor (mini-graph-card's value_factor — a factor shown too: see shownScaleOf)
-    drawScaleOf(e)
+    // The factor entity e's values are multiplied by, everywhere: its scale, times 10 to the
+    // power of its valueFactor (mini-graph-card's value_factor) — see internalValue
+    scaleOf(e)
     {
         return ( e?.scale ?? 1 ) * 10 ** this.resolveOption(e, 'valueFactor');
-    }
-
-    // The factor between entity e's value and the value shown (legend, tooltip, values over
-    // the graph): with its own `unit`, its scale — a conversion —, else 1 (the scale only
-    // changes how it's drawn); times 10 to the power of its valueFactor either way
-    shownScaleOf(e)
-    {
-        return ( e?.unit !== undefined ? ( e?.scale ?? 1 ) : 1 ) * 10 ** this.resolveOption(e, 'valueFactor');
     }
 
     // How an entity's values are grouped into points (mini-graph-card's aggregation):
@@ -446,7 +443,7 @@ export class CardConfig
     // (unavailable) read as the last one that does (typeState)
     isNumericEntity(entity_id)
     {
-        return !isTimelineState(typeState(this.stateOf(entity_id), this.lastUsableState(entity_id)));
+        return isNumericPure(this._hass, entity_id, this.lastUsableState(entity_id));
     }
 
     // The most fitting way to show an entity added from the UI — preselected (bold) in the
@@ -457,7 +454,8 @@ export class CardConfig
     //     total_increasing, or total with such a device class or unit) — bar
     //   - no state class, no unit, not a number (a state...) — timeline (isTimelineState)
     //   - any other measurement — line, smart mode (or the card's own lineMode)
-    // (YAML graph entities without a type keep addGraph's own simpler rule.)
+    // (YAML graph entities without a type keep addGraph's own simpler rule, baseTypePure — an exception
+    // agreed by the user, CLAUDE.md STANDARD: how the YAML's graphs without a type look is kept.)
     detectDefaultType(entity_id)
     {
         const entityOptions = this.getEntityOptions(entity_id);
@@ -469,7 +467,7 @@ export class CardConfig
         const type = entityOptions?.type ? entityOptions.type :
                      this.circularPeriodOf({ entity: entity_id, circular: entityOptions?.circular }) ? 'arrowline' :
                      _cumulative ? 'bar' :
-                     isTimelineState(typeState(this.stateOf(entity_id), this.lastUsableState(entity_id))) ? 'timeline' : 'line';
+                     this.isNumericEntity(entity_id) ? 'line' : 'timeline';
         const lineMode = this.resolveOption({ entity: entity_id }, 'lineMode') || 'smart';
         return { type, lineMode };
     }
@@ -619,7 +617,7 @@ export class CardConfig
                 for( let s in this._hass.states )
                     if( regex && regex.test(s) && !testEntityExclusionList(s, regexExcludes) )
                         _matched.push(s);
-                _matched.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+                _matched.sort(naturalOrder);
                 for( let s of _matched ) series.push({ id: seriesId(s, e.attribute), ent: {...e, 'entity': s} });
             } else {
                 // (attribute: one of the entity's attributes instead of its state)
@@ -711,12 +709,9 @@ export class CardConfig
         // for the next states objects: a name changes seldom, a state often)
         if( this._qualifierCount?.states !== _hass?.states ) this._qualifierCount = { states: _hass?.states, n: new Map() };
         const _folded = this._foldedNames ??= new Map();
-        const _fold = s => { let f = _folded.get(s); if( f === undefined ) _folded.set(s, f = foldText(s)); return f; };
-        const _frequent = q => {
-            const _n = this._qualifierCount.n;
-            if( !_n.has(q) ) { const _q = foldText(q); _n.set(q, Object.values(_hass?.states ?? {}).filter(st => _fold(st.attributes?.friendly_name ?? '').includes(_q)).length); }
-            return _n.get(q) >= 3;
-        };
+        const _fold = s => entryOf(_folded, s, () => foldText(s));
+        const _carriers = q => { const _q = foldText(q); return Object.values(_hass?.states ?? {}).filter(st => _fold(st.attributes?.friendly_name ?? '').includes(_q)).length; };
+        const _frequent = q => entryOf(this._qualifierCount.n, q, () => _carriers(q)) >= 3;
         return shortNames(items.map(d => ({ name: d.name, device: _device(d.entity_id) })),
                           { frequent: _frequent, lang: String(_hass?.language ?? 'en').slice(0, 2) });
     }

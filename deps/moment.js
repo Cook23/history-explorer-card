@@ -3376,6 +3376,14 @@ function localeData () {
 
 function startOf (units) {
     units = normalizeUnits(units);
+    // HEC: an hour, a minute, a second taken off the time itself, as moment 2.24 does — never set as a
+    // local time, the same twice in the night the clocks go back
+    var span = { hour: 36e5, minute: 6e4, second: 1e3 }[units];
+    if (span) {
+        var time = this._d.valueOf(), local = time + (this._isUTC ? 0 : this.utcOffset() * 6e4);
+        this._d.setTime(time - ((local % span) + span) % span);
+        return this;
+    }
     // the following switch intentionally omits break keywords
     // to utilize falling through the cases.
     switch (units) {

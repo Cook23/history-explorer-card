@@ -40,6 +40,12 @@ module.exports = async function()
             return o.lineMode === undefined && o.alignHeader === undefined && JSON.stringify(o.showStats) === '["min"]' && JSON.stringify(w) === JSON.stringify(want)
                 ? true : JSON.stringify({ o, w });
         });
+        step('a boolean where a number is expected: no number (true was read as 1), the option\'s default', () => {
+            let o;
+            warned(() => { o = normalizeOptions({ pointsPerHour: true, sizePoints: true, rounding: true, barSpacing: false, valueFactor: true, ymin: true }); });
+            const kept = Object.entries(o).filter(([, v]) => typeof v === 'number' || v === true);
+            return kept.length === 0 ? true : JSON.stringify(kept);
+        });
         step('arrowLength: a number from 0 to 100 — out of it, kept within, with a warning —, or an entity; arrowMax: as ymax (~: soft)', () => {
             let a, b, c, d;
             const w = warned(() => { a = normalizeOptions({ arrowLength: 150, arrowMax: '~20' }); b = normalizeOptions({ arrowLength: 'sensor.wind_speed' });
