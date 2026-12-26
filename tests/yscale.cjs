@@ -1107,6 +1107,22 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── Never a number past 9999.99 on an axis whose unit has a larger multiple, while it loads neither ──
+    {
+        const rows = f => { const r = []; for( let a = 6 * 86400; a >= 0; a -= 600 ) r.push([a + 60, String(f(a))]); return r; };
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '7d', statistics: { enabled: true }, graphs: ['sensor.power', 'sensor.power2', 'sensor.slow'].map(entity => ({ type: 'line', entities: [{ entity }] })) },
+            { height: 900, mock: { series: true, historyDelay: 150, states: { 'sensor.slow': { state: 5, unit: 'W', state_class: 'measurement' } },
+                rows: { 'sensor.power': rows(a => a > 5 * 86400 && a < 5.2 * 86400 ? 11500 : 300), 'sensor.power2': rows(a => a < 7200 ? 12500 : 300), 'sensor.slow': rows(a => 5 + a % 7) } },
+              init: `window.__past = []; const _w = setInterval(() => { for( const g of window.el?.instance?.graphs ?? [] ) for( const s of Object.values(g.chart?.scales ?? {}) ) if( !s.isHorizontal() )
+                  for( const l of s.ticks ?? [] ) if( Math.abs(Number(String(l).replace(/,/g, ''))) > 9999.99 ) __past.push(g.entities[0].entity + ' ' + l + ' ' + s.options.scaleLabel.labelString); }, 5);` });
+        await t.wait(4000);
+        await t.step('7 days with a peak over 10 kW, at their start or now, the values coming block by block: the axes in kW as soon as they need it — never a graduation past 9999.99 —; one of a few W: in W', async () => {
+            const r = await t.E(`({ past: [...new Set(__past)], units: el.instance.graphs.map(g => g.chart.options.scales.yAxes[0].scaleLabel.labelString) })`);
+            return !r.past.length && r.units.join() === 'kW,kW,W' ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── Bars stand on 0: their automatic axis always shows it ──
     {
         const bar = (o, x = []) => ({ type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar', aggregateFunc: 'avg', ...o }, ...x] });
