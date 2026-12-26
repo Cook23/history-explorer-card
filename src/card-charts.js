@@ -241,8 +241,9 @@ export class CardCharts
             g.legendCache = this.cacheVersion();
             for( const d of g.chart.data.datasets ) if( 'label' in d ) Object.assign(d, this._legendParts(d));
         }
-        // (the multiple its axes are written in: what it shows decides it, once loaded)
-        if( !this.state.loading && !this.state.drag ) this._writeAxisUnits(g);
+        // (the multiple its axes are written in: what the card knows of its curves decides it — while they
+        // load too: a graph's last values may come well before the others')
+        if( !this.state.drag ) this._writeAxisUnits(g);
         this._autoYAxes(g);
         g.chart.update(duration);
         this._noteGraduations(g);
@@ -263,10 +264,10 @@ export class CardCharts
     }
 
     // The values around the window of the series ids just come: the graphs whose automatic Y
-    // axes they change drawn again, and those only
+    // axes they change, or the unit those are written in, drawn again, and those only
     rescaleGraphs(ids)
     {
-        for( const g of this.graphs ) if( isCurveType(g.type) && g.entities.some(e => ids.has(e.entity)) && this._autoYAxes(g) ) this.redrawChart(g, 0);
+        for( const g of this.graphs ) if( isCurveType(g.type) && g.entities.some(e => ids.has(e.entity)) && [this._autoYAxes(g), !this.state.drag && this._writeAxisUnits(g)].includes(true) ) this.redrawChart(g, 0);
     }
 
     // The datasets of a chart: a line or bar graph's curves and bars (each drawn on its Y
@@ -1252,10 +1253,10 @@ export class CardCharts
     // part of what their multiple is chosen from (_usualOf) — set by the user: 8 500 W on an axis
     // up to 10 000 is written in kW too —, then, when it's further than before, the graphs whose
     // multiple it changes, its linked ones too, written in it: never back for a smaller window.
-    // Not while its values are loading, nor during a gesture
+    // Not during a gesture
     _noteGraduations(g)
     {
-        if( !isCurveType(g.type) || this.state.loading || this.state.drag ) return;
+        if( !isCurveType(g.type) || this.state.drag ) return;
         const _to = this._graduatedTo ??= new Map(), _sets = g.chart.data.datasets;
         let _further = false;
         for( const id of [LEFT_Y_AXIS, RIGHT_Y_AXIS] ) {

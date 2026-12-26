@@ -12,6 +12,7 @@ Changelog for the HA History Explorer Card.
 - Lux with their multiple, as W and kW: 70 klx rather than 70 000 lx; ppm and BTU/h with theirs: 12 ‰, 12 kBTU/h rather than 12 000
 
 ### Fixed
+- A Y axis past 9999 W still written in W once loaded: in kW at once
 - A Y axis' number too wide, cut anywhere (`120,0` / `00`): now between its thousands only, with fewer graduations
 
 ## [v1.3.3] - 2026-12-25
