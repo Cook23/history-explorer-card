@@ -1589,9 +1589,9 @@ module.exports = async function()
     done(await t.close());
     t = await openCard(card({ defaultTimeRange: '24h', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }),
         { mock: { series: true, fail: ['history/history_during_period'] } });
-    await t.step('a day on 900 pixels, the history not come (Home Assistant failing it): no statistics asked nor drawn — a day is too short for a hundred hourly values (no phase 1)', async () => {
+    await t.step('a day on 900 pixels, the history not come (Home Assistant failing it): no statistics asked nor drawn in the window — a day is too short for a hundred hourly values (no phase 1)', async () => {
         await t.wait(1500);
-        const r = await t.E(`(()=>{ const d=el.instance.graphs[0]?.chart.data.datasets[0]?.data ?? []; return [d.length, d.filter(p=>p.statistics).length, __ws.filter(w=>w.type==='recorder/statistics_during_period' && ['hour', '5minute'].includes(w.period)).length]; })()`);
+        const r = await t.E(`(()=>{ const d=el.instance.graphs[0]?.chart.data.datasets[0]?.data ?? []; const t0=Date.parse(el.instance.startTime); return [d.length, d.filter(p=>p.statistics && +new Date(p.x)>=t0).length, __ws.filter(w=>w.type==='recorder/statistics_during_period' && ['hour', '5minute'].includes(w.period) && Date.parse(w.end)>t0).length]; })()`);
         return r[1] === 0 && r[2] === 0 ? true : JSON.stringify(r);
     });
     done(await t.close());

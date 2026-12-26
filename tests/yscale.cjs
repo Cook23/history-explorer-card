@@ -19,7 +19,7 @@ const draw = f => `(()=>{
     const I = el.instance, id = 'sensor.power', now = Date.now(), M = window.HXLocal_moment;
     for( const l of ['hist', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
     const H = (t, v) => ({ last_changed: t, state: String(v) });
-    const rows = (${f})(now, H), a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf();
+    const rows = (${f})(now, H), a = M().subtract(2, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf();
     I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
     I.generateGraphDataFromCache();
     return axis();
