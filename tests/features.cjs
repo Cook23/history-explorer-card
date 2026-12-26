@@ -52,8 +52,8 @@ module.exports = async function()
 
     t = await openCard(card({ defaultTimeRange: '2d', statistics: { enabled: true, period: 'hour', force: true },
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, historyStep: 60 } });
-    await t.step('statistics forced: the 5-minute statistics only (a column of pixels shorter than 5 minutes; two days, too short for a hundred hourly values: no phase 1), the history only for the last hours (the probe of the last one, the minutes after the 5-minute ones)', async () => {
-        const st = await ownWsOf(t, 'recorder/statistics_during_period'); const h = await wsOf(t, 'history/history_during_period');
+    await t.step('statistics forced: the 5-minute statistics only (a column of pixels shorter than 5 minutes; two days, too short for a hundred hourly values: no phase 1) — the hourly ones on its side only, for the automatic Y axis —, the history only for the last hours (the probe of the last one, the minutes after the 5-minute ones)', async () => {
+        const _t0 = await t.E('Date.parse(el.instance.startTime)'), st = ( await ownWsOf(t, 'recorder/statistics_during_period') ).filter(w => Date.parse(w.end) > _t0); const h = await wsOf(t, 'history/history_during_period');
         const d = (await t.E('datasets(0)'))[0];
         // (the history: the last hour asked first, and the minutes after the 5-minute statistics — from a whole hour)
         const recent = h.every(w => Date.parse(w.start) >= Date.now() - 3.2 * HOUR);

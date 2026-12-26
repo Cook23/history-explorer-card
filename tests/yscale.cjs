@@ -347,9 +347,9 @@ module.exports = async function()
 
     let t = await openCard(card('3h'), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
-    await t.step('a spike six hours ago, outside the 3 h window: the axis follows what is shown, which fills at least half its height', async () => {
+    await t.step('a spike six hours ago, outside the 3 h window, within the day the axis looks at: the axis grown towards it', async () => {
         const a = await t.E(draw(SPIKE));
-        return a.hi < 6000 && a.max < 10843 && a.max >= a.hi && a.min <= a.lo && fills(a) >= 0.5 ? true : JSON.stringify(a);
+        return a.hi < 6000 && a.max > 1.5 * a.hi && a.min <= a.lo ? true : JSON.stringify(a);
     });
     await t.step('a pan of a few minutes: the same axis', async () => {
         const a = await t.E('axis()');
@@ -357,10 +357,10 @@ module.exports = async function()
         return a.min === b.min && a.max === b.max ? true : JSON.stringify({ a, b });
     });
     await t.step('while a gesture moves the window far, the axis narrows a step at a time — still holding what is shown —; at its end, at once to the tightest', async () => {
-        // (a big swing until 12 hours ago, small values since: the window moved from one to the other;
+        // (a big swing until 40 hours ago — more than a day away at the end —, small values since: the window moved from one to the other;
         // the values replaced, the axis' unit becomes W: the graph built again for it — measured then)
-        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, t < now - 12 * 3600e3 ? ( Math.floor(t / 300e3) % 2 ? 1000 : 0 ) : 500 + ( Math.floor(t / 300e3) % 2 ) * 20)); return r; }`)
-            .replace('I.generateGraphDataFromCache();', `I.state.drag = false; I._setWindow(window.HXLocal_moment(now).subtract(16, 'hour'), window.HXLocal_moment(now).subtract(13, 'hour')); I.generateGraphDataFromCache();`));
+        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, t < now - 40 * 3600e3 ? ( Math.floor(t / 300e3) % 2 ? 1000 : 0 ) : 500 + ( Math.floor(t / 300e3) % 2 ) * 20)); return r; }`)
+            .replace('I.generateGraphDataFromCache();', `I.state.drag = false; I._setWindow(window.HXLocal_moment(now).subtract(44, 'hour'), window.HXLocal_moment(now).subtract(41, 'hour')); I.generateGraphDataFromCache();`));
         await t.wait(500);
         const a = await t.E('axis()');
         const b = await t.E(`(()=>{ const I = el.instance, now = Date.now(); I.state.drag = true; I._setWindow(window.HXLocal_moment(now).subtract(4, 'hour'), window.HXLocal_moment(now).subtract(1, 'hour')); I.generateGraphDataFromCache(); return axis(); })()`);
@@ -398,7 +398,9 @@ module.exports = async function()
         return m.length >= 3 && m.every((x, k) => !k || x > m[k - 1]) && l.every(a => a.max >= a.hi && a.min <= a.lo) && ahead.some(a => a.max > 2 * a.hi) && l.every(onTicks) ? true : JSON.stringify(m);
     });
     await t.step('a pan away from it: the axis narrows a step at a time — never more than a step down at once, never back up —; to and fro a little: the same axis', async () => {
-        const l = await t.E(PAN(9 * 60, 54, -1)), m = steps(l);
+        // (from the spike to more than a day after it)
+        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, Math.abs(t - ( now - 42 * 3600e3 )) < 600e3 ? 0.1 : ( Math.floor(t / 300e3) % 3 ) * 0.005)); return r; }`));
+        const l = await t.E(PAN(41 * 60, 230, -1)), m = steps(l);
         const back = await t.E(`(()=>{ const I = el.instance, now = Date.now(), out = []; I.state.drag = true;
             for( let k = 0; k < 12; k++ ) { const e = now - ( 2 * 60 + ( k % 2 ) * 10 ) * 60e3; I._setWindow(window.HXLocal_moment(e - 3 * 3600e3), window.HXLocal_moment(e)); I.generateGraphDataFromCache(); out.push(axis().max); }
             I.state.drag = false; return out; })()`);
@@ -1098,7 +1100,7 @@ module.exports = async function()
         await t.step(stats ? 'an hour shown, 36 W of noise, 8 kW 3 hours before: the axis up to the peak as the card opens — its statistics asked a day back —, kept since; steadiness 0: the noise as it is'
                            : 'the same without statistics: the noise as it is, no more history asked than the window and one on each side', async () => {
             const top = () => t.E('[yRange(0)[1], yRange(1)[1]]'), a = await top(); await t.wait(5000); const b = await top();
-            const back = await t.E(`Math.min(...__ws.filter(w => w.ids.includes('sensor.power') && w.type === '${stats ? 'recorder/statistics_during_period' : 'history/history_during_period'}').map(w => Date.parse(w.start)))`);
+            const back = await t.E(`Math.min(...__ws.filter(w => w.ids?.includes('sensor.power') && w.type === '${stats ? 'recorder/statistics_during_period' : 'history/history_during_period'}').map(w => Date.parse(w.start)))`);
             const h = ( NOW - back ) / 36e5;
             return a[0] < 100 && b[0] < 100 && ( stats ? a[1] >= 5000 && b[1] === a[1] && h > 24 && h < 50 : a[1] < 100 && b[1] < 100 && h <= 3.2 ) ? true : JSON.stringify({ a, b, h });
         });

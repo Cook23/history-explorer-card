@@ -1272,10 +1272,11 @@ export class CardHistory
         };
         for( const { u, fam, p1 } of plans.values() ) {
             // (a window too short for one: its sides alone, for the automatic Y axes' peaks, from
-            // the finest statistics compiled — to whole days, the window moved within them)
+            // the finest statistics compiled — to whole days, the window moved within them; up to
+            // the whole hours phase 2 asks)
             if( !p1 ) {
                 const _until = fam.length ? gridDown(_now - fam[0].ms - STATS_LAG, HOUR_MS) : -Infinity;
-                for( const [A, B] of [[gridDown(t0 - _side, DAY_MS), Math.min(t0, _until)], [t1, Math.min(gridUp(t1 + _side, DAY_MS), _until)]] )
+                for( const [A, B] of [[gridDown(t0 - _side, DAY_MS), Math.min(gridDown(t0, HOUR_MS), _until)], [gridUp(t1, HOUR_MS), Math.min(gridUp(t1 + _side, DAY_MS), _until)]] )
                     if( B > A ) for( const [a, b] of this._lacking(LAYER[fam[0].kind], u[0], A, B) ) _part(fam[0].kind, a, b, u[0], 1, true);
                 continue;
             }
