@@ -75,13 +75,14 @@ module.exports = async function()
     // height allows — whatever the values ──
     {
         let t = await openCard(card('3h'), { height: 900, mock: { series: true, fail: FAIL } });
-        await t.step('any values — every size from 1e-12 to 1e15 and 1e±300, either sign, equal, a span a billionth of them — and 2 to 11 ticks: ticks of one step of 1, 2, 5 × 10ⁿ, its exact multiples, holding the values, within a step of them, as many as allowed (3 across 0), the next step down needing more', async () => {
+        await t.step('any values — every size from 1e-12 to 1e15 and 1e±300, either sign, equal, a span a billionth of them — and 2 to 11 ticks: ticks of one step of 1, 2, 5 × 10ⁿ, of 4 significant digits at most, its exact multiples, holding the values, within a step of them, as many as allowed (3 across 0), the next step down needing more', async () => {
             const r = await t.E(`(()=>{
                 const T = (lo, hi, max) => window.HXLocal_Chart.hecAxisTicks({ dataMin: lo, dataMax: hi }, max), bad = [];
                 let seed = 7; const rnd = () => ( seed = ( seed * 1103515245 + 12345 ) % 2147483648 ) / 2147483648;
                 const cases = [[-3, 42.4], [0, 2900], [0, 0], [5, 5], [-5, -5], [0.1, 0.3], [-1e-300, 1e-300], [1e300, 1.5e300]];
                 for( const m of [1e-12, 1e-6, 0.02, 0.5, 1, 7, 42.4, 100, 12345, 1e9, 1e15] ) for( const sp of [1e-9, 1e-4, 0.1, 1, 1.5, 3, 1e3] ) for( const sg of [-1, 0, 1] ) cases.push([sg * m, sg * m + sp * m]);
                 for( let k = 0; k < 20000; k++ ) { const e = Math.floor(rnd() * 30) - 14, a = ( rnd() * 2 - 1 ) * Math.pow(10, e); cases.push([a, a + rnd() * Math.pow(10, e + Math.floor(rnd() * 4) - 2)]); }
+                const fine = (s, a, b) => s < Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b))) + 1e-9) - 3) * ( 1 - 1e-6 );   // (more than 4 significant digits)
                 const down = s => { const e = Math.floor(Math.log10(s) + 1e-12), f = Math.round(s / Math.pow(10, e)); return f === 5 ? 2 * s / 5 : s / 2; };
                 for( const [lo, hi] of cases ) for( let mt = 2; mt <= 11; mt++ ) {
                     const tk = T(lo, hi, mt), fail = why => { if( bad.length < 5 ) bad.push({ lo, hi, mt, tk, why }); };
@@ -95,7 +96,9 @@ module.exports = async function()
                     const tol = Math.max(Math.abs(lo), Math.abs(hi)) * 1e-12;
                     if( tk[0] > lo + tol || tk[tk.length - 1] < hi - tol || ( hi > lo && ( tk[0] <= lo - s + tol || tk[tk.length - 1] >= hi + s - tol ) ) ) { fail('bounds'); continue; }
                     const s2 = down(s);
-                    if( hi > lo && Math.ceil(hi / s2 - 1e-9) - Math.floor(lo / s2 + 1e-9) + 1 <= most ) { fail('not the tightest'); continue; }
+                    const a2 = Math.floor(lo / s2 + 1e-9) * s2, b2 = Math.ceil(hi / s2 - 1e-9) * s2;
+                    if( fine(s, tk[0], tk[tk.length - 1]) ) { fail('more than 4 digits'); continue; }
+                    if( hi > lo && !fine(s2, a2, b2) && Math.ceil(hi / s2 - 1e-9) - Math.floor(lo / s2 + 1e-9) + 1 <= most ) { fail('not the tightest'); continue; }
                 }
                 return { n: cases.length * 10, bad }; })()`);
             return r.n > 200000 && !r.bad.length ? true : JSON.stringify(r.bad);
@@ -105,6 +108,7 @@ module.exports = async function()
                 const A = window.HXLocal_Chart.hecAxisTicks, bad = [], def = v => typeof v === 'number' && isFinite(v);
                 let seed = 11; const rnd = () => ( seed = ( seed * 1103515245 + 12345 ) % 2147483648 ) / 2147483648, pick = a => a[Math.floor(rnd() * a.length)];
                 const isNat = s => { const e = Math.floor(Math.log10(s) + 1e-12), f = s / Math.pow(10, e); return [1, 2, 5, 10].some(x => Math.abs(f - x) < 1e-6); };
+                const fine = (s, a, b) => s < Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b))) + 1e-9) - 3) * ( 1 - 1e-6 );   // (more than 4 significant digits)
                 const down = s => { const e = Math.floor(Math.log10(s) + 1e-12), f = Math.round(s / Math.pow(10, e)); return f === 5 ? 2 * s / 5 : s / 2; };
                 let n = 0;
                 for( let c = 0; c < 30000; c++ ) {
@@ -141,7 +145,7 @@ module.exports = async function()
                         if( o.stepSize > 0 && s === o.stepSize ) continue;
                         if( !isNat(s) ) { fail('step'); continue; }
                         if( o.marginMin || o.marginMax ) continue;
-                        const fits = s2 => { const a2 = fixLo ? lo : Math.floor(lo / s2 + 1e-9) * s2, b2 = fixHi ? hi : Math.ceil(hi / s2 - 1e-9) * s2; return s2 >= ( b2 - a2 ) / ( most - 1 ) * ( 1 + 1e-6 ); };
+                        const fits = s2 => { const a2 = fixLo ? lo : Math.floor(lo / s2 + 1e-9) * s2, b2 = fixHi ? hi : Math.ceil(hi / s2 - 1e-9) * s2; return s2 >= ( b2 - a2 ) / ( most - 1 ) * ( 1 + 1e-6 ) && ( s2 === o.stepSize || fixLo && fixHi || !fine(s2, a2, b2) ); };
                         if( o.stepSize > 0 && fits(o.stepSize) ) { fail('stepSize refused though its labels have room'); continue; }
                         if( fits(down(s)) ) { fail('not the tightest'); continue; }
                     }

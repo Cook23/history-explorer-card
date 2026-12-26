@@ -918,7 +918,7 @@ graphs:
 
 Every bound, step and range — `ymin`, `ymax`, `yrange`, `ystepSize`, their right axis' ones — is in **the unit of the curve's values**: Home Assistant's, or its `unit` option's (see [A value, its unit, how it's written](#a-value-its-unit-how-its-written)). Never the multiple the axis is written in: for a sensor in W, `ymax: 15000` is 15 000 W, its axis graduated up to 15 kW. On an axis of several curves in W and kW, the unit of the first one.
 
-`ystepSize` sets the step between the Y axis' labels — unless, at the graph's height, they would overlap: the axis then takes its automatic step, and a warning in the browser's console says so (`ystepSize: 5 — ignored on graph '…'`). Without `ystepSize`, the axis takes the tightest round step (1, 2, 5, 10, 20…) its labels have room for.
+`ystepSize` sets the step between the Y axis' labels — unless, at the graph's height, they would overlap: the axis then takes its automatic step, and a warning in the browser's console says so (`ystepSize: 5 — ignored on graph '…'`). Without `ystepSize`, the axis takes the tightest round step (1, 2, 5, 10, 20…) its labels have room for, with 4 significant digits at most.
 
 `ymin` and `ymax` set the Y axis' range when the card opens, and the range the padlock brings back; the axis can still be moved by hand — unless `ylock: true`.
 

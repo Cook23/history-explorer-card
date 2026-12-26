@@ -5360,7 +5360,8 @@
             var tickString = '';
 
             if (tickValue !== 0) {
-              var numDecimal = -1 * Math.floor(logDelta);
+              // (fork) 0.0099999, a difference of two decimals: 0.01, not a decimal more
+              var numDecimal = -1 * Math.floor(logDelta + 1e-6);
               numDecimal = Math.max(Math.min(numDecimal, 20), 0); // toFixed has a max of 20 decimal places
               tickString = tickValue.toFixed(numDecimal);
             } else {
