@@ -243,10 +243,30 @@ export class CardCharts
         }
         // (the multiple its axes are written in: what it shows decides it, once loaded)
         if( !this.state.loading && !this.state.drag ) this._writeAxisUnits(g);
-        const _auto = this._yAxesAuto?.get(g.chart);
-        if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) { const a = _auto.get(ax.id); if( a ) this._autoYAxis(g.chart, ax, a); }
+        this._autoYAxes(g);
         g.chart.update(duration);
         this._noteGraduations(g);
+    }
+
+    // Graph g's automatic Y axes given the values they hold now (_autoYAxis) → whether one changed
+    _autoYAxes(g)
+    {
+        const _auto = this._yAxesAuto?.get(g.chart);
+        let _changed = false;
+        if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) {
+            const a = _auto.get(ax.id), { dataMin, dataMax } = ax.ticks;
+            if( !a ) continue;
+            this._autoYAxis(g.chart, ax, a);
+            if( ax.ticks.dataMin !== dataMin || ax.ticks.dataMax !== dataMax ) _changed = true;
+        }
+        return _changed;
+    }
+
+    // The values around the window of the series ids just come: the graphs whose automatic Y
+    // axes they change drawn again, and those only
+    rescaleGraphs(ids)
+    {
+        for( const g of this.graphs ) if( isCurveType(g.type) && g.entities.some(e => ids.has(e.entity)) && this._autoYAxes(g) ) this.redrawChart(g, 0);
     }
 
     // The datasets of a chart: a line or bar graph's curves and bars (each drawn on its Y
@@ -639,8 +659,8 @@ export class CardCharts
     // as the axis counts it (log: in decades): from the cache
     // over the time around the window (yScaleRange: the statistics asked for it, or anything
     // loaded there), of each of its curves shown — not an angle (unwrapped around the window),
-    // not a fixed value —, outside the points drawn: its values as drawn (process, scale),
-    // its statistics' min and max with its band (showMinMax). Read again only when the slots
+    // not a fixed value —, outside the points drawn: its values as drawn (process, scale), its
+    // peaks — its history where the cache has it, else its statistics' min and max. Read again only when the slots
     // or the cache change (cacheVersion)
     _yScaleNeighbours(chart, indices, log)
     {
@@ -668,8 +688,7 @@ export class CardCharts
             entries.set(j, a);
             for( const x of heldValues(this.internalRows(e, this.cachedHistory(e.entity, ...R), true), this.askNow(), () => false).values ) {
                 if( x.t >= x0 && x.t <= x1 ) continue;
-                const _band = x.stat ? this.bandWanted(e, true) : null;
-                const [lo, hi] = [_band?.min ? x.min : x.y, _band?.max ? x.max : x.y].map(y => v(y * f)).sort((a, b) => a - b);
+                const [lo, hi] = [x.min, x.max].map(y => v(( isNaN(y) ? x.y : y ) * f)).sort((a, b) => a - b);
                 if( !isNaN(lo) && !isNaN(hi) ) a.push({ x: x.t, lo, hi });
             }
         }

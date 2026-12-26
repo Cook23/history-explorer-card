@@ -5,7 +5,7 @@
 import { optionSeriesIdsOf, optionSeriesOf } from "./card-datasets.js";
 import { seriesOf, attributeHistories, seriesOfGraphs, msOf, utcText, timeOf, isAttribute, HOUR_MS, DAY_MS, PERIOD_MS } from "./history-series.js";
 import { STATE_NOT_LISTED, OPTION_DEFAULTS, YEAR_HOURS, MAX_RANGE_YEARS, STATS_EXPORT_PERIODS, INDIRECT_OPTIONS, configWarning } from "./history-options.js";
-import { HORIZON } from "./card-yscale.js";
+import { zoneOf } from "./card-yscale.js";
 import { perf, REDRAW_CAUSES } from "./card-perf.js";
 import { haRequests, HA_WORKERS } from "./ha-requests.js";
 import { appendAll, minOf, maxOf, entryOf, asList } from "./history-arrays.js";
@@ -44,6 +44,8 @@ const periodOfKind = (kind, period) => kind === 'fine' ? FINE_PERIOD : CALENDAR_
 const COARSE_POINTS = 100;
 // (the phase of phase 1's parts wholly outside the window shown: sent after phase 2's)
 const PHASE_SIDES = 3;
+// How far the background widens the cache on each side of the window, in windows
+const HORIZON = 4;
 // The most rows (periods of its source) a part of phase 1 asked for several entities in a single
 // request may hold — larger, in HA_WORKERS groups once the window has moved, a request for each
 // entity at a first load (see _askMissing)
@@ -837,10 +839,10 @@ export class CardHistory
     }
 
     // A side of a window r long (ms): the time phase 1 asks before and after it, and the purge
-    // never touches — a width, a month at most (the zone: min(3 widths, width + 2 months))
+    // never touches — the automatic Y axes' zone: a width, a day at least, a month at most
     _sideOf(r)
     {
-        return Math.min(r, PERIOD_MS.month);
+        return zoneOf(r);
     }
 
     // The parts of A to B (ms; until now) entity id's layer lacks — no known span holds, nor
@@ -1233,7 +1235,7 @@ export class CardHistory
 
         // (the cache grown, a year at a time, as far as the background fills it: HORIZON
         // windows before the window — 10 years at most, see _growCache)
-        while( t0 - HORIZON * r < this.cache.from && this.cacheSize < CACHE_MAX_DAYS ) this._growCache(YEAR_DAYS);
+        while( t0 - Math.max(HORIZON * r, this._sideOf(r)) < this.cache.from && this.cacheSize < CACHE_MAX_DAYS ) this._growCache(YEAR_DAYS);
 
         const _ids = this.historyEntityIds();
         if( !_ids.length || r <= 0 ) return;
@@ -1269,7 +1271,14 @@ export class CardHistory
             entryOf(m, k, () => ({ kind, a, b, phase, ids: [] })).ids.push(id);
         };
         for( const { u, fam, p1 } of plans.values() ) {
-            if( !p1 ) continue;
+            // (a window too short for one: its sides alone, for the automatic Y axes' peaks, from
+            // the finest statistics compiled — to whole days, the window moved within them)
+            if( !p1 ) {
+                const _until = fam.length ? gridDown(_now - fam[0].ms - STATS_LAG, HOUR_MS) : -Infinity;
+                for( const [A, B] of [[gridDown(t0 - _side, DAY_MS), Math.min(t0, _until)], [t1, Math.min(gridUp(t1 + _side, DAY_MS), _until)]] )
+                    if( B > A ) for( const [a, b] of this._lacking(LAYER[fam[0].kind], u[0], A, B) ) _part(fam[0].kind, a, b, u[0], 1, true);
+                continue;
+            }
             const _lack = this._lacking(LAYER[p1.kind], u[0], t0 - _side, t1 + _side);
             // (a first load: nothing of it there, nor asked)
             const _first = _lack.length === 1 && _lack[0][0] <= Math.max(t0 - _side, this.cache.from) && _lack[0][1] >= Math.min(t1 + _side, _now);
@@ -1651,15 +1660,16 @@ export class CardHistory
         return !q.background && q.gen === this._loadGen && this._inWindow(q.b0, q.b1);
     }
 
-    // The time around the window the automatic Y axes look at (card-yscale.js): HORIZON
-    // windows on each side, from the cache's start — on a grid of the window's length: the same
+    // The time around the window the automatic Y axes look at (card-yscale.js): their widest zone
+    // on each side, from the cache's start — on a grid of the window's length, or that zone's: the same
     // while the window moves within it, or time passes (what's read from it kept, see
     // _yScaleNeighbours) — [from, to] (ms), null for none
     yScaleRange()
     {
         if( !this._cacheReady() ) return null;
         const [t0, t1] = this.windowTimes(), r = Math.max(1, t1 - t0);
-        const a = Math.max(Math.floor(( t0 - HORIZON * r ) / r) * r, this.cache.from), b = Math.ceil(( t1 + HORIZON * r ) / r) * r;
+        const _zone = zoneOf(r, 1), _grid = Math.min(r, _zone);
+        const a = Math.max(gridDown(t0 - _zone, _grid), this.cache.from), b = gridUp(t1 + _zone, _grid);
         return b > a ? [a, b] : null;
     }
 
@@ -1788,12 +1798,19 @@ export class CardHistory
         } finally {
             this.state.loading = this._loading();
             // (an answer for the time outside the window shown changes nothing shown: not drawn
-            // again, a hover, a tooltip left as they are; the next drawing takes it — but the
+            // again, a hover, a tooltip left as they are; the next drawing takes it — but an automatic Y
+            // axis it changes (rescaleGraphs), and the
             // history of a curve in smart mode: its silences are worked out on all the cache
             // knows of it, see card-datasets.js knownHistory — drawn again, those curves' graphs)
             if( q.gen === this._loadGen ) {
                 if( this._inWindow(q.b0, q.b1) ) this._drawSoon(q.ids);
-                else if( q.kind === 'history' ) { const _smart = Array.from(q.ids).filter(id => this.drawnFromKnownHistory(id)); if( _smart.length ) this._drawSoon(_smart); }
+                else {
+                    // (the peaks around the window: an automatic Y axis they change)
+                    const Y = this.yScaleRange();
+                    if( Y && q.b0 < Y[1] && q.b1 > Y[0] ) this.rescaleGraphs(q.ids);
+                    const _smart = q.kind === 'history' ? Array.from(q.ids).filter(id => this.drawnFromKnownHistory(id)) : [];
+                    if( _smart.length ) this._drawSoon(_smart);
+                }
             }
         }
     }

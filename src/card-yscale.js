@@ -2,8 +2,9 @@
 // The automatic Y axis: what is shown first, a steady scale second — an automatic gain, as
 // in audio, with a look ahead
 //
-// 1. Its envelope: the values shown, and those on each side of the window within a zone
-//    (ZONE windows at steady 1), each pulling the envelope towards it the more as it is
+// 1. Its envelope: the values shown, and the peaks on each side of the window within a zone
+//    (ZONE windows at steady 1, never less than a day nor more than a month: zoneOf — set by the
+//    user: an automatic gain never turned up on the noise of a quiet moment), each pulling the envelope towards it the more as it is
 //    nearer the window's edge — weight 1 at the edge, 0 at the zone's end —: what is coming
 //    with a pan is felt before it shows.
 // 2. Attack: the axis grows at once to hold the envelope — what is shown never goes out of
@@ -17,11 +18,14 @@
 //    rounded here. The ticks — round bounds and their step — are Chart.js' alone, made from
 //    them for the axis' height (its own rule; ystepSize, a step it is given).
 // steady, from 0 to 1: 0, the axis follows what is shown, at every frame; 1, the axis only
-// grows, its zone 2 windows on each side; STEADY by default, a zone of a window on each side,
+// grows, its zone 2 windows on each side; STEADY by default, a zone of a window on each side —
+// both within zoneOf's bounds —,
 // the envelope filling at least half the height.
 // Pure: the values come from rangeOf(t0, t1) — { lo, hi } of the values from t0 to t1, the
 // nearest outside included, or null for none.
 // --------------------------------------------------------------------------------------
+
+import { DAY_MS, PERIOD_MS } from "./history-series.js";
 
 const STEADY = 0.5;
 
@@ -29,9 +33,9 @@ const STEADY = 0.5;
 // how far the window's edges travel, in windows, between two release steps)
 const ZONE = 2, BANDS = 12, RELEASE = 0.5;
 
-// (how far the cache's values are read around the window, in windows: the zone, and the
-// background's sides — see card-history.js)
-export const HORIZON = 4;
+// The zone on each side of a window r ms long, at steady: its windows, a day at least, a month at
+// most; none at 0
+export const zoneOf = (r, steady = STEADY) => steady > 0 ? Math.min(Math.max(ZONE * steady * r, DAY_MS), PERIOD_MS.month) : 0;
 
 // The values' range as the axis must show it: at least minSpan high (yrange), else, a
 // single value, 2 high (Chart.js: 1 on each side) — widened evenly, but never across 0 when
@@ -93,7 +97,7 @@ export function chooseYAxis(prev, rangeOf, t0, t1, { minSpan, steady = STEADY, m
 {
     const view = rangeOf(t0, t1);
     if( !view ) return prev ?? null;
-    const r = t1 - t0, env = shownRange(envelope(rangeOf, t0, t1, view, ZONE * steady * r), minSpan, zero);
+    const r = t1 - t0, env = shownRange(envelope(rangeOf, t0, t1, view, zoneOf(r, steady)), minSpan, zero);
     const _at = (min, max) => ({ min, max, t0, t1 }), fit = _at(env.lo, env.hi);
     // (steady 0: what is shown, at every frame)
     if( !prev || steady <= 0 ) return fit;
