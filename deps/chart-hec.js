@@ -947,7 +947,7 @@ import { wrap } from "../src/history-stats.js";
   // lowest of dataMin and min (its highest of dataMax and max), imposed as it is where it is
   // min (max) — dataMin not given, or above it —, else rounded out to a multiple of the step.
   // The step: stepSize, unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ
-  // whose labels don't. Overlapping: two labels nearer than the axis' length over maxTicks - 1
+  // whose labels don't, of TICK_DIGITS significant digits at most. Overlapping: two labels nearer than the axis' length over maxTicks - 1
   // (getTickLimit: its height over twice the font size, 11 at most) — a multiple of the step
   // that near an imposed side left out — but on o.bareEnds (the Y lock's range: its sides
   // are edges, their own labels shown only on the step's grid — see Chart.js's end labels):
@@ -1029,6 +1029,8 @@ import { wrap } from "../src/history-stats.js";
   // (one tick every p / q of another axis' ones, [p, q]: see hecAxisTicks's gridTicks)
   var TIED = [[1, 1], [1, 2], [2, 1], [2, 3], [3, 2]];
 
+  // The significant digits of an automatic axis' labels, at most (set by the user)
+  var TICK_DIGITS = 4;
   Chart.hecAxisTicks = function(o, maxTicks, dataLo, dataHi) {
     var _s = Chart.hecAxisSides(o, dataLo, dataHi);
     if( !_s ) return null;
@@ -1051,6 +1053,9 @@ import { wrap } from "../src/history-stats.js";
       var a = fixLo ? lo : mk(ka), b = fixHi ? hi : mk(kb);
       if( !isFinite(a) || !isFinite(b) ) return null;
       if( b <= a ) b = fixHi ? b : mk(++kb);
+      // (its labels of TICK_DIGITS significant digits at most: no finer step — but the one given,
+      // or both sides imposed)
+      if( s !== o.stepSize && !( fixLo && fixHi ) && s < Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b))) + 1e-9) - TICK_DIGITS + 1) * ( 1 - 1e-9 ) ) return null;
       var gap = ( b - a ) / ( mt - 1 ), eps = Math.max(gap * 1e-9, ( Math.abs(a) + Math.abs(b) ) * 1e-12);
       if( s < gap - eps ) return null;
       // (how near an imposed side a multiple may be: a label's room — none on bareEnds: its
