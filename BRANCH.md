@@ -103,9 +103,14 @@ retention, the entity created later) — an attribute, told by its entity's hist
   Assistant's workers), a request each — a first load, a request per entity:
   - the most precise valid statistics of the hourly family (hour, day, week, month) giving at
     least 100 points over the width shown — never finer than a column of pixels shows;
-  - over min(3 widths, width + 2 months): a width (a month at most) on each free side — in
+  - over min(3 widths, width + 2 months): a width (a day at least, a month at most) on each free side — in
     real time, the left side only (nothing carried over to the right);
   - the automatic Y axis is worked out from it.
+  - Without it (a window too short), its sides alone — a day at least, to whole days —, from the
+    finest statistics compiled, one request for every entity: the automatic Y axis' peaks (set by
+    the user: a day to a month on each side — a noise never filling the graph because the window
+    is quiet; the history where the cache has it, else the statistics' min and max). An entity
+    without statistics: what the cache has, nothing asked for it.
 - **Phase 2 — the fine source,** only when a column of pixels lasts less than an hour (may be
   the only phase):
   - the history or the 5-minute statistics, by the column's width; the history when the

@@ -8,6 +8,7 @@ Changelog for the HA History Explorer Card.
 
 ### Changed
 - The Y labels' column narrower: 49 px, 35 px on a small screen
+- The automatic Y axis looks at the peaks around the window, a day at least and a month at most on each side: the noise of a quiet moment no longer fills the graph
 - Lux with their multiple, as W and kW: 70 klx rather than 70 000 lx; ppm and BTU/h with theirs: 12 ‰, 12 kBTU/h rather than 12 000
 
 ### Fixed

@@ -57,12 +57,16 @@ module.exports = async function()
         const { chooseYAxis } = await import('../src/card-yscale.js');
         const step = (name, ok) => { if( ok === true ) { passed++; console.log('  ✓ ' + name); } else { failed++; console.log('  ✗ ' + name + '  -> ' + ok); } };
         const _a = a => `${a.min}..${a.max}`;
-        // (a year -3 to 37.6, a value of 42.4 at 5.8 months after its end, in the zone on its right)
-        const Y = 365 * 864e5, t0 = 0, t1 = Y, side = t1 + 5.8 / 12 * Y;
+        // (a year -3 to 37.6, a value of 42.4 some 14 days after its end, in the zone on its right — a month)
+        const Y = 365 * 864e5, t0 = 0, t1 = Y, side = t1 + 14.5 * 864e5;
         const rangeOf = (a, b) => { const v = []; if( a < t1 && b > t0 ) v.push(-3, 37.6); if( a <= side && side < b ) v.push(42.4); return v.length ? { lo: Math.min(...v), hi: Math.max(...v) } : null; };
         const f = chooseYAxis(null, rangeOf, t0, t1, { steady: 0 });
         step('steady 0: the bounds are the values shown, as they are (-3 to 37.6), never rounded', f.min === -3 && f.max === 37.6 ? true : _a(f));
         const g = chooseYAxis({ min: -3, max: 37.6, t0, t1 }, rangeOf, t0, t1);
+        // (a window of h hours at 36, a peak at 8000 ago days before it: the top of the bounds)
+        const top = (h, ago, steady) => { const r = h * 36e5, at = -ago * 864e5; return chooseYAxis(null, (a, b) => { const v = []; if( a < r && b > 0 ) v.push(36); if( a <= at && at < b ) v.push(8000); return v.length ? { lo: Math.min(...v), hi: Math.max(...v) } : null; }, 0, r, { steady }).max; };
+        const T = [top(1, 0.1), top(1, 0.5), top(1, 1.1), top(1, 0.1, 0), top(1, 0.1, 0.01), top(24 * 90, 20), top(24 * 90, 31), top(24 * 10, 9), top(24 * 10, 11), top(24 * 90, 31, 1)];
+        step('the zone on each side: a window, a day at least, a month at most, the peaks there counting the less as they are far — none at steady 0', T[0] > 7000 && T[1] > 3500 && T[1] < 5000 && T[2] < 100 && T[3] < 100 && T[4] > 7000 && T[5] > 2000 && T[6] < 100 && T[7] > 500 && T[8] < 100 && T[9] < 100 ? true : T.map(Math.round).join());
         step('the year -3 to 37.6, 42.4 in the zone on its right: the bounds grown towards it, by its weight — values, not a round axis', g.min === -3 && g.max > 37.6 && g.max < 42.4 && !Number.isInteger(g.max) ? true : _a(g));
     }
 
@@ -1077,9 +1081,26 @@ module.exports = async function()
         t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '1w', statistics: { enabled: true },
             graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', showMinMax: mm }] }] }, { height: 700, mock: { series: true } });
         await t.wait(6000);
-        await t.step(`showMinMax: ${mm} — the statistics' extremes around the window ${mm === 'history' ? 'never' : 'counted'} by the axis`, async () => {
+        await t.step(`showMinMax: ${mm} — the statistics' extremes around the window counted by the axis, its band shown there or not`, async () => {
             const n = await t.E(`(()=>{ const a = [...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, [0], false).values()].flat(); return { all: a.length, wide: a.filter(p => p.hi > p.lo).length }; })()`);
-            return n.all > 0 && ( mm === 'history' ? n.wide === 0 : n.wide > 0 ) ? true : JSON.stringify(n);
+            return n.all > 0 && n.wide > 0 ? true : JSON.stringify(n);
+        });
+        done(await t.close());
+    }
+
+    // ── The noise of a quiet hour: a heater at 36 W, 8 kW three hours before ──
+    for( const stats of [true, false] ) {
+        const NOW = Date.parse('2026-11-20T15:07:00Z'), rows = [];
+        for( let a = 3 * 86400; a >= 0; a -= 350 ) rows.push([a + 60, String(36 + 3 * Math.sin(a / 300))]);
+        rows.push([3 * 3600, '8000'], [3 * 3600 - 300, '36']); rows.sort((a, b) => b[0] - a[0]);
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '1h', statistics: { enabled: stats }, graphs: [0, 50].map(yScaleSteadiness => ({ type: 'line', yScaleSteadiness, entities: [{ entity: 'sensor.power' }] })) },
+            { height: 700, mock: { series: true, rows: { 'sensor.power': rows }, historyDelay: 200 }, clock: new Date(NOW).toISOString() });
+        await t.step(stats ? 'an hour shown, 36 W of noise, 8 kW 3 hours before: the axis up to the peak as the card opens — its statistics asked a day back —, kept since; steadiness 0: the noise as it is'
+                           : 'the same without statistics: the noise as it is, no more history asked than the window and one on each side', async () => {
+            const top = () => t.E('[yRange(0)[1], yRange(1)[1]]'), a = await top(); await t.wait(5000); const b = await top();
+            const back = await t.E(`Math.min(...__ws.filter(w => w.ids.includes('sensor.power') && w.type === '${stats ? 'recorder/statistics_during_period' : 'history/history_during_period'}').map(w => Date.parse(w.start)))`);
+            const h = ( NOW - back ) / 36e5;
+            return a[0] < 100 && b[0] < 100 && ( stats ? a[1] >= 5000 && b[1] === a[1] && h > 24 && h < 50 : a[1] < 100 && b[1] < 100 && h <= 3.2 ) ? true : JSON.stringify({ a, b, h });
         });
         done(await t.close());
     }

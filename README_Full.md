@@ -931,17 +931,17 @@ More examples: [Entity options](#entity-options), and the complete example of [Y
 The automatic Y axis of a line or bar graph works like an automatic gain in audio:
 - **Every value** — it always shows every value of the window, and the nearest one on each side where a curve crosses the window's edges;
 - **Bars from 0** — an axis with bars always shows 0: their heights compare. `ymin` cuts them;
-- **Ahead of a pan** — it looks at the values on each side of the window, each counting the more as it is near the edge — fully at the edge, not at all a window away (by default): a pan towards a spike makes the axis grow before the spike shows;
+- **Ahead of a pan** — it looks at the values on each side of the window, each counting the more as it is near the edge — fully at the edge, not at all a window away (by default; a day at least, a month at most) —, their peaks: the history where it's loaded, else the statistics' minimum and maximum. A pan towards a spike makes the axis grow before the spike shows, and the noise of a quiet hour — a heater at 36 W, 8 kW when it heats — never fills the graph;
 - **Growing, narrowing** — it grows at once whenever it must, so that a curve never goes out of it; it narrows only when what it holds fills less than half its height (by default) — during a drag or a pinch, one step at a time, at most one each quarter of a window the time moved (a small pan to and fro keeps it); once the gesture ends, at once as far as it has to;
 - **Round values** — its ends and labels fall on the tightest step of 1, 2, 5 × 10ⁿ whose labels fit the graph's height: the axis moves from one tick to the next, never between. A logarithmic axis does the same, in decades.
 
-The values around the window come from what the card has loaded: as it loads a window, its coarse statistics over a window on each side of it (a month at most), and more while the graphs are looked at (see [Long term statistics](#long-term-statistics)). A curve without statistics (no `state_class`), or with the statistics off, uses only what is loaded: the window alone at first, its sides once they're loaded.
+The values around the window come from what the card has loaded: as it loads a window, its coarse statistics over a window on each side of it (a day at least, a month at most), and more while the graphs are looked at (see [Long term statistics](#long-term-statistics)). A curve without statistics (no `state_class`), or with the statistics off, uses only what is loaded: the window alone at first, its sides once they're loaded.
 
 `yScaleSteadiness` sets the balance between seeing what is shown well and a steady scale, in %, from 0 to 100 — on the card, in `entityOptions`, on an item or on an entity (for its graph); `yScaleSteadinessRight`, the right axis' own (else `yScaleSteadiness`):
-- **What it does** — what the axis holds fills at least 100 − `yScaleSteadiness` % of its height, and it looks as far as `yScaleSteadiness` / 50 windows on each side;
+- **What it does** — what the axis holds fills at least 100 − `yScaleSteadiness` % of its height, and it looks as far as `yScaleSteadiness` / 50 windows on each side, a day at least, a month at most;
 - **0** — the axis follows exactly what is shown, at every move, during a drag too;
 - **50** — the default;
-- **100** — it only grows, looking two windows ahead on each side:
+- **100** — it only grows, looking two windows ahead on each side (a month at most):
 
 ```yaml
 type: custom:history-explorer-card
@@ -1855,7 +1855,7 @@ For example, on a graph 900 pixels wide: a day is drawn from the history (1.6 mi
   - **Phase 0** — once a session, each entity's statistics checked (see *Only valid statistics* below);
   - **Phase 1** — the coarse source — the most precise valid statistics among the hourly, daily, weekly and monthly ones giving the window a hundred values at least (never finer than a column of pixels shows), over the window and a window on each side (a month at most; in real time, the left side only); the automatic Y axis is worked out from it:
     - one request per entity; a short part (a day, a side, the hours not compiled yet) the same for several entities, one request for them all; a larger one, once the window has moved, in 4 groups of entities, a request each;
-    - a window too short for a hundred hourly values (some 4 days) has no phase 1;
+    - a window too short for a hundred hourly values (some 4 days) has no phase 1: only its sides, a day at least, for the automatic Y axis;
   - **Phase 2** — only when a column of pixels lasts less than an hour: the fine source over the window — the 5-minute statistics where a column lasts 5 minutes or more and they're valid, else the history:
     - in blocks from the right, all the same size for a width: up to a day, one block of the window (whole hours); up to 10 days, a day; beyond, a tenth of the window in whole days, a month at most;
     - an entity without statistics always has phase 2, from its history;
