@@ -41,7 +41,6 @@ function escapeSeperator(sep, state)
     return v.includes(sep) || v.includes('"') || /[\r\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
 }
 
-
 // --------------------------------------------------------------------------------------
 // What both exports share: the series shown (an attribute's curve: that attribute), the
 // spinner while Home Assistant answers, the file saved — each export its own request
@@ -133,7 +132,6 @@ class CSVExporter {
 
 }
 
-
 // --------------------------------------------------------------------------------------
 // Export CSV : history DB
 // --------------------------------------------------------------------------------------
@@ -169,7 +167,6 @@ export class HistoryCSVExporter extends CSVExporter {
 
 }
 
-
 // --------------------------------------------------------------------------------------
 // Export CSV : statistics DB
 // --------------------------------------------------------------------------------------
@@ -201,7 +198,6 @@ export class StatisticsCSVExporter extends CSVExporter {
     }
 
 }
-
 
 // --------------------------------------------------------------------------------------
 // Export CSV : the entities' list — what the entity selector knows of each, now

@@ -4,6 +4,28 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.4] - 2026-12-27
+
+### Changed
+- The Y labels' column narrower: 49 px, 35 px on a small screen
+- The automatic Y axis takes better account of what is around the window — each hour's mean and real minimum and maximum, further away on a short window: the noise of a quiet moment no longer fills the graph (`yScaleSteadiness`)
+- The automatic Y axis: a range of 0.01 at least, 4 significant digits at most
+- Lux with their multiple, as W and kW: 70 klx rather than 70 000 lx; ppm and BTU/h with theirs: 12 ‰, 12 kBTU/h rather than 12 000
+- A refresh draws again only the graphs whose values changed; states coming together update the legends once
+- Drags, zooms and loads lighter with many graphs
+- Time ranges over a day: every curve shows something soon, then fills towards the past; loaded faster, in fewer requests
+- Fewer requests to Home Assistant for the graphs off the screen
+- Up to 1 000 000 values kept in memory instead of 500 000: moving over years no longer asks them again
+- Back on the page, the graphs drawn again only where something changed
+
+### Fixed
+- A Y axis past 9999 W still written in W once loaded: in kW at once
+- A Y axis' number too wide, cut anywhere (`120,0` / `00`): now between its thousands only, with fewer graduations
+- Back on the page, Home Assistant not answering yet: the statistics of every sensor used, even those too sparse for it
+
+### Removed
+- The repair of the graphs' groups saved by a version before 1.1.43
+
 ## [v1.3.3] - 2026-12-25
 
 ### Changed

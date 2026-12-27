@@ -128,12 +128,12 @@ module.exports = async function()
 
     t = await openCard(card(), { mock: { series: true }, clock: '2026-11-20T12:00:00Z', init: HELPERS });
     await t.wait(3000);
-    await t.step('the purge past 500 000 rows, the history recorded at fractions of a ms: its limits between them — every rule of the cache kept (each row within a span, the state in force at the limit)', async () => {
+    await t.step('the purge past 1 000 000 rows, the history recorded at fractions of a ms: its limits between them — every rule of the cache kept (each row within a span, the state in force at the limit)', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.many', D = 86400e3;
-            for( let d = 10; d < 50; d++ ) { const a = T - d * D; I._mergeLayer('hist', id, Array.from({ length: 13000 }, (_, k) => ({ last_changed: a + k * 6.5 + 0.37, state: String(k % 3) })), a, a + D, T); }
+            for( let d = 10; d < 50; d++ ) { const a = T - d * D; I._mergeLayer('hist', id, Array.from({ length: 26000 }, (_, k) => ({ last_changed: a + k * 3.5 + 0.37, state: String(k % 3) })), a, a + D, T); }
             const before = I.cacheRows(); window.__HEC_CACHE_ERRORS.length = 0; I._purge(); I._checkCache('test');
             return { before, after: I.cacheRows(), errors: window.__HEC_CACHE_ERRORS.slice(0, 3) }; })()`);
-        return r.before > 500000 && r.after <= 300000 && !r.errors.length ? true : JSON.stringify(r);
+        return r.before > 1e6 && r.after <= 800000 && !r.errors.length ? true : JSON.stringify(r);
     });
     done(await t.close());
 

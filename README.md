@@ -12,7 +12,9 @@
 ---
 
 > [!NOTE]
-> **Performance** — the card balances keeping results (fast, but they may be out of date) and working them out again (safe, but slower). A 0.5 s delay after a click is normal, to tell apart click, long click and double click. Any other lag, or something out of date shown? Please open an [issue](https://github.com/Cook23/history-explorer-card/issues).
+> **Performance** — a 0.5 s delay after a click is normal, to tell apart click, long click and double click. Any other lag, or something out of date shown? Please open an [issue](https://github.com/Cook23/history-explorer-card/issues).
+>
+> **A sensor that talks too much?** [Lowpass DT](https://github.com/Cook23/lowpass_dt), by the same author, filters it and keeps only what is significant: smoother curves, a lighter recorder, faster graphs.
 
 *Developed with Claude Code.*
 
@@ -28,21 +30,8 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
-- **v1.2.103** — The entity selector by type of data, device and entity; the entities' list exported; a YAML imported; Reset to the YAML.
-- **v1.2.102** — Tablets in portrait and landscape: the card follows the screen both ways.
-- **v1.2.96** — Groups of linked graphs: in the YAML, linked from the card, aligned.
-- **v1.2.92** — The tooltips of several graphs opened at once, at the cursor line's time.
-- **v1.2.88** — An arrowline's extremes: the spread of the direction around each arrow.
-- **v1.2.77** — YAML export; optimization stage end (up to 50× faster).
-- **v1.2.40** — Tooltip behaviors by screen size: selected curves, nearest, mixed or all.
-- **v1.2.37** — A curve's appearance chosen in its menu: color, points, width, line style.
-- **v1.2.21** — The calendar: a day chosen to show.
-- **v1.2.18** — mini-graph-card's YAML read as is.
-- **v1.2.15** — Gesture settings; the options menu in submenus.
-- **v1.2.9** — Values over a graph, `look: mini`; attributes as curves.
-- **v1.2.6** — The graph menu, cut and paste.
-- **v1.2.4** — Two Y axes; colors from thresholds or another entity; the info panel everywhere.
-- **v1.2.2** — The curve menu in submenus; the tooltip on a click.
+- **v1.3.4** — Improved automatic Y axis.
+- **v1.3.0** — Stabilization and code clean-up.
 - **v1.2.0** — Complete rewrite: cleaner code, new performance and features.
 
 📖 [CHANGELOG.md](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/CHANGELOG.md)
@@ -268,7 +257,7 @@ combineSameUnits: true   # entities with compatible units (W and kW) added to th
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/y-lock.png" alt="The Y axis padlock" width="532">
 
-- **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red). It grows ahead of a spike, before a pan shows it; `yScaleSteadiness`: closer to the values, or steadier.
+- **Automatic** — the Y axis scales itself (padlock open, green); the padlock locks it (red). `yScaleSteadiness`: at 0, nothing outside the window shown counts; at 100, what is around it is taken into account as much as possible, intelligently.
 - **Pan and zoom** — drag its labels to pan it; hold **Shift** to drag and zoom it on the graph.
 - **Two axes** — a second group of units goes on the right (`yAxis: auto-unit`, the default); `auto-scale`, a curve ten times higher on its own axis; `auto`, either; *Behavior ▸ Y axis* moves a curve to the other axis. The left axis leads: the right one's graduations and its 0 follow it, so swapping the curves' sides changes how they are drawn.
 
@@ -635,7 +624,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `ymin` / `ymax`<br>The right Y axis' bounds when the card opens; `~` and a value: a soft bound — see *1 |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** not set<br>The smallest range the Y axis shows — see *1 |
-| **`yScaleSteadiness` / `yScaleSteadinessRight`**<br>*`yScaleSteadinessLeft` / —* | **Default** `50`<br>The automatic Y axis, 0 to 100: 0 follows the values, 100 keeps a steady scale — see *1 |
+| **`yScaleSteadiness` / `yScaleSteadinessRight`**<br>*`yScaleSteadinessLeft` / —* | **Default** `50`<br>The automatic Y axis, 0 to 100: 0: nothing outside the window shown counts; 100: what is around it, as much as possible — see *1 |
 | **`ylock`** | **Default** `false`<br>`true`: the Y axis can't be moved or zoomed by hand — see *1 |
 | **`logarithmic`** | **Default** `false`<br>`true`: a logarithmic Y axis — see *1 |
 | **`ystepSize`**<br>*`ystepsize`* | **Default** automatic: the tightest round step whose labels fit<br>The step between the Y axis' labels — see *1 |
@@ -709,7 +698,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`barGraphHeight`** | **Default** `150`<br>The bar graphs' height, in px — see *1 — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>A timeline row's height, in px — *the card's only* |
 | **`timelineBarSpacing`** | **Default** `40`<br>The distance between the tops of two timeline rows, in px — *the card's only* |
-| **`labelAreaWidth`** | **Default** `auto`: 55, 42 with their unit above<br>The width of the Y labels' area, in px — *the card's only* |
+| **`labelAreaWidth`** | **Default** `auto`: 49, 35 with their unit above<br>The width of the Y labels' area, in px — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** faint white (dark), faint black (light)<br>The grid lines' color — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The cursor line's color — *the card's only* |
 | **`uiColors.labels`** | **Default** `#9b9b9b` (dark), `#333` (light)<br>The labels' color — *the card's only* |

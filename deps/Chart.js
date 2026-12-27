@@ -5034,11 +5034,16 @@
                 // specifically. Idempotent: a label that already arrived pre-wrapped —
                 // as an array, or as a string containing a newline — is left exactly as
                 // given; this only ever wraps a plain single-line string that doesn't fit.
-                if (!_names) label = Chart.hecWrapLabel(context, label, me.width - 8);
+                if (!_names) label = Chart.hecTickLines(me, context, label);
 
                 if (helpers.isArray(label)) {
                   var lineHeight = tickFont.size * 1.2;
                   var yStart = -((label.length - 1) * lineHeight) / 2;
+                  // (fork) a Y axis' number on several lines: within the axis, its first line at its
+                  // top end's level, its last one at its bottom end's
+                  if (!isHorizontal && typeof optionTicks.hecGroupSeparator === 'string') {
+                    yStart = Math.min(Math.max(yStart, me.top - itemToDraw.labelY), me.bottom - itemToDraw.labelY - (label.length - 1) * lineHeight);
+                  }
                   for (var i = 0; i < label.length; ++i) {
                     // We just make sure the multiline element is a string here..
                     context.fillText('' + label[i], 0, yStart + i * lineHeight);
@@ -5355,7 +5360,8 @@
             var tickString = '';
 
             if (tickValue !== 0) {
-              var numDecimal = -1 * Math.floor(logDelta);
+              // (fork) 0.0099999, a difference of two decimals: 0.01, not a decimal more
+              var numDecimal = -1 * Math.floor(logDelta + 1e-6);
               numDecimal = Math.max(Math.min(numDecimal, 20), 0); // toFixed has a max of 20 decimal places
               tickString = tickValue.toFixed(numDecimal);
             } else {
@@ -8851,7 +8857,9 @@
             // Common base implementation to handle ticks.min, ticks.max, ticks.beginAtZero
             this.handleTickRangeOptions();
           },
-          getTickLimit: function () {
+          // (fork) lines: the lines of its labels (Chart.hecTickLines) — the end ones' all on one
+          // side of their tick, the next ones' half on it: 1.5 (lines - 1) + 1 lines of 1.2 times the font
+          getTickLimit: function (lines) {
             var maxTicks;
             var me = this;
             var tickOpts = me.options.ticks;
@@ -8866,7 +8874,7 @@
               // boxes there — handleMargins), taken off once its ticks are made
               var _pad = tickOpts.display && me.options.display ? tickFontSize / 2 : 0, _m = me.margins || {};
               var _len = me.height - Math.max(_pad - ( _m.top || 0 ), 0) - Math.max(_pad - ( _m.bottom || 0 ), 0);
-              maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / (2 * tickFontSize)));
+              maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / (Math.max(2, 1.8 * (lines || 1) - 0.6) * tickFontSize)));
             }
 
             return maxTicks;
@@ -9024,8 +9032,15 @@
             // parameters — dataMin / dataMax, min / max, stepSize —, a side given neither its
             // data's. The step applied kept (_hecStep), told once the layout is done
             // (ticks.hecTicksApplied)
-            var _hec = Chart.hecAxisTicks ? Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
-              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, maxTicks, me.min, me.max) : null;
+            // — fewer when a label takes several lines (Chart.hecTickLinesMax)
+            var _ticksOf = function (limit) { return Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
+              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, digits: tickOpts.hecDigits,
+              bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, limit, me.min, me.max); };
+            // (a wider step may bring a larger number, on more lines: until they fit)
+            var _hec = _ticksOf(maxTicks);
+            for (var _room = 1, _lines; _hec && (_lines = Chart.hecTickLinesMax(me, _hec)) > _room; _room = _lines) {
+              _hec = _ticksOf(Math.max(2, me.getTickLimit(_lines)));
+            }
             var ticks = me.ticks = _hec || Ticks.generators.linear(numericGeneratorOptions, me);
             me._hecBareEnds = !!( _hec && _hec.bareEnds );
             me._hecStep = _hec ? _hec.step : numericGeneratorOptions.stepSize > 0 ? numericGeneratorOptions.stepSize
@@ -9052,34 +9067,36 @@
             var me = this;
             me.ticksAsNumbers = me.ticks.slice();
             me.zeroLineIndex = me.ticks.indexOf(0);
-            me.ticks = me._hecShownTicks(me.ticks);
-
-            Chart.Scale.prototype.convertTicksToLabels.call(me);
+            me.ticks = me._hecLabelsOf(me.ticks);
+          },
+          // (fork) the labels of ticks (their values), as written: the one way, for drawing them and
+          // for the lines they take (Chart.hecTickLinesMax)
+          _hecLabelsOf: function (values) {
+            var tickOpts = this.options.ticks;
+            var labels = this._hecShownTicks(values).map(tickOpts.userCallback || tickOpts.callback, this);
 
             // options.ticks.period (fork addition): an axis of values that wrap around
             // (angles) — each label shows its value brought into [0, period); the top one,
             // at a whole turn, shows the period itself rather than 0 (0 … 360, or 300 …
             // 350, 0, 10 … 360). Same number of decimals as the label it replaces.
-            var _P = me.options.ticks.period;
+            var _P = tickOpts.period;
             if (_P > 0) {
-              var _top = Math.max.apply(null, me.ticksAsNumbers);
-              me.ticks = me.ticks.map(function (label, i) {
-                var _v = me.ticksAsNumbers[i];
+              var _top = Math.max.apply(null, values);
+              labels = labels.map(function (label, i) {
+                var _v = values[i];
                 var _dec = (String(label).split('.')[1] || '').length;
                 var _w = parseFloat(Chart.hecCircular.wrap(_v, _P).toFixed(_dec));
                 if (_w !== 0 && _w < _P) return _w.toFixed(_dec);
-                return (_v === _top && me.ticks.length > 1) ? parseFloat(_P.toFixed(_dec)).toFixed(_dec) : '0';
+                return (_v === _top && labels.length > 1) ? parseFloat(_P.toFixed(_dec)).toFixed(_dec) : '0';
               });
             }
             // options.ticks.hecFormat (fork addition): each number label written by it, given
             // its value and its decimals (the user's way of writing numbers: 12 345,6)
-            var _fmt = me.options.ticks.hecFormat;
-            if (_fmt) {
-              me.ticks = me.ticks.map(function (label) {
-                var _s = String(label);
-                return /^-?\d+(\.\d+)?$/.test(_s) ? _fmt(Number(_s), (_s.split('.')[1] || '').length) : label;
-              });
-            }
+            var _fmt = tickOpts.hecFormat;
+            return !_fmt ? labels : labels.map(function (label) {
+              var _s = String(label);
+              return /^-?\d+(\.\d+)?$/.test(_s) ? _fmt(Number(_s), (_s.split('.')[1] || '').length) : label;
+            });
           } });
 
       };

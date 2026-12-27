@@ -509,7 +509,8 @@ export class CardTimeRange
     _axisRoom(g, side)
     {
         // (auto: left, none on a narrow card — the curves' room before a look lined up)
-        const _lines = a => { const _a = a === 'auto' ? ( this.narrowCard() ? 'none' : 'left' ) : a; return _a === 'justified' || ( side === 'left' && _a === 'left' ); };
+        const _auto = this.narrowCard() ? 'none' : 'left';
+        const _lines = a => { const _a = a === 'auto' ? _auto : a; return _a === 'justified' || ( side === 'left' && _a === 'left' ); };
         const _own = x => this._ownAxisRoom(x, side);
         // (an element: a block — its graphs lined up there, its alignment the group's: its
         // curves' own, else its YAML group's, else the card's —, or a graph alone)

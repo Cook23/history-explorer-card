@@ -94,7 +94,7 @@ module.exports = async function()
             { type: 'line', lineMode: 'curves', interpolation: 'catmull-rom', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2', interpolation: 'monotone', lineWidth: 4 }] },
             { type: 'line', options: { ylock: false, height: 200 }, entities: [{ entity: 'sensor.rain', stacked: true }] },
             { type: 'line', entities: [{ entity: 'sensor.wind', height: 222, ystepsize: 45 }] }] }), { mock: { series: true } });
-    const graphs = () => t.E(`el.instance.graphs.map(g=>({ ylock:g.ylock, h:g.graphHeight, step:g.chart.options.scales.yAxes[0].ticks.stepSize, stacked:!!g.chart.options.scales.yAxes[0].stacked,
+    const graphs = () => t.E(`el.instance.graphs.map(g=>({ ylock:!!g.graphConfig.ylock, h:g.graphHeight, step:g.chart.options.scales.yAxes[0].ticks.stepSize, stacked:!!g.chart.options.scales.yAxes[0].stacked,
         ds:g.chart.data.datasets.map(d=>[d.entity_id.split('.')[1],d.hecInterpolation,d.borderWidth,d.pointRadius].join(':')).join(',') }))`);
     const g = await graphs();
     await t.step('interpolation: entity → graph (flat on it) → entityOptions → card, synonyms accepted', async () => {
@@ -425,7 +425,7 @@ module.exports = async function()
     t = await openCard({}, { page: 'panel.html', panel: { lineMode: 'curve', ylock: true, showSamples: 3 }, mock: { series: true }, height: 800 });
     await t.E(`openPanel('sensor.power')`); await t.wait(2500);
     await t.step('info panel config: lineMode alias, a graph option and a synonym at its root, as on the card', async () => {
-        const v = await t.E(`(()=>{ const g=inst().graphs[0]; const d=g.chart.data.datasets[0]; return [inst().pconfig.cardOptions.lineMode, g.ylock, d.pointRadius].join(':'); })()`);
+        const v = await t.E(`(()=>{ const g=inst().graphs[0]; const d=g.chart.data.datasets[0]; return [inst().pconfig.cardOptions.lineMode, g.graphConfig.ylock, d.pointRadius].join(':'); })()`);
         return v === 'curves:true:3' ? true : v;
     });
     done(await t.close());

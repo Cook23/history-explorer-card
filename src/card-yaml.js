@@ -16,7 +16,7 @@ import { isBlock, OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SC
          CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
 import { LOCAL_ONLY_FIELDS } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
-import { NO_FILL, indirectYaml } from "./history-default-colors.js";
+import { TRANSPARENT, indirectYaml } from "./history-default-colors.js";
 import { toYaml } from "./history-yaml.js";
 
 const _LOCAL = new Set(LOCAL_ONLY_FIELDS);
@@ -216,7 +216,7 @@ export class CardYaml
         if( k === 'fill' ) {
             const f = e.fill;
             if( f === undefined || f === null ) return undefined;
-            if( f === NO_FILL ) return false;
+            if( f === TRANSPARENT ) return false;
             return f;
         }
         if( k === 'interval' ) return x.root === 'curve' && e.type === 'bar' ? e.interval : undefined;

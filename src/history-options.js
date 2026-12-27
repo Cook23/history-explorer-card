@@ -549,7 +549,7 @@ export const OPTION_DEFAULTS = {
     timeTicks: { density: 'auto' },
     refresh: { automatic: true },
     csv: { separator: ',', timeFormat: 'YYYY-MM-DD HH:mm:ss', statisticsPeriod: 'hour' },
-    statistics: { enabled: true, mode: 'mean', period: 'hour' },
+    statistics: { enabled: true, period: 'hour' },
     // (the toolbar's and the selector's places — history-explorer-card.js setConfig)
     uiLayout: { toolbar: 'top', selector: 'top', sticky: 'hide' },
     // (an arrowline's full turn, when its entity has no circular period — card-charts.js)

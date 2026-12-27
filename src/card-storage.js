@@ -4,7 +4,7 @@
 // history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf, repairedGroupIds, inYamlGroup, takeField, PLACEMENT_FIELDS } from "./history-entity-store.js";
+import { keyOf, inYamlGroup, takeField, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
 import { DAY_MS } from "./history-series.js";
 import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField } from "./history-options.js";
@@ -218,7 +218,6 @@ export class CardStorage
     {
         _writeLocal(AXES_KEY + this.id, Object.fromEntries(Object.entries(axes).slice(-AXES_KEPT)));
     }
-
 
     // --------------------------------------------------------------------------------------
     // Dynamic data storage
@@ -548,14 +547,11 @@ export class CardStorage
     // UI source: localStorage active value — wins if no YAML or (unblocked) HA front.
     _resolveEntities(_ls, _haCard, _yamlImage, _noStaticsDefaultAll)
     {
-        // (each saved list repaired as it was read — group ids left wrong by older versions —,
-        // before they're merged: see repairedGroupIds)
-        const _typeOf = e => e.type ?? this.detectDefaultType(e.entity).type;
         // (a YAML curve in its YAML group: only what the card can set — settableEntry: the rest
         // is the YAML's, whatever was saved)
         const _yamlEntities = this.store.statics();
         const _unsettable = this.unsettableFields();
-        const _read = list => repairedGroupIds((list ?? []).map(e => this.settableEntry(typeof e === 'string' ? { entity: e } : e, _yamlEntities, _unsettable)), _typeOf);
+        const _read = list => ( list ?? [] ).map(e => this.settableEntry(typeof e === 'string' ? { entity: e } : e, _yamlEntities, _unsettable));
         const _lsEntities   = _read(_ls?.entities);
         const _haEntities   = _read(_haCard?.entities);
         // The YAML's entries as they are (pure, pre-merge, a copy: the entries themselves go
@@ -625,7 +621,7 @@ export class CardStorage
         this.store.reset([..._entityIds].map(id => this._resolveEntity(
             _find(_yamlEntities, id), _find(_yamlSeen, id), _find(_yamlMirror, id), _find(_haEntities, id), _find(_haMirror, id), _find(_lsEntities, id))));
 
-        // (the next free dynamic group id — the saved lists repaired above, never the merge)
+        // (the next free dynamic group id)
         this.store.setNextGroupId();
     }
 

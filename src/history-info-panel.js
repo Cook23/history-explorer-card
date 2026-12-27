@@ -29,7 +29,6 @@ const litHtml = (g) => {
 
 const html = litHtml(1);
 
-
 // --------------------------------------------------------------------------------------
 // HA history more info panel override
 //
@@ -249,7 +248,6 @@ function hxHookInfoPanel()
             }
 
             this._injectHistoryExplorer(this.hec_instance);
-
 
         } else {
 

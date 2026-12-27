@@ -6,14 +6,15 @@
 
 import { i18n } from "./languages.js";
 import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF, Y_AXIS_SIDES, Y_AXIS_AUTO, isCurveType, isRowType } from "./history-options.js";
-import { numberOf, siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, withUnit, isNumber } from "./history-units.js";
+import { numberOf, siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, groupSeparator, withUnit, isNumber, MEASURE_DIGITS } from "./history-units.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
-import { chooseYAxis, rangeIndex, axisValue } from "./card-yscale.js";
+import { chooseYAxis, shownRange, hourly, axisValue, zoneOf } from "./card-yscale.js";
 import { seriesOf, seriesOfGraphs, domainOf, HOUR_MS, DAY_MS } from "./history-series.js";
 import { heldValues, wrap } from "./history-stats.js";
 import { REDRAW_CAUSES } from "./card-perf.js";
-import { appendAll, minOf, maxOf, indicesOf, entryOf } from "./history-arrays.js";
+import { minOf, maxOf, indicesOf, entryOf } from "./history-arrays.js";
 import { keyOf } from "./history-entity-store.js";
+import { TRANSPARENT } from "./history-default-colors.js";
 
 // (a graph's canvas watched each fiftieth of it that comes on the screen or goes — see _watchShown)
 const SHOWN_THRESHOLDS = Array.from({ length: 51 }, (_, k) => k / 50);
@@ -47,8 +48,12 @@ const SMALL_SCREEN_PX = 640;
 // title's own margin at 1400 px: in line with it (set by the user; 8 px on a tablet in portrait)
 const EDGE_PX = 4, EDGE_WIDER_PX = 560, EDGE_GROWTH = 1 / 70, TITLE_EDGE_PX = 16;
 // The Y labels' column, by where they are drawn (yLabelsPlace; labelAreaWidth: auto), px: beside the
-// plot, their unit along them; beside it, their unit above. Room for '-10 000'
-const LABEL_AREA_PX = { outside: 55, above: 42, inside: 0 };
+// plot, their unit along them; beside it, their unit above. Room for '-9 999' (a value's
+// largest number, but in a unit without multiples: on several lines — Chart.js hecGroupSeparator)
+const LABEL_AREA_PX = { outside: 49, above: 35, inside: 0 };
+// The smallest range an automatic Y axis shows without a yrange, in the unit its labels are written
+// in (set by the user: nothing smaller means anything in a house)
+const MIN_RANGE = 0.01;
 // The row of the units above a plot, that of a timeline's or arrowline's name above its band (px)
 const LABELS_ABOVE_PX = 16;
 // A Y axis' marks, from the plot to its labels (px)
@@ -228,8 +233,9 @@ export class CardCharts
 
     // Graph g drawn again (Chart.js' update, duration: its own), its Y axes' automatic sides
     // given first — the values they hold, ticks.dataMin / dataMax (_autoYAxis), worked out from
-    // what it shows: every drawing the card asks goes through here
-    redrawChart(g, duration)
+    // what it shows: every drawing the card asks goes through here. ifRescaled: only when its
+    // axes' values or their unit changed
+    redrawChart(g, duration, ifRescaled = false)
     {
         // (its curves' Y axes decided from the values in a window the user set: given them
         // when they changed — restyleGraphs)
@@ -240,12 +246,33 @@ export class CardCharts
             g.legendCache = this.cacheVersion();
             for( const d of g.chart.data.datasets ) if( 'label' in d ) Object.assign(d, this._legendParts(d));
         }
-        // (the multiple its axes are written in: what it shows decides it, once loaded)
-        if( !this.state.loading && !this.state.drag ) this._writeAxisUnits(g);
-        const _auto = this._yAxesAuto?.get(g.chart);
-        if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) { const a = _auto.get(ax.id); if( a ) this._autoYAxis(g.chart, ax, a); }
+        // (the multiple its axes are written in: what the card knows of its curves decides it —
+        // while they load too: a graph's last values may come well before the others')
+        const _written = !this.state.drag && this._writeAxisUnits(g), _rescaled = this._autoYAxes(g);
+        if( ifRescaled && !_written && !_rescaled ) return;
         g.chart.update(duration);
         this._noteGraduations(g);
+    }
+
+    // Graph g's automatic Y axes given the values they hold now (_autoYAxis) → whether one changed
+    _autoYAxes(g)
+    {
+        const _auto = this._yAxesAuto?.get(g.chart);
+        let _changed = false;
+        if( _auto ) for( const ax of g.chart.options.scales?.yAxes ?? [] ) {
+            const a = _auto.get(ax.id), { dataMin, dataMax } = ax.ticks;
+            if( !a ) continue;
+            this._autoYAxis(g.chart, ax, a);
+            if( ax.ticks.dataMin !== dataMin || ax.ticks.dataMax !== dataMax ) _changed = true;
+        }
+        return _changed;
+    }
+
+    // The values around the window of the series ids just come: the graphs whose automatic Y
+    // axes they change, or the unit those are written in, drawn again, and those only
+    rescaleGraphs(ids)
+    {
+        for( const g of this.graphs ) if( isCurveType(g.type) && g.entities.some(e => ids.has(e.entity)) ) this.redrawChart(g, 0, true);
     }
 
     // The datasets of a chart: a line or bar graph's curves and bars (each drawn on its Y
@@ -258,14 +285,7 @@ export class CardCharts
         return {
             labels: datasets.map(d => this.pconfig.labelsVisible ? d.name : ''),
             datasets: datasets.map(d => ({
-                domain: d.domain,
-                device_class: d.device_class,
-                entity_id: d.entity_id,
-                unit: d.unit,
-                toInternal: d.toInternal, valueNow: d.valueNow, imposedAs: d.imposedAs,
-                total: d.total,
-                rounding: d.rounding,
-                name: d.name,
+                ...this._entityParts(d),
                 arrowColor: d.bColor,
                 arrowBackground: d.fillColor,
                 // (a fill fading out: its color, the band fading out downwards)
@@ -279,6 +299,14 @@ export class CardCharts
                 data: [ ]
             }))
         };
+    }
+
+    // What a dataset, a curve's or a row's, says of its entity d: its name, and what its values are
+    // written by (valueOptionsOf)
+    _entityParts(d)
+    {
+        return { name: d.name, domain: d.domain, device_class: d.device_class, entity_id: d.entity_id, unit: d.unit,
+                 toInternal: d.toInternal, valueNow: d.valueNow, imposedAs: d.imposedAs, total: d.total, rounding: d.rounding };
     }
 
     // The diameter of a curve's dots by default — sizePoints' — for a line width: 2 px more
@@ -337,17 +365,35 @@ export class CardCharts
         return _ds.hidden;
     }
 
-    // Graph g's values now brought up to date after its entities `indices` changed: their
-    // legend labels' ('(400 W)') and the values over the graph (showValues) — the graph
-    // redrawn as it is, its curves not worked out again (the refresh does, paced:
-    // scheduleAutoRefresh)
-    refreshCurrentValues(g, indices)
+    // Graph g's values now to be brought up to date, a state of its entities changed: once for all
+    // the states that come before the browser's next frame, a graph off the screen as it comes on
+    // it (_watchShown)
+    refreshCurrentValues(g)
     {
-        for( const i of indices ) {
-            const d = g.chart.data.datasets[i];
-            if( d ) Object.assign(d, this._legendParts(d));
+        ( this._valuesToRefresh ??= new Set() ).add(g);
+        this._valuesRaf ||= requestAnimationFrame(() => {
+            this._valuesRaf = 0;
+            for( const x of this._valuesToRefresh ) {
+                if( this._offscreen?.has(x) ) continue;
+                this._valuesToRefresh.delete(x);
+                if( this.graphs.includes(x) && x !== this._frozenChart ) this._showCurrentValues(x);
+            }
+        });
+    }
+
+    // Graph g's values now, shown: its legend labels' ('(400 W)') — the graph redrawn as it is when
+    // one changed, its curves not worked out again (the refresh does, paced: scheduleAutoRefresh) —
+    // and the values over it (showValues)
+    _showCurrentValues(g)
+    {
+        let _changed = false;
+        for( const d of g.chart.data.datasets ) {
+            if( !( 'label' in d ) ) continue;
+            const _parts = this._legendParts(d);
+            if( _parts.hecLegendValue !== d.hecLegendValue ) _changed = true;
+            Object.assign(d, _parts);
         }
-        this.redrawChart(g);
+        if( _changed ) this.redrawChart(g);
         this.showValues(g);
     }
 
@@ -447,18 +493,11 @@ export class CardCharts
             // values of two scales on each other would mean nothing; not stacked, the default:
             // each its own column, side by side — a stack given would stack them)
             stack: config.stacked ? d.yAxisID : undefined,
-            name: d.name,
+            ...this._entityParts(d),
             cubicInterpolationMode: 'monotone',
             // (the curve interpolation algorithm, curves and smart modes — see deps/chart-hec.js)
             hecInterpolation: d.interpolation,
             ...this._lineModeStyle(d.mode),
-            domain: d.domain,
-            device_class: d.device_class,
-            entity_id: d.entity_id,
-            unit: d.unit,
-            toInternal: d.toInternal, valueNow: d.valueNow, imposedAs: d.imposedAs,
-            total: d.total,
-            rounding: d.rounding,
             // (not drawn — showGraph: false —: hidden, out of the legend, its value kept over
             // the graph: see showValues)
             hidden: d.hidden || d.notDrawn,
@@ -521,7 +560,7 @@ export class CardCharts
                 autoSkipPadding: TICK_LABEL_GAP_PX
             },
             gridLines: {
-                color: config.showGrid ? this.pconfig.graphGridColor : 'rgba(0,0,0,0)',
+                color: config.showGrid ? this.pconfig.graphGridColor : TRANSPARENT,
                 drawTicks: !!config.showTimeLabels
             },
             stacked: config?.stacked
@@ -531,7 +570,7 @@ export class CardCharts
     // A Y axis' automatic sides (freeLo, freeHi; ax: its options, of chart — id): what is
     // shown first, a steady scale second, as steady says (yScaleSteadiness, in %) — see
     // card-yscale.js —, from the points of its curves and bars shown (their band, the sums
-    // when stacked; on a logarithmic axis, in decades) and the values around them, a fixed
+    // when stacked; on a logarithmic axis, in decades) and the hours around them, a fixed
     // side's bound reached too (fixedLo, fixedHi). The values they hold only — never
     // rounded, its ticks are Chart.js' —: its parameters ticks.dataMin, ticks.dataMax (its soft
     // bounds, its smallest range, its margins: Chart.js', Chart Custom.js.md §1). The values
@@ -540,7 +579,7 @@ export class CardCharts
     _autoYAxis(chart, ax, { id, freeLo, freeHi, fixedLo, fixedHi, steady, log })
     {
         const _indices = chart.data.datasets.map((ds, i) => ( ds.yAxisID ?? LEFT_Y_AXIS ) === id ? i : -1).filter(i => i >= 0);
-        const rangeOf = this._axisRangeOf(chart, _indices, { stacked: !!ax.stacked, log, fixedLo: freeLo ? undefined : fixedLo, fixedHi: freeHi ? undefined : fixedHi });
+        const shown = this._axisValues(chart, _indices, { stacked: !!ax.stacked, log, fixedLo: freeLo ? undefined : fixedLo, fixedHi: freeHi ? undefined : fixedHi });
         // (the axes chosen, by graph — its curves, each with what changes its values drawn
         // (scale, valueFactor, bars or not, process, stateMap) —, never its id, which a graph
         // built again changes: the same graph built again, the page loaded again, keeps them;
@@ -550,7 +589,7 @@ export class CardCharts
         const _g = this.graphs.find(g => g.chart === chart);
         const _key = _g ? _g.entities.map((e, i) => [e.entity, this.scaleOf(e), chart.data.datasets[i]?.hecAxisFactor ?? 1, this._isBars(chart, chart.data.datasets[i]), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
         const _kept = this._yAxesKept[_key] ?? {};
-        const a = this._graduation(_kept[id], rangeOf, steady, log);
+        const a = this._graduation(_kept[id], shown, steady, log);
         if( !a ) return;
         // (written only when it changes, never while a gesture moves the window: its end writes it)
         if( a !== _kept[id] && _key ) {
@@ -571,37 +610,36 @@ export class CardCharts
     }
 
     // The bounds an automatic Y axis takes for the window (chooseYAxis: the scale's mechanism) —
-    // prev: the ones it was given last (null: fresh), rangeOf: what it looks at (_axisRangeOf),
+    // prev: the ones it was given last (null: fresh), shown: what it looks at (_axisValues),
     // steady: its yScaleSteadiness (in %), log: a logarithmic axis — → { min, max }, null for
     // nothing to show: the one way an axis' graduation is worked out (_autoYAxis, _axisGain)
-    _graduation(prev, rangeOf, steady, log)
+    _graduation(prev, { view, around }, steady, log)
     {
-        return chooseYAxis(prev, rangeOf, ...this.windowTimes(),
-                           { steady: ( steady ?? OPTION_DEFAULTS.yScaleSteadiness ) / 100, moving: !!this.state.drag, zero: !log });
+        return chooseYAxis(prev, view, around, ...this.windowTimes(),
+                           { steady: this.steadyOf(steady), moving: !!this.state.drag, zero: !log });
     }
 
     // What an automatic Y axis holding the curves indices of a chart (shown ones only) looks at:
-    // rangeOf(t0, t1) → { lo, hi } — from the points of its curves and bars shown (their band,
-    // the sums when stacked; on a logarithmic axis, in decades), the values around them
-    // (_yScaleNeighbours), a fixed side's bound reached too (fixedLo, fixedHi) — see _autoYAxis,
-    // _axisGain
-    _axisRangeOf(chart, indices, { stacked = false, log = false, fixedLo, fixedHi } = {})
+    // { view: { lo, hi } of the points of its curves and bars shown in the window (their band,
+    // the sums when stacked; on a logarithmic axis, in decades), a fixed side's bound reached
+    // too (fixedLo, fixedHi), null for none; around: the hours of its curves around it
+    // (_hoursAround), none when stacked } — see _autoYAxis, _axisGain
+    _axisValues(chart, indices, { stacked = false, log = false, fixedLo, fixedHi } = {})
     {
         const _v = y => axisValue(y, log);
-        const _stacked = stacked;
-        // (each curve's entries — stacked: one, the sums —, its values around added)
-        const _points = new Map(), curves = new Map(), _ok = e => !isNaN(e.lo) && !isNaN(e.hi);
+        // (each curve's entries — stacked: one, the sums)
+        const _points = new Map(), curves = [];
         chart.data.datasets.forEach((ds, i) => {
             if( !chart.isDatasetVisible(i) || !indices.includes(i) || !Array.isArray(ds.data) ) return;
             // (in the axis' unit: Chart.js hecOnAxis)
             const entries = [], f = ds.hecAxisFactor ?? 1;
             // (a bar stands from 0 to its value: 0 on its axis with it)
             const _from0 = this._isBars(chart, ds) ? [0] : [];
-            curves.set(i, entries);
+            curves.push(entries);
             for( const p of ds.data ) {
                 const x = typeof p?.x === 'number' ? p.x : +p?.x, y = Number(p?.y) * f;
                 if( p?.y === null || p?.y === undefined || isNaN(x) || isNaN(y) ) continue;
-                if( _stacked ) {
+                if( stacked ) {
                     // (stacked: the sums above and below 0 at each time)
                     const s = _points.get(x) ?? { pos: 0, neg: 0 };
                     if( y < 0 ) s.neg += y; else s.pos += y;
@@ -611,69 +649,69 @@ export class CardCharts
                 const lo = _v(Math.min(y, ( p.yMin ?? p.y ) * f, ..._from0)), hi = _v(Math.max(y, ( p.yMax ?? p.y ) * f, ..._from0));
                 if( !isNaN(lo) && !isNaN(hi) ) entries.push({ x, lo, hi });
             }
-            // (an angle: its points in the window only, with the nearest on each side — outside,
-            // unwrapped from the window, they're in other turns than they'd be shown in)
-            if( ds.circularPeriod ) {
-                const [t0, t1] = this.windowTimes(), _in = entries.filter(e => e.x >= t0 && e.x <= t1);
-                const _before = entries.filter(e => e.x < t0).pop(), _after = entries.find(e => e.x > t1);
-                const _kept = [...( _before ? [_before] : [] ), ..._in, ...( _after ? [_after] : [] )];
-                entries.length = 0; appendAll(entries, _kept);
-            }
         });
-        if( _stacked ) { curves.clear(); curves.set(0, [..._points].map(([x, s]) => ({ x, lo: _v(s.neg), hi: _v(s.pos) }))); }
-        // (and around them, the values the cache has of each curve — see _yScaleNeighbours)
-        else for( const [j, a] of this._yScaleNeighbours(chart, indices, log) ) { const c = curves.get(j); if( c ) appendAll(c, a); }
-        for( const a of curves.values() ) a.sort((p, q) => p.x - q.x);
+        if( stacked ) curves.splice(0, curves.length, [..._points].map(([x, s]) => ({ x, lo: _v(s.neg), hi: _v(s.pos) })).filter(e => !isNaN(e.lo) && !isNaN(e.hi)));
+        const r = shownRange(curves, ...this.windowTimes());
         // (what the axis always reaches: a side fixed)
         const _keep = [fixedLo, fixedHi].map(k => k === undefined ? NaN : _v(k)).filter(k => !isNaN(k));
-        const _index = rangeIndex([...curves.values()].map(a => a.filter(_ok)));
-        return (t0, t1) => {
-            const r = _index(t0, t1);
-            return r && _keep.length ? { lo: Math.min(r.lo, minOf(_keep)), hi: Math.max(r.hi, maxOf(_keep)) } : r;
-        };
+        return { view: r && _keep.length ? { lo: Math.min(r.lo, minOf(_keep)), hi: Math.max(r.hi, maxOf(_keep)) } : r,
+                 around: stacked ? [] : this._hoursAround(chart, indices, log) };
     }
 
-    // The values around the time window an automatic Y axis holding the curves indices of a
-    // chart looks at (see _axisRangeOf), by curve (its index): entries { x, lo, hi } — each value
-    // as the axis counts it (log: in decades): from the cache
-    // over the time around the window (yScaleRange: the statistics asked for it, or anything
-    // loaded there), of each of its curves shown — not an angle (unwrapped around the window),
-    // not a fixed value —, outside the points drawn: its values as drawn (process, scale),
-    // its statistics' min and max with its band (showMinMax). Read again only when the slots
-    // or the cache change (cacheVersion)
-    _yScaleNeighbours(chart, indices, log)
+    // The hours around the time window an automatic Y axis holding the curves indices of a chart
+    // looks at (see _axisValues): [{ from, to, mean, lo, hi }] (card-yscale.js hourly) as the axis
+    // counts them (log: in decades), of each of its curves shown — not bars (as drawn: by group), an
+    // angle (unwrapped around the window), a fixed value
+    _hoursAround(chart, indices, log)
     {
-        const v = y => axisValue(y, log);
-        const g = this.graphs.find(g => g.chart === chart), R = this.yScaleRange();
-        if( !g || !R ) return new Map();
-        // (each curve of the axis, and the time its points drawn cover)
-        const _curves = [];
-        g.entities.forEach((e, j) => {
-            const ds = chart.data.datasets[j];
-            if( !ds || !Array.isArray(ds.data) || !chart.isDatasetVisible(j) || !indices.includes(j) ) return;
-            if( this.entityKind(g, e) !== 'line' || this.circularPeriodOf(e) || this.resolveOption(e, 'fixedValue') ) return;
-            const _x = p => typeof p?.x === 'number' ? p.x : +p?.x;
-            const _first = ds.data.find(p => !isNaN(_x(p))), _last = ds.data.findLast(p => !isNaN(_x(p)));
-            _curves.push({ e, j, f: ds.hecAxisFactor ?? 1, x0: _first ? _x(_first) : Infinity, x1: _last ? _x(_last) : -Infinity });
+        const g = this.graphs.find(g => g.chart === chart), sides = this.yScaleSides();
+        if( !g || !sides.length ) return [];
+        return indices.flatMap(j => {
+            const e = g.entities[j], ds = chart.data.datasets[j];
+            if( !e || !ds || !chart.isDatasetVisible(j) ) return [];
+            if( this.entityKind(g, e) !== 'line' || this.circularPeriodOf(e) || this.resolveOption(e, 'fixedValue') ) return [];
+            return this._curveHours(chart, e, j, ds.hecAxisFactor ?? 1, log, sides);
         });
-        const id = indices.join('-') + ( log ? 'log' : '' );
-        const key = [...R, this.cacheVersion(), id, ..._curves.flatMap(c => [c.e.entity, c.f, c.x0, c.x1])].join();
-        this._yNeighbours ??= new WeakMap();
-        const _k = this._yNeighbours.get(chart)?.[id];
-        if( _k?.key === key ) return _k.entries;
-        const entries = new Map();
-        for( const { e, j, f, x0, x1 } of _curves ) {
-            const a = [];
-            entries.set(j, a);
-            for( const x of heldValues(this.internalRows(e, this.cachedHistory(e.entity, ...R), true), this.askNow(), () => false).values ) {
-                if( x.t >= x0 && x.t <= x1 ) continue;
-                const _band = x.stat ? this.bandWanted(e, true) : null;
-                const [lo, hi] = [_band?.min ? x.min : x.y, _band?.max ? x.max : x.y].map(y => v(y * f)).sort((a, b) => a - b);
-                if( !isNaN(lo) && !isNaN(hi) ) a.push({ x: x.t, lo, hi });
-            }
-        }
-        entryOf(this._yNeighbours, chart, () => ({}))[id] = { key, entries };
-        return entries;
+    }
+
+    // The hours of curve e (dataset j of chart) over sides (yScaleSides), times f, log: in decades —
+    // its values as drawn (process, scale), from the cache: its hourly statistics, its history where
+    // there's none (hourlyLayers). Read again only when the sides change, or an answer gave some of
+    // them (hoursStamp)
+    _curveHours(chart, e, j, f, log, sides)
+    {
+        const _all = entryOf(this._hoursRead ??= new WeakMap(), chart, () => []);
+        const key = [...sides.flat(), e.entity, f, log, this.hoursStamp(e.entity)].join();
+        if( _all[j]?.key === key ) return _all[j].hours;
+        const _until = this.askNow(), _layers = this.hourlyLayers(e.entity);
+        const hours = sides.flatMap(R => hourly(heldValues(this.internalRows(e, this.cachedHistory(e.entity, ...R, _layers), true), _until).values, _until)).map(h => {
+            const [lo, mean, hi] = [h.lo, h.mean, h.hi].map(y => axisValue(y * f, log)).sort((a, b) => a - b);
+            return { ...h, lo, mean, hi };
+        });
+        _all[j] = { key, hours };
+        return hours;
+    }
+
+    // An axis' steadiness, from 0 to 1 — steady: its yScaleSteadiness (in %), its default when it sets none
+    steadyOf(steady)
+    {
+        return ( steady ?? OPTION_DEFAULTS.yScaleSteadiness ) / 100;
+    }
+
+    // How far on each side of a window r ms long the card's automatic scales look, the steadiest
+    // one's (card-yscale.js zoneOf) — an arrowline's arrows' too (card-datasets.js
+    // arrowLengthMax) —: 0, none does
+    yScaleZone(r)
+    {
+        return zoneOf(r, maxOf([0, ...this.graphs.flatMap(g => isCurveType(g.type) ? [false, true].map(right => this.steadyOf(this._axisSettings(g.graphConfig, right).steady))
+                                                          : g.type === 'arrowline' ? [this.steadyOf()] : [])]));
+    }
+
+    // The smallest range a Y axis shows, in its own unit: yrange, else MIN_RANGE of the unit its
+    // labels are written in (multiple: how many of its own it is)
+    _minRange(range, multiple)
+    {
+        return range ?? MIN_RANGE * ( multiple ?? 1 );
     }
 
     // A Y axis' bounds as graph config sets them — the right axis' own (yminRight, ymaxRight,
@@ -742,7 +780,7 @@ export class CardCharts
                 fontColor: this.pconfig.graphLabelColor,
                 min: _fixedLo ?? _lo?.soft,
                 max: _fixedHi ?? _hi?.soft,
-                hecMinRange: _range,
+                hecMinRange: this._minRange(_range, _list[0]?.axisMultiple),
                 hecMarginMin: !!( this.pconfig.axisAddMarginMin && curvesOnly ),
                 hecMarginMax: !!( this.pconfig.axisAddMarginMax && curvesOnly ),
                 stepSize: _map ? 1 : config?.ystepSize ?? undefined,
@@ -755,14 +793,16 @@ export class CardCharts
                 ...( _right && !_map ? { hecGridOf: LEFT_Y_AXIS } : {} ),
                 // (its numbers as the user writes them: 12 345,6 — history-units.js localNumber)
                 hecFormat: (v, decimals) => localNumber(v, this.numberLocale(), decimals, true),
-                // (a state_map's labels, at their places; nothing between them)
-                ...( _map ? { callback: v => Number.isInteger(v) ? ( _map[v]?.label ?? '' ) : '' } : {} ),
+                hecDigits: MEASURE_DIGITS,
+                // (a state_map's labels, at their places; nothing between them — else numbers, one
+                // too wide cut between its thousands)
+                ...( _map ? { callback: v => Number.isInteger(v) ? ( _map[v]?.label ?? '' ) : '' } : { hecGroupSeparator: groupSeparator(this.numberLocale()) } ),
                 ..._fit.ticks,
                 display: _shown !== false,
                 hecShowOnHover: _shown === 'hover'
             },
             gridLines: {
-                color: ( config.showGrid && ( isCurveType(graphtype) || datasets.length > 1 ) ) ? this.pconfig.graphGridColor : 'rgba(0,0,0,0)',
+                color: ( config.showGrid && ( isCurveType(graphtype) || datasets.length > 1 ) ) ? this.pconfig.graphGridColor : TRANSPARENT,
                 drawOnChartArea: !_right,
                 tickMarkLength: Y_TICK_PX
             },
@@ -1177,6 +1217,13 @@ export class CardCharts
         return g.chart.data.datasets[g.entities.indexOf(e)]?.yAxisID === RIGHT_Y_AXIS ? 'right' : 'left';
     }
 
+    // The Y axes of the graphs not decided yet for the window set, decided (_decideYAxes) — those
+    // off the screen left to draw: as they're drawn
+    decideYAxes()
+    {
+        for( const g of this.graphs ) if( isCurveType(g.type) && !this._staleGraphs?.has(g) ) this._decideYAxes(g);
+    }
+
     // Graph g's Y axes decided again (yAxisSides, its sides — a curve moved to the second axis by
     // what it would gain there, measured on the graduations: _axisGain; the groups of units by
     // what their curves usually take: _usualRange —; the multiple an axis is written in: _writeAxisUnits) — set by the user: only once a window the user sets
@@ -1221,6 +1268,7 @@ export class CardCharts
             _changed = true;
             _idx.forEach((i, k) => { _sets[i].axisUnit = a.units[k]; Object.assign(_sets[i], this._legendParts(_sets[i])); });
             ax.ticks.hecMultiple = a.multiple;
+            ax.ticks.hecMinRange = this._minRange(this._axisSettings(g.graphConfig, ax.id === RIGHT_Y_AXIS).range, a.multiple);
             ax.scaleLabel.labelString = unitsLabel(a.units);
         }
         return _changed;
@@ -1231,10 +1279,10 @@ export class CardCharts
     // part of what their multiple is chosen from (_usualOf) — set by the user: 8 500 W on an axis
     // up to 10 000 is written in kW too —, then, when it's further than before, the graphs whose
     // multiple it changes, its linked ones too, written in it: never back for a smaller window.
-    // Not while its values are loading, nor during a gesture
+    // Not during a gesture
     _noteGraduations(g)
     {
-        if( !isCurveType(g.type) || this.state.loading || this.state.drag ) return;
+        if( !isCurveType(g.type) || this.state.drag ) return;
         const _to = this._graduatedTo ??= new Map(), _sets = g.chart.data.datasets;
         let _further = false;
         for( const id of [LEFT_Y_AXIS, RIGHT_Y_AXIS] ) {
@@ -1250,19 +1298,18 @@ export class CardCharts
 
     // How many times higher curve i of graph g would be shown on the second Y axis than on the
     // one it would share with curve main (yAxisSides) — set by the user: measured on the
-    // graduations the axes would take, the same mechanism as the scale's (_axisRangeOf,
+    // graduations the axes would take, the same mechanism as the scale's (_axisValues,
     // chooseYAxis, each axis' own settings — _axisSettings —, fresh: no bounds kept), its
     // height on each its amplitude in the window over the axis' span: 0 for a curve flat in the
     // window, or hidden — nothing shown higher
     _axisGain(g, i, main)
     {
         const chart = g.chart, config = g.graphConfig, log = !!config?.logarithmic && g.type === 'line';
-        const [t0, t1] = this.windowTimes(), _v = y => axisValue(y, log);
-        const own = this._axisRangeOf(chart, [i], { log })(t0, t1);
+        const _v = y => axisValue(y, log), own = this._axisValues(chart, [i], { log }).view;
         if( !own || !( own.hi - own.lo > 0 ) ) return 0;
         const _span = (indices, right) => {
             const s = this._axisSettings(config, right);
-            const a = this._graduation(null, this._axisRangeOf(chart, indices, { stacked: !!config?.stacked, log, fixedLo: s.fixedLo, fixedHi: s.fixedHi }), s.steady, log);
+            const a = this._graduation(null, this._axisValues(chart, indices, { stacked: !!config?.stacked, log, fixedLo: s.fixedLo, fixedHi: s.fixedHi }), s.steady, log);
             if( !a ) return NaN;
             const lo = s.fixedLo !== undefined ? _v(s.fixedLo) : a.min, hi = s.fixedHi !== undefined ? _v(s.fixedHi) : a.max;
             return Math.max(hi - lo, !log && typeof s.range === 'number' ? s.range : 0);
@@ -1384,7 +1431,7 @@ export class CardCharts
     {
         const canvas = this.byId(`graph${gid}`);
         const h = this.calcGraphHeight(type, entities.length, config);
-        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "ylock": config.ylock, "showTimeLabels": config.showTimeLabels, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId,
+        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId,
                     "graphConfig": config };
         this.graphs.push(g);
         return g;
@@ -1530,6 +1577,7 @@ export class CardCharts
                 if( !( en.isIntersecting && this._plotShown(x, en.boundingClientRect, en.intersectionRect) ) ) { ( this._offscreen ??= new Set() ).add(x); continue; }
                 this._offscreen?.delete(x);
                 if( this._staleGraphs?.delete(x) ) this.generateGraphDataFromCache(REDRAW_CAUSES.shown, new Set(seriesOfGraphs([x])));
+                if( this._valuesToRefresh?.has(x) ) this.refreshCurrentValues(x);
             }
         }, { threshold: SHOWN_THRESHOLDS });
         this._shownObserver.observe(g.canvas);

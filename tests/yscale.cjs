@@ -19,8 +19,9 @@ const draw = f => `(()=>{
     const I = el.instance, id = 'sensor.power', now = Date.now(), M = window.HXLocal_moment;
     for( const l of ['hist', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
     const H = (t, v) => ({ last_changed: t, state: String(v) });
-    const rows = (${f})(now, H), a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf();
+    const rows = (${f})(now, H), a = M().subtract(2, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf();
     I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
+    I._cacheVersion = I.cacheVersion() + 1; I._noteHours([id], 'hist', a, b);   // (as an answer does)
     I.generateGraphDataFromCache();
     return axis();
 })()`;
@@ -57,12 +58,21 @@ module.exports = async function()
         const { chooseYAxis } = await import('../src/card-yscale.js');
         const step = (name, ok) => { if( ok === true ) { passed++; console.log('  ✓ ' + name); } else { failed++; console.log('  ✗ ' + name + '  -> ' + ok); } };
         const _a = a => `${a.min}..${a.max}`;
-        // (a year -3 to 37.6, a value of 42.4 at 5.8 months after its end, in the zone on its right)
-        const Y = 365 * 864e5, t0 = 0, t1 = Y, side = t1 + 5.8 / 12 * Y;
-        const rangeOf = (a, b) => { const v = []; if( a < t1 && b > t0 ) v.push(-3, 37.6); if( a <= side && side < b ) v.push(42.4); return v.length ? { lo: Math.min(...v), hi: Math.max(...v) } : null; };
-        const f = chooseYAxis(null, rangeOf, t0, t1, { steady: 0 });
+        // (a year -3 to 37.6, an hour at 42.4 some 14 days after its end)
+        const H = 36e5, Y = 365 * 864e5, t0 = 0, t1 = Y, side = t1 + 14.5 * 864e5, view = { lo: -3, hi: 37.6 }, _one = (t, mean, lo, hi) => [{ from: t, to: t + H, mean, lo, hi }];
+        const f = chooseYAxis(null, view, _one(side, 42.4, 42.4, 42.4), t0, t1, { steady: 0 });
         step('steady 0: the bounds are the values shown, as they are (-3 to 37.6), never rounded', f.min === -3 && f.max === 37.6 ? true : _a(f));
-        const g = chooseYAxis({ min: -3, max: 37.6, t0, t1 }, rangeOf, t0, t1);
+        const g = chooseYAxis({ min: -3, max: 37.6, t0, t1 }, view, _one(side, 42.4, 42.4, 42.4), t0, t1, { steady: 0.5 });
+        // (a window of h hours at 36 W, an hour of mean m peaking at 8000 W, ago days before it: the top of the bounds)
+        const top = (h, ago, m, steady) => Math.round(chooseYAxis(null, { lo: 36, hi: 36.5 }, _one(-ago * 24 * H - H, m, 36, 8000), 0, h * H, { steady }).max);
+        const _table = (m, s) => [0, 1, 2, 5].map(d => top(1, d, m, s));
+        const T = [_table(58, 0), _table(58, 0.25), _table(58, 0.5), _table(58, 1), _table(8000, 0.5)].map(l => l.map(x => Math.round(x / 100) / 10).join(' ')).join(' | ');
+        step('a peak around the window, README_Full\'s table (kW): a short one, a whole hour — the less as it is far, its real peak whole at the edge, none at steady 0', T === '0 0 0 0 | 8 1.4 0 0 | 8 4.5 1.9 0 | 8 6.7 5.4 1.5 | 8 5.4 2.8 0' ? true : T);
+        const _all = [], _jump = l => Math.max(...l.map((x, k) => k ? Math.abs(x - l[k - 1]) : 0));
+        for( let k = 0; k <= 400; k++ ) _all.push(top(1, k / 100, 58, 0.5));
+        const _s = []; for( let k = 1; k <= 200; k++ ) _s.push(top(1, 1, 58, k / 200));
+        step('no threshold: the peak farther, by a quarter of an hour, or steady higher, by half a percent: never a jump', _jump(_all) < 200 && _jump(_s) < 200 ? true : [_jump(_all), _jump(_s)].join());
+        step('a month at most: 90 days shown, a peak 29 days before counted, 31 days before not, even at steady 1', top(2160, 29, 8000, 1) > 100 && top(2160, 31, 8000, 1) === 37 ? true : [top(2160, 29, 8000, 1), top(2160, 31, 8000, 1)].join());
         step('the year -3 to 37.6, 42.4 in the zone on its right: the bounds grown towards it, by its weight — values, not a round axis', g.min === -3 && g.max > 37.6 && g.max < 42.4 && !Number.isInteger(g.max) ? true : _a(g));
     }
 
@@ -71,13 +81,14 @@ module.exports = async function()
     // height allows — whatever the values ──
     {
         let t = await openCard(card('3h'), { height: 900, mock: { series: true, fail: FAIL } });
-        await t.step('any values — every size from 1e-12 to 1e15 and 1e±300, either sign, equal, a span a billionth of them — and 2 to 11 ticks: ticks of one step of 1, 2, 5 × 10ⁿ, its exact multiples, holding the values, within a step of them, as many as allowed (3 across 0), the next step down needing more', async () => {
+        await t.step('any values — every size from 1e-12 to 1e15 and 1e±300, either sign, equal, a span a billionth of them — and 2 to 11 ticks: ticks of one step of 1, 2, 5 × 10ⁿ, of 4 significant digits at most, its exact multiples, holding the values, within a step of them, as many as allowed (3 across 0), the next step down needing more', async () => {
             const r = await t.E(`(()=>{
-                const T = (lo, hi, max) => window.HXLocal_Chart.hecAxisTicks({ dataMin: lo, dataMax: hi }, max), bad = [];
+                const T = (lo, hi, max) => window.HXLocal_Chart.hecAxisTicks({ dataMin: lo, dataMax: hi, digits: 4 }, max), bad = [];
                 let seed = 7; const rnd = () => ( seed = ( seed * 1103515245 + 12345 ) % 2147483648 ) / 2147483648;
                 const cases = [[-3, 42.4], [0, 2900], [0, 0], [5, 5], [-5, -5], [0.1, 0.3], [-1e-300, 1e-300], [1e300, 1.5e300]];
                 for( const m of [1e-12, 1e-6, 0.02, 0.5, 1, 7, 42.4, 100, 12345, 1e9, 1e15] ) for( const sp of [1e-9, 1e-4, 0.1, 1, 1.5, 3, 1e3] ) for( const sg of [-1, 0, 1] ) cases.push([sg * m, sg * m + sp * m]);
                 for( let k = 0; k < 20000; k++ ) { const e = Math.floor(rnd() * 30) - 14, a = ( rnd() * 2 - 1 ) * Math.pow(10, e); cases.push([a, a + rnd() * Math.pow(10, e + Math.floor(rnd() * 4) - 2)]); }
+                const fine = (s, a, b) => s < Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b))) + 1e-9) - 3) * ( 1 - 1e-6 );   // (more than 4 significant digits)
                 const down = s => { const e = Math.floor(Math.log10(s) + 1e-12), f = Math.round(s / Math.pow(10, e)); return f === 5 ? 2 * s / 5 : s / 2; };
                 for( const [lo, hi] of cases ) for( let mt = 2; mt <= 11; mt++ ) {
                     const tk = T(lo, hi, mt), fail = why => { if( bad.length < 5 ) bad.push({ lo, hi, mt, tk, why }); };
@@ -91,7 +102,9 @@ module.exports = async function()
                     const tol = Math.max(Math.abs(lo), Math.abs(hi)) * 1e-12;
                     if( tk[0] > lo + tol || tk[tk.length - 1] < hi - tol || ( hi > lo && ( tk[0] <= lo - s + tol || tk[tk.length - 1] >= hi + s - tol ) ) ) { fail('bounds'); continue; }
                     const s2 = down(s);
-                    if( hi > lo && Math.ceil(hi / s2 - 1e-9) - Math.floor(lo / s2 + 1e-9) + 1 <= most ) { fail('not the tightest'); continue; }
+                    const a2 = Math.floor(lo / s2 + 1e-9) * s2, b2 = Math.ceil(hi / s2 - 1e-9) * s2;
+                    if( fine(s, tk[0], tk[tk.length - 1]) ) { fail('more than 4 digits'); continue; }
+                    if( hi > lo && !fine(s2, a2, b2) && Math.ceil(hi / s2 - 1e-9) - Math.floor(lo / s2 + 1e-9) + 1 <= most ) { fail('not the tightest'); continue; }
                 }
                 return { n: cases.length * 10, bad }; })()`);
             return r.n > 200000 && !r.bad.length ? true : JSON.stringify(r.bad);
@@ -101,6 +114,7 @@ module.exports = async function()
                 const A = window.HXLocal_Chart.hecAxisTicks, bad = [], def = v => typeof v === 'number' && isFinite(v);
                 let seed = 11; const rnd = () => ( seed = ( seed * 1103515245 + 12345 ) % 2147483648 ) / 2147483648, pick = a => a[Math.floor(rnd() * a.length)];
                 const isNat = s => { const e = Math.floor(Math.log10(s) + 1e-12), f = s / Math.pow(10, e); return [1, 2, 5, 10].some(x => Math.abs(f - x) < 1e-6); };
+                const fine = (s, a, b) => s < Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b))) + 1e-9) - 3) * ( 1 - 1e-6 );   // (more than 4 significant digits)
                 const down = s => { const e = Math.floor(Math.log10(s) + 1e-12), f = Math.round(s / Math.pow(10, e)); return f === 5 ? 2 * s / 5 : s / 2; };
                 let n = 0;
                 for( let c = 0; c < 30000; c++ ) {
@@ -125,7 +139,7 @@ module.exports = async function()
                     }
                     for( let mt = 2; mt <= 11; mt++ ) {
                         n++;
-                        const tk = A(o, mt), fail = why => { if( bad.length < 4 ) bad.push({ o, mt, tk, why }); };
+                        const tk = A({ ...o, digits: 4 }, mt), fail = why => { if( bad.length < 4 ) bad.push({ o, mt, tk, why }); };
                         if( !tk ) { fail('none'); continue; }
                         const s = tk.step, a = tk[0], b = tk[tk.length - 1], tol = ( Math.abs(lo) + Math.abs(hi) ) * 1e-12 + s * 1e-9, mult = x => Math.abs(x / s - Math.round(x / s)) < 1e-6;
                         if( fixLo ? a !== lo : !( a <= lo + tol && a > lo - s * ( o.marginMin ? 1.5 : 1 ) - tol && mult(a) ) ) { fail('bottom'); continue; }
@@ -137,7 +151,7 @@ module.exports = async function()
                         if( o.stepSize > 0 && s === o.stepSize ) continue;
                         if( !isNat(s) ) { fail('step'); continue; }
                         if( o.marginMin || o.marginMax ) continue;
-                        const fits = s2 => { const a2 = fixLo ? lo : Math.floor(lo / s2 + 1e-9) * s2, b2 = fixHi ? hi : Math.ceil(hi / s2 - 1e-9) * s2; return s2 >= ( b2 - a2 ) / ( most - 1 ) * ( 1 + 1e-6 ); };
+                        const fits = s2 => { const a2 = fixLo ? lo : Math.floor(lo / s2 + 1e-9) * s2, b2 = fixHi ? hi : Math.ceil(hi / s2 - 1e-9) * s2; return s2 >= ( b2 - a2 ) / ( most - 1 ) * ( 1 + 1e-6 ) && ( s2 === o.stepSize || fixLo && fixHi || !fine(s2, a2, b2) ); };
                         if( o.stepSize > 0 && fits(o.stepSize) ) { fail('stepSize refused though its labels have room'); continue; }
                         if( fits(down(s)) ) { fail('not the tightest'); continue; }
                     }
@@ -231,8 +245,9 @@ module.exports = async function()
                     I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
                     I.generateGraphDataFromCache('the test', null, true);
                     for( const g of I.graphs ) {
-                        const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lim = Math.max(2, Math.min(11, Math.ceil(sc.height / 24)));
-                        const t = sc.options.ticks, want = window.HXLocal_Chart.hecAxisTicks({ dataMin: t.dataMin, dataMax: t.dataMax, min: t.min, max: t.max, minRange: t.hecMinRange }, lim, sc._hecDataLimits.min, sc._hecDataLimits.max);
+                        const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lines = window.HXLocal_Chart.hecTickLinesMax(sc, Object.assign(tk.slice(), { step: sc._hecStep })),
+                            lim = Math.max(2, Math.min(11, Math.ceil(sc.height / ( 12 * Math.max(2, 1.8 * lines - 0.6) ))));
+                        const t = sc.options.ticks, want = window.HXLocal_Chart.hecAxisTicks({ dataMin: t.dataMin, dataMax: t.dataMax, min: t.min, max: t.max, minRange: t.hecMinRange, digits: t.hecDigits }, lim, sc._hecDataLimits.min, sc._hecDataLimits.max);
                         if( JSON.stringify(tk) !== JSON.stringify(want) || tk[0] > Math.min(lo, hi) || tk[tk.length - 1] < Math.max(lo, hi) ) bad.push({ lo, hi, h: sc.height, tk, want });
                     }
                 }
@@ -251,7 +266,7 @@ module.exports = async function()
             const n = L.filter(y => R.some(z => Math.abs(y - z) < 0.6)).length, k = ( R[1] - R[0] ) / ( L[1] - L[0] );
             return { h: Math.round(s['y-axis-0'].height), L: vis(s['y-axis-0']), R: vis(s['y-axis-1']), ok: n >= Math.min(3, L.length) && k > 0.49 && k < 2.01 }; })`;
         await t.step('two Y axes, graphs 60 to 600 px high, the grid shown or not: the right one\'s graduations tied to the left one\'s — spaced alike, three at least facing —; the left one graduated as if it were alone', async () => {
-            const r = await t.E(onGrid), alone = await t.E(`el.instance.graphs.map(g => { const s = g.chart.scales['y-axis-0'], k = s.options.ticks; return window.HXLocal_Chart.hecAxisTicks({ dataMin: k.dataMin, dataMax: k.dataMax, min: k.min, max: k.max, minRange: k.hecMinRange }, Math.max(2, Math.min(11, Math.ceil(s.height / 24))), s._hecDataLimits.min, s._hecDataLimits.max); })`);
+            const r = await t.E(onGrid), alone = await t.E(`el.instance.graphs.map(g => { const s = g.chart.scales['y-axis-0'], k = s.options.ticks; return window.HXLocal_Chart.hecAxisTicks({ digits: 4, dataMin: k.dataMin, dataMax: k.dataMax, min: k.min, max: k.max, minRange: k.hecMinRange }, Math.max(2, Math.min(11, Math.ceil(s.height / 24))), s._hecDataLimits.min, s._hecDataLimits.max); })`);
             const same = r.every((x, i) => JSON.stringify(x.L.slice().sort((a, b) => a - b)) === JSON.stringify(alone[i]));
             return r.every(x => x.ok) && same ? true : JSON.stringify({ r: r.filter(x => !x.ok), same });
         });
@@ -304,8 +319,8 @@ module.exports = async function()
                 return !bad.length ? true : JSON.stringify(bad);
             });
             if( h ) await t.step('the right axis\'s curve moved to the left one, then back: the step of every graph follows, the same on each', async () => {
-                // (a width where the right axis changes the step whatever the date written: 300 to 304 px)
-                await t.E(`(()=>{ document.body.style.width='302px'; document.getElementById('host').style.width='302px'; })()`); await t.wait(700);
+                // (a width where the right axis, 55 px wide, changes the step whatever the date written: 300 to 304 px)
+                await t.E(`(()=>{ el.instance.pconfig.labelAreaWidth = 55; document.body.style.width='302px'; document.getElementById('host').style.width='302px'; el.instance.fitToCardWidth(); })()`); await t.wait(700);
                 const labels = () => t.E(`el.instance.graphs.map(g => Object.values(g.chart.scales).find(a => a._hecTimeStep).getTicks().map(k => k.label).join(' '))`);
                 const side = s => t.E(`(()=>{ const I = el.instance, g = I.graphs.find(x => x.entities.length === 2); I.setCurvesLook([{ g, curves: [g.entities.find(e => e.entity === 'sensor.temp')] }], 'yAxis', '${s}'); })()`), out = [await labels()];
                 for( const s of ['left', 'right'] ) { await side(s); await t.wait(600); out.push(await labels()); }
@@ -329,7 +344,7 @@ module.exports = async function()
                     for( const g of I.graphs ) {
                         const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lim = Math.max(2, Math.min(11, Math.ceil(sc.height / 24)));
                         const d = { min: sc.options.ticks.dataMin ?? sc._hecDataLimits.min, max: sc.options.ticks.dataMax ?? sc._hecDataLimits.max }, fits = Math.ceil(d.max / 5 - 1e-9) - Math.floor(d.min / 5 + 1e-9) + 1 <= lim;
-                        if( fits ? sc._hecStep !== 5 || tk.some(x => x % 5) : JSON.stringify(tk) !== JSON.stringify(window.HXLocal_Chart.hecAxisTicks({ dataMin: d.min, dataMax: d.max }, lim)) ) bad.push({ lo, hi, h: sc.height, tk, fits });
+                        if( fits ? sc._hecStep !== 5 || tk.some(x => x % 5) : JSON.stringify(tk) !== JSON.stringify(window.HXLocal_Chart.hecAxisTicks({ digits: 4, dataMin: d.min, dataMax: d.max }, lim)) ) bad.push({ lo, hi, h: sc.height, tk, fits });
                         if( !fits ) ignored.add(I.graphs.indexOf(g));
                     }
                 }
@@ -342,26 +357,14 @@ module.exports = async function()
 
     let t = await openCard(card('3h'), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
-    await t.step('a spike six hours ago, outside the 3 h window: the axis follows what is shown, which fills at least half its height', async () => {
+    await t.step('a spike six hours ago, outside the 3 h window, within the day the axis looks at: the axis grown towards it', async () => {
         const a = await t.E(draw(SPIKE));
-        return a.hi < 6000 && a.max < 10843 && a.max >= a.hi && a.min <= a.lo && fills(a) >= 0.5 ? true : JSON.stringify(a);
+        return a.hi < 6000 && a.max > 1.5 * a.hi && a.min <= a.lo ? true : JSON.stringify(a);
     });
     await t.step('a pan of a few minutes: the same axis', async () => {
         const a = await t.E('axis()');
         const b = await t.E(`(()=>{ const I = el.instance; I.moveTimeWindow(window.HXLocal_moment(I.startTime).subtract(10, 'minute')); I.generateGraphDataFromCache(); return axis(); })()`);
         return a.min === b.min && a.max === b.max ? true : JSON.stringify({ a, b });
-    });
-    await t.step('while a gesture moves the window far, the axis narrows a step at a time — still holding what is shown —; at its end, at once to the tightest', async () => {
-        // (a big swing until 12 hours ago, small values since: the window moved from one to the other;
-        // the values replaced, the axis' unit becomes W: the graph built again for it — measured then)
-        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, t < now - 12 * 3600e3 ? ( Math.floor(t / 300e3) % 2 ? 1000 : 0 ) : 500 + ( Math.floor(t / 300e3) % 2 ) * 20)); return r; }`)
-            .replace('I.generateGraphDataFromCache();', `I.state.drag = false; I._setWindow(window.HXLocal_moment(now).subtract(16, 'hour'), window.HXLocal_moment(now).subtract(13, 'hour')); I.generateGraphDataFromCache();`));
-        await t.wait(500);
-        const a = await t.E('axis()');
-        const b = await t.E(`(()=>{ const I = el.instance, now = Date.now(); I.state.drag = true; I._setWindow(window.HXLocal_moment(now).subtract(4, 'hour'), window.HXLocal_moment(now).subtract(1, 'hour')); I.generateGraphDataFromCache(); return axis(); })()`);
-        const c = await t.E(`(()=>{ const I = el.instance; I.state.drag = false; I.generateGraphDataFromCache(); return axis(); })()`);
-        return a.max >= 1000 && a.min <= 0 && b.max - b.min < a.max - a.min && b.max - b.min >= ( a.max - a.min ) / 2.5 - 1e-9 && b.min <= 500 && b.max >= 520
-            && c.max - c.min < 100 && fills(c) >= 0.5 && c.min <= 500 && c.max >= 520 ? true : JSON.stringify({ a, b, c });
     });
     await t.step('a rain at 0: the axis from 0, not from -1', async () => {
         const a = await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, 0)); return r; }`));
@@ -377,10 +380,23 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── The automatic gain (yScaleSteadiness 50): a pan towards a spike, past it, and to and fro ──
-    // (a pump: 0 to 0.01 every 5 minutes, a spike of 0.1 twelve hours ago)
-    t = await openCard(card('3h'), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
+    // ── The automatic gain (yScaleSteadiness 10: it looks at 15 hours on each side): a pan towards a
+    // spike, past it, and to and fro ──
+    t = await openCard(card('3h', { yScaleSteadiness: 10 }), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
+    await t.step('while a gesture moves the window far, the axis narrows a step at a time — still holding what is shown —; at its end, at once to the tightest', async () => {
+        // (a big swing until 40 hours ago — past what the axis looks at at the end —, small values since: the window moved from one to the other;
+        // the values replaced, the axis' unit becomes W: the graph built again for it — measured then)
+        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, t < now - 40 * 3600e3 ? ( Math.floor(t / 300e3) % 2 ? 1000 : 0 ) : 500 + ( Math.floor(t / 300e3) % 2 ) * 20)); return r; }`)
+            .replace('I.generateGraphDataFromCache();', `I.state.drag = false; I._setWindow(window.HXLocal_moment(now).subtract(44, 'hour'), window.HXLocal_moment(now).subtract(41, 'hour')); I.generateGraphDataFromCache();`));
+        await t.wait(500);
+        const a = await t.E('axis()');
+        const b = await t.E(`(()=>{ const I = el.instance, now = Date.now(); I.state.drag = true; I._setWindow(window.HXLocal_moment(now).subtract(4, 'hour'), window.HXLocal_moment(now).subtract(1, 'hour')); I.generateGraphDataFromCache(); return axis(); })()`);
+        const c = await t.E(`(()=>{ const I = el.instance; I.state.drag = false; I.generateGraphDataFromCache(); return axis(); })()`);
+        return a.max >= 1000 && a.min <= 0 && b.max - b.min < a.max - a.min && b.max - b.min >= ( a.max - a.min ) / 2.5 - 1e-9 && b.min <= 500 && b.max >= 520
+            && c.max - c.min < 100 && fills(c) >= 0.5 && c.min <= 500 && c.max >= 520 ? true : JSON.stringify({ a, b, c });
+    });
+    // (a pump: 0 to 0.01 every 5 minutes, a spike of 0.1 twelve hours ago)
     // (the window panned back by 10 minutes a frame, a gesture going on: each frame's axis, and what it shows)
     const PAN = (from, frames, dir = 1) => `(()=>{ const I = el.instance, now = Date.now(), out = []; I.state.drag = true;
         for( let k = 0; k <= ${frames}; k++ ) { const e = now - ( ${from} + ${dir} * 10 * k ) * 60e3; I._setWindow(window.HXLocal_moment(e - 3 * 3600e3), window.HXLocal_moment(e)); I.generateGraphDataFromCache(); out.push(axis()); }
@@ -393,7 +409,9 @@ module.exports = async function()
         return m.length >= 3 && m.every((x, k) => !k || x > m[k - 1]) && l.every(a => a.max >= a.hi && a.min <= a.lo) && ahead.some(a => a.max > 2 * a.hi) && l.every(onTicks) ? true : JSON.stringify(m);
     });
     await t.step('a pan away from it: the axis narrows a step at a time — never more than a step down at once, never back up —; to and fro a little: the same axis', async () => {
-        const l = await t.E(PAN(9 * 60, 54, -1)), m = steps(l);
+        // (from the spike to more than a day after it)
+        await t.E(draw(`(now, H) => { const r = []; for( let t = now - 47 * 3600e3; t < now; t += 300e3 ) r.push(H(t, Math.abs(t - ( now - 42 * 3600e3 )) < 600e3 ? 0.1 : ( Math.floor(t / 300e3) % 3 ) * 0.005)); return r; }`));
+        const l = await t.E(PAN(41 * 60, 230, -1)), m = steps(l);
         const back = await t.E(`(()=>{ const I = el.instance, now = Date.now(), out = []; I.state.drag = true;
             for( let k = 0; k < 12; k++ ) { const e = now - ( 2 * 60 + ( k % 2 ) * 10 ) * 60e3; I._setWindow(window.HXLocal_moment(e - 3 * 3600e3), window.HXLocal_moment(e)); I.generateGraphDataFromCache(); out.push(axis().max); }
             I.state.drag = false; return out; })()`);
@@ -442,27 +460,27 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── The window in phases (BRANCH.md): 0. the probe; 1. the coarse source, an entity a
-    // request, over the window and a window on each side (a month at most, in real time the
-    // left one); 2. the fine source over the window, in blocks from the right; then the
+    // ── The window in phases (BRANCH.md): 0. the probe; 1. the coarse source, in 3 blocks
+    // from the right, over the window and what the automatic Y axis looks at on each side (the
+    // window and 3 days, a month at most; in real time the left one); 2. the fine source over the window, in blocks from the right; then the
     // background ──
     // (a value a minute: the 5-minute statistics valid — see the probe below)
-    for( const [range, coarse, side, fine, block] of [['24h', null, 0, 'history', 1], ['7d', 'hour', 7, '5minute', 1], ['30d', 'hour', 30, '5minute', 3]] ) {
+    for( const [range, coarse, side, fine] of [['24h', null, 0, 'history'], ['7d', 'hour', 10, '5minute'], ['30d', 'hour', 30, '5minute']] ) {
         t = await openCard(card(range, { statistics: { enabled: true } }), { height: 900, mock: { series: true, historyStep: 60 } });
         await t.wait(3000);
-        await t.step(`a window of ${range}: 0. the probe first (the last hour's history); 1. ${coarse ? `the ${coarse} statistics over it and ${side} days before it, in one request` : 'nothing (too short for a hundred hourly values)'}; 2. its ${fine} in blocks of ${block} day${block > 1 ? 's' : ''} at most, from the right, after phase 1`, async () => {
+        await t.step(`a window of ${range}: 0. the probe first (the last hour's history); 1. ${coarse ? `the ${coarse} statistics over it and ${side} days before it, in 3 blocks from the right` : 'nothing (too short for a hundred hourly values)'}; 2. its ${fine} in ${range === '24h' ? 'one block' : '3 blocks, each twice as long as the one before, from the right'}, after phase 1 — but its part wholly before the window, last`, async () => {
             const r = await t.E(`(()=>{ const I = el.instance, t0 = Date.parse(I.startTime), t1 = Date.parse(I.endTime);
                 const st = __ws.map((w, k) => ({ ...w, k })).filter(w => /during_period/.test(w.type));
                 const probe = st[0];
                 const isFine = w => '${fine}' === 'history' ? w.type === 'history/history_during_period' && w.k > probe.k && Date.parse(w.start) < Date.now() - 2 * 3600e3 : w.period === '${fine}';
                 const p2 = st.filter(w => isFine(w) && Date.parse(w.end) > t0 && Date.parse(w.start) < t1);
-                // (phase 1: before phase 2 — the background's after it)
-                const p1 = st.filter(w => w.period === 'hour' && Date.parse(w.end) > t0 && w.k < ( p2[0]?.k ?? Infinity ));
+                // (phase 1's 3 blocks — the background's after them; none: those before phase 2)
+                const p1 = st.filter(w => w.period === 'hour' && ( ${!!coarse} || w.k < p2[0].k )).slice(0, 3);
                 return { probe: probe?.type === 'history/history_during_period' && ( Date.now() - Date.parse(probe.start) ) / 3600e3 <= 2.05,
-                         p1: p1.map(w => [w.k, Math.round(( t0 - Date.parse(w.start) ) / 864e5)]), p2: p2.map(w => [w.k, ( Date.parse(w.end) - Date.parse(w.start) ) / 864e5]),
+                         p1: p1.map(w => [w.k, Math.round(( t0 - Date.parse(w.start) ) / 864e5), Date.parse(w.end) > t0]), p2: p2.map(w => [w.k, ( Date.parse(w.end) - Date.parse(w.start) ) / 864e5]),
                          fromRight: p2.every((w, k) => !k || Date.parse(w.end) <= Date.parse(p2[k - 1].start) + 1000), covered: p2.some(w => Date.parse(w.start) <= t0) }; })()`);
-            const ok = r.probe && r.p2.length >= 1 && r.fromRight && r.covered && r.p2.every(([, d]) => d <= block + 1 / 24 + 1e-9)
-                && ( coarse ? r.p1.length === 1 && Math.abs(r.p1[0][1] - side) <= 1 && r.p2.every(([k]) => k > r.p1[0][0]) : !r.p1.length );
+            const ok = r.probe && r.p2.length >= 1 && r.fromRight && r.covered && ( coarse ? r.p2.length === 3 && r.p2.every(([, d], k) => !k || Math.abs(d - 2 * r.p2[k - 1][1]) < 3 / 24) : r.p2.length === 1 )
+                && ( coarse ? r.p1.length === 3 && Math.abs(r.p1[2][1] - side) <= 1 && r.p1.every(([, d], k) => !k || d > r.p1[k - 1][1]) && r.p1.every(([k, , inWindow]) => inWindow === k < r.p2[0][0]) : !r.p1.length );
             return ok ? true : JSON.stringify(r);
         });
         if( range === '24h' ) await t.step('the user idle: the history of the day before the window, quietly, in the background; one request at a time, a second at least between two', async () => {
@@ -483,13 +501,13 @@ module.exports = async function()
     t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '7d', statistics: { enabled: true },
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] }] }, { height: 900, mock: { series: true, historyStep: 60, historyDelay: 300 } });
     await t.wait(6000);
-    await t.step('an entity without statistics: its history in phase 2, in blocks of a day from the right, block by block with the other\'s 5-minute statistics — after phase 1 —, all of it at the end', async () => {
+    await t.step('an entity without statistics: its history in phase 2, in 3 blocks from the right, block by block with the other\'s 5-minute statistics — after phase 1 —, all of it at the end', async () => {
         const r = await t.E(`(()=>{ const t0 = Date.parse(el.instance.startTime), t1 = Date.parse(el.instance.endTime), W = __ws.filter(w => /during_period/.test(w.type));
             const p1 = W.findIndex(w => w.period === 'hour'), mine = W.filter(w => w.type === 'history/history_during_period' && w.ids.includes('binary_sensor.a') && Date.parse(w.end) > t0 && Date.parse(w.start) < t1);
             const order = W.filter(w => ( w.period === '5minute' || mine.includes(w) ) && Date.parse(w.end) > t0).map(w => w.period ? 'f' : 'h').join('');
             return { p1, first: W.indexOf(mine[0]), blocks: mine.length, order, fromRight: mine.every((w, k) => !k || Date.parse(w.end) <= Date.parse(mine[k - 1].start) + 1000),
                      covered: mine.some(w => Date.parse(w.start) <= t0), loading: el.instance.state.loading }; })()`);
-        return r.first > r.p1 && r.blocks >= 7 && r.fromRight && /^(fh)+/.test(r.order) && r.order.startsWith('fhfh') && r.covered && !r.loading ? true : JSON.stringify(r);
+        return r.first > r.p1 && r.blocks >= 3 && r.fromRight && /^(fh)+/.test(r.order) && r.order.startsWith('fhfh') && r.covered && !r.loading ? true : JSON.stringify(r);
     });
     done(await t.close());
 
@@ -566,6 +584,14 @@ module.exports = async function()
             const a = I.exportAvailability([id]);
             return { long, k, hourly: d.filter(p => p.statistics && p.statisticsPeriod <= 3600e3).length, n: d.length, hour: a.periods.hour, day: a.periods.day }; })()`);
         return r.long >= 0 && r.long < r.k && r.hourly === 0 && r.n > 0 && r.hour === 1 && r.day === 1 ? true : JSON.stringify(r);
+    });
+    await t.step('the card shown again, the statistics probed again, Home Assistant not answering: the verdict there was kept — never every statistics valid', async () => {
+        const valid = () => t.E(`[300e3, 3600e3].map(ms => el.instance._relevant('sensor.power', ms)).join()`), a = await valid();
+        const n = await t.E(`(()=>{ MOCK.fail = ['history/history_during_period']; el.instance.shownAgain(); return __ws.length; })()`);
+        await t.wait(6000);
+        const asked = await t.E(`__ws.slice(${n}).filter(w => w.type === 'history/history_during_period').length`), b = await valid();
+        await t.E('MOCK.fail = []');
+        return a === 'false,false' && b === a && asked > 0 ? true : JSON.stringify({ a, b, asked });
     });
     done(await t.close());
 
@@ -754,10 +780,10 @@ module.exports = async function()
     // a year, the weekly ones when it lasts a week ──
     t = await openCard(card('1y', { statistics: { enabled: true } }), { height: 900, mock: { series: true } });
     await t.wait(2500);
-    await t.step('a year: the hourly statistics (a column of pixels of some 10 hours holds an hour, not a day) in one request over the window and a month before it; no phase 2 — nothing finer', async () => {
+    await t.step('a year: the hourly statistics (a column of pixels of some 10 hours holds an hour, not a day) in 3 blocks over the window and a month before it; no phase 2 — nothing finer', async () => {
         const r = await t.E(`(()=>{ const t0 = Date.parse(el.instance.startTime), s = __ws.filter(w => w.type === 'recorder/statistics_during_period' && Date.parse(w.end) > t0);
-            return { periods: s.map(w => w.period), side: s[0] ? Math.round(( t0 - Date.parse(s[0].start) ) / 864e5) : null, source: sourceNeeded(el.instance) }; })()`);
-        return r.periods.join() === 'hour' && r.side >= 29 && r.side <= 32 && r.source === 'stats' ? true : JSON.stringify(r);
+            return { periods: s.map(w => w.period), side: s[2] ? Math.round(( t0 - Date.parse(s[2].start) ) / 864e5) : null, source: sourceNeeded(el.instance) }; })()`);
+        return r.periods.join() === 'hour,hour,hour' && r.side >= 29 && r.side <= 32 && r.source === 'stats' ? true : JSON.stringify(r);
     });
     await t.step('10 years on a narrow card (a column of pixels of a week or more): drawn from the weekly statistics', async () => {
         await t.E(`(()=>{ document.body.style.width='400px'; document.getElementById('host').style.width='400px'; })()`); await t.wait(800);
@@ -959,16 +985,16 @@ module.exports = async function()
 
     // ── The requests regulated (ha-requests.js): in order, at once, as many in flight as Home
     // Assistant's workers ──
-    t = await openCard(card('6o', { statistics: { enabled: false } }), { height: 900, mock: { series: true, cost: { base: 100, history: 0.02, statistics: 0.05, workers: 4 } } });
+    t = await openCard({ ...card('6o', { statistics: { enabled: false } }), graphs: [{ type: 'line', entities: [1, 2, 3, 4].map(k => ({ entity: 'sensor.s' + k })) }] }, { height: 900, mock: { series: true, clones: 4, cost: { base: 100, history: 0.02, statistics: 0.05, workers: 4 } } });
     await t.wait(4000);
-    await t.step('6 months of history, Home Assistant answering 4 at a time: its parts sent from the right, at once, 4 in flight at most — none waiting there (a millisecond at most) —; the window drawn', async () => {
+    await t.step('6 months of history, Home Assistant answering 4 at a time: its parts sent from the right, at once, 4 in flight at most — none waiting there (a millisecond at most) —; the window drawn (4 entities, a request each, in 3 blocks)', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, t0 = Date.parse(I.startTime);
             const h = __ws.filter(w => w.type === 'history/history_during_period' && Date.parse(w.end) > t0 && Date.parse(w.start) < Date.now() - 86400e3);
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x), d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null);
-            return { parts: h.length, fromRight: h.every((w, k) => !k || Date.parse(w.end) <= Date.parse(h[k - 1].start) + 1000), first: h.filter(w => w.at < h[0].at + 50).length,
+            return { parts: h.length, fromRight: h.every((w, k) => !k || Date.parse(w.end) <= Date.parse(h[k - 1].end)), first: h.filter(w => w.at < h[0].at + 50).length,
                      waiting: window.__mockWaiting || 0, loading: I.state.loading, drawn: d.length ? ( x(d[0]) - t0 ) / 86400e3 : null }; })()`);
         // (waiting: at most one, for the millisecond between an answer and the request it frees)
-        return r.parts >= 6 && r.fromRight && r.first === 4 && r.waiting <= 1 && !r.loading && r.drawn !== null && r.drawn < 2 ? true : JSON.stringify(r);
+        return r.parts === 12 && r.fromRight && r.first === 4 && r.waiting <= 1 && !r.loading && r.drawn !== null && r.drawn < 2 ? true : JSON.stringify(r);
     });
     done(await t.close());
 
@@ -1032,37 +1058,37 @@ module.exports = async function()
     await t.step('a value every 2 s, 3 days, the background filling the days around them: more than 120 000 rows near the window (the old spread failed there) — drawn again, no error, the Y axis worked out', async () => {
         let n = 0;
         for( let k = 0; k < 40 && n <= 120000; k++ ) { await t.wait(3000);
-            n = await t.E(`Math.max(0, ...[...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, [0], false).values()].map(a => a.length))`); }
+            n = await t.E(`el.instance.cacheRows()`); }
         const r = await t.E(`(()=>{ try { el.instance.generateGraphDataFromCache('the test'); } catch(e) { return { error: e.message }; }
             const s = el.instance.graphs[0].chart.scales['y-axis-0']; return { min: s.min, max: s.max }; })()`);
         return n > 120000 && !r.error && isFinite(r.min) && isFinite(r.max) && r.max > r.min && !t.errors.length ? true : JSON.stringify({ n, r, errors: t.errors });
     });
     done(await t.close());
 
-    // ── The cache purged past 500 000 rows: the history of the farthest days first, then their
+    // ── The cache purged past 1 000 000 rows: the history of the farthest days first, then their
     // 5-minute statistics; the hourly ones kept; never the window nor a window on each side ──
     t = await openCard(card('24h', { statistics: { enabled: true } }), { height: 900, mock: { series: true } });
     await t.wait(3000);
-    await t.step('past 500 000 rows: purged back under 300 000 — the farthest days\' history first, then their 5-minute statistics; the hourly ones kept; the window and a day on each side untouched', async () => {
+    await t.step('past 1 000 000 rows: purged back under 800 000 — the farthest days\' history first, then their 5-minute statistics; the hourly ones kept; the window and a day on each side untouched', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power', M = window.HXLocal_moment, day = d => M(I.startTime).startOf('day').subtract(d, 'day').valueOf();
             const rows = (n, t) => Array.from({ length: n }, (_, k) => ({ last_changed: t + k, state: '1' }));
             // (the rows within the window, in those layers)
             const t0 = Date.parse(I.startTime), t1 = Date.parse(I.endTime), _win = layers => { let n = 0;
                 for( const l of layers ) for( const tr of I.cache.layers[l].values() ) n += tr.rows.filter(x => +new Date(x.last_changed) >= t0 && +new Date(x.last_changed) <= t1).length; return n; };
             const win = _win(['hist', 'fine', 'stats', 'day']);
-            // (40 days before the window's: 13 000 rows of history each, 288 of 5-minute statistics, 24 hourly)
+            // (40 days before the window's: 26 000 rows of history each, 288 of 5-minute statistics, 24 hourly)
             for( let d = 3; d < 43; d++ ) { const a = day(d), b = day(d - 1);
-                I._mergeLayer('hist', id, rows(13000, a), a, b, Date.now()); I._mergeLayer('fine', id, rows(288, a), a, b, Date.now()); I._mergeLayer('stats', id, rows(24, a), a, b, Date.now()); }
+                I._mergeLayer('hist', id, rows(26000, a), a, b, Date.now()); I._mergeLayer('fine', id, rows(288, a), a, b, Date.now()); I._mergeLayer('stats', id, rows(24, a), a, b, Date.now()); }
             const before = I.cacheRows(); I._purge(); const after = I.cacheRows();
             const _has = (l, d) => ( I.cache.layers[l].get(id)?.rows ?? [] ).some(x => +new Date(x.last_changed) >= day(d) && +new Date(x.last_changed) < day(d - 1));
             const kept = d => ['hist', 'fine', 'stats'].map(l => _has(l, d) ? 1 : 0).join('');
             return { before, after, win: _win(['hist', 'fine', 'stats', 'day']) === win, near: kept(3), far: kept(42), hourlyFar: _has('stats', 42) }; })()`);
-        return r.before > 500000 && r.after <= 300000 && r.win && r.near === '111' && r.far[0] === '0' && r.hourlyFar ? true : JSON.stringify(r);
+        return r.before > 1e6 && r.after <= 800000 && r.win && r.near === '111' && r.far[0] === '0' && r.hourlyFar ? true : JSON.stringify(r);
     });
-    await t.step('a window of 60 days: its sides kept a month each — the zone phase 1 asks —, never a width each: past 500 000 rows, history 45 days before the window purged, 20 days before it kept', async () => {
+    await t.step('a window of 60 days: its sides kept a month each — the zone phase 1 asks —, never a width each: past 1 000 000 rows, history 45 days before the window purged, 20 days before it kept', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power'; I.setRange(60 * 1440, true); const M = window.HXLocal_moment, day = d => M(I.startTime).startOf('day').subtract(d, 'day').valueOf();
             const rows = (n, t) => Array.from({ length: n }, (_, k) => ({ last_changed: t + k, state: '1' }));
-            for( const d of [20, 45] ) I._mergeLayer('hist', id, rows(300000, day(d)), day(d), day(d - 1), Date.now());
+            for( const [d, n] of [[20, 800000], [45, 300000]] ) I._mergeLayer('hist', id, rows(n, day(d)), day(d), day(d - 1), Date.now());
             // (a day's rows — the state in force where the purge stops, kept: see _purge — not counted)
             const _has = d => ( I.cache.layers.hist.get(id)?.rows ?? [] ).some(x => !x.b && +new Date(x.last_changed) >= day(d) && +new Date(x.last_changed) < day(d - 1));
             I._purge(); return { d20: _has(20), d45: _has(45) }; })()`);
@@ -1076,9 +1102,42 @@ module.exports = async function()
         t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '1w', statistics: { enabled: true },
             graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', showMinMax: mm }] }] }, { height: 700, mock: { series: true } });
         await t.wait(6000);
-        await t.step(`showMinMax: ${mm} — the statistics' extremes around the window ${mm === 'history' ? 'never' : 'counted'} by the axis`, async () => {
-            const n = await t.E(`(()=>{ const a = [...el.instance._yScaleNeighbours(el.instance.graphs[0].chart, [0], false).values()].flat(); return { all: a.length, wide: a.filter(p => p.hi > p.lo).length }; })()`);
-            return n.all > 0 && ( mm === 'history' ? n.wide === 0 : n.wide > 0 ) ? true : JSON.stringify(n);
+        await t.step(`showMinMax: ${mm} — the statistics' extremes around the window counted by the axis, its band shown there or not`, async () => {
+            const n = await t.E(`(()=>{ const a = el.instance._hoursAround(el.instance.graphs[0].chart, [0], false); return { all: a.length, wide: a.filter(p => p.hi > p.lo).length }; })()`);
+            return n.all > 0 && n.wide > 0 ? true : JSON.stringify(n);
+        });
+        done(await t.close());
+    }
+
+    // ── The noise of a quiet hour: a heater at 36 W, 8 kW three hours before ──
+    for( const stats of [true, false] ) {
+        const NOW = Date.parse('2026-11-20T15:07:00Z'), rows = [];
+        for( let a = 3 * 86400; a >= 0; a -= 350 ) rows.push([a + 60, String(36 + 3 * Math.sin(a / 300))]);
+        rows.push([3 * 3600, '8000'], [3 * 3600 - 300, '36']); rows.sort((a, b) => b[0] - a[0]);
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '1h', statistics: { enabled: stats }, graphs: [0, 50].map(yScaleSteadiness => ({ type: 'line', yScaleSteadiness, entities: [{ entity: 'sensor.power' }] })) },
+            { height: 700, mock: { series: true, rows: { 'sensor.power': rows }, historyDelay: 200 }, clock: new Date(NOW).toISOString() });
+        await t.step(stats ? 'an hour shown, 36 W of noise, 8 kW 3 hours before: the axis up to the peak as the card opens — its statistics asked 3 days back —, kept since; steadiness 0: the noise as it is'
+                           : 'the same without statistics: the noise as it is, no more history asked than the window and one on each side', async () => {
+            const top = () => t.E('[yRange(0)[1], yRange(1)[1]]'), a = await top(); await t.wait(5000); const b = await top();
+            const back = await t.E(`Math.min(...__ws.filter(w => w.ids?.includes('sensor.power') && w.type === '${stats ? 'recorder/statistics_during_period' : 'history/history_during_period'}').map(w => Date.parse(w.start)))`);
+            const h = ( NOW - back ) / 36e5;
+            return a[0] < 100 && b[0] < 100 && ( stats ? a[1] >= 5000 && b[1] === a[1] && h > 73 && h < 100 : a[1] < 100 && b[1] < 100 && h <= 3.2 ) ? true : JSON.stringify({ a, b, h });
+        });
+        done(await t.close());
+    }
+
+    // ── Never a number past 9999.99 on an axis whose unit has a larger multiple, while it loads neither ──
+    {
+        const rows = f => { const r = []; for( let a = 6 * 86400; a >= 0; a -= 600 ) r.push([a + 60, String(f(a))]); return r; };
+        t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '7d', statistics: { enabled: true }, graphs: ['sensor.power', 'sensor.power2', 'sensor.slow'].map(entity => ({ type: 'line', entities: [{ entity }] })) },
+            { height: 900, mock: { series: true, historyDelay: 150, states: { 'sensor.slow': { state: 5, unit: 'W', state_class: 'measurement' } },
+                rows: { 'sensor.power': rows(a => a > 5 * 86400 && a < 5.2 * 86400 ? 11500 : 300), 'sensor.power2': rows(a => a < 7200 ? 12500 : 300), 'sensor.slow': rows(a => 5 + a % 7) } },
+              init: `window.__past = []; const _w = setInterval(() => { for( const g of window.el?.instance?.graphs ?? [] ) for( const s of Object.values(g.chart?.scales ?? {}) ) if( !s.isHorizontal() )
+                  for( const l of s.ticks ?? [] ) if( Math.abs(Number(String(l).replace(/,/g, ''))) > 9999.99 ) __past.push(g.entities[0].entity + ' ' + l + ' ' + s.options.scaleLabel.labelString); }, 5);` });
+        await t.wait(4000);
+        await t.step('7 days with a peak over 10 kW, at their start or now, the values coming block by block: the axes in kW as soon as they need it — never a graduation past 9999.99 —; one of a few W: in W', async () => {
+            const r = await t.E(`({ past: [...new Set(__past)], units: el.instance.graphs.map(g => g.chart.options.scales.yAxes[0].scaleLabel.labelString) })`);
+            return !r.past.length && r.units.join() === 'kW,kW,W' ? true : JSON.stringify(r);
         });
         done(await t.close());
     }

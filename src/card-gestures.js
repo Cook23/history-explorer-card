@@ -345,7 +345,6 @@ export class CardGestures
         if( info.step > 0 ) this.incZoomStep(tc, tp); else this.decZoomStep(tc, tp);
     }
 
-
     // A short message near a point (Chart.hecUi.showMessage), kept within the card
     showMessage(label, clientX, clientY, align = 'left', anchorEl = document.body, frame = undefined) {
         Chart.hecUi.showMessage(label, clientX, clientY, align, anchorEl, this.byId('maincard'), frame);
@@ -363,7 +362,6 @@ export class CardGestures
     {
         return drop.index >= 0 ? ( drop.insertBefore ? drop.index : drop.index + 1 ) : -1;
     }
-
 
     _clearAllDragFeedback() {
         this._unfreezeChart();
@@ -407,7 +405,6 @@ export class CardGestures
         this._autoScrollActive = false;
         if( this._autoScrollRaf ) { cancelAnimationFrame(this._autoScrollRaf); this._autoScrollRaf = null; }
     }
-
 
     // --------------------------------------------------------------------------------------
     // Cut and paste — what a drag does, from the menus

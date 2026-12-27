@@ -7,7 +7,7 @@ import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
 import { HistoryCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "./history-csv-exporter.js";
-import { stateColors, stateColorsDark, parseColor, buttonsColor, UI_COLOR_DEFAULTS } from "./history-default-colors.js";
+import { stateColors, stateColorsDark, parseColor, buttonsColor, UI_COLOR_DEFAULTS, TRANSPARENT } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import { EntityStore } from "./history-entity-store.js";
 import { CardConfig } from "./card-config.js";
@@ -73,8 +73,8 @@ export class HistoryCardState {
 
         this.pconfig = {};
         this.pconfig.graphLabelColor      = '#333';
-        this.pconfig.graphGridColor       = '#00000000';
-        this.pconfig.cursorLineColor      = '#00000000';
+        this.pconfig.graphGridColor       = TRANSPARENT;
+        this.pconfig.cursorLineColor      = TRANSPARENT;
         this.pconfig.showTooltipColors    = [true, true];
         this.pconfig.closeButtonColor     = undefined;
         this.pconfig.graphs               = {};
@@ -92,7 +92,6 @@ export class HistoryCardState {
 
         this.state = {};
         this.state.drag          = false;
-        this.state.selecting     = false;
         this.state.updateCanvas  = null;
         this.state.loading       = false;
         this.state.zoomMode      = false;
@@ -116,8 +115,6 @@ export class HistoryCardState {
 
         this.statistics = {};
         this.statistics.enabled = false;
-        this.statistics.retention = undefined;
-        this.statistics.mode = '';
         this.statistics.period = undefined;
 
         this.id = "";
@@ -128,7 +125,6 @@ export class HistoryCardState {
 
         this.startTime;
         this.endTime;
-
 
         this.cacheSize = 365 + 1;
         this.cache = null;
@@ -141,7 +137,6 @@ export class HistoryCardState {
         this.iid = 0;
         this._autoRefreshTid = 0;
         this.lastWidth = 0;
-
 
         this.databaseCallback = null;
     }
@@ -161,7 +156,6 @@ export class HistoryCardState {
     // --------------------------------------------------------------------------------------
     // Color queries
     // --------------------------------------------------------------------------------------
-
 
     // Dark or light: Home Assistant's theme (or a dark background behind the card), unless
     // uimode says; then the colors of the labels, grid and cursor line (uiColors, else the
@@ -242,7 +236,6 @@ export class HistoryCardState {
 
             for( let i = 0; i < 2; i++ ) this.wireToolbar(i);
 
-
             _step('toolbar');
             const _needsIntervalRedraw = await this.readLocalState();
             _step('saved state');
@@ -321,7 +314,6 @@ export class HistoryCardState {
         }
     }
 
-
     // --------------------------------------------------------------------------------------
     // Localization
     // --------------------------------------------------------------------------------------
@@ -358,7 +350,6 @@ export class HistoryCardState {
         this.i18n.valid = true;
     }
 
-
     // --------------------------------------------------------------------------------------
     // On demand refresh handling
     // --------------------------------------------------------------------------------------
@@ -378,12 +369,11 @@ export class HistoryCardState {
         let changed = false;
 
         for( let g of this.graphs ) {
-            const _changed = [];
-            g.entities.forEach((e, i) => { if( this._seeState(e.entity) ) _changed.push(i); });
-            if( !_changed.length ) continue;
+            // (each one looked at: its state a row of its history)
+            if( !g.entities.filter(e => this._seeState(e.entity)).length ) continue;
             changed = true;
             // (the values now: in the legend — each entity's own showCurrentValues — and over the graph)
-            if( g !== this._frozenChart ) this.refreshCurrentValues(g, _changed);
+            this.refreshCurrentValues(g);
         }
         // (an entity giving a shown entity its color: looked at as the others — that curve changes too)
         for( const id of this.optionSeriesIds() ) if( this._seeState(id) ) changed = true;
@@ -411,7 +401,6 @@ export class HistoryCardState {
         for( const id of [...seriesOfGraphs(this.graphs), ...this.optionSeriesIds()] ) if( _ids.has(seriesOf(id).entity) ) this._seeState(id);
     }
 
-
 }
 
 // HistoryCardState's methods are spread over several files by role (see each file's
@@ -420,7 +409,6 @@ for( const part of [CardConfig, CardTimeRange, CardHistory, CardGraphs, CardChar
     for( const name of Object.getOwnPropertyNames(part.prototype) )
         if( name !== 'constructor' )
             Object.defineProperty(HistoryCardState.prototype, name, Object.getOwnPropertyDescriptor(part.prototype, name));
-
 
 // --------------------------------------------------------------------------------------
 // Get time and date formating strings for a given locale
@@ -448,7 +436,6 @@ function getLocalizedDateString(locale, style)
         }
     }).join("");
 }
-
 
 // --------------------------------------------------------------------------------------
 // Main card custom HTML element
@@ -669,7 +656,6 @@ class HistoryExplorerCard extends HTMLElement
         const _graphs = this.instance.yamlGraphs(config);
         if( _graphs )
             this.instance.buildGraphListFromConfig(_graphs);
-
 
         this.instance.applyConfig(config);
         // (the card's own: what's saved and how, the info panel)

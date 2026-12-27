@@ -251,8 +251,8 @@ graphs:
       yrange: null
       yrangeRight: null
 
-      # The automatic Y axis' balance, in % (the right one: yScaleSteadinessRight): 0, what is shown first;
-      # 100, a steady scale first — the values shown fill at least 100 - yScaleSteadiness % of its height
+      # The automatic Y axis' balance, in % (the right one: yScaleSteadinessRight): 0, nothing outside the window shown counts;
+      # 100, what is around it counts the most — the values shown fill at least 100 - yScaleSteadiness % of its height
       yScaleSteadiness: 50
       yScaleSteadinessRight: null
 
@@ -353,7 +353,7 @@ entityOptions:
     # Default interval of the graph created when a user adds this entity. See $.graphs.options.interval
     interval: "hourly"
 
-# Width of the Y-axis label area beside the graph, in px (auto: 55, 42 with their unit above)
+# Width of the Y-axis label area beside the graph, in px (auto: 49, 35 with their unit above)
 labelAreaWidth: auto
 
 # Whether to show the names left of the timelines' rows, else their room given to the plot (the Y axes' labels:

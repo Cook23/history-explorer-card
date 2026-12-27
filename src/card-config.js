@@ -142,8 +142,6 @@ export class CardConfig
         P.exportNumberLocale =     c.csv?.numberLocale;
 
         this.statistics.enabled =   c.statistics?.enabled ?? D.statistics.enabled;
-        this.statistics.mode =      c.statistics?.mode ?? D.statistics.mode;
-        this.statistics.retention = c.statistics?.retention ?? undefined;
         this.statistics.period =    c.statistics?.period ?? D.statistics.period;
         this.statistics.force =     c.statistics?.force ?? undefined;
 
@@ -435,7 +433,6 @@ export class CardConfig
     {
         return this.resolveOption(e, 'tapAction');
     }
-
 
     // Whether an entity is a number — what the curve menu offers it (line, bar, arrowline,
     // timeline; a state, on / off, a text: a timeline only): the rule of its type

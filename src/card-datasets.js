@@ -2,19 +2,16 @@
 // shown — line modes (smart, stepped...), bars by interval, circular values, timelines.
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
-import { parseColorValue, parseFillValue, fillValue, translucent, NO_FILL, colorForValue, isColorSeries, isBlendable, blendedColorForValue } from "./history-default-colors.js";
+import { parseColorValue, parseFillValue, fillValue, translucent, TRANSPARENT, colorForValue, isColorSeries, isBlendable, blendedColorForValue } from "./history-default-colors.js";
 import { seriesId, seriesOf, isDirectionAttribute, isNotDirectionName, msOf, HOUR_MS, DAY_MS } from "./history-series.js";
 import { barColumns, RAW_INTERVAL, STATE_NOT_LISTED, minMaxBand, INDIRECT_OPTIONS, isCurveType } from "./history-options.js";
 import { heldValues, groupValues, withEmptyGroups, groupOf, DIFFERENCES, meanOf, wrapDiff, wrap, inTurn } from "./history-stats.js";
 import { perf } from "./card-perf.js";
 import { maxOf, insertAll } from "./history-arrays.js";
 import { isMissingState, numberOf, isNumber } from "./history-units.js";
-import { chooseYAxis, rangeIndex } from "./card-yscale.js";
+import { chooseYAxis, shownRange, hourly } from "./card-yscale.js";
 import { keyOf } from "./history-entity-store.js";
 
-// The steadiness of the scale of an arrowline's arrows' length (see arrowLengthMax): as the
-// automatic Y axis' yScaleSteadiness, its default — fixed
-const ARROW_SCALE_STEADY = 0.5;
 // The room between two arrows of an arrowline, in px — each arrow the mean of that zone
 // (Chart.js, deps/timeline.js: the dataset's arrowSpacing; the length's scale, arrowLengthMax)
 const ARROW_SPACING_PX = 30;
@@ -147,7 +144,7 @@ export class CardDatasets
     // top of its gradient); none, transparent
     fillAsColor(f)
     {
-        return typeof f === 'object' ? fillValue(true, f.fade) : f ?? NO_FILL;
+        return typeof f === 'object' ? fillValue(true, f.fade) : f ?? TRANSPARENT;
     }
 
     // The fill of entity e drawn as kind now, as a style (see fillStyle): what its legend shows, an
@@ -189,7 +186,7 @@ export class CardDatasets
         const _now = this.askNow();
         let _prev, _current;
         for( const pt of s ) {
-            const t = msOf(pt.x), l = look(t, pt.y), fill = l.fill ?? NO_FILL;
+            const t = msOf(pt.x), l = look(t, pt.y), fill = l.fill ?? TRANSPARENT;
             const _key = l.color + '|' + ( typeof fill === 'object' ? 'fade:' + fill.fade : fill );
             if( _key !== _prev ) _steps.push({ x: t, borderColor: _blend ? undefined : l.color, backgroundColor: fill });
             _prev = _key;
@@ -670,12 +667,12 @@ export class CardDatasets
     }
 
     // The means of a series' rows by zones Z ms long on a grid of time fixed from 1970 (each value for
-    // as long as it lasts there) → [{ t: the zone's start, mean }], the zones holding a value only
+    // as long as it lasts there) → [{ t, end: the zone's, mean }], the zones holding a value only
     _zoneMeans(rows, Z)
     {
         const _until = this.askNow(), { values } = this._heldValues(rows, _until);
         return groupValues(values, this._groupsOf({}, Z), -Infinity, _until).filter(g => g.parts.some(p => p.b > p.a))
-            .map(g => ({ t: g.from, mean: groupOf('avg', g.parts).y }));
+            .map(g => ({ t: g.from, end: g.to, mean: groupOf('avg', g.parts).y }));
     }
 
     // What fn(t, value) says of each of a row's blocks (s, [start, end, state]): at its middle, for
@@ -692,7 +689,7 @@ export class CardDatasets
     _arrowColors(s, look)
     {
         const _looks = look ? this._ofBlocks(s, look) : null;
-        return { arrowColors: _looks?.map(l => l.color), arrowBackgrounds: _looks?.map(l => l.fill ?? NO_FILL) };
+        return { arrowColors: _looks?.map(l => l.color), arrowBackgrounds: _looks?.map(l => l.fill ?? TRANSPARENT) };
     }
 
     // A timeline's blocks' fill, each block's (_ofBlocks): the dataset's blockFills (deps/timeline.js.md) — undefined when e's
@@ -708,14 +705,14 @@ export class CardDatasets
     // of its own, none given) ignored: solid, a timeline's default
     blockFillOf(f)
     {
-        if( f === false || f === NO_FILL ) return 'none';
+        if( f === false || f === TRANSPARENT ) return 'none';
         return f === 'fade' || f === 'light' ? f : 'solid';
     }
 
     // The value of series id giving entity e's arrows (of graph g) their whole length: arrowMax
     // set — a number —, that one; else chosen as the automatic Y axis chooses its top (see
     // card-yscale.js chooseYAxis: what is shown first, a steady scale second, at
-    // ARROW_SCALE_STEADY), from the series over the time window and around it (history: the
+    // yScaleSteadiness' default), from the series over the time window and around it (history: the
     // series' history, by id) as the arrows show it: its means by the time of an arrow's zone
     // (ARROW_SPACING_PX of the plot — on a grid of time fixed from 1970 —, each value weighted by
     // how long it lasts there), their absolute values — the longest arrow at its whole length,
@@ -728,16 +725,13 @@ export class CardDatasets
         if( typeof M === 'number' ) return Math.abs(M);
         const _soft = M?.soft !== undefined ? Math.abs(M.soft) : undefined;
         const [_t0, _t1] = this.windowTimes(), Z = ARROW_SPACING_PX * ( _t1 - _t0 ) / Math.max(1, g.chart.hecPlotWidth());
-        const entries = this._zoneMeans(history?.[id] ?? [], Z).map(({ t, mean }) => ({ x: t, lo: 0, hi: Math.abs(mean) }));
-        const _index = rangeIndex([entries]);
-        const rangeOf = (t0, t1) => {
-            const r = _index(t0, t1);
-            return _soft === undefined ? r : { lo: 0, hi: Math.max(r?.hi ?? 0, _soft) };
-        };
+        const zones = this._zoneMeans(history?.[id] ?? [], Z).map(({ t, end, mean }) => ({ t, end, y: Math.abs(mean), min: Math.abs(mean), max: Math.abs(mean) }));
+        const _shown = shownRange([zones.map(z => ({ x: z.t, lo: 0, hi: z.y }))], _t0, _t1);
+        const view = _soft === undefined ? _shown : { lo: 0, hi: Math.max(_shown?.hi ?? 0, _soft) };
         this._arrowScales ??= new Map();
         const _key = keyOf(e);
-        const a = chooseYAxis(this._arrowScales.get(_key), rangeOf, _t0, _t1,
-                              { steady: ARROW_SCALE_STEADY, moving: !!this.state.drag, zero: true });
+        const a = chooseYAxis(this._arrowScales.get(_key), view, hourly(zones, this.askNow()), _t0, _t1,
+                              { steady: this.steadyOf(), moving: !!this.state.drag, zero: true });
         if( a ) this._arrowScales.set(_key, a);
         return a?.max;
     }

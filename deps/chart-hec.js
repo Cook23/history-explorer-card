@@ -558,7 +558,10 @@ import { wrap } from "../src/history-stats.js";
     if (to.display === false) return 0;
     ctx.save();
     ctx.font = _fontOf(to);
-    (ys.ticks || []).forEach(function (t) { if (t !== undefined && t !== null) tw = Math.max(tw, ctx.measureText(String(t)).width); });
+    (ys.ticks || []).forEach(function (t) {
+      if (t === undefined || t === null) return;
+      [].concat(Chart.hecTickLines(ys, ctx, String(t))).forEach(function (l) { tw = Math.max(tw, ctx.measureText(l).width); });
+    });
     ctx.restore();
     return tw + helpers.valueOrDefault(to.padding, 0);
   };
@@ -947,8 +950,11 @@ import { wrap } from "../src/history-stats.js";
   // lowest of dataMin and min (its highest of dataMax and max), imposed as it is where it is
   // min (max) — dataMin not given, or above it —, else rounded out to a multiple of the step.
   // The step: stepSize, unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ
-  // whose labels don't. Overlapping: two labels nearer than the axis' length over maxTicks - 1
-  // (getTickLimit: its height over twice the font size, 11 at most) — a multiple of the step
+  // whose labels don't, its labels of o.digits significant digits at
+  // most (none given: any) — whichever way the ticks are chosen, but between two imposed sides.
+  // Overlapping:
+  // two labels nearer than the axis' length over maxTicks - 1 (getTickLimit: its height over
+  // twice the font size, more for labels on several lines; 11 at most) — a multiple of the step
   // that near an imposed side left out — but on o.bareEnds (the Y lock's range: its sides
   // are edges, their own labels shown only on the step's grid — see Chart.js's end labels):
   // every multiple of the step between them, as near them as it may be, a label disappearing
@@ -1038,6 +1044,14 @@ import { wrap } from "../src/history-stats.js";
     // (an axis with a free side across 0 — a tick on the grid of its step — has two intervals
     // at least)
     var mt = Math.max(( !fixLo || !fixHi ) && lo < 0 && hi > 0 ? 3 : 2, Math.floor(maxTicks));
+    // The finest step an axis from a to b may have: its last significant digit (o.digits)
+    var finest = function(a, b) { return o.digits > 0 ? Math.pow(10, Math.floor(Math.log10(Math.max(Math.abs(a), Math.abs(b))) + 1e-9) - o.digits + 1) : 0; };
+    // Is the step s of an axis from a to b too fine (o.digits)? Not the one given, nor
+    // between two imposed sides
+    var tooFine = function(s, a, b) {
+      if( s === o.stepSize || fixLo && fixHi ) return false;
+      return s < finest(a, b) * ( 1 - 1e-9 );
+    };
     // The ticks with the step s, its k-th multiple mk(k): null where its labels overlap
     var ticksOf = function(s, mk) {
       var tol = function(v) { return Math.abs(v) * 1e-12; };
@@ -1051,6 +1065,7 @@ import { wrap } from "../src/history-stats.js";
       var a = fixLo ? lo : mk(ka), b = fixHi ? hi : mk(kb);
       if( !isFinite(a) || !isFinite(b) ) return null;
       if( b <= a ) b = fixHi ? b : mk(++kb);
+      if( tooFine(s, a, b) ) return null;
       var gap = ( b - a ) / ( mt - 1 ), eps = Math.max(gap * 1e-9, ( Math.abs(a) + Math.abs(b) ) * 1e-12);
       if( s < gap - eps ) return null;
       // (how near an imposed side a multiple may be: a label's room — none on bareEnds: its
@@ -1121,7 +1136,7 @@ import { wrap } from "../src/history-stats.js";
             for( var j = zero ? -k0 * q : top; at(j) + high >= hi + needHi - tol; j-- ) {
               var a = at(j), b = a + high, facing = 0;
               if( zero ? j < -k0 * q : lo >= needLo && a < -tol ) break;
-              if( !zero && hi <= -needHi && b > tol ) continue;
+              if( !zero && hi <= -needHi && b > tol || tooFine(s, a, b) ) continue;
               if( fixLo && ( j % p || Math.abs(a - lo) > tol ) || fixHi && ( !_whole(b / s) || Math.abs(b - hi) > tol ) ) continue;
               for( var i = 0; i <= N; i++ ) if( ( j + i * q ) % p === 0 ) facing++;
               if( facing < least ) continue;
@@ -1136,7 +1151,7 @@ import { wrap } from "../src/history-stats.js";
           });
           return null;
         };
-        return ( o.stepSize > 0 ? given(fit) : _until(fit, 10 * ( hi - lo )) ) || best;
+        return ( o.stepSize > 0 ? given(fit) : _until(fit, 10 * Math.max(hi - lo, finest(lo, hi))) ) || best;
       };
       // (the other axis showing its 0: this one's 0 level with it — set by the user: the eye
       // expects no other —, unless its curves can't be shown so, or less than half as high)
@@ -2195,6 +2210,51 @@ import { wrap } from "../src/history-stats.js";
       else break;
     }
     return [label.substring(0, _split), label.substring(_split)];
+  };
+
+  // A Y axis' label as drawn (ctx: in its font), on several lines when too wide: a number
+  // (ticks.hecGroupSeparator: what separates its thousands) cut there only, whole without one;
+  // another as any label (Chart.hecWrapLabel)
+  Chart.hecTickLines = function (ys, ctx, label) {
+    var sep = ys.options.ticks.hecGroupSeparator;
+    if (typeof sep !== 'string') return Chart.hecWrapLabel(ctx, label, ys.width - 8);
+    var room = _hecNumberRoom(ys, ctx);
+    if (!sep || typeof label !== 'string' || ctx.measureText(label).width <= room) return label;
+    // (each group with the separator after it, a space's not shown at a line's end)
+    var lines = [];
+    label.split(sep).map(function (part, i, all) { return i < all.length - 1 ? part + sep : part; }).forEach(function (part) {
+      var last = lines.length - 1;
+      if (last >= 0 && ctx.measureText((lines[last] + part).trim()).width <= room) lines[last] += part;
+      else lines.push(part);
+    });
+    lines = lines.map(function (l) { return l.trim(); });
+    return lines.length > 1 ? lines : label;
+  };
+
+  // The room of a Y axis' number: from its mark to its unit along the axis, 1 px apart; no
+  // unit there, to the chart's edge. Inside the plot, no limit
+  function _hecNumberRoom(ys, ctx) {
+    var o = ys.options, sl = o.scaleLabel || {}, side = ((ys.chart.options.layout || {}).padding || {})[o.position] || 0;
+    if (o.ticks.mirror) return Infinity;
+    var room = (typeof o.hecWidth === 'number' ? o.hecWidth : ys.width) - (o.gridLines.tickMarkLength || 0) - (o.ticks.padding || 0);
+    if (!sl.display || o.hecLabelsAbove) return room + side;
+    ctx.save();
+    ctx.font = _fontOf(sl);
+    ctx.textBaseline = 'alphabetic';
+    var unit = ctx.measureText(sl.labelString).actualBoundingBoxAscent;
+    ctx.restore();
+    return room - unit - 1;
+  }
+
+  // The lines the labels of an axis' ticks (their values) take at most
+  Chart.hecTickLinesMax = function (ys, ticks) {
+    var t = ys.options.ticks, ctx = ys.ctx;
+    if (!t.hecGroupSeparator || t.display === false) return 1;
+    ctx.save();
+    ctx.font = _fontOf(t);
+    var n = Math.max.apply(null, ys._hecLabelsOf(ticks).map(function (l) { return [].concat(Chart.hecTickLines(ys, ctx, l)).length; }));
+    ctx.restore();
+    return n;
   };
 
   // (a row's name as its Y axis draws it, in the column of the Y labels: on two lines when too

@@ -53,6 +53,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
     - [Showing current sensor values](#showing-current-sensor-values)
   - [Y axis scaling](#y-axis-scaling)
     - [The automatic scale](#the-automatic-scale)
+      - [What counts around the window](#what-counts-around-the-window)
     - [Bounds](#bounds)
     - [Two Y axes](#two-y-axes)
   - [Menus](#menus)
@@ -918,7 +919,7 @@ graphs:
 
 Every bound, step and range — `ymin`, `ymax`, `yrange`, `ystepSize`, their right axis' ones — is in **the unit of the curve's values**: Home Assistant's, or its `unit` option's (see [A value, its unit, how it's written](#a-value-its-unit-how-its-written)). Never the multiple the axis is written in: for a sensor in W, `ymax: 15000` is 15 000 W, its axis graduated up to 15 kW. On an axis of several curves in W and kW, the unit of the first one.
 
-`ystepSize` sets the step between the Y axis' labels — unless, at the graph's height, they would overlap: the axis then takes its automatic step, and a warning in the browser's console says so (`ystepSize: 5 — ignored on graph '…'`). Without `ystepSize`, the axis takes the tightest round step (1, 2, 5, 10, 20…) its labels have room for.
+`ystepSize` sets the step between the Y axis' labels — unless, at the graph's height, they would overlap: the axis then takes its automatic step, and a warning in the browser's console says so (`ystepSize: 5 — ignored on graph '…'`). Without `ystepSize`, the axis takes the tightest round step (1, 2, 5, 10, 20…) its labels have room for, 0.01 at least and with 4 significant digits at most.
 
 `ymin` and `ymax` set the Y axis' range when the card opens, and the range the padlock brings back; the axis can still be moved by hand — unless `ylock: true`.
 
@@ -931,17 +932,16 @@ More examples: [Entity options](#entity-options), and the complete example of [Y
 The automatic Y axis of a line or bar graph works like an automatic gain in audio:
 - **Every value** — it always shows every value of the window, and the nearest one on each side where a curve crosses the window's edges;
 - **Bars from 0** — an axis with bars always shows 0: their heights compare. `ymin` cuts them;
-- **Ahead of a pan** — it looks at the values on each side of the window, each counting the more as it is near the edge — fully at the edge, not at all a window away (by default): a pan towards a spike makes the axis grow before the spike shows;
+- **Around the window** — it takes into account what is on each side of the window, the more as it is near (see [What counts around the window](#what-counts-around-the-window)): a pan towards a spike makes the axis grow before the spike shows, and the noise of a quiet hour doesn't fill the graph;
 - **Growing, narrowing** — it grows at once whenever it must, so that a curve never goes out of it; it narrows only when what it holds fills less than half its height (by default) — during a drag or a pinch, one step at a time, at most one each quarter of a window the time moved (a small pan to and fro keeps it); once the gesture ends, at once as far as it has to;
-- **Round values** — its ends and labels fall on the tightest step of 1, 2, 5 × 10ⁿ whose labels fit the graph's height: the axis moves from one tick to the next, never between. A logarithmic axis does the same, in decades.
-
-The values around the window come from what the card has loaded: as it loads a window, its coarse statistics over a window on each side of it (a month at most), and more while the graphs are looked at (see [Long term statistics](#long-term-statistics)). A curve without statistics (no `state_class`), or with the statistics off, uses only what is loaded: the window alone at first, its sides once they're loaded.
+- **Round values** — its ends and labels fall on the tightest step of 1, 2, 5 × 10ⁿ whose labels fit the graph's height, with 4 significant digits at most: the axis moves from one tick to the next, never between — a scale that slid with the curve would hide which of the two moves. A logarithmic axis does the same, in decades.
 
 `yScaleSteadiness` sets the balance between seeing what is shown well and a steady scale, in %, from 0 to 100 — on the card, in `entityOptions`, on an item or on an entity (for its graph); `yScaleSteadinessRight`, the right axis' own (else `yScaleSteadiness`):
-- **What it does** — what the axis holds fills at least 100 − `yScaleSteadiness` % of its height, and it looks as far as `yScaleSteadiness` / 50 windows on each side;
-- **0** — the axis follows exactly what is shown, at every move, during a drag too;
+- **0** — nothing outside the window shown counts: the axis follows exactly what is shown, at every move, during a drag too;
 - **50** — the default;
-- **100** — it only grows, looking two windows ahead on each side:
+- **100** — what is around the window counts the most, and the axis only grows.
+
+What the axis holds fills at least 100 − `yScaleSteadiness` % of its height.
 
 ```yaml
 type: custom:history-explorer-card
@@ -953,6 +953,34 @@ graphs:
     entities:
       - entity: sensor.outside_temperature
 ```
+
+##### What counts around the window
+
+With `c` = `yScaleSteadiness` / 100, everything is continuous, without any threshold:
+- **How far** — on each side, `D = c × 2 × (window + 3 days)`, a month at most. The 3 days: a house has its own cycles (heating, day and night, weekdays), whatever the window shown;
+- **By the hour** — each hour there has its mean and its real minimum and maximum, as Home Assistant's hourly statistics: from the history where it's loaded, else from the statistics;
+- **Its excess** — how far it goes beyond the values shown, upwards and downwards apart: `a`, its mean's; `b`, its real maximum's (minimum's, downwards); 0 where it doesn't;
+- **Its weight** — `w = 1 − distance / D`: 1 at the window's edge, 0 at `D`;
+- **The share of the real peaks** — `s = c + (1 − c) × w`: at the window's edge, the real minimum and maximum alone, so that nothing jumps when a peak comes into the window; the further, the more the hour's mean — a peak of a few seconds counts little there, one that lasts counts much; at 100, the real minimum and maximum everywhere;
+- **What is kept** — `w × ((1 − s) × a + s × b)`, the largest of all the hours, on each side of the axis: added to the values shown.
+
+A heater at 36 W in the window shown (1 hour), a peak of 8 kW lasting 10 seconds (its hour's mean: some 60 W) — what the axis goes up to:
+
+| `yScaleSteadiness` | Looks at, on each side | The peak just before the window | A day before | 2 days before | 5 days before |
+|---|---|---|---|---|---|
+| `0` | nothing | 36 W | 36 W | 36 W | 36 W |
+| `25` | 1.5 days | 8 kW | 1.4 kW | 36 W | 36 W |
+| `50` | 3 days | 8 kW | 4.5 kW | 1.9 kW | 36 W |
+| `100` | 6 days | 8 kW | 6.7 kW | 5.4 kW | 1.5 kW |
+
+The same with a peak lasting the whole hour, at `50`: 8 kW, 5.4 kW, 2.8 kW, 36 W.
+
+The only limits:
+- **a month** on each side — what is loaded around the window; further, the axis would change as the data comes;
+- **0.01** — the smallest range shown, in the unit written on the axis: nothing smaller means anything in a house; `yrange` sets another one;
+- **4 significant digits** — the graduations' (`9 999`, `12.34`), as the values shown.
+
+The hourly statistics over `D` are asked as the card opens (72 rows by sensor and side for an hour shown, at 50). Without statistics (no `state_class`, or turned off), only what is loaded counts: the window alone at first, its sides once they're loaded (see [Long term statistics](#long-term-statistics)). Bars, stacked curves and angles: only what is shown.
 
 A side fixed (`ymin`, `ymax`), set by hand (the padlock, a drag, a pinch) or locked (`ylock`) stays as it is; soft bounds and `yrange` are reached as usual (see [Bounds](#bounds)). A `state_map`'s axis keeps its states' places.
 
@@ -1302,7 +1330,7 @@ The tooltip shows a column of pixels, as a curve's: the direction, then the leng
 - a number from 0 to 100: every arrow that part of its whole length, in % (0: a point); out of 0 to 100, it's kept within, with a warning in the browser's console;
 - thresholds on an entity's or attribute's value, as for `color` (see [Colors of curves and bars](#colors-of-curves-and-bars)), each giving a length from 0 to 100;
 - an entity, or one of its attributes (`weather.home.wind_speed`): each arrow the mean of its values in the arrow's zone — the wind's speed with its direction:
-  - its scale is chosen as the [automatic Y axis](#the-automatic-scale) chooses its top, with `yScaleSteadiness` at 50, from the entity's means over the time of an arrow's zone: the longest arrow in the window and around it at its whole length — about 80 % of the row's height —, 0 a point; a negative value is drawn by its absolute value;
+  - its scale is chosen as the [automatic Y axis](#the-automatic-scale) chooses its top, with `yScaleSteadiness` at 50, from the entity's means over the time of an arrow's zone: the longest arrow in the window, those around it counted as an axis counts its peaks, at its whole length — about 80 % of the row's height —, 0 a point; a negative value is drawn by its absolute value;
   - where the entity has no value, the arrow is drawn 80 % of its whole length, its shaft dashed;
   - the tooltip shows its values, signed, in its unit, after the direction.
 
@@ -1853,11 +1881,11 @@ For example, on a graph 900 pixels wide: a day is drawn from the history (1.6 mi
 
 - **What the window needs, in phases** — what the card has loaded is drawn at once; what it lacks is asked to Home Assistant in phases, each answer drawn as it comes:
   - **Phase 0** — once a session, each entity's statistics checked (see *Only valid statistics* below);
-  - **Phase 1** — the coarse source — the most precise valid statistics among the hourly, daily, weekly and monthly ones giving the window a hundred values at least (never finer than a column of pixels shows), over the window and a window on each side (a month at most; in real time, the left side only); the automatic Y axis is worked out from it:
-    - one request per entity; a short part (a day, a side, the hours not compiled yet) the same for several entities, one request for them all; a larger one, once the window has moved, in 4 groups of entities, a request each;
-    - a window too short for a hundred hourly values (some 4 days) has no phase 1;
+  - **Phase 1** — the coarse source — the most precise valid statistics among the hourly, daily, weekly and monthly ones giving the window a hundred values at least (never finer than a column of pixels shows), over the window and its sides (a width, a month at most, or what the automatic Y axis looks at, wider; in real time, the left side only); the automatic Y axis is worked out from it:
+    - a short part (a day, a side, the hours not compiled yet) the same for several entities, one request for them all; a larger one in 3 blocks from the right, each twice as long as the one before, the entities in 4 groups, a request each: every curve shows something soon, then fills towards the past;
+    - a window too short for a hundred hourly values (some 4 days) has no phase 1: only [what the automatic Y axis looks at](#what-counts-around-the-window) around it, from the hourly statistics;
   - **Phase 2** — only when a column of pixels lasts less than an hour: the fine source over the window — the 5-minute statistics where a column lasts 5 minutes or more and they're valid, else the history:
-    - in blocks from the right, all the same size for a width: up to a day, one block of the window (whole hours); up to 10 days, a day; beyond, a tenth of the window in whole days, a month at most;
+    - up to a day, in one block (whole hours); longer, in 3 blocks from the right as phase 1: every curve shows something soon, then fills towards the past;
     - an entity without statistics always has phase 2, from its history;
     - without phase 1, where the fine source comes back empty or starting late (past the recorder's retention): the hourly statistics there;
     - without phase 2, where the statistics begin after the window's start (a state class given later, a change of unit): the history before them.
@@ -1871,17 +1899,17 @@ For example, on a graph 900 pixels wide: a day is drawn from the history (1.6 mi
 - **The coarsest source a column holds, first** — where the card has several sources loaded, it draws the coarsest valid one whose period a column of pixels holds — the hourly statistics for six months, even where the history is loaded too: the same mean, minimum and maximum, from far fewer values —, a finer one only where it lacks (the last minutes, not compiled yet), a coarser one where nothing finer is kept. An angle is drawn from its history wherever it's loaded: its statistics are wrong (see below) — not one of state class `measurement_angle`.
 - **Statistics made up, a value held** — Home Assistant compiles statistics for a period even when the sensor sent nothing: its last value, carried — its minimum, mean and maximum the same. A run of 5-minute or hourly statistics like that, at the same value, is drawn as that value held: one value lasting until the run's end — a silence in smart mode, a plateau (see [Smart mode](#smart-mode-silences-shown-as-flat-dashed-plateaus)) —, never a point each period.
 - **In the background, while the graphs are looked at** — once the window has come, the card fills its cache around it:
-  - **What** — first, the history of the angles drawn from statistics over the window (Home Assistant averages them as plain numbers — not those of state class `measurement_angle`); then what each source can give the entities for the export menu; then each side, the block nearest the window first, every entity alike — the fine source a window on each side, in its blocks, the coarse one up to four windows on each side, in blocks ten times as large;
+  - **What** — first, the history of the angles drawn from statistics over the window (Home Assistant averages them as plain numbers — not those of state class `measurement_angle`); then what each source can give the entities for the export menu; then each side, the block nearest the window first, every entity alike — the fine source a window on each side, in small blocks (a day, a tenth of the window past 10 days), the coarse one up to four windows on each side, in blocks ten times as large;
   - **How** — one request at a time, the entities of a source together, without showing the window as loading; only when nothing else is under way, a second after the last change of the window, then a pause after each one of twice what it took (a second to 30 seconds: Home Assistant busy for it a third of the time at most); only while the cache stays under some 300 000 values.
 - **Requests to Home Assistant** — its database answers a few requests at a time (its recorder's workers: 4 with MariaDB), in the order they come, and reads every hourly row for the daily, weekly and monthly statistics, whatever their period: ten years of an entity are 87 600 rows.
   - **One queue** — the card sends its requests by phase, then phase 2's block, then the graphs' order, at once, 4 in flight at most, never asked again (an answer always comes). Every card on the page shares it.
-  - **Grouped** — each request costs Home Assistant a fixed time, so: the probes in one request; phase 1, the heavy one, an entity at a time, each drawn as it comes — its short parts the entities together, its larger ones, once the window has moved, in 4 groups; phase 2, block by block, the entities of a source in 4 groups, a request each, every worker busy; the background, the entities of a source together.
+  - **Grouped** — each request costs Home Assistant a fixed time, so: the probes in one request; phase 1, the heavy one, its short parts the entities together, its larger ones in 3 blocks, the entities in 4 groups; phase 2, block by block, the entities of a source on the screen in 4 groups, a request each, every worker busy, those off the screen too, but their history, light, in one; the background, the entities of a source together.
   - **Priorities** — phase 1's parts wholly outside the window shown (its sides, once the window has moved) go after phase 2; a request bringing nothing to the window shown goes after those that do — one asked for the window before but bringing some of this one keeps its place (the window moved by the arrows, a drag, a zoom). The window shows as loading as long as a request bringing some of it is under way.
   - **Drawing** — an answer draws again only the graphs of the entities it brought something to, and answers coming close together are drawn once; the graphs on the screen (their plot area, at least in part, in what the page shows) first, the others right after, one at a time when the page is free — after a gesture that moves the window, never during it.
   - **A history's start remembered** — where an entity's history comes back beginning well after the time asked, or empty for a time ended an hour before it was asked (past the recorder's retention, or before the entity existed — nearer, its first rows may not be written yet), the card never asks its history (its attributes' too) before that time again.
-- **A reasonable cache** — past some 500 000 values (about 50 MB), the card drops the least useful ones until it's back under 300 000:
+- **A reasonable cache** — past 1 000 000 values (50 MB of history, 190 MB of statistics), the card drops the least useful ones until it's back under 800 000:
   - first the history of the days farthest from the window, then their 5-minute statistics, the hourly, daily, weekly and monthly ones last;
-  - never the window nor its sides, as the coarse source asks them (each side a width, a month at most): a window of years may keep the cache past 500 000 values;
+  - never the window nor its sides, as the coarse source asks them (each side a width, a month at most, or what the automatic Y axis looks at): a window of years may keep the cache past 1 000 000 values;
   - a day dropped is drawn again at once from the statistics kept, and asked again when it's shown.
 - **Kept when the card is drawn again** — Home Assistant drawing the dashboard again (coming back to it, the app back from the background) makes the card again:
   - **Taken back** — put on the page, the new card takes back the one it replaces as it was — its graphs, already drawn, shown at once, nothing built or drawn again — and asks only what came since; a card that wasn't drawn yet takes back what its cache held on the page;
@@ -2036,7 +2064,7 @@ From W to kW, nothing to convert: that's step 3.
 #### 3. How it's written
 
 Nothing to set: the card writes a value for a person.
-- **The multiple** — for an SI unit (W, Wh, V, A, g, m, L…), the one keeping what the curve usually shows at most 9999.99: 8 500 W stays in W, 12 345 W is written 12.35 kW, and 1.2 kW is written 1200 W. Never mW nor mWh: a unit under the SI one only when it's the value's own (a rain in mm stays in mm). Other units (°C, %, hPa…) have no multiple. A meter (state class `total`, `total_increasing`) stays in its unit.
+- **The multiple** — for an SI unit (W, Wh, V, A, g, m, L, lx…), the one keeping what the curve usually shows at most 9999.99: 8 500 W stays in W, 12 345 W is written 12.35 kW, and 1.2 kW is written 1200 W. 12 000 ppm is written 12 ‰, 12 000 BTU/h 12 kBTU/h. Never mW nor mWh: a unit under the SI one only when it's the value's own (a rain in mm stays in mm). Other units (°C, %, hPa…) have no multiple. A meter (state class `total`, `total_increasing`) stays in its unit.
 - **The decimals** — 4 significant digits (`21.35`, `1234`), 3 decimals at most; 7 significant digits for a meter.
 - **The number format** — the user's in Home Assistant (`12 345,6` in French).
 
@@ -2253,7 +2281,7 @@ uiLayout:
   invertZoom: true
 ```
 
-`labelAreaWidth` sets the width of the Y labels' area beside the graphs (`auto` by default: 55 px, 42 px on a small screen — see [The card's formats](#the-cards-formats)), `labelsVisible: false` hides the timelines' rows' names (the Y axes' labels: `labelsLeft` and `labelsRight`, see [Y axis scaling](#y-axis-scaling)):
+`labelAreaWidth` sets the width of the Y labels' area beside the graphs (`auto` by default: 49 px, 35 px on a small screen — see [The card's formats](#the-cards-formats)), `labelsVisible: false` hides the timelines' rows' names (the Y axes' labels: `labelsLeft` and `labelsRight`, see [Y axis scaling](#y-axis-scaling)):
 
 ```yaml
 type: custom:history-explorer-card
@@ -2722,7 +2750,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`ymin` / `ymax`**<br>*`lower_bound` / `upper_bound`* | **Default** automatic: fitted to the values<br>The Y axis' minimum and maximum when the card opens, in the unit of the curve's values; it can still be moved by hand, and the padlock brings them back. `~` and a value (`~0`): a soft bound — that value, unless the values go past it — see [Bounds](#bounds) |
 | **`yminRight` / `ymaxRight`**<br>*`lower_bound_secondary` / `upper_bound_secondary`* | **Default** `yminRight`: the same as `ymin`; `ymaxRight`: the same as `ymax`<br>The right Y axis' minimum and maximum when the card opens; `~` and a value: a soft bound. Not set, `ymin` and `ymax` apply to it too — see [Two Y axes](#two-y-axes) |
 | **`yrange` / `yrangeRight`**<br>*`min_bound_range` / `min_bound_range_secondary`* | **Default** `yrange`: not set; `yrangeRight`: the same as `yrange`<br>The smallest range the Y axis shows (`yrangeRight`: the right axis), widened on the sides not fixed — so a nearly constant value isn't drawn as if it varied a lot — see [The automatic scale](#the-automatic-scale) |
-| **`yScaleSteadiness` / `yScaleSteadinessRight`**<br>*`yScaleSteadinessLeft` / —* | **Default** `yScaleSteadiness`: `50`; `yScaleSteadinessRight`: the same as `yScaleSteadiness`<br>How the automatic Y axis balances, from 0 to 100 (`yScaleSteadinessRight`: the right axis): 0 follows the values shown; 100 keeps a steady scale while panning. The values fill at least 100 − this % of the height — see [The automatic scale](#the-automatic-scale) |
+| **`yScaleSteadiness` / `yScaleSteadinessRight`**<br>*`yScaleSteadinessLeft` / —* | **Default** `yScaleSteadiness`: `50`; `yScaleSteadinessRight`: the same as `yScaleSteadiness`<br>How the automatic Y axis balances, from 0 to 100 (`yScaleSteadinessRight`: the right axis): 0: nothing outside the window shown counts; 100: what is around it counts the most. The values fill at least 100 − this % of the height — see [The automatic scale](#the-automatic-scale) |
 | **`ylock`** | **Default** `false`<br>`true`: the Y axis can't be moved or zoomed by hand (drag, pinch, Shift+drag); `ymin` and `ymax` still set its bounds — see [Y axis scaling](#y-axis-scaling) |
 | **`logarithmic`** | **Default** `false`<br>`true`: a logarithmic Y axis, on a line graph — for values spread over several orders of magnitude — see [Y axis scaling](#y-axis-scaling) |
 | **`ystepSize`**<br>*`ystepsize`* | **Default** automatic: the tightest round step whose labels fit<br>The step between the Y axis' labels, in the curves' unit; without it, the tightest round step whose labels fit — see [Y axis scaling](#y-axis-scaling) |
@@ -2790,7 +2818,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`barGraphHeight`** | **Default** `150`<br>The height of every bar graph, in px; a graph's own `height` wins — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>The height of a timeline's row, in px — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarSpacing`** | **Default** `40`<br>The distance from the top of a timeline's row to the top of the next one, in px; minus `timelineBarHeight`, the gap between the rows — see [Graph sizes](#graph-sizes) — *the card's only* |
-| **`labelAreaWidth`** | **Default** `auto`<br>The width of the area beside the plots, for the Y labels, in px; `auto`: 55, 42 with their unit above — see [Graph sizes](#graph-sizes) — *the card's only* |
+| **`labelAreaWidth`** | **Default** `auto`<br>The width of the area beside the plots, for the Y labels, in px; `auto`: 49, 35 with their unit above; a number too wide goes on several lines, cut between its thousands — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** `rgba(255, 255, 255, 0.1)` (dark), `rgba(0, 0, 0, 0.1)` (light)<br>The color of the grid lines — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The color of the cursor line, the vertical line following the pointer — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.labels`** | **Default** `#9b9b9b` (dark), `#333` (light)<br>The color of the card's labels — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |

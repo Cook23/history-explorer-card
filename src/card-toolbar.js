@@ -13,8 +13,15 @@ import { fromYaml } from "./history-yaml.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
-
 const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background-color:#00000000';
+// The range's width at most on its button: its whole name, or its short form
+const RANGE_PX = { whole: '83px', short: '50px' };
+// The room left between the date and the range (px): for a form of theirs to fit, and to go back
+// to a longer one (a hysteresis: no flicker at the edge)
+const FORM_ROOM_PX = 10, FORM_BACK_ROOM_PX = 20;
+// The room the entity selector's field leaves beside its button (px): its own borders and
+// padding, the gap between the two, a margin; less on a line of its own (a narrow card)
+const FIELD_ROOM_PX = 23, FIELD_ROOM_NARROW_PX = 16;
 // The chevron of a button opening a menu (the options', the range's): turned over while its
 // menu is open (_showButtonMenu)
 const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
@@ -52,7 +59,7 @@ export function rangeControlsHtml(i, invertZoom)
         // (the range: a button showing it, its chevron after it, opening and closing the menu of
         // the ranges — ey_N, a menu as the card's others, the chevron as the options': a click
         // confirmed single; a double-click, the default range)
-        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:83px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
+        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:${RANGE_PX.whole};overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
         `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
 }
 
@@ -339,28 +346,28 @@ export class CardToolbar
 
     // The form of toolbar i's date (dl) and range (dr) for its width tbw: the first that fits
     // of the long date and the whole range, the short date and the whole range, the short date
-    // and the short range — each shortened only when needed. Back to a longer form only once
-    // it clearly fits (a hysteresis: no flicker at the edge). → the widths of the date and
+    // and the short range — each shortened only when needed, back to a longer form once it
+    // clearly fits (FORM_BACK_ROOM_PX). → the widths of the date and
     // the range in the form chosen, and in the shortest one
     _fitDateForm(i, tbw, dl, dr, bxEl, byEl)
     {
         const _mw = el => this._naturalWidth(el);
-        // (measured long — the range's maxWidth 83px —, then short — 50px)
+        // (measured long, then short)
         if( bxEl && this.i18n._styleDateLong ) this._showStartDate(bxEl, this.i18n._styleDateLong);
-        if( byEl ) byEl.style.maxWidth = '83px';
+        if( byEl ) byEl.style.maxWidth = RANGE_PX.whole;
         const dlwLong = _mw(dl);
         const drwLong = _mw(dr);
         if( bxEl && this.i18n._styleDateShort ) this._showStartDate(bxEl, this.i18n._styleDateShort);
-        if( byEl ) byEl.style.maxWidth = '50px';
+        if( byEl ) byEl.style.maxWidth = RANGE_PX.short;
         const dlwShort = _mw(dl);
         const drwShort = _mw(dr);
 
-        const _forms = [{ need: dlwLong + drwLong, fmt: this.i18n._styleDateLong, range: '83px', dlw: dlwLong, drw: drwLong },
-                        { need: dlwShort + drwLong, fmt: this.i18n._styleDateShort, range: '83px', dlw: dlwShort, drw: drwLong },
-                        { need: dlwShort + drwShort, fmt: this.i18n._styleDateShort, range: '50px', dlw: dlwShort, drw: drwShort }];
+        const _forms = [{ need: dlwLong + drwLong, fmt: this.i18n._styleDateLong, range: RANGE_PX.whole, dlw: dlwLong, drw: drwLong },
+                        { need: dlwShort + drwLong, fmt: this.i18n._styleDateShort, range: RANGE_PX.whole, dlw: dlwShort, drw: drwLong },
+                        { need: dlwShort + drwShort, fmt: this.i18n._styleDateShort, range: RANGE_PX.short, dlw: dlwShort, drw: drwShort }];
         this._toolbarForm ??= [];
         const _prev = this._toolbarForm[i] ?? 0;
-        let _k = _forms.findIndex((f, k) => f.need <= tbw - ( k < _prev ? 20 : 10 ));
+        let _k = _forms.findIndex((f, k) => f.need <= tbw - ( k < _prev ? FORM_BACK_ROOM_PX : FORM_ROOM_PX ));
         if( _k < 0 ) _k = _forms.length - 1;
         this._toolbarForm[i] = _k;
         const { fmt, dlw, drw, range } = _forms[_k];
@@ -371,7 +378,6 @@ export class CardToolbar
         if( byEl ) byEl.style.maxWidth = range;
         return { dlwNow: dlw, drwNow: drw, dlwShort, drwShort };
     }
-
 
     resizeSelector()
     {
@@ -399,9 +405,9 @@ export class CardToolbar
 
             // (a narrow card — even the compact date and range don't fit side by side: each on
             // a line of its own, centered, never wrapped — layout D below)
-            const narrow = dlwShort + drwShort > tbwNow - 10;
+            const narrow = dlwShort + drwShort > tbwNow - FORM_ROOM_PX;
             // (the range on a line of its own: its whole name)
-            if( narrow && byEl ) byEl.style.maxWidth = '83px';
+            if( narrow && byEl ) byEl.style.maxWidth = RANGE_PX.whole;
             for( const [el, side] of [[dl, 'start'], [dr, 'end']] ) if( el ) {
                 el.style.justifySelf = narrow ? 'center' : side;
                 el.style.whiteSpace = narrow ? 'nowrap' : '';
@@ -430,26 +436,15 @@ export class CardToolbar
                 continue;
             }
 
-            // Ensure sl is visible and in layout B first so it has dimensions
-            if( sl.style.display === 'none' ) {
-                _lay(_sides, "'dl dr' 'sl sl'");
-                _showField();
-                input.style.width = _inputW(_width() - 80) + 'px';
-            }
-
-            // sl buttons
+            // (sl shown first, to be measured)
+            if( sl.style.display === 'none' ) _showField();
             const bo = this.byId(`bo_${i}`);
             const bow = this._naturalWidth(bo);
             const _bothSides = (el, k) => { const cs = el ? getComputedStyle(el) : {}; return ( parseFloat(cs[k + 'Left']) || 0 ) + ( parseFloat(cs[k + 'Right']) || 0 ); };
             const slBtnsW = bow + _bothSides(sl, 'padding');
 
-            // Get actual margins of dl and dr
-            // unexplained = gaps between flex children in sl (gap:normal resolves to ~5px in HA)
-            // Measure it: sl natural width - sum of children - padding
-            const CORRECTION = 23; // the inputs' own extra width (~8) + the flex gap (~5) + a safety margin (10)
-
             // (the room between the date and the range, the toolbar's middle column centered)
-            const roomA = tbwNow - 2*(Math.max(dlwNow, drwNow) + Math.max(_bothSides(dl, 'margin'), _bothSides(dr, 'margin'))) - slBtnsW - CORRECTION;
+            const roomA = tbwNow - 2*(Math.max(dlwNow, drwNow) + Math.max(_bothSides(dl, 'margin'), _bothSides(dr, 'margin'))) - slBtnsW - FIELD_ROOM_PX;
 
             if( roomA >= _minW ) {
                 // Layout A : dl | sl | dr on one line
@@ -459,12 +454,12 @@ export class CardToolbar
             } else if( !narrow ) {
                 // Layout B : dl | dr on line 1, sl centered on line 2
                 _lay(_sides, "'dl dr' 'sl sl'");
-                _setInputW(_width() - slBtnsW - CORRECTION);
+                _setInputW(_width() - slBtnsW - FIELD_ROOM_PX);
             } else {
                 // Layout D (a narrow card) : dl, dr and sl each on a line, the input as wide
                 // as the card leaves beside the options button
                 _lay('1fr', "'dl' 'dr' 'sl'");
-                _setInputW(_width() - slBtnsW - 16);
+                _setInputW(_width() - slBtnsW - FIELD_ROOM_NARROW_PX);
             }
         }
     }
@@ -568,7 +563,6 @@ export class CardToolbar
     {
         return this.state.exportStatsPeriod ?? this.pconfig.exportStatsPeriod;
     }
-
 
     // --------------------------------------------------------------------------------------
     // Display interval for accumulating bar graphs

@@ -2,10 +2,14 @@
 // The automatic Y axis: what is shown first, a steady scale second — an automatic gain, as
 // in audio, with a look ahead
 //
-// 1. Its envelope: the values shown, and those on each side of the window within a zone
-//    (ZONE windows at steady 1), each pulling the envelope towards it the more as it is
-//    nearer the window's edge — weight 1 at the edge, 0 at the zone's end —: what is coming
-//    with a pan is felt before it shows.
+// 1. Its envelope: the values shown, and what is around the window within a zone on each side
+//    (zoneOf): each hour there goes beyond the values shown by its mean and by its real min or
+//    max — (1 - share) × the one + share × the other —, the furthest one kept, each way. The
+//    nearer the hour, the more it counts (its weight: 1 at the window's edge, 0 at the zone's
+//    end) and the more its real min and max do (share: 1 at the edge, steady at the zone's end)
+//    — a peak about to show already counts whole, so that nothing jumps as it comes in; far
+//    away, a short one counts little, one that lasts much. No threshold (set by the user; why,
+//    and the two numbers to tune: README_Full.md, What counts around the window).
 // 2. Attack: the axis grows at once to hold the envelope — what is shown never goes out of
 //    it, a value coming makes it grow step by step before it shows; at rest (a zoom, another
 //    window), narrowed on its other side too where it would be filled too little.
@@ -16,36 +20,32 @@
 // 4. Only values: the bounds are the lowest and highest values the axis must show — never
 //    rounded here. The ticks — round bounds and their step — are Chart.js' alone, made from
 //    them for the axis' height (its own rule; ystepSize, a step it is given).
-// steady, from 0 to 1: 0, the axis follows what is shown, at every frame; 1, the axis only
-// grows, its zone 2 windows on each side; STEADY by default, a zone of a window on each side,
-// the envelope filling at least half the height.
-// Pure: the values come from rangeOf(t0, t1) — { lo, hi } of the values from t0 to t1, the
-// nearest outside included, or null for none.
+// steady, from 0 to 1: 0, the axis follows what is shown, at every frame, nothing around counted;
+// 1, the axis only grows, held by the real min and max of the widest zone.
+// Pure: it is given the values shown (shownRange) and the hours around them (hourly).
 // --------------------------------------------------------------------------------------
 
-const STEADY = 0.5;
+import { HOUR_MS, DAY_MS, PERIOD_MS } from "./history-series.js";
+import { groupValues, meanOf } from "./history-stats.js";
+import { maxOf } from "./history-arrays.js";
 
-// (the zone looked at on each side at steady 1, in windows, in BANDS bands — each its weight;
+// (the time the zone holds beside the window's own width: a house's usual cycles, its days —;
 // how far the window's edges travel, in windows, between two release steps)
-const ZONE = 2, BANDS = 12, RELEASE = 0.5;
+const CYCLES_MS = 3 * DAY_MS, RELEASE = 0.5;
 
-// (how far the cache's values are read around the window, in windows: the zone, and the
-// background's sides — see card-history.js)
-export const HORIZON = 4;
+// The zone on each side of a window r ms long, at steady: none at 0, twice the window and
+// CYCLES_MS at 1, a month at most (what the cache keeps loaded around the window)
+export const zoneOf = (r, steady) => Math.min(2 * steady * ( r + CYCLES_MS ), PERIOD_MS.month);
 
-// The values' range as the axis must show it: at least minSpan high (yrange), else, a
-// single value, 2 high (Chart.js: 1 on each side) — widened evenly, but never across 0 when
-// the values don't cross it (a rain at 0 shown from 0, not from -1)
-function shownRange(r, minSpan, zero = true)
+// The values' range as the axis must show it: a single value 2 high (Chart.js: 1 on each side), but
+// never across 0 (a rain at 0 shown from 0, not from -1)
+function highEnough(r, zero)
 {
     // (a span lost in the values' rounding — 0.03 and 0.03000000000000001 —: a single value)
-    const s = r.hi - r.lo, one = s <= Math.max(Math.abs(r.lo), Math.abs(r.hi)) * 1e-9;
-    const need = one ? Math.max(minSpan ?? 0, 2) : ( minSpan ?? 0 );
-    if( s >= need ) return r;
-    const d = ( need - s ) / 2;
-    if( zero && r.lo >= 0 && r.lo - d < 0 ) return { lo: 0, hi: need };
-    if( zero && r.hi <= 0 && r.hi + d > 0 ) return { lo: -need, hi: 0 };
-    return { lo: r.lo - d, hi: r.hi + d };
+    if( r.hi - r.lo > Math.max(Math.abs(r.lo), Math.abs(r.hi)) * 1e-9 ) return r;
+    if( zero && r.lo >= 0 && r.lo < 1 ) return { lo: 0, hi: 2 };
+    if( zero && r.hi <= 0 && r.hi > -1 ) return { lo: -2, hi: 0 };
+    return { lo: r.lo - 1, hi: r.hi + 1 };
 }
 
 // A value as an axis counts it: itself, or on a logarithmic axis (log) its decade — NaN for one
@@ -62,21 +62,21 @@ function inside(axis, v)
     return v.lo >= axis.min - eps && v.hi <= axis.max + eps;
 }
 
-// The envelope of the window [t0, t1] (see 1): the values shown (view), each band of the
-// zone L long on each side pulling it towards its values with the weight of its nearest
-// edge's distance
-function envelope(rangeOf, t0, t1, view, L)
+// The envelope of the window [t0, t1] (see 1): the values shown (view), widened by what the hours
+// around (hourly's) go beyond them
+function envelope(view, around, t0, t1, steady)
 {
-    let lo = view.lo, hi = view.hi;
-    for( let k = 0; L > 0 && k < BANDS; k++ ) {
-        const w = 1 - k / BANDS, a = k * L / BANDS, b = ( k + 1 ) * L / BANDS;
-        for( const r of [rangeOf(t0 - b, t0 - a), rangeOf(t1 + a, t1 + b)] ) {
-            if( !r ) continue;
-            lo = Math.min(lo, view.lo + ( r.lo - view.lo ) * w);
-            hi = Math.max(hi, view.hi + ( r.hi - view.hi ) * w);
-        }
+    const L = zoneOf(t1 - t0, steady);
+    let up = 0, down = 0;
+    for( const p of around ) {
+        const w = 1 - Math.max(0, t0 - p.to, p.from - t1) / L, share = steady + ( 1 - steady ) * w;
+        // (an hour wholly shown: the view's already)
+        if( !( w > 0 ) || ( p.from >= t0 && p.to <= t1 ) ) continue;
+        const _beyond = (mean, real) => w * ( ( 1 - share ) * Math.max(0, mean) + share * Math.max(0, real) );
+        up = Math.max(up, _beyond(p.mean - view.hi, p.hi - view.hi));
+        down = Math.max(down, _beyond(view.lo - p.mean, view.lo - p.lo));
     }
-    return { lo, hi };
+    return { lo: view.lo - down, hi: view.hi + up };
 }
 
 // (a step down from a height: the round one below it — 10 → 5 → 2 → 1)
@@ -86,14 +86,14 @@ function stepDown(h)
     return ( f > 5 + 1e-9 ? 5 : f > 2 + 1e-9 ? 2 : f > 1 + 1e-9 ? 1 : 0.5 ) * Math.pow(10, e);
 }
 
-// The bounds for the window [t0, t1] (prev: the ones given last — and the window they were
-// chosen for —; moving: a gesture going on), see above: { min, max, t0, t1 }, values. zero:
+// The bounds for the window [t0, t1] — view: the values shown, { lo, hi }, null for none; around:
+// the hours around them (hourly); prev: the ones given last, and the window they were chosen
+// for; moving: a gesture going on —, see above: { min, max, t0, t1 }, values. zero:
 // bounds never taken across 0 by a widening (false: a logarithmic axis, its values in decades)
-export function chooseYAxis(prev, rangeOf, t0, t1, { minSpan, steady = STEADY, moving = false, zero = true } = {})
+export function chooseYAxis(prev, view, around, t0, t1, { steady, moving = false, zero = true })
 {
-    const view = rangeOf(t0, t1);
     if( !view ) return prev ?? null;
-    const r = t1 - t0, env = shownRange(envelope(rangeOf, t0, t1, view, ZONE * steady * r), minSpan, zero);
+    const r = t1 - t0, env = highEnough(envelope(view, around, t0, t1, steady), zero);
     const _at = (min, max) => ({ min, max, t0, t1 }), fit = _at(env.lo, env.hi);
     // (steady 0: what is shown, at every frame)
     if( !prev || steady <= 0 ) return fit;
@@ -119,38 +119,30 @@ export function chooseYAxis(prev, rangeOf, t0, t1, { minSpan, steady = STEADY, m
     return inside(a, env) && a.max - a.min < h ? a : fit;
 }
 
-// rangeOf over curves: for each, its entries { x, lo, hi } in the order of x — { lo, hi } of
-// the values from t0 to t1, with each curve's nearest one on each side (the segments
-// crossing the window's edges), null for none; each query a binary search and a lookup
-// (sparse tables) per curve, the gestures foreseen asking it many times
-export function rangeIndex(curves)
+// The values shown in the window [t0, t1] — curves: for each, its entries { x, lo, hi } —, with each
+// curve's nearest one on each side (the segments crossing the window's edges) → { lo, hi }, null
+// for none
+export function shownRange(curves, t0, t1)
 {
-    const _one = entries => {
-        const n = entries.length, xs = entries.map(e => e.x), mn = [entries.map(e => e.lo)], mx = [entries.map(e => e.hi)];
-        for( let k = 1; ( 1 << k ) <= n; k++ ) {
-            const h = 1 << ( k - 1 ), L = n - ( 1 << k ) + 1, a = new Array(L), b = new Array(L);
-            for( let i = 0; i < L; i++ ) { a[i] = Math.min(mn[k - 1][i], mn[k - 1][i + h]); b[i] = Math.max(mx[k - 1][i], mx[k - 1][i + h]); }
-            mn.push(a); mx.push(b);
-        }
-        // (the first index whose x is at least t; past t — exact: times in ms since 1970 lose
-        // any small offset added to them)
-        const atLeast = t => { let lo = 0, hi = n; while( lo < hi ) { const m = ( lo + hi ) >> 1; if( xs[m] < t ) lo = m + 1; else hi = m; } return lo; };
-        const past = t => { let lo = 0, hi = n; while( lo < hi ) { const m = ( lo + hi ) >> 1; if( xs[m] <= t ) lo = m + 1; else hi = m; } return lo; };
-        return (t0, t1) => {
-            if( !n ) return null;
-            // (the nearest outside: every entry at that time)
-            let i = atLeast(t0) - 1, j = past(t1);
-            i = i >= 0 ? atLeast(xs[i]) : 0;
-            j = j < n ? past(xs[j]) - 1 : n - 1;
-            if( j < i ) return null;
-            const k = Math.floor(Math.log2(j - i + 1));
-            return { lo: Math.min(mn[k][i], mn[k][j - ( 1 << k ) + 1]), hi: Math.max(mx[k][i], mx[k][j - ( 1 << k ) + 1]) };
-        };
-    };
-    const qs = curves.filter(c => c.length).map(_one);
-    return (t0, t1) => {
-        let lo = Infinity, hi = -Infinity;
-        for( const q of qs ) { const r = q(t0, t1); if( r ) { lo = Math.min(lo, r.lo); hi = Math.max(hi, r.hi); } }
-        return Number.isFinite(lo) && Number.isFinite(hi) ? { lo, hi } : null;
-    };
+    let lo = Infinity, hi = -Infinity;
+    for( const entries of curves ) {
+        let from = -Infinity, to = Infinity;
+        for( const { x } of entries ) { if( x < t0 && x > from ) from = x; if( x > t1 && x < to ) to = x; }
+        for( const e of entries ) if( e.x >= from && e.x <= to ) { lo = Math.min(lo, e.lo); hi = Math.max(hi, e.hi); }
+    }
+    return lo <= hi ? { lo, hi } : null;
+}
+
+// The hours of values (history-stats.js heldValues'), up to until — as Home Assistant's hourly
+// statistics: the mean weighted by how long each value lasts, the real min and max; a period of
+// statistics longer than an hour, as it is —, what the axis looks at around the window:
+// [{ from, to, mean, lo, hi }]
+export function hourly(values, until)
+{
+    const _hour = { start: t => Math.floor(t / HOUR_MS) * HOUR_MS, next: t => t + HOUR_MS };
+    const _or = (y, p) => isNaN(y) ? p.v.y : y;
+    return groupValues(values, _hour, -Infinity, until).map(g => g.parts.filter(p => !p.silence)).filter(l => l.length).map(parts => {
+        const { mean, lo, hi } = meanOf(parts, 0, p => p.v.y, p => p.b - p.a, p => _or(p.v.min, p), p => _or(p.v.max, p));
+        return { from: parts[0].a, to: maxOf(parts.map(p => p.b)), mean, lo, hi };
+    });
 }

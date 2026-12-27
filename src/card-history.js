@@ -5,7 +5,6 @@
 import { optionSeriesIdsOf, optionSeriesOf } from "./card-datasets.js";
 import { seriesOf, attributeHistories, seriesOfGraphs, msOf, utcText, timeOf, isAttribute, HOUR_MS, DAY_MS, PERIOD_MS } from "./history-series.js";
 import { STATE_NOT_LISTED, OPTION_DEFAULTS, YEAR_HOURS, MAX_RANGE_YEARS, STATS_EXPORT_PERIODS, INDIRECT_OPTIONS, configWarning } from "./history-options.js";
-import { HORIZON } from "./card-yscale.js";
 import { perf, REDRAW_CAUSES } from "./card-perf.js";
 import { haRequests, HA_WORKERS } from "./ha-requests.js";
 import { appendAll, minOf, maxOf, entryOf, asList } from "./history-arrays.js";
@@ -35,8 +34,9 @@ const YEAR_DAYS = YEAR_HOURS / 24, CACHE_MAX_DAYS = 2 * MAX_RANGE_YEARS * YEAR_D
 // statistics, the statistics of the period, the daily, weekly and monthly ones — from the finest
 const LAYER = { history: 'hist', ...Object.fromEntries(STATS_KINDS.map(k => [k, k])) };
 const LAYERS = Object.values(LAYER);
-// The revision of a track's rows (tr.rev): one more at each change of any of them — a stamp
-// never given twice, whatever the track (see knownRange)
+// The revision of a track's rows (tr.rev): one more at each change of any of them, or of the time
+// they cover by a column of pixels (_putRows) — a stamp never given twice, whatever the track (see
+// rowsRevision)
 let _rowsRevision = 0;
 // The period of a kind of statistics request (Home Assistant's)
 const periodOfKind = (kind, period) => kind === 'fine' ? FINE_PERIOD : CALENDAR_PERIODS.includes(kind) ? kind : period;
@@ -44,9 +44,14 @@ const periodOfKind = (kind, period) => kind === 'fine' ? FINE_PERIOD : CALENDAR_
 const COARSE_POINTS = 100;
 // (the phase of phase 1's parts wholly outside the window shown: sent after phase 2's)
 const PHASE_SIDES = 3;
-// The most rows (periods of its source) a part of phase 1 asked for several entities in a single
-// request may hold — larger, in HA_WORKERS groups once the window has moved, a request for each
-// entity at a first load (see _askMissing)
+// How far the background widens the cache on each side of the window, in windows
+const HORIZON = 4;
+// The blocks a long time is asked in, from the right — their shares of it, each larger than the
+// one before —: the first one quick, so that every curve shows something soon, few requests in
+// all (each costs Home Assistant a fixed time) — see _growingBlocks
+const LOAD_SHARES = [1, 2, 4];
+// The most rows (periods of its source) a part of phase 1 asked for every entity in a single
+// request may hold — a larger one, in blocks (_growingBlocks)
 const GROUP_MAX_ROWS = 200;
 // (the plot's width, a fraction of it: a change smaller ignored before drawing the window again
 // whole — see _withinAColumn)
@@ -140,6 +145,11 @@ const _sameValue = (a, b) => isNumber(a) && isNumber(b) ? numberOf(a) === number
 const _repeats = (p, x) => _sameValue(p.state, x.state) && ( !p.statistics || p.statistics.min === p.statistics.max );
 // (two rows of the same time: the history's to the µs, a state pushed to the ms)
 const _sameTime = (x, y) => Math.abs(timeOf(x) - timeOf(y)) < 1;
+// (two lists of rows giving the same: their times, their states, their periods and extremes)
+const _sameRows = (p, q) => p.length === q.length && p.every((x, k) => {
+    const y = q[k], s = x.statistics, t = y.statistics;
+    return x === y || _sameTime(x, y) && _sameValue(x.state, y.state) && !s === !t && ( !s || msOf(s.end) === msOf(t.end) && String(s.min) === String(t.min) && String(s.max) === String(t.max) );
+});
 const withoutRepeats = rows => rows.filter((x, k) => !x.b || !k || !_repeats(rows[k - 1], x));
 // Statistics Home Assistant makes up: a period where the sensor sent nothing gets its last
 // value — its min, mean and max the same. A run of them, each following the one before, of the
@@ -212,14 +222,20 @@ function rangesOf(spans, keep = null)
 }
 // (a span known: not to be asked again — see _forgetToday)
 const known = s => !s.stale;
+// (the time spans know, as ranges — the same list while the spans are: never changed in place)
+const KNOWN_RANGES = new WeakMap();
+const knownRanges = spans => entryOf(KNOWN_RANGES, spans, () => rangesOf(spans, known));
 // (the parts of the time spans answer for good, up to the end of what Home Assistant had then)
 const answered = spans => spans.filter(known).map(s => [s.a, Math.min(s.b, s.upto ?? s.at)]);
 // An empty cache holding the last days of time: by layer, by series, its track (see the cache)
-const newStore = days => ({ from: gridDown(Date.now(), DAY_MS) - days * DAY_MS, layers: Object.fromEntries(LAYERS.map(l => [l, new Map()])) });
+// (hours: the stamps of its hours around the window, by series — see _noteHours)
+const newStore = days => ({ from: gridDown(Date.now(), DAY_MS) - days * DAY_MS, hours: new Map(), layers: Object.fromEntries(LAYERS.map(l => [l, new Map()])) });
 // (the parts of [a, b) outside ranges list, in order)
 function outside(a, b, list)
 {
     const out = [];
+    // (all of it in one of them, mostly: none)
+    if( list.some(([p, q]) => p <= a && q >= b) ) return out;
     let x = a;
     for( const [p, q] of [...list].sort((u, v) => u[0] - v[0]) ) {
         if( q <= x ) continue;
@@ -237,13 +253,15 @@ function outside(a, b, list)
 // most) — AHEAD_GAP_MS to AHEAD_GAP_MAX_MS (see _background)
 const AHEAD_GAP_MS = 1000, AHEAD_GAP_MAX_MS = 30000;
 // The cache filled around the window in the background only while it holds fewer rows than
-// this, all entities and layers together (a row: some 100 bytes)
+// this, all entities and layers together
 const AHEAD_MAX_ROWS = 300000;
-// Past this many rows in the cache (some 50 MB: a row of the history some 90 bytes, of the
-// statistics some 160), the least useful purged until it's back under AHEAD_MAX_ROWS: the
-// days farthest from the window first, their history first, then their 5-minute
-// statistics, the hourly and daily ones last; never the window nor a window on each side
-const CACHE_MAX_ROWS = 500000;
+// Past CACHE_MAX_ROWS rows in the cache, the least useful purged until it's back under
+// CACHE_KEPT_ROWS: the days farthest from the window first, their history first, then their
+// 5-minute statistics, the hourly and daily ones last; never the window nor its sides
+// (_sideOf). A row, measured in Chrome: some 50 bytes of the history, 190 of the statistics —
+// 190 MB at most, a fifth of what Chrome gives a page on a phone with 4 GB (a quarter of the
+// device's memory: V8's OldGenerationSizeFromPhysicalMemory)
+const CACHE_MAX_ROWS = 1000000, CACHE_KEPT_ROWS = 800000;
 // Home Assistant's clock, not this device's (see _haNow): every time Home Assistant gives —
 // a state's last update (every state looked at once every HA_CLOCK_SCAN_MS at most), a value
 // of its history, the end of a period of its statistics — telling how far its clock is ahead
@@ -515,10 +533,10 @@ export class CardHistory
     // (rowsSpan: the window and the whole groups at its edges), by graph, in its order
     // (curves); each series an option reads (series): over the time of the curves it's read
     // for — a color, a fill —, and for an arrow's length the time around the window its scale
-    // looks at too (yScaleRange: as an automatic Y axis); all of them together (all: [from, to])
+    // looks at too (yScaleSides: as an automatic Y axis); all of them together (all: [from, to])
     readSpans()
     {
-        const [t0, t1] = this.windowTimes(), Y = this.yScaleRange(), curves = new Map(), series = new Map();
+        const [t0, t1] = this.windowTimes(), Y = this.yScaleSides().flat(), curves = new Map(), series = new Map();
         let A = t0, B = t1;
         const _widen = (id, a, b) => { const x = series.get(id); series.set(id, x ? [Math.min(x[0], a), Math.max(x[1], b)] : [a, b]); };
         for( const g of this.graphs ) curves.set(g, g.entities.map(e => {
@@ -526,7 +544,7 @@ export class CardHistory
             A = Math.min(A, a); B = Math.max(B, b);
             for( const k of INDIRECT_OPTIONS ) {
                 const id = optionSeriesOf(e, k);
-                if( id ) _widen(id, k === 'arrowLength' && Y ? Math.min(a, Y[0]) : a, k === 'arrowLength' && Y ? Math.max(b, Y[1]) : b);
+                if( id ) _widen(id, k === 'arrowLength' ? minOf([a, ...Y]) : a, k === 'arrowLength' ? maxOf([b, ...Y]) : b);
             }
             return [a, b];
         }));
@@ -635,8 +653,9 @@ export class CardHistory
     // cause: what has them drawn again (REDRAW_CAUSES), told to the performance test.
     // only: the series whose data changed (an answer's) — only the graphs showing one of
     // them, or colored by one, worked out and drawn again; none: every graph. A graph off the
-    // screen: drawn after those on it, or when it comes on it (_watchShown)
-    generateGraphDataFromCache(cause, only = null, offscreenToo = false)
+    // screen: drawn after those on it, or when it comes on it (_watchShown). read: what the window
+    // reads (readSpans), when it's known
+    generateGraphDataFromCache(cause, only = null, offscreenToo = false, read = undefined)
     {
         const _t = performance.now();
         const [t0, t1] = this.windowTimes();
@@ -644,11 +663,13 @@ export class CardHistory
         if( !only || only === this._dirty ) this._dirty = undefined;
         this._lastDrawAt = performance.now();
         // (the window the graphs are drawn whole for — see _withinAColumn)
-        if( !only ) { const { r, px } = this._geometry(); this._drawnWhole = { s: t0, r, px, graphs: [...this.graphs] }; }
+        if( !only ) { const { r, px } = this._geometry(); this._drawnWhole = { s: t0, end: Math.min(t1, this.askNow()), r, px, graphs: [...this.graphs] }; }
         let _graphs = only ? this.graphs.filter(g => g.entities.some(e => only.has(e.entity) || optionSeriesIdsOf(e).some(id => only.has(id)))) : null;
         // (a graph off the screen: drawn after those on it — see _drawStaleSoon —, or when it
         // comes on it, see _watchShown)
         const _all = _graphs ?? this.graphs, _near = offscreenToo ? _all : _all.filter(g => !this._offscreen?.has(g));
+        // (the rows they're drawn from — see _drawChanged)
+        for( const id of _all.flatMap(g => [...seriesOfGraphs([g]), ...g.entities.flatMap(optionSeriesIdsOf)]) ) ( this._drawnRows ??= new Map() ).set(id, this.rowsRevision(id));
         if( _near.length < _all.length ) {
             for( const g of _all ) if( this._offscreen.has(g) ) ( this._staleGraphs ??= new Set() ).add(g);
             _graphs = _near;
@@ -664,7 +685,7 @@ export class CardHistory
             // out, its place kept)
             const _tc = performance.now();
             const _layers = this._drawLayers(this._statisticsIds());
-            const R = this.readSpans();
+            const R = read ?? this.readSpans();
             for( const g of this.graphs ) g.entities.forEach((e, j) => result.push(!_graphs || _graphs.includes(g) ? this.cachedHistory(e.entity, ...R.curves.get(g)[j], _layers.get(e.entity)) : null));
             const colorHistory = {};
             for( const [id, span] of R.series ) colorHistory[id] = this.cachedHistory(id, ...span, _layers.get(id));
@@ -716,7 +737,25 @@ export class CardHistory
             // (drawn whole meanwhile: nothing left)
             if( this._dirty === undefined ) return;
             this.generateGraphDataFromCache(REDRAW_CAUSES.answers, this._dirty);
+            this._axesOnceLoaded();
         }, Math.max(0, ( this._lastDrawAt ?? -Infinity ) + _gap - performance.now()));
+    }
+
+    // The window loaded, and drawn: the Y axes' sides of the graphs decided (decideYAxes) — a graph
+    // the last answers changed nothing of isn't drawn again for them
+    _axesOnceLoaded()
+    {
+        if( !this.state.loading && !this._drawTid ) this.decideYAxes();
+    }
+
+    // An answer of the series ids came for the window shown: drawn again, the graphs of those it
+    // changed — by a value given live meanwhile too — since they were drawn; every graph, once the
+    // window or the present moved by a column of pixels (_withinAColumn)
+    _drawChanged(ids)
+    {
+        if( !this._withinAColumn() ) return this._drawSoon();
+        const _changed = Array.from(ids).filter(id => this._drawnRows?.get(id) !== this.rowsRevision(id));
+        if( _changed.length ) this._drawSoon(_changed);
     }
 
     // --------------------------------------------------------------------------------------
@@ -731,9 +770,9 @@ export class CardHistory
     updateHistory(moved = false)
     {
         this.showDate();
-        this._askMissing();
+        const _read = this._askMissing();
         if( moved && this._withinAColumn() ) return;
-        this.generateGraphDataFromCache(moved ? REDRAW_CAUSES.moved : REDRAW_CAUSES.window);
+        this.generateGraphDataFromCache(moved ? REDRAW_CAUSES.moved : REDRAW_CAUSES.window, null, false, _read);
     }
 
     // As updateHistory, for graphs gs only (built again: the others as they are): what the
@@ -742,8 +781,8 @@ export class CardHistory
     updateHistoryOf(gs)
     {
         this.showDate();
-        this._askMissing();
-        this.generateGraphDataFromCache(REDRAW_CAUSES.window, new Set(seriesOfGraphs(gs)));
+        const _read = this._askMissing();
+        this.generateGraphDataFromCache(REDRAW_CAUSES.window, new Set(seriesOfGraphs(gs)), false, _read);
     }
 
     // The graphs resized: their curves worked out again when the plot's width changed by
@@ -756,21 +795,27 @@ export class CardHistory
 
     // Whether the window is still, to a column of pixels, the one the graphs were last drawn
     // whole for (_drawnWhole): the same length, the same graphs as wide, its start moved less
-    // than a column since — its answers drawing their own graphs meanwhile
+    // than a column since, nor the present within it — its answers drawing their own graphs meanwhile
     _withinAColumn()
     {
         const d = this._drawnWhole;
         if( !d ) return false;
-        const { r, px, column } = this._geometry(), [s] = this.windowTimes();
+        const { r, px, column } = this._geometry(), [s, e] = this.windowTimes();
         // (the plot's width: a change of less than PX_HYSTERESIS of it ignored — its labels' a few
         // pixels: nothing drawn moves by a pixel)
-        return Math.abs(px - d.px) < PX_HYSTERESIS * d.px && Math.abs(r - d.r) < 1 && Math.abs(s - d.s) < column && d.graphs.length === this.graphs.length && d.graphs.every((g, k) => g === this.graphs[k]);
+        return Math.abs(px - d.px) < PX_HYSTERESIS * d.px && Math.abs(r - d.r) < 1 && Math.abs(s - d.s) < column && Math.abs(Math.min(e, this.askNow()) - d.end) < column && d.graphs.length === this.graphs.length && d.graphs.every((g, k) => g === this.graphs[k]);
     }
 
     // The sources of a curve with statistics, from the finest: the history, the 5-minute
     // statistics, those of the period (hourly by default), the daily, weekly and monthly ones — each its kind of
-    // request and the time a value covers (ms)
+    // request and the time a value covers (ms) — the same list while the period is the same
     _sources()
+    {
+        if( this._sourcesFor?.period !== this.statistics.period ) this._sourcesFor = { period: this.statistics.period, list: this._sourcesOf() };
+        return this._sourcesFor.list;
+    }
+
+    _sourcesOf()
     {
         const _ms = kind => periodMs(this._periodName(kind)), _own = _ms('stats');
         const _finer = _ms('fine') < _own ? ['fine'] : [], _longer = CALENDAR_PERIODS.filter(kind => _ms(kind) > _own);
@@ -811,8 +856,8 @@ export class CardHistory
         return { fam, p1, p2 };
     }
 
-    // Phase 2's blocks for a window r ms long (BRANCH.md), n times as large (the background's
-    // coarse ones: 10): up to a day, the width in whole hours (an hour at least); up to 10
+    // The background's blocks for a window r ms long (BRANCH.md), n times as large (its coarse
+    // ones: 10): up to a day, the width in whole hours (an hour at least); up to 10
     // days, a day; beyond, a tenth of the width in whole days, a calendar month at most —
     // { hours }, { days } or { months }
     _blockOf(r, n = 1)
@@ -837,10 +882,10 @@ export class CardHistory
     }
 
     // A side of a window r long (ms): the time phase 1 asks before and after it, and the purge
-    // never touches — a width, a month at most (the zone: min(3 widths, width + 2 months))
+    // never touches — a width, a month at most, or the automatic Y axes' zone (yScaleZone), wider
     _sideOf(r)
     {
-        return Math.min(r, PERIOD_MS.month);
+        return Math.max(Math.min(r, PERIOD_MS.month), this.yScaleZone(r));
     }
 
     // The parts of A to B (ms; until now) entity id's layer lacks — no known span holds, nor
@@ -851,9 +896,8 @@ export class CardHistory
         if( !this._cacheReady() ) return [];
         A = Math.max(A, this.cache.from, layer === 'hist' ? this._histFrom?.get(id) ?? -Infinity : -Infinity); B = Math.min(B, this.askNow());
         if( B <= A ) return [];
-        const cov = flying ? [...( this._flying?.get(layer + ' ' + id) ?? [] )] : [];
-        appendAll(cov, rangesOf(this._track(layer, id)?.spans ?? [], known));
-        return outside(A, B, cov);
+        const _known = knownRanges(this._track(layer, id)?.spans ?? []), _asked = flying && this._flying?.get(layer + ' ' + id);
+        return outside(A, B, _asked?.length ? [..._known, ..._asked] : _known);
     }
 
     // Did entity id's source x (a kind of _sources) come back from a to b empty, or starting
@@ -875,7 +919,7 @@ export class CardHistory
         // state at a, the one in force, not kept, see _mergeLayer)
         const rows = this._track(layer, id)?.rows ?? [];
         if( layer === 'hist' ) {
-            const r = rangesOf(this._track(layer, id)?.spans ?? [], known).find(([p, q]) => p < a && a <= q), k = r ? rowIndex(rows, r[0]) : rows.length;
+            const r = knownRanges(this._track(layer, id)?.spans ?? []).find(([p, q]) => p < a && a <= q), k = r ? rowIndex(rows, r[0]) : rows.length;
             if( k < rows.length && timeOf(rows[k]) < a ) return a;
         }
         b = Math.min(b, this.askNow());
@@ -892,6 +936,18 @@ export class CardHistory
     {
         if( kind !== 'history' ) return this._periodsOver(this._periodName(kind), a, b);
         return [a, b >= this.askNow() - 1000 ? gridUp(b, HOUR_MS) : b];
+    }
+
+    // The blocks a to b (ms, whole periods of a name — see _periodsOver) is asked in, by
+    // LOAD_SHARES: [[a, b]], from the right, whole periods of it each
+    _growingBlocks(name, a, b)
+    {
+        const _all = LOAD_SHARES.reduce((x, y) => x + y, 0);
+        let e = b, _done = 0;
+        return LOAD_SHARES.map(n => {
+            const [q, _t] = [e, b - ( b - a ) * ( _done += n ) / _all];
+            return [e = this._periodsOver(name, _t, _t)[0], q];
+        });
     }
 
     // The whole periods of statistics of a period ('5minute', 'hour', 'day', 'week', 'month')
@@ -928,15 +984,15 @@ export class CardHistory
         return this._ask(kind, ...this._span(kind, a, b), _need, o);
     }
 
-    // Units (see _histUnits — of series ids, or of plans, see _planOf) in at most HA_WORKERS
-    // groups, in their order — Home Assistant's workers all busy, a request each, and as few
-    // requests as that —: those of the graphs on the screen (shownSeries) first, in
-    // groups of their own — never held up by the others —, then the others'
-    _requestGroups(units)
+    // Units (see _histUnits — of series ids, or of plans, see _planOf) in groups, in their order, a
+    // request each: those of the graphs on the screen (shownSeries) first, in at most HA_WORKERS
+    // groups of their own — Home Assistant's workers all busy, never held up by the others —,
+    // then the others', in at most offscreen groups
+    _requestGroups(units, offscreen)
     {
         const _s = this.shownSeries(), _on = u => u.some(x => _s.has(typeof x === 'string' ? x : x.u[0]));
-        const _groups = l => { const n = Math.ceil(l.length / HA_WORKERS), out = []; for( let k = 0; k < l.length; k += n ) out.push(l.slice(k, k + n).flat()); return out; };
-        return [..._groups(units.filter(_on)), ..._groups(units.filter(u => !_on(u)))];
+        const _groups = (l, count) => { const n = Math.ceil(l.length / count), out = []; for( let k = 0; k < l.length; k += n ) out.push(l.slice(k, k + n).flat()); return out; };
+        return [..._groups(units.filter(_on), HA_WORKERS), ..._groups(units.filter(u => !_on(u)), offscreen)];
     }
 
     // Whether statistics of a period ms long are valid for entity id (see SENSOR_GAPS): not
@@ -980,13 +1036,14 @@ export class CardHistory
     // it; the others (their hourly ones not valid there) then their last PROBE_LONG_MS (the hour
     // already there not asked again), in one request, their hourly ones told by it — see
     // SENSOR_GAPS.
-    // No answer: every statistics valid. The window's loading taken up again once they've come
+    // No answer: the verdicts there were — probed again, the card shown again —, none: valid. The
+    // window's loading taken up again once they've come
     _probeFine(ids)
     {
         const _fresh = ids.filter(id => !PROBES.has(id));
         if( _fresh.length ) {
             const _now = this.askNow();
-            const _valid = l => l.forEach(id => SENSOR_GAPS.set(id, { fine: true, hour: true }));
+            const _was = new Map(_fresh.map(id => [id, SENSOR_GAPS.get(id) ?? { fine: true, hour: true }]));
             // (kept on this device only when told by the history — Home Assistant failing: every
             // statistics valid for this page only)
             let _told = false;
@@ -1008,20 +1065,27 @@ export class CardHistory
                         SENSOR_GAPS.get(id).hour = s.short >= PROBE_COUNT;
                         PROBE_INFO.set(id, { ...PROBE_INFO.get(id), long: { n: s.n, short: s.short, shortest: s.shortest } });
                     }
-                }, () => { _told = false; for( const id of _sparse ) SENSOR_GAPS.get(id).hour = true; });
-            }).catch(() => { _told = false; _valid(_fresh); }).finally(() => {
+                }, () => { _told = false; for( const id of _sparse ) SENSOR_GAPS.get(id).hour = _was.get(id).hour; });
+            }).catch(() => { _told = false; for( const [id, v] of _was ) SENSOR_GAPS.set(id, v); }).finally(() => {
                 _fresh.forEach(id => PROBES.delete(id));
                 if( _told ) this.keepProbes(_fresh.map(id => [id, SENSOR_GAPS.get(id)]));
             });
             for( const id of _fresh ) PROBES.set(id, p);
         }
-        // (each probe this card waits for, once — its verdicts change the sources of its own
-        // entities only: their graphs drawn again)
+        // (each probe this card waits for, once — the graphs of the entities whose verdict it
+        // changed drawn again: their sources are others)
         this._probeWaits ??= new Set();
         for( const p of new Set(ids.map(id => PROBES.get(id))) ) if( p && !this._probeWaits.has(p) ) {
             this._probeWaits.add(p);
-            const _probed = ids.filter(id => PROBES.get(id) === p);
-            p.finally(() => { this._probeWaits.delete(p); this._askMissing(); this._drawSoon(_probed); });
+            const _verdict = id => [PERIOD_MS[FINE_PERIOD], HOUR_MS].map(ms => this._relevant(id, ms)).join();
+            const _was = new Map(ids.filter(id => PROBES.get(id) === p).map(id => [id, _verdict(id)]));
+            p.finally(() => {
+                this._probeWaits.delete(p);
+                this._askMissing();
+                const _changed = [..._was.keys()].filter(id => _verdict(id) !== _was.get(id));
+                if( _changed.length ) this._drawSoon(_changed);
+                this._axesOnceLoaded();
+            });
         }
     }
 
@@ -1045,10 +1109,46 @@ export class CardHistory
             const V = [{ kind: 'history', ms: 0 }, ...( p2 && p2.kind !== 'history' ? [p2] : [] ), ...fam.slice(0, p1 ? fam.indexOf(p1) + 1 : 1)]
                 .filter((x, k, a) => a.findIndex(y => y.kind === x.kind) === k).sort((x, y) => x.ms - y.ms);
             // (an angle, or hourly statistics not valid for it: its history first, where it's kept)
-            const k = _angles.has(id) || !this._relevant(id, HOUR_MS) ? 0 : V.findLastIndex(x => x.ms <= G.column);
-            out.set(id, [...V.slice(0, k + 1).reverse(), ...V.slice(k + 1)].map(x => LAYER[x.kind]));
+            out.set(id, this._layersBy(V, _angles.has(id) || !this._relevant(id, HOUR_MS) ? 0 : G.column));
         }
         return out;
+    }
+
+    // The layers of sources V (from the finest), the coarsest whose period ms holds first, then the
+    // finer ones, from the coarsest, then the coarser ones
+    _layersBy(V, ms)
+    {
+        const k = V.findLastIndex(x => x.ms <= ms);
+        return [...V.slice(0, k + 1).reverse(), ...V.slice(k + 1)].map(x => LAYER[x.kind]);
+    }
+
+    // The layers what series id does each hour is read from: its hourly statistics first — the
+    // hour's mean, min and max, a row each —, the finer ones where they aren't compiled; not valid
+    // for it: its history first
+    hourlyLayers(id)
+    {
+        return this._layersBy(this._sources(), this._relevant(id, HOUR_MS) ? HOUR_MS : 0);
+    }
+
+    // An answer in a layer, from a to b (ms), gave some of what the automatic Y axes look at around
+    // the window (yScaleSides) of the series ids — not where a layer read before it (hourlyLayers)
+    // has it all —: noted (hoursStamp) → those series
+    _noteHours(ids, layer, a, b)
+    {
+        const _parts = this.yScaleSides().map(([A, B]) => [Math.max(A, a), Math.min(B, b)]).filter(([p, q]) => p < q);
+        const _given = _parts.length ? Array.from(ids).filter(id => {
+            const _layers = this.hourlyLayers(id), _before = _layers.slice(0, _layers.indexOf(layer));
+            return _parts.some(([p, q]) => _before.every(l => this._lacking(l, id, p, q).length));
+        }) : [];
+        for( const id of _given ) this.cache.hours.set(id, ++_rowsRevision);
+        return _given;
+    }
+
+    // A stamp of the answers that gave series id's hours around the window (_noteHours): the same,
+    // what was read of them is up to date
+    hoursStamp(id)
+    {
+        return this.cache?.hours.get(id) ?? 0;
     }
 
     // The series ids by request: each on its own, an entity's attributes together — one
@@ -1090,8 +1190,11 @@ export class CardHistory
         const _given = _hist ? old.slice(i0, i1).filter(x => x.live && !rows.some(y => _sameTime(y, x))) : [];
         const _add = _hist ? mergeRows(rows, _given) : rows;
         const out = mergeRows(old.filter((x, k) => ( k < i0 || k >= i1 ) && !_new.has(timeOf(x))), _add);
+        // (a refresh mostly gives again what is known, up to a few seconds later: nothing to draw)
+        const _more = outside(a, b, rangesOf(tr.spans)).some(([p, q]) => q - p >= this._geometry().column);
+        const _put = l => { if( _more || !_sameRows(old, l) ) tr.rev = ++_rowsRevision; tr.rows = l; };
         tr.spans = setSpan(tr.spans, a, b, { at, upto, proof });
-        if( !_hist ) { tr.rows = out; tr.rev = ++_rowsRevision; return; }
+        if( !_hist ) return _put(out);
         // (from the part's first row — a, or its boundary before — to the first row after b: a
         // state given the same as the row before it, no change; a request's start where all the
         // time from the row before it is known — see _knownSince —: the same, nothing; another,
@@ -1104,8 +1207,7 @@ export class CardHistory
             if( !x.b || !p || p.live || !this._knownSince(tr, p, x) ) return void _kept.push(x);
             if( !_repeats(p, x) ) { const { b: _b, ...y } = x; _kept.push(y); }
         });
-        tr.rows = _kept;
-        tr.rev = ++_rowsRevision;
+        _put(_kept);
     }
 
     // (track tr known — every change — from row p to row x: their time within a known span, up
@@ -1132,16 +1234,21 @@ export class CardHistory
         this._checkCache('live');
     }
 
+    // The revision of the rows the cache holds of series id, every layer: the same, nothing of it
+    // changed — by an answer, a value given live, the purge
+    rowsRevision(id)
+    {
+        return this._cacheReady() ? LAYERS.map(l => this._track(l, id)?.rev ?? '').join('|') : '';
+    }
+
     // The least and the most of series id's values the cache knows — all of it, whatever the
     // window: its states, its statistics' min and max, every layer — → { lo, hi }, none known:
     // null. What the curve usually takes, written for a person (card-values.js humanText) and
     // shared between the Y axes (card-charts.js _decideYAxes) by — worked out again once the
-    // rows the cache holds of id changed, whatever changed them (their revision, tr.rev: an
-    // answer, a value given live, the purge), never for another series' answer
+    // rows the cache holds of id changed (rowsRevision), never for another series' answer
     knownRange(id)
     {
-        const _tracks = this._cacheReady() ? LAYERS.map(l => this._track(l, id)) : [];
-        const _what = _tracks.map(tr => tr ? tr.rev ?? 0 : '').join('|');
+        const _tracks = this._cacheReady() ? LAYERS.map(l => this._track(l, id)) : [], _what = this.rowsRevision(id);
         const _memo = this._knownRanges ??= new Map(), _kept = _memo.get(id);
         if( _kept?.what === _what ) return _kept.range;
         let lo = Infinity, hi = -Infinity;
@@ -1171,7 +1278,7 @@ export class CardHistory
     {
         const tr = this._cacheReady() ? this._track('hist', id) : null;
         if( !tr ) return [];
-        const cov = rangesOf(tr.spans, known), _known = cov.length ? cov[cov.length - 1][1] : -Infinity;
+        const cov = knownRanges(tr.spans), _known = cov.length ? cov[cov.length - 1][1] : -Infinity;
         const out = [];
         let c = 0, prev = null;
         for( const x of tr.rows ) {
@@ -1210,16 +1317,17 @@ export class CardHistory
     // phase, then in the graphs' order (see ha-requests.js), each drawn as soon as it comes:
     // - phase 0, once a session: each entity with statistics probed (_probeFine) — nothing
     //   else asked meanwhile (one short request);
-    // - phase 1: its coarse source over the window and a width on each side (a month at most;
+    // - phase 1: its coarse source over the window and its sides (_sideOf;
     //   until now), in one request — where it isn't compiled yet (its period and STATS_LAG
     //   ago), the finer ones of its family, down to the finest;
-    // - phase 2: its fine source over the window, in blocks (_blockOf, _blocks) from the
+    // - phase 2: its fine source over the window, in blocks (_growingBlocks) from the
     //   right — without phase 1, where it comes back empty or starting late (past the
     //   recorder's retention), its family's finest there;
     // - the history after the finest statistics drawn (what Home Assistant hasn't compiled
     //   yet, or where they stop early: Home Assistant late with them), in one request;
     // - once the window has come — phases 1 and 2 —: the background (_background).
-    // Nothing is asked twice: what the cache has, or a request under way will bring
+    // Nothing is asked twice: what the cache has, or a request under way will bring. → what the
+    // window reads (readSpans), for the drawing that follows; undefined: not worked out
     _askMissing()
     {
         // (the cache made on the first call)
@@ -1233,7 +1341,7 @@ export class CardHistory
 
         // (the cache grown, a year at a time, as far as the background fills it: HORIZON
         // windows before the window — 10 years at most, see _growCache)
-        while( t0 - HORIZON * r < this.cache.from && this.cacheSize < CACHE_MAX_DAYS ) this._growCache(YEAR_DAYS);
+        while( t0 - Math.max(HORIZON * r, this._sideOf(r)) < this.cache.from && this.cacheSize < CACHE_MAX_DAYS ) this._growCache(YEAR_DAYS);
 
         const _ids = this.historyEntityIds();
         if( !_ids.length || r <= 0 ) return;
@@ -1251,54 +1359,69 @@ export class CardHistory
         // (each request unit's plan — an entity, its attributes together)
         const plans = new Map();
         for( const u of this._histUnits(_ids) ) plans.set(u[0], { u, ...this._planOf(u[0], _hasStats.has(u[0]), G) });
-        const _side = this._sideOf(r), _size = this._blockOf(r);
+        const _side = this._sideOf(r);
 
-        // Phase 1: the coarse source over the window and a width on each side — where it isn't
+        // Phase 1: the coarse source over the window and its sides (_sideOf) — where it isn't
         // compiled yet, the finer ones of its family. A part it lacks wholly outside the window
         // (a side, the window moved): after phase 2 (PHASE_SIDES) — the window shown first
         // A part the same for several entities: a short one (GROUP_MAX_ROWS rows at most: a day,
         // a side, the hours since the last compiling), a single request for them all; a large
-        // one, the window moved (the entity has some of it already), in HA_WORKERS groups —
-        // every worker busy, a request each (_requestGroups); a large one of a first load, a
-        // request for each entity
-        const _short = new Map(), _large = new Map(), _part = (kind, A, B, id, phase, first) => {
-            const [a, b] = this._span(kind, A, B), k = [kind, a, b, phase].join(' ');
-            const _big = ( b - a ) / periodMs(this._periodName(kind)) > GROUP_MAX_ROWS;
-            if( _big && first ) return void this._ask(kind, a, b, [id], { phase });
-            const m = _big ? _large : _short;
-            entryOf(m, k, () => ({ kind, a, b, phase, ids: [] })).ids.push(id);
+        // one, block by block from the right (_growingBlocks), the entities in HA_WORKERS groups —
+        // every worker busy, a request each (_requestGroups)
+        const _parts = new Map(), _part = (kind, A, B, id, phase) => {
+            const [a, b] = this._span(kind, A, B);
+            entryOf(_parts, [kind, a, b, phase].join(' '), () => ({ kind, a, b, phase, ids: [] })).ids.push(id);
         };
+        // (a window too short for phase 1: its sides alone, as far as the automatic Y axes
+        // look (yScaleZone; 0: none) — to whole days, the window moved within them; from the whole
+        // hours phase 2 asks)
+        const _zone = this.yScaleZone(r);
+        const _sides = _zone ? [[gridDown(t0 - _zone, DAY_MS), gridDown(t0, HOUR_MS)], [gridUp(t1, HOUR_MS), gridUp(t1 + _zone, DAY_MS)]] : [];
         for( const { u, fam, p1 } of plans.values() ) {
-            if( !p1 ) continue;
+            if( !p1 ) {
+                // (from its finest statistics, compiled ones only; none: nothing)
+                const { kind, ms } = fam[0] ?? { ms: Infinity }, _compiled = gridDown(_now - ms - STATS_LAG, HOUR_MS);
+                for( const [A, B] of _sides ) if( _compiled > A )
+                    for( const [a, b] of this._lacking(LAYER[kind], u[0], A, Math.min(B, _compiled)) ) _part(kind, a, b, u[0], 1);
+                continue;
+            }
             const _lack = this._lacking(LAYER[p1.kind], u[0], t0 - _side, t1 + _side);
-            // (a first load: nothing of it there, nor asked)
-            const _first = _lack.length === 1 && _lack[0][0] <= Math.max(t0 - _side, this.cache.from) && _lack[0][1] >= Math.min(t1 + _side, _now);
             for( const [a, b] of _lack )
-                _part(p1.kind, a, b, u[0], this._inWindow(a, b) ? 1 : PHASE_SIDES, _first);
+                _part(p1.kind, a, b, u[0], this._inWindow(a, b) ? 1 : PHASE_SIDES);
             for( let k = fam.indexOf(p1); k > 0; k-- ) {
                 const _from = _now - fam[k].ms - STATS_LAG;
                 if( _from >= t1 + _side ) break;
                 for( const [a, b] of this._lacking(LAYER[fam[k - 1].kind], u[0], Math.max(_from, t0 - _side), t1 + _side) )
-                    _part(fam[k - 1].kind, a, b, u[0], 1, _first);
+                    _part(fam[k - 1].kind, a, b, u[0], 1);
             }
         }
-        for( const x of _short.values() ) this._ask(x.kind, x.a, x.b, x.ids, { phase: x.phase });
-        for( const x of _large.values() ) for( const ids of this._requestGroups(x.ids.map(id => [id])) ) this._ask(x.kind, x.a, x.b, ids, { phase: x.phase });
+        for( const x of _parts.values() ) {
+            const _name = this._periodName(x.kind), _blocks = ( x.b - x.a ) / periodMs(_name) <= GROUP_MAX_ROWS ? [[x.a, x.b]] : this._growingBlocks(_name, x.a, x.b);
+            const _groups = _blocks.length > 1 ? this._requestGroups(x.ids.map(id => [id]), HA_WORKERS) : [x.ids];
+            _blocks.forEach(([a, b], k) => { for( const ids of _groups ) this._ask(x.kind, a, b, ids, { phase: x.phase, rank: k }); });
+        }
 
-        // Phase 2: the fine source over the window, in blocks from the right — block by block,
-        // the entities of a source in groups (_requestGroups), a request each. Where it comes
-        // back empty or starting late — the 5-minute statistics, or the history (past the
-        // recorder's retention) —: without phase 1, the family's finest there; where the
-        // 5-minute ones and those come back empty too (deleted, or begun later, after a change
-        // of unit), the history there — the same way
+        // Phase 2: the fine source over the window — up to a day, in one block; longer, block by
+        // block from the right (_growingBlocks) —, the entities of a source in groups
+        // (_requestGroups), a request each — the history, light, of those off the screen in one:
+        // each request costs Home Assistant a fixed time. Where it comes back empty or
+        // starting late — the 5-minute statistics, or the history (past the recorder's
+        // retention) —: without phase 1, the family's finest there; where the 5-minute ones and
+        // those come back empty too (deleted, or begun later, after a change of unit), the
+        // history there — the same way
+        // (over what the window reads, to whole hours: its curves' groups at its edges — see
+        // readSpans)
+        const _read = this.readSpans(), [R0, R1] = _read.all, _from = gridDown(R0, HOUR_MS), _to = gridUp(Math.min(R1, _now), HOUR_MS);
+        const _blocks = _from >= _to ? [] : r <= DAY_MS ? [[_from, _to]] : this._growingBlocks('hour', _from, _to);
+        // (its groups, by source: { kind, g: their plans, ids: those of their series lacking some
+        // of the blocks — once all is asked, none })
         const _bySource = new Map();
-        for( const p of plans.values() ) if( p.p2 ) entryOf(_bySource, p.p2.kind).push(p);
-        const _series = (kind, l) => l.flatMap(p => kind === 'history' ? p.u : [p.u[0]]);
-        // (over what the window reads: its curves' groups at its edges — see readSpans)
-        const [R0, R1] = this.readSpans().all;
-        this._blocks(R0, Math.min(R1, _now), _size).forEach(([a, b], k) => {
-            for( const [kind, l] of _bySource ) for( const g of this._requestGroups(l.map(p => [p])) ) {
-                this._askGroup(kind, _series(kind, g), a, b, { phase: 2, rank: k });
+        for( const p of plans.values() ) if( p.p2 && _blocks.length ) entryOf(_bySource, p.p2.kind).push(p);
+        const _lacks = (kind, id) => this._lacking(LAYER[kind], id, _blocks[_blocks.length - 1][0], _blocks[0][1]).length > 0;
+        const _groups = [..._bySource].flatMap(([kind, l]) => this._requestGroups(l.map(p => [p]), kind === 'history' ? 1 : HA_WORKERS).map(g => ({ kind, g, ids: g.flatMap(p => kind === 'history' ? p.u : [p.u[0]]).filter(id => _lacks(kind, id)) })));
+        _blocks.forEach(([a, b], k) => {
+            for( const { kind, g, ids } of _groups ) {
+                this._askGroup(kind, ids, a, b, { phase: 2, rank: k });
                 const _empty = new Map(), _add = (f, ids) => appendAll(entryOf(_empty, f), ids);
                 for( const p of g ) {
                     if( !this._emptyIn(p.p2, p.u[0], a, b) ) continue;
@@ -1306,7 +1429,7 @@ export class CardHistory
                     if( !p.p1 && c ) _add(c.kind, [p.u[0]]);
                     if( p.p2.kind !== 'history' && ( !c || this._emptyIn(c, p.u[0], a, b) ) ) _add('history', p.u);
                 }
-                for( const [f, ids] of _empty ) this._askGroup(f, ids, a, b, { phase: 2, rank: k });
+                for( const [f, l] of _empty ) this._askGroup(f, l, a, b, { phase: 2, rank: k });
             }
         });
 
@@ -1334,19 +1457,20 @@ export class CardHistory
 
         // (the window come — phases 1 and 2 —: the background)
         if( !this._requests.some(q => !q.background && q.key === _key && q.phase !== undefined) )
-            this._background(plans, t0, t1, G, _side, _size);
+            this._background(plans, t0, t1, G, _side);
         this.state.loading = this._loading();
+        return _read;
     }
 
     // Once the window has come, in the background — one request at a time, Home Assistant
     // free (_backgroundFree), the entities of a source together —: first, the history of the
     // angles drawn from statistics (_angleIds: Home Assistant may average them as plain numbers — wrong
     // across 0) over the window, a block at a time from the right; then each side widened,
-    // the block nearest the window first: phase 2's source a window on each side, in its
-    // blocks; phase 1's beyond what phase 1 asked, up to HORIZON windows, in blocks 10 times
+    // the block nearest the window first: phase 2's source a window on each side, in
+    // blocks (_blockOf); phase 1's beyond what phase 1 asked, up to HORIZON windows, in blocks 10 times
     // as large — while the cache holds fewer than AHEAD_MAX_ROWS rows. What the exports can't
     // tell yet (_probeExports) before the sides
-    _background(plans, t0, t1, G, side, size)
+    _background(plans, t0, t1, G, side)
     {
         if( !this._backgroundFree() ) return;
         // (what seldom changes, read once the window has come — the one place for it, with what a
@@ -1363,7 +1487,7 @@ export class CardHistory
             const _ids = this._statisticsIds().filter(id => SENSOR_GAPS.has(id));
             if( _ids.length ) return void this._probeFine(_ids);
         }
-        const _now = this.askNow(), r = G.r;
+        const _now = this.askNow(), r = G.r, size = this._blockOf(r);
         // (the first block some of ids lack: { a, b }, null for none)
         const _first = (kind, ids, blocks) => { for( const [a, b] of blocks ) if( ids.some(id => this._lacking(LAYER[kind], id, a, b).length) ) return { a, b }; return null; };
         // (the series statistics are asked of)
@@ -1390,7 +1514,7 @@ export class CardHistory
     }
 
     // The cache kept under CACHE_MAX_ROWS rows: past it, the least useful purged until it's
-    // back under AHEAD_MAX_ROWS (see CACHE_MAX_ROWS) — the rows farthest from the window first,
+    // back under CACHE_KEPT_ROWS (see CACHE_MAX_ROWS) — the rows farthest from the window first,
     // layer by layer from the finest (the biggest), their spans cut where they are: asked again
     // when they're needed, drawn meanwhile from the coarser statistics kept —, never in the
     // window nor its sides (_sideOf): a long window may keep it past CACHE_MAX_ROWS
@@ -1410,7 +1534,7 @@ export class CardHistory
             // (kept: from A to B — the rows there, every span cut there; a row's time may hold a
             // fraction of a ms, the history's —, a row more for each series of the history: the
             // state in force where it's cut, kept)
-            const D = _d[Math.min(n - AHEAD_MAX_ROWS + ( l === 'hist' ? this.cache.layers[l].size : 0 ), _d.length) - 1], A = Z0 - D + 1, B = Z1 + D;
+            const D = _d[Math.min(n - CACHE_KEPT_ROWS + ( l === 'hist' ? this.cache.layers[l].size : 0 ), _d.length) - 1], A = Z0 - D + 1, B = Z1 + D;
             for( const tr of this.cache.layers[l].values() ) {
                 const k0 = rowIndex(tr.rows, A), k1 = rowIndex(tr.rows, B);
                 if( k0 === 0 && k1 === tr.rows.length ) continue;
@@ -1428,7 +1552,7 @@ export class CardHistory
                 tr.spans = tr.spans.map(s => ({ ...s, a: Math.max(s.a, A), b: Math.min(s.b, B) })).filter(s => s.b > s.a);
             }
             this._cacheVersion = this.cacheVersion() + 1;
-            if( n <= AHEAD_MAX_ROWS ) return;
+            if( n <= CACHE_KEPT_ROWS ) return;
         }
     }
 
@@ -1651,16 +1775,18 @@ export class CardHistory
         return !q.background && q.gen === this._loadGen && this._inWindow(q.b0, q.b1);
     }
 
-    // The time around the window the automatic Y axes look at (card-yscale.js): HORIZON
-    // windows on each side, from the cache's start — on a grid of the window's length: the same
-    // while the window moves within it, or time passes (what's read from it kept, see
-    // _yScaleNeighbours) — [from, to] (ms), null for none
-    yScaleRange()
+    // The time around the window the automatic Y axes look at (yScaleZone): before it, after it, from
+    // the cache's start, until now — to whole hours, on a grid of the window's length, a day at most:
+    // the same while the window moves within it (what's read from it kept, see _curveHours) —
+    // [[from, to]] (ms), none at 0
+    yScaleSides()
     {
-        if( !this._cacheReady() ) return null;
-        const [t0, t1] = this.windowTimes(), r = Math.max(1, t1 - t0);
-        const a = Math.max(Math.floor(( t0 - HORIZON * r ) / r) * r, this.cache.from), b = Math.ceil(( t1 + HORIZON * r ) / r) * r;
-        return b > a ? [a, b] : null;
+        const [t0, t1] = this.windowTimes(), r = Math.max(1, t1 - t0), _zone = this.yScaleZone(r);
+        if( !_zone || !this._cacheReady() ) return [];
+        const _grid = Math.max(HOUR_MS, gridDown(Math.min(r, DAY_MS), HOUR_MS));
+        return [[Math.max(gridDown(t0 - _zone, _grid), this.cache.from), gridUp(t0, _grid)],
+                [gridDown(t1, HOUR_MS), Math.min(gridUp(t1 + _zone, _grid), gridUp(this.askNow(), HOUR_MS))]]
+            .filter(([a, b], k) => a < b && ( !k || t1 < this.askNow() ));
     }
 
     // How many answers the cache has taken: what was read from it is still up to date while
@@ -1727,6 +1853,8 @@ export class CardHistory
         }
         // (a request in the background: the next one no sooner than twice what it took)
         if( q.background ) this._backgroundNext = steadyNow() + Math.min(AHEAD_GAP_MAX_MS, Math.max(AHEAD_GAP_MS, 2 * ( steadyNow() - q.sent )));
+        // (the series whose hours around the window it gave: _noteHours)
+        let _hours = [];
         try {
             // (an answer for a cache since cleared — reloadHistory —: ignored)
             if( q.gen !== this._loadGen || !this._cacheReady() ) return;
@@ -1780,6 +1908,7 @@ export class CardHistory
             perf.add('part', performance.now() - _t);
             this._checkCache('answer');
             this._cacheVersion = this.cacheVersion() + 1;
+            _hours = this._noteHours(_rows.keys(), LAYER[q.kind], q.b0, q.b1);
             // (each timed while the performance test records)
             if( !error ) { const _tp = performance.now(); this._purge(); perf.add('purge', performance.now() - _tp); this._checkCache('purge'); }
             // (what's still lacking asked at once, before this answer is drawn: Home Assistant
@@ -1788,12 +1917,18 @@ export class CardHistory
         } finally {
             this.state.loading = this._loading();
             // (an answer for the time outside the window shown changes nothing shown: not drawn
-            // again, a hover, a tooltip left as they are; the next drawing takes it — but the
+            // again, a hover, a tooltip left as they are; the next drawing takes it — but the peaks
+            // around the window, where they change an automatic Y axis (rescaleGraphs), and the
             // history of a curve in smart mode: its silences are worked out on all the cache
             // knows of it, see card-datasets.js knownHistory — drawn again, those curves' graphs)
             if( q.gen === this._loadGen ) {
-                if( this._inWindow(q.b0, q.b1) ) this._drawSoon(q.ids);
-                else if( q.kind === 'history' ) { const _smart = Array.from(q.ids).filter(id => this.drawnFromKnownHistory(id)); if( _smart.length ) this._drawSoon(_smart); }
+                if( this._inWindow(q.b0, q.b1) ) this._drawChanged(q.ids);
+                else {
+                    if( _hours.length ) this.rescaleGraphs(new Set(_hours));
+                    const _smart = q.kind === 'history' ? Array.from(q.ids).filter(id => this.drawnFromKnownHistory(id)) : [];
+                    if( _smart.length ) this._drawSoon(_smart);
+                }
+                this._axesOnceLoaded();
             }
         }
     }
@@ -1835,7 +1970,6 @@ export class CardHistory
             return r;
         });
     }
-
 
     // A row of the cache from an hour of Home Assistant's statistics: its mean — or, for a
     // total, its state —, with its end, min, mean and max (statistics)

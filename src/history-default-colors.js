@@ -20,7 +20,6 @@ export const defaultColors = [
 
 ];
 
-
 // --------------------------------------------------------------------------------------
 // A curve's automatic color, by what it measures — its device class (Home Assistant's, the
 // same in every language), else its unit's (UNIT_CLASSES): its class's usual color first,
@@ -525,13 +524,13 @@ export function parseFillValue(v)
 // The opacity of a light fill, as the palette's fills
 const LIGHT_FILL_OPACITY = 0.15;
 
-// A fill that fills nothing
-export const NO_FILL = 'rgba(0,0,0,0)';
+// The color that draws nothing: a fill that fills nothing, a grid not shown
+export const TRANSPARENT = 'rgba(0,0,0,0)';
 
-// A fill as a curve keeps it: light (true its alias), none (false: NO_FILL), any other as it is
+// A fill as a curve keeps it: light (true its alias), none (false: TRANSPARENT), any other as it is
 export function fillKept(fill)
 {
-    return fill === true ? 'light' : fill === false ? NO_FILL : fill;
+    return fill === true ? 'light' : fill === false ? TRANSPARENT : fill;
 }
 
 // The fill of a curve of color `color` (both in their one form), as it's drawn: `fill` —
@@ -539,7 +538,7 @@ export function fillKept(fill)
 // value as it is (solid, fade, a color that varies: see card-datasets.js fillStyle)
 export function fillValue(fill, color)
 {
-    if( fill === false ) return NO_FILL;
+    if( fill === false ) return TRANSPARENT;
     return fill === true || fill === 'light' ? translucent(color, LIGHT_FILL_OPACITY) : fill;
 }
 

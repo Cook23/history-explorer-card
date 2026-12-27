@@ -13,7 +13,7 @@ import { GESTURE_SETTINGS } from "./gesture-settings.js";
 import { localGestures, infoPanelEnabled } from "./card-storage.js";
 import { keyOf, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { seriesOfGraphs, seriesOf, seriesId } from "./history-series.js";
-import { isColorSeries, colorSpec, hasRules, isBlendable, NO_FILL } from "./history-default-colors.js";
+import { isColorSeries, colorSpec, hasRules, isBlendable, TRANSPARENT } from "./history-default-colors.js";
 import { maxOf, entryOf, sharedOf } from "./history-arrays.js";
 import { MENU_SELECTOR, LINE_PAD_X } from "./card-selector.js";
 import { isNumber, numberOf } from "./history-units.js";
@@ -1503,7 +1503,7 @@ export class CardMenus
         if( key === 'fill' ) {
             // (its value: none, fade, light, solid — a color of its own, or read indirectly:
             // none of the list's)
-            if( e.fill === NO_FILL || e.fill === false ) return false;
+            if( e.fill === TRANSPARENT || e.fill === false ) return false;
             return Object.values(FILL_VALUES).includes(e.fill) ? e.fill : undefined;
         }
         if( key === 'width' ) return e.width;
@@ -2330,7 +2330,6 @@ export class CardMenus
         _next.scrollIntoView({ block: 'nearest' });
         onHighlight?.(_next);
     }
-
 
     // --------------------------------------------------------------------------------------
     // Menu navigation and the entities they act on

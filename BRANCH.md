@@ -92,20 +92,29 @@ retention, the entity created later) — an attribute, told by its entity's hist
     it, a restart, tell nothing of the sensor);
   - the daily, weekly and monthly ones always valid;
   - the verdict holds for the session (a day on this device, a new version of the card
-    purging it); 5-minute statistics it makes invalid are never asked nor drawn;
+    purging it; probed again when the card is shown again, the former one kept without an
+    answer); 5-minute statistics it makes invalid are never asked nor drawn;
     hourly ones it makes invalid are drawn only where the history isn't kept (past the
     recorder's retention), the history first wherever it is; both exported wherever Home Assistant has them.
-- **Phase 1 — the coarse source,** one request per entity — the heavy ones (Home Assistant reads
-  every hourly row, whatever the period): each drawn as it comes, Home Assistant's workers all
-  busy (may not exist); a short part (200 periods at most: a day, a side, the hours not
-  compiled yet) the same for several entities, one request for them all; a larger one once
-  the window has moved (the entity has some of it already), in 4 groups of entities (Home
-  Assistant's workers), a request each — a first load, a request per entity:
+- **Phase 1 — the coarse source,** the heavy one (Home Assistant reads every hourly row,
+  whatever the period; may not exist) — loaded one way, whatever the cache has already:
+  - a short part (200 periods at most: a day, a side, the hours not compiled yet) the same for
+    several entities, one request for them all;
+  - a larger one in 3 blocks from the right, each twice as long as the one before (1/7, 2/7,
+    4/7 of it), the entities in 4 groups (Home Assistant's workers), a request each: every
+    curve on the screen shows something soon, few requests in all (each costs Home Assistant a
+    fixed time) — phase 2's the same. Measured on a real Home Assistant, a year of 37 real
+    sensors: every curve begun 6 times sooner than a request per entity, the whole 5 % longer;
+    in 10 equal blocks, 20 % longer;
   - the most precise valid statistics of the hourly family (hour, day, week, month) giving at
     least 100 points over the width shown — never finer than a column of pixels shows;
-  - over min(3 widths, width + 2 months): a width (a month at most) on each free side — in
-    real time, the left side only (nothing carried over to the right);
+  - over the window and its sides — a width, a month at most, or what the automatic Y axes look
+    at, wider — in real time, the left side only (nothing carried over to the right);
   - the automatic Y axis is worked out from it.
+  - Without it (a window too short), what the automatic Y axes look at alone (`yScaleZone`; none
+    at `yScaleSteadiness: 0`) — to whole days —, from the hourly statistics compiled, one
+    request for every entity (README_Full.md, *What counts around the window*). An entity
+    without statistics: what the cache has, nothing asked for it.
 - **Phase 2 — the fine source,** only when a column of pixels lasts less than an hour (may be
   the only phase):
   - the history or the 5-minute statistics, by the column's width; the history when the
@@ -114,12 +123,15 @@ retention, the entity created later) — an attribute, told by its entity's hist
     retention): the hourly statistics there; where they're empty too after the 5-minute ones,
     the history;
   - the Y axis worked out here when there was no phase 1;
-  - in blocks from the right, all the same size for a width: up to a day, one block of the
-    width (whole hours, an hour at least); 1 to 10 days, blocks of a day; beyond, a tenth of
-    the width in whole days, a calendar month at most (10 years: 120 blocks, plus the probes);
-  - block by block, the entities of a source in 4 groups (Home Assistant's workers), in the
-    graphs' order: a request per group — few requests (each costs Home Assistant a fixed time),
-    every worker busy, still drawn as they come.
+  - up to a day, in one block (whole hours); longer, in 3 blocks from the right as phase 1 —
+    measured on a real Home Assistant with a month of 42 real sensors: 7 days 40 % shorter
+    than in blocks of a day. A sensor flooding its history (30 values a minute), 2 days: every
+    curve begun 6 times sooner than in blocks of a day, the whole 20 % shorter; in one block,
+    15 % longer;
+  - block by block, the entities of a source on the screen in 4 groups (Home Assistant's
+    workers), in the graphs' order: a request per group — few requests (each costs Home
+    Assistant a fixed time), every worker busy, still drawn as they come —; those off the
+    screen too, but their history, light, in one.
 - **Without phase 2,** where phase 1's statistics begin after the window's start (a state
   class given later, a change of unit): the history before them, in one request.
 - **The history after the statistics** (what Home Assistant hasn't compiled yet): the entities
@@ -145,11 +157,13 @@ retention, the entity created later) — an attribute, told by its entity's hist
     `measurement_angle`, their statistics' mean circular);
   - then the exports' probes: what each source can give the entities exported, a request at
     most;
-  - then each side widened: phase 1's source in blocks 10 × phase 2's, phase 2's source in its
-    own blocks — every entity alike, the entities of a source in one request;
-  - the memory bounds kept (AHEAD_MAX_ROWS 300 000, purge past 500 000) — never the zone phase
-    1 asks: the window and its sides, min(3 widths, width + 2 months).
-- **Drawing** what the cache holds:
+  - then each side widened: phase 2's source in blocks of the window's length up to a day, of
+    a day up to 10 days, of a tenth of it beyond (a calendar month at most), phase 1's in
+    blocks 10 times as long — every entity alike, the entities of a source in one request;
+  - the memory bounds kept (filled ahead up to 300 000 rows, purged past 1 000 000 to 800 000) — never the zone phase
+    1 asks: the window and its sides.
+- **Drawing** what the cache holds — after an answer, only the graphs it changed something of;
+  all of them once the window or the present moved by a column of pixels:
   - the coarsest valid source whose period a column of pixels holds — no min, mean and max
     worked out from many values for nothing —, a finer one only where it lacks (the last
     minutes, not compiled yet), a coarser one where nothing finer is kept; an angle from its

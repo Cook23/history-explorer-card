@@ -52,8 +52,8 @@ module.exports = async function()
 
     t = await openCard(card({ defaultTimeRange: '2d', statistics: { enabled: true, period: 'hour', force: true },
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, historyStep: 60 } });
-    await t.step('statistics forced: the 5-minute statistics only (a column of pixels shorter than 5 minutes; two days, too short for a hundred hourly values: no phase 1), the history only for the last hours (the probe of the last one, the minutes after the 5-minute ones)', async () => {
-        const st = await ownWsOf(t, 'recorder/statistics_during_period'); const h = await wsOf(t, 'history/history_during_period');
+    await t.step('statistics forced: the 5-minute statistics only (a column of pixels shorter than 5 minutes; two days, too short for a hundred hourly values: no phase 1) — the hourly ones on its side only, for the automatic Y axis —, the history only for the last hours (the probe of the last one, the minutes after the 5-minute ones)', async () => {
+        const _t0 = await t.E('Date.parse(el.instance.startTime)'), st = ( await ownWsOf(t, 'recorder/statistics_during_period') ).filter(w => Date.parse(w.end) > _t0); const h = await wsOf(t, 'history/history_during_period');
         const d = (await t.E('datasets(0)'))[0];
         // (the history: the last hour asked first, and the minutes after the 5-minute statistics — from a whole hour)
         const recent = h.every(w => Date.parse(w.start) >= Date.now() - 3.2 * HOUR);
@@ -73,12 +73,12 @@ module.exports = async function()
     t = await openCard(card({ defaultTimeRange: '6o', statistics: { enabled: true },
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] }] }), { mock: { series: true } });
     await t.wait(3000);
-    await t.step('6 months: the statistics asked for the curve only — the hourly ones (a column of pixels holds an hour, not a day), in one request over the window and a month before it; nothing finer, nothing coarser; the timeline (no statistics) from the history, over the whole window; the curve\'s history only for the last hours (the probe of the last one, the minutes after the statistics)', async () => {
+    await t.step('6 months: the statistics asked for the curve only — the hourly ones (a column of pixels holds an hour, not a day), in 3 blocks over the window and a month before it; nothing finer, nothing coarser; the timeline (no statistics) from the history, over the whole window; the curve\'s history only for the last hours (the probe of the last one, the minutes after the statistics)', async () => {
         const st = await ownWsOf(t, 'recorder/statistics_during_period'), h = await wsOf(t, 'history/history_during_period');
         const hourly = st.filter(w => w.period === 'hour'), fine = st.filter(w => w.period === '5minute'), daily = st.filter(w => w.period === 'day');
         const old = h.filter(w => Date.parse(w.start) < Date.now() - 26 * HOUR), curve = h.filter(w => w.ids.includes('sensor.power'));
         // (the 5-minute statistics only where relevant: a value every 10 minutes, none)
-        const ok = !daily.length && !fine.length && hourly.length === 1 && hourly[0].ids.join() === 'sensor.power' && Date.parse(hourly[0].start) <= Date.now() - 200 * 24 * HOUR
+        const ok = !daily.length && !fine.length && hourly.length === 3 && hourly.every(w => w.ids.join() === 'sensor.power') && Date.parse(hourly[2].start) <= Date.now() - 200 * 24 * HOUR
             && old.length >= 1 && old.every(w => !w.ids.includes('sensor.power') && w.ids.includes('binary_sensor.a'))
             && curve.length >= 1 && curve.every(w => Date.parse(w.start) >= Date.now() - 3.2 * HOUR);
         return ok ? true : JSON.stringify({ st, h: h.map(w => [w.start, w.ids]) });
@@ -105,10 +105,10 @@ module.exports = async function()
         const r = await t.E(`(()=>{ el.instance.rangeMenuSetVisibility(0, true); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
         return r === '1 2 5 10' ? true : r;
     });
-    await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in one request over the window and a month before it — nothing coarser asked', async () => {
+    await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in 3 blocks over the window and a month before it — nothing coarser asked', async () => {
         const r = { source: await t.E('sourceNeeded(el.instance)'), day: await dayAsked(), month: await t.E(`window.__ws.some(w => w.period === 'month')`),
                     hour: await t.E(`window.__ws.filter(w => w.period === 'hour').map(w => Math.round(( Date.parse(el.instance.startTime) - Date.parse(w.start) ) / 864e5))`) };
-        return r.source === 'stats' && !r.month && !r.day && r.hour.length >= 1 && r.hour[0] >= 29 && r.hour[0] <= 32 ? true : JSON.stringify(r);
+        return r.source === 'stats' && !r.month && !r.day && r.hour.length >= 3 && r.hour[2] >= 29 && r.hour[2] <= 32 ? true : JSON.stringify(r);
     });
     await t.step('the magnifier\'s zoom out (−): a year at a time, 2 to 10 years, then no further', async () => {
         const r = [];
@@ -1395,28 +1395,28 @@ module.exports = async function()
         const once = new Set(ws.map(w => w[0])).size === ws.length && ws.every((w, i) => !i || w[1] === ws[i - 1][0]);
         const covered = await t.E(`(()=>{ const d=el.instance.graphs[0].chart.data.datasets[0].data; return +new Date(d[0].x) <= +new Date(el.instance.startTime) + 86400e3; })()`);
         await t.close();
-        // (blocks of a day up to 10 days, a tenth of the window beyond: 3 days for a month)
-        const days = ws.every(w => Date.parse(w[1]) - Date.parse(w[0]) <= ( range === '1o' ? 3 : 1 ) * 24 * 3600e3 + 3600e3);
-        return seen.length >= 4 && seen.every((v, i) => !i || v < seen[i - 1]) && days && newestFirst && once && covered
-            ? true : JSON.stringify({ seen: seen.length, ws, newestFirst, once, covered, days });
+        // (3 blocks, each twice as long as the one before, to 2 hours — whole hours)
+        const h = ws.map(w => ( Date.parse(w[1]) - Date.parse(w[0]) ) / 3600e3), blocks = h.length === 3 && h.every((x, i) => !i || Math.abs(x - 2 * h[i - 1]) <= 2);
+        return seen.length >= 3 && seen.every((v, i) => !i || v < seen[i - 1]) && blocks && newestFirst && once && covered
+            ? true : JSON.stringify({ seen: seen.length, ws, newestFirst, once, covered, h });
     };
     t = await openCard(card(), { mock: { series: true } });
-    await t.step('a window of 7 days: the curve grows back in time as each day arrives; each day asked once, the most recent first; the whole window at the end', () => growing('7d', 16, 250));
-    await t.step('a window of a month: blocks of 3 days (a tenth of the window), the most recent first, the curve growing back in time; the whole window at the end', () => growing('1o', 45, 300));
+    await t.step('a window of 7 days: 3 blocks, each twice as long as the one before, each asked once, the most recent first; the curve grows back in time as each arrives; the whole window at the end', () => growing('7d', 16, 250));
+    await t.step('a window of a month: 3 blocks, each twice as long as the one before, the most recent first, the curve growing back in time; the whole window at the end', () => growing('1o', 45, 300));
     await t.step('the parts of a long window asked from the right, at once — no delay between them —, 4 in flight at most (see ha-requests.js); each answer drawn — those that came meanwhile drawn once', async () => {
-        const p = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }),
-            { mock: { series: true, historyDelay: 300 }, init: `document.addEventListener('DOMContentLoaded', ()=>setTimeout(()=>{ const I=el.instance; window.__trace=[];
+        const p = await openCard(card({ defaultTimeRange: '7d', statistics: { enabled: false }, graphs: [{ type: 'line', entities: [1, 2, 3, 4].map(k => ({ entity: 'sensor.s' + k })) }] }),
+            { mock: { series: true, clones: 4, historyDelay: 300 }, init: `document.addEventListener('DOMContentLoaded', ()=>setTimeout(()=>{ const I=el.instance; window.__trace=[];
                 const a=I._answered, d=I.generateGraphDataFromCache;
                 I._answered=function(q){ const r=a.apply(this, arguments); if( !q.background && I._inWindow(q.b0, q.b1) ) __trace.push('answer'); return r; };
                 I.generateGraphDataFromCache=function(){ __trace.push('draw'); return d.apply(this, arguments); }; }, 0));` });
         await p.E('__ws.length = 0; __trace.length = 0; el.instance.reloadHistory()'); await p.wait(4500);
-        const r = await p.E(`(()=>{ const h = __ws.filter(w=>w.type==='history/history_during_period').filter(${OWN});
-            return { trace: __trace.join(' '), asked: h.length, fromRight: h.every((w, k) => !k || Date.parse(w.end) <= Date.parse(h[k - 1].start) + 1000),
+        const r = await p.E(`(()=>{ const h = __ws.filter(w=>w.type==='history/history_during_period').slice(0, 12);
+            return { trace: __trace.join(' '), asked: h.length, fromRight: h.every((w, k) => !k || Date.parse(w.end) <= Date.parse(h[k - 1].end)),
                      first: h.filter(w => w.at < h[0].at + 100).length }; })()`);
         await p.close();
-        // (4 asked at once, before the first answer — 300 ms —, the others as they come; the answers that came together, drawn once)
+        // (4 entities, a request each, in 3 blocks: 4 asked at once, before the first answer — 300 ms —, the others as they come; the answers that came together, drawn once)
         const answers = r.trace.split(' ').filter(x => x === 'answer').length, draws = r.trace.split(' ').filter(x => x === 'draw').length;
-        return r.asked > 4 && r.first === 4 && r.fromRight && answers === r.asked && draws >= 2 && draws <= answers + 2 && r.trace.endsWith('draw')
+        return r.asked === 12 && r.first === 4 && r.fromRight && answers >= r.asked && draws >= 2 && draws <= answers + 2 && r.trace.endsWith('draw')
             ? true : JSON.stringify(r);
     });
     done(await t.close());
@@ -1460,29 +1460,29 @@ module.exports = async function()
         const ends = r.ws.length <= 8, recent = last.first >= Date.now() - 3 * 86400e3;
         return r.joined && r.once && r.fits && ends && recent ? true : JSON.stringify({ joined: r.joined, once: r.once, fits: r.fits, ws: r.ws, last, firstShown });
     });
-    await t.step('a window of 30 days, 10 of history (a column of pixels of some 50 minutes): the hourly statistics first, in one request (phase 1), then the 5-minute ones in blocks of 3 days from the right (phase 2); the history only for the last hours (the probe of the last one — kept on this device, the page loaded again: not asked again —, the minutes after them); past the 10 days the hourly ones; the whole window, joined; nothing asked twice', async () => {
+    await t.step('a window of 30 days, 10 of history (a column of pixels of some 50 minutes): the hourly statistics first, in 3 blocks (phase 1), then the 5-minute ones in 3 blocks from the right (phase 2); the history only for the last hours (the probe of the last one — kept on this device, the page loaded again: not asked again —, the minutes after them); past the 10 days the hourly ones; the whole window, joined; nothing asked twice', async () => {
         const r = await watch('30d', { statistics: { enabled: true } }, { historyDays: 10, historyStep: 60 }, 12, 300);
         const types = r.ws.map(w => w[0]).join(''), last = r.seen[r.seen.length - 1];
         const recent = r.ws.filter(w => w[0] === 'h').every(w => Date.parse(w[1]) >= Date.now() - 3.2 * HOUR);
         // (the last hour's history first — the probe, unless kept on this device: the page is loaded again —, then the hourly statistics, the 5-minute ones and the last minutes' history)
-        const order = /^h?r[fh]+$/.test(types) && types.split('h').length - 1 <= 3 && types.split('f').length - 1 <= 11, covered = last.first <= r.start + 86400e3;
+        const order = /^h?rrr[fh]+$/.test(types) && types.split('h').length - 1 <= 3 && types.split('f').length - 1 <= 11, covered = last.first <= r.start + 86400e3;
         // (past 10 days, an hour a point at most — the hourly statistics; within them, finer)
         const old = r.pts.filter(p => p[0] < Date.now() - 11 * 86400e3), recentPts = r.pts.filter(p => p[0] > Date.now() - 9 * 86400e3 && p[0] < Date.now() - 86400e3);
         const gap = a => a.length > 1 ? ( a[a.length - 1][0] - a[0][0] ) / ( a.length - 1 ) : 0;
         const finer = gap(recentPts) < gap(old);
         return r.joined && r.once && r.fits && order && recent && covered && finer ? true : JSON.stringify({ joined: r.joined, once: r.once, fits: r.fits, types, recent, covered, gaps: [gap(old), gap(recentPts)] });
     });
-    await t.step('a window of 6 months: the hourly statistics in one request (a column of pixels holds an hour, not a day), drawn at once; nothing finer, nothing coarser; the history only for the last hours (the probe of the last one, the minutes after them)', async () => {
+    await t.step('a window of 6 months: the hourly statistics in 3 blocks (a column of pixels holds an hour, not a day), drawn at once; nothing finer, nothing coarser; the history only for the last hours (the probe of the last one, the minutes after them)', async () => {
         const r = await watch('6o', { statistics: { enabled: true } }, {}, 8, 300);
         const st = r.ws.filter(w => w[0] === 'r'), h = r.ws.filter(w => w[0] === 'h'), last = r.seen[r.seen.length - 1];
         const recent = h.every(w => Date.parse(w[1]) >= Date.now() - 3.2 * HOUR), covered = last.first <= r.start + 86400e3;
         const fine = r.ws.filter(w => w[0] === 'f').every(w => Date.parse(w[1]) >= Date.now() - 26 * HOUR);
         // (after the last hour's history, the probe)
         const daily = r.ws.filter(w => w[0] === 'd'), first = r.ws.find(w => w[0] !== 'h')?.[0];
-        return !daily.length && first === 'r' && st.length === 1 && !r.ws.some(w => w[0] === 'f') && h.length <= 2 && recent && covered && r.joined ? true : JSON.stringify({ ws: r.ws, covered, joined: r.joined });
+        return !daily.length && first === 'r' && st.length === 3 && !r.ws.some(w => w[0] === 'f') && h.length <= 2 && recent && covered && r.joined ? true : JSON.stringify({ ws: r.ws, covered, joined: r.joined });
     });
     await t.step('a lot of history (6 months): the parts joined, the Y scale widening as each older, lower part comes', async () => {
-        const r = await watch('6o', { statistics: { enabled: false } }, {}, 30, 300);
+        const r = await watch('6o', { statistics: { enabled: false } }, { cost: { base: 400, history: 0.1, statistics: 0.1, workers: 1 } }, 30, 300);
         const last = r.seen[r.seen.length - 1], widened = r.seen[0].min > last.min;
         return r.joined && r.once && r.fits && widened ? true : JSON.stringify({ joined: r.joined, once: r.once, fits: r.fits, widened, seen: r.seen.map(x => [x.n, x.min, x.vmin]) });
     });
@@ -1589,9 +1589,9 @@ module.exports = async function()
     done(await t.close());
     t = await openCard(card({ defaultTimeRange: '24h', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }),
         { mock: { series: true, fail: ['history/history_during_period'] } });
-    await t.step('a day on 900 pixels, the history not come (Home Assistant failing it): no statistics asked nor drawn — a day is too short for a hundred hourly values (no phase 1)', async () => {
+    await t.step('a day on 900 pixels, the history not come (Home Assistant failing it): no statistics asked nor drawn in the window — a day is too short for a hundred hourly values (no phase 1)', async () => {
         await t.wait(1500);
-        const r = await t.E(`(()=>{ const d=el.instance.graphs[0]?.chart.data.datasets[0]?.data ?? []; return [d.length, d.filter(p=>p.statistics).length, __ws.filter(w=>w.type==='recorder/statistics_during_period' && ['hour', '5minute'].includes(w.period)).length]; })()`);
+        const r = await t.E(`(()=>{ const d=el.instance.graphs[0]?.chart.data.datasets[0]?.data ?? []; const t0=Date.parse(el.instance.startTime); return [d.length, d.filter(p=>p.statistics && +new Date(p.x)>=t0).length, __ws.filter(w=>w.type==='recorder/statistics_during_period' && ['hour', '5minute'].includes(w.period) && Date.parse(w.end)>t0).length]; })()`);
         return r[1] === 0 && r[2] === 0 ? true : JSON.stringify(r);
     });
     done(await t.close());
@@ -2181,12 +2181,14 @@ module.exports = async function()
     t = await openCard(card({ defaultTimeRange: '30d', statistics: { enabled: true }, graphs: [{ type: 'line', entities: Array.from({ length: 8 }, (_, k) => ({ entity: 'sensor.s' + ( k + 1 ) })) }] }),
         { mock: { series: true, clones: 8 } });
     await t.wait(5000);
-    await t.step('30 days, 8 entities: the first load, a request of hourly statistics for each entity; the window moved back (<), its month — the same for all — in 4 requests of 2 entities (Home Assistant\'s 4 workers)', async () => {
-        const first = await t.E(`__ws.filter(w => w.period === 'hour' && ( Date.parse(w.end) - Date.parse(w.start) ) > 200 * 3600e3).map(w => w.ids.length)`);
+    await t.step('30 days, 8 entities: the first load and the window moved back (<), its month, asked the same way — in 3 blocks from the right, each twice as long as the one before, each in 4 requests of 2 entities (Home Assistant\'s 4 workers)', async () => {
+        const _blocks = n0 => t.E(`__ws.slice(${n0}).filter(w => w.period === 'hour' && ( Date.parse(w.end) - Date.parse(w.start) ) > 48 * 3600e3).slice(0, 12).map(w => [w.ids.length, ( Date.parse(w.end) - Date.parse(w.start) ) / 3600e3, w.end])`);
+        const _ok = l => l.length === 12 && l.every(([n]) => n === 2) && [4, 8].every(k => Math.abs(l[k][1] / l[k - 4][1] - 2) < 0.05 && l[k][2] < l[k - 4][2]);
+        const first = await _blocks(0);
         const n0 = await t.E('__ws.length');
         await t.E(`el.querySelector('#b1_0').click()`); await t.wait(3000);
-        const moved = await t.E(`__ws.slice(${n0}).filter(w => w.period === 'hour' && ( Date.parse(w.end) - Date.parse(w.start) ) > 200 * 3600e3).map(w => w.ids.length)`);
-        return first.length >= 8 && first.every(n => n === 1) && moved.length >= 4 && moved.every(n => n === 2) ? true : JSON.stringify({ first, moved });
+        const moved = await _blocks(n0);
+        return _ok(first) && _ok(moved) ? true : JSON.stringify({ first, moved });
     });
     await t.step('another card of the same YAML on the page, then this one loaded again from nothing: its window asked again — never the other card\'s cache taken', async () => {
         const r = await t.E(`(async()=>{ const e = document.createElement('history-explorer-card'); e.setConfig(window.CFG); document.getElementById('host').appendChild(e); e.hass = mkHass();
@@ -2306,7 +2308,7 @@ module.exports = async function()
         const zeroAfterMean = r => r.some(([, y]) => y > 20 && y < 25) && r.some(([x, y]) => y === 0 && x > at('2026-11-14T01:05:35') && x < at('2026-11-14T02:20:00'));
         for( const mode of ['lines', 'stepped'] ) {
             t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.pulse', lineMode: mode }] }] }),
-                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(577) });
+                { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(571) });
             await t.wait(3000);
             await t.step(`${mode}: a column holding 30 for 2 min, then 0 (a plot of 514 px over a day): its mean, then 0 in the next column — never the mean held until the next point`, async () => {
                 const r = { pw: await t.E('graphAt(0).chart.hecPlotWidth()'), pts: await t.E(pts) };
@@ -2318,8 +2320,8 @@ module.exports = async function()
             { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin' });
         await t.wait(3000);
         const before = await t.E(pts);
-        await t.E(`(()=>{ document.body.style.width = '577px'; document.getElementById('host').style.width = '577px'; })()`); await t.wait(2000);
-        await t.step('the card narrower (a plot of 935 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
+        await t.E(`(()=>{ document.body.style.width = '571px'; document.getElementById('host').style.width = '571px'; })()`); await t.wait(2000);
+        await t.step('the card narrower (a plot of 941 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
             const r = { before, after: await t.E(pts) };
             return !before.some(([, y]) => y > 20 && y < 25) && zeroAfterMean(r.after) ? true : JSON.stringify(r);
         });

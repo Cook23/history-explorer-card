@@ -3,7 +3,7 @@
 // rebuilt, removed. What one graph is for Chart.js is card-charts.js's. Part of
 // HistoryCardState (added to it in history-explorer-card.js).
 
-import { defaultColors, colorSpec, fillKept, NO_FILL, CLASS_COLORS, UNIT_CLASSES } from "./history-default-colors.js";
+import { defaultColors, colorSpec, fillKept, TRANSPARENT, CLASS_COLORS, UNIT_CLASSES } from "./history-default-colors.js";
 import { seriesOf } from "./history-series.js";
 import { i18n } from "./languages.js";
 import { keyOf, entityIdOf, isGroup } from "./history-entity-store.js";
@@ -416,10 +416,12 @@ export class CardGraphs
         return _graphs.flatMap(h => h.entities);
     }
 
-    // Graph g's block of linked graphs, in display order (g alone: a group of its own)
+    // Graph g's block of linked graphs, in display order — within a group, graphIndex' — (g alone: a
+    // group of its own)
     linkedBlock(g)
     {
-        return this.sameGroup(g, g) ? this.graphsInDisplayOrder().filter(h => this.sameGroup(h, g)) : [g];
+        const _index = h => h.entities[0]?.graphIndex ?? 0;
+        return this.sameGroup(g, g) ? this.graphs.filter(h => this.sameGroup(h, g)).sort((a, b) => _index(a) - _index(b)) : [g];
     }
 
     // Same group of linked graphs (a static YAML graph split by double-click, or a group
@@ -725,17 +727,17 @@ export class CardGraphs
             if( _lc !== undefined ) { color = _lc; e.colorSet = true; }
         }
 
-        e.fill = e.fill ?? "#00000000";
+        e.fill = e.fill ?? TRANSPARENT;
 
         // (for every type — a timeline doesn't draw them, but they must round-trip through
         // drag, uncombine and type changes)
         if( color ) {
             e.color = color;
             // (its own fill, else the default one — the card's, its graph's or entityOptions')
-            e.fill = fill ?? entityOptions?.fill ?? NO_FILL;
+            e.fill = fill ?? entityOptions?.fill ?? TRANSPARENT;
         } else if( entityOptions?.color ) {
             e.color = entityOptions?.color;
-            e.fill = _ownFill ?? entityOptions?.fill ?? NO_FILL;
+            e.fill = _ownFill ?? entityOptions?.fill ?? TRANSPARENT;
             e.colorSet = true;
         } else if( e.color == null ) {
             // (none yet — a black chosen is a color like any other —, automatic: its class's color — the graph it joins gives it another one of its
@@ -1040,9 +1042,7 @@ export class CardGraphs
     }
 
     // During the initial rebuild only: were these two entities shown in the same graph when
-    // last saved (same saved graphIndex)? Keeps apart graphs of one group that were apart —
-    // e.g. dynamic entities that ended up sharing a group through an old migration bug
-    // (null groupId renumbered to 1000), each in its own graph. Outside the rebuild,
+    // last saved (same saved graphIndex)? Keeps apart graphs of one group that were apart. Outside the rebuild,
     // always true: live operations only re-add entities that belong together.
     _sameSavedGraph(a, b)
     {

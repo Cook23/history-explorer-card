@@ -12,7 +12,6 @@ import { meanOf, wrap } from "./history-stats.js";
 import { stateLabel, CHOICE_DOMAINS } from "./history-options.js";
 const moment = window.HXLocal_moment;
 
-
 // A curve's minimum, average (weighted by time: each value counts for as long as it lasted; an
 // angle's — P its period —, Home Assistant's circular mean, in [0, P)) and maximum over [t0, t1]
 // (ms) — values: heldValues', the first one possibly before t0 (the value in effect at t0) —,

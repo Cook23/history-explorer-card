@@ -98,8 +98,6 @@ export class EntityStore
     // A curve's entry (by its key) within one group
     inGroup(key, groupId) { return this.list.find(e => isObj(e) && keyOf(e) === key && e.groupId === groupId); }
 
-    groupSize(groupId) { return this.list.filter(e => isObj(e) && e.groupId === groupId).length; }
-
     statics() { return this.list.filter(e => e.isStatic); }
 
     // A new dynamic group id
@@ -331,59 +329,4 @@ export class EntityStore
     {
         this.nextGroupId = Math.max(1000, Math.max(0, maxOf(this.list.map(e => e.groupId ?? 0))) + 1);
     }
-}
-
-// A list of entries as it was saved, its group ids left wrong by older versions repaired —
-// one saved list at a time, as it was read (a device's own, Home Assistant's, this device's
-// image of Home Assistant's), never a merge of them: there, an entry's group comes from one
-// source and its graphIndex from another, and two graphs of one type in a dynamic group —
-// what the third repair takes for the old bug — are only a regroup made elsewhere.
-// typeOf(entry): the entry's type (to tell two graphs of one group apart). → the list
-// repaired (a new one when anything was)
-export function repairedGroupIds(list, typeOf)
-{
-    const dyn = e => !e.isStatic;
-    const grouped = e => isGroup(e.groupId);
-
-    // Dynamic groups used ids below 1000, which could collide with the YAML ones
-    // (assigned 0, 1, 2... in order): moved to id + 1000. (null is "no group", not
-    // group 0 — null < 1000 is true in JS, so it's excluded explicitly.)
-    if( list.some(e => dyn(e) && grouped(e) && e.groupId < 1000) )
-        list = list.map(e => ( dyn(e) && grouped(e) && e.groupId < 1000 ) ? { ...e, groupId: e.groupId + 1000 } : e);
-
-    const next = () => Math.max(1000, maxOf(list.map(e => e.groupId ?? 0))) + 1;
-
-    // Dynamic entities without a group (left by a duplicate-entry bug fixed in 1.1.43):
-    // one new group per graph, graphs told apart by their saved graphIndex
-    if( list.some(e => dyn(e) && !grouped(e)) ) {
-        let n = next();
-        const byIndex = new Map();
-        list = list.map(e => {
-            if( !dyn(e) || grouped(e) ) return e;
-            const k = e.graphIndex ?? Symbol();
-            return { ...e, groupId: entryOf(byIndex, k, () => n++) };
-        });
-    }
-
-    // The old renumbering also caught null (fixed in 1.1.43), putting every ungrouped
-    // dynamic entity into one group 1000, each graph linked to the next. Its signature:
-    // one dynamic group with two graphs (told apart by graphIndex) of the same type, neither
-    // a sub-graph of its own (graphKey) — impossible otherwise in a saved list: same-type
-    // graphs of a dynamic group combine, but for those linked from the card, each its graphKey
-    // but the group's main graph.
-    // Such a group is split back into one group per graph.
-    const groups = new Map();
-    for( const e of list ) {
-        if( !dyn(e) || !grouped(e) || e.graphKey !== undefined ) continue;
-        entryOf(entryOf(groups, e.groupId, () => new Map()), e.graphIndex ?? Symbol(), () => typeOf(e));
-    }
-    let n = next();
-    for( const [groupId, graphs] of groups ) {
-        const types = [...graphs.values()];
-        if( new Set(types).size === types.length ) continue;
-        const ids = new Map([...graphs.keys()].map(k => [k, n++]));
-        list = list.map(e => ( dyn(e) && e.groupId === groupId && ids.has(e.graphIndex) ) ? { ...e, groupId: ids.get(e.graphIndex) } : e);
-    }
-
-    return list;
 }
