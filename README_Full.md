@@ -479,14 +479,18 @@ type: custom:history-explorer-card
 graphs:
 ```
 
-By default the entity list offers every entity Home Assistant knows — many, on a large installation. One that isn't recorded has no history: its curve starts when the card opens, from the states received then, and is lost when the page is reloaded. The card can offer only the entities actually recorded in the database instead. Either way the card asks the database which ones are recorded, a few seconds on a large installation, the card usable meanwhile; the list becomes available as soon as it's loaded. Home Assistant not answering, the field says *Entities unavailable*, or *list out of date* when the list there couldn't be updated: a click in it asks again, and the card by itself 30 s later. The button on the left of the field (*Entity source*) shows which entities it lists — a database: the recorded ones only; a curve on its axes: all of them —, a click changes it, kept as the time range is. It only filters that list: once an entity is chosen, its curve is drawn from the best source there is for it (see [Long term statistics](#long-term-statistics)), whatever the button says. Its default, in the YAML:
+By default the entity list offers every entity Home Assistant knows. One that isn't recorded has no history: its curve starts when the card opens, from the states received then, and is lost when the page is reloaded.
+
+**Entity source** — the button on the left of the field shows which entities it lists: a database, the recorded ones only; a curve on its axes, all of them. A click changes it, kept as the time range is. It filters that list only: a curve is drawn from the best source there is for it (see [Long term statistics](#long-term-statistics)). Its default, in the YAML:
 
 ```yaml
 type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
 
-**Which entities are recorded** — Home Assistant decides it, never the card: every one by default, else those its [`recorder:`](https://www.home-assistant.io/integrations/recorder/#configure-filter) option keeps (`configuration.yaml`, Home Assistant restarted after a change):
+**While the list loads** — the card asks the database which entities are recorded: a few seconds on a large installation, the card usable meanwhile. Without an answer, the field says *Entities unavailable*, or *list out of date*: a click in it asks again, and the card by itself 30 s later.
+
+**Which entities are recorded** — Home Assistant decides it: every one by default, else those kept by its [`recorder:`](https://www.home-assistant.io/integrations/recorder/#configure-filter) option (`configuration.yaml`, restarted after a change):
 
 ```yaml
 recorder:
@@ -499,9 +503,9 @@ recorder:
       - climate.living_room
 ```
 
-- **Recorded** — a history, as far back as the recorder keeps it (`purge_keep_days`), its attributes' too, and statistics for an entity with a state class;
+- **Recorded** — a history, its attributes' too, as far back as `purge_keep_days`; statistics for an entity with a state class;
 - **Not recorded** — neither history nor statistics: with this example, every other entity;
-- **No longer recorded** — shown as recorded as long as the database holds some of its history.
+- **Taken out of the recorder** — shown as recorded as long as the database holds some of its history.
 
 The entity selector lists the types of data — by what an entity is, never by its state — in titled sections: *Types used* (the card's curves'), *Other measures* (a number's device class, else its unit's; *Number* without a unit), *Other binaries* (an on / off entity's device class, else its domain), *Miscellaneous* (another entity's domain, then *Other (%)*…: a unit of no device class, or of several). Home Assistant names them, in its language; two named alike are one, unless one holds binary sensors only: *(Binary sensor)* after its name. Each type opens its devices ▸, each device its entities ▸, each entity its attributes ▸. The entities without a device are grouped by integration (*Other* when unknown); automations, scripts, zones, cameras, notifications, timers and updates are never offered. The filter searches names and ids (case, accents, ligatures and exponents ignored); a device shows only the entities found. The id is shown in a tooltip, at the pointer, framed blue (added as a new curve), orange (already shown) or red (refused, with why). With the keyboard:
 

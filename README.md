@@ -174,6 +174,8 @@ frontend:
     - /hacsfiles/history-explorer-card/history-explorer-card.js?hacstag=...   # the URL of the card's resource
 ```
 
+Its cog opens the curve menu; an icon says whether Home Assistant records the entity (a database) or not (a curve on its axes).
+
 📖 [Info panel](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#info-panel--replacing-the-ha-more-info-popup)
 
 ### Running as a sidebar panel
@@ -201,6 +203,8 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 - **1** — type a name or an id in the entity selector (`*` as a wildcard: `*door*`, `sensor.*`).
 - **2** — choose its type of data, its device, then the entity (Enter opens the line highlighted); for an entity with attributes, its value or one of its attributes — in blue a new curve, in orange a second one.
 - **3** — its display types open, the best one in bold: pick one to add the curve.
+
+Before each entity, its source: a database, Home Assistant records it (its `recorder:` option decides); a curve on its axes, it doesn't: no history. The button on the left of the field lists the recorded ones only, or all.
 
 ```yaml
 recordedEntitiesOnly: true          # only the entities recorded in the database
