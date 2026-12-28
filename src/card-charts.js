@@ -965,18 +965,13 @@ export class CardCharts
     // fits there. No room of their own over curves; over a timeline's or arrowline's rows
     // filling the graph, a minimal one, less than half their height — the rows moved down
     // (rowsTopRoom)
-    _controlsBackdrop()
-    {
-        return this.narrowCard();
-    }
-
     // What the card's width and the window's give a chart's options — as it's built (_chartConfig) and as
     // the card is resized (fitToCardWidth) —, by the part of them it goes in: the chart's own, its layout's
     // padding, its tooltips', its texts' size (the time axis', the legend's), its rows' font
     _chartFit()
     {
         const _sizes = this.textSizes(), _edge = this.edgeRoom();
-        return { chart: { hecControlsBackdrop: this._controlsBackdrop() }, padding: { left: _edge, right: _edge }, tooltips: { hecFirstOnly: this.tooltipSize() === 'slim' },
+        return { chart: { hecControlsBackdrop: this.narrowCard() }, padding: { left: _edge, right: _edge }, tooltips: { hecFirstOnly: this.tooltipSize() === 'slim' },
                  texts: { fontSize: _sizes.text }, rows: { font: _sizes.timeline } };
     }
 
@@ -990,7 +985,7 @@ export class CardCharts
     }
 
     // Each graph's Y labels placed, its text sized, its controls laid out and its tooltip
-    // sized as the card's width and the window's now say (yLabelsPlace, textSizes, _controlsBackdrop,
+    // sized as the card's width and the window's now say (yLabelsPlace, textSizes, narrowCard,
     // tooltipSize) — when the card crosses NARROW_CARD_PX or SMALL_CHART_PX, the window
     // SMALL_SCREEN_PX —, its height with them
     fitToCardWidth()
@@ -1574,7 +1569,10 @@ export class CardCharts
             for( const en of entries ) {
                 const x = this.graphs.find(y => y.canvas === en.target);
                 if( !x ) continue;
-                if( !( en.isIntersecting && this._plotShown(x, en.boundingClientRect, en.intersectionRect) ) ) { ( this._offscreen ??= new Set() ).add(x); continue; }
+                const _shown = en.isIntersecting && this._plotShown(x, en.boundingClientRect, en.intersectionRect);
+                // (come on the screen or gone: the lines its legend no longer needs released)
+                if( _shown !== this.graphShown(x) && x.chart.hecReleaseLegend() ) this.redrawChart(x, 0);
+                if( !_shown ) { ( this._offscreen ??= new Set() ).add(x); continue; }
                 this._offscreen?.delete(x);
                 if( this._staleGraphs?.delete(x) ) this.generateGraphDataFromCache(REDRAW_CAUSES.shown, new Set(seriesOfGraphs([x])));
                 if( this._valuesToRefresh?.has(x) ) this.refreshCurrentValues(x);

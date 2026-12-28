@@ -96,7 +96,8 @@ const UNIT_MULTIPLES = {
     ppm: { '': 'ppm', 'k': '‰' },
     'BTU/h': { '': 'BTU/h', 'k': 'kBTU/h' },
 };
-export const HUMAN_MAX = 9999.99, MEASURE_DIGITS = 4, TOTAL_DIGITS = 7;
+const HUMAN_MAX = 9999.99;
+export const MEASURE_DIGITS = 4, TOTAL_DIGITS = 7;
 // (the prefixes, the smallest first)
 const _PREFIX_ORDER = Object.keys(SI_PREFIXES).sort((a, b) => SI_PREFIXES[a] - SI_PREFIXES[b]);
 

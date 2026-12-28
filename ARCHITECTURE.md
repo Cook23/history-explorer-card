@@ -69,6 +69,7 @@ show it, and the conductor starts the card and wires the parts together.
 | `src/history-stats.js` | How a run of values gives its mean, as Home Assistant compiles its statistics (each value weighted by how long it lasted) — an angle's by Home Assistant's circular mean (each value a unit vector at its angle): the one rule of the points drawn, their groups and the average over a graph. |
 | `src/history-arrays.js` | Arrays of any length: an array appended to another (`appendAll`), the smallest and the largest of a list (`minOf`, `maxOf`) — never spread into a call's arguments, which a browser limits (some 100 000). |
 | `src/history-units.js` | SI prefixes: which units share an axis, the prefix an axis is shown in. |
+| `src/clipboard.js` | A text copied to the clipboard, wherever the page may write there. |
 | `src/card-perf.js` | The performance test's recorder, one for the page: every card's steps reported to it while the test records (a card made again by Home Assistant too). Data only. |
 | `src/ha-requests.js` | The requests to Home Assistant, regulated — one regulator for the page: one queue by order (a phase, a block, then the entity's place in the graphs), a request bringing nothing to the window shown after; sent at once, no delay, `HA_WORKERS` (4, Home Assistant's database workers) in flight at most — a fixed count, nothing measured; never a request sent again. Data only. |
 | `src/card-yscale.js` | The automatic Y axis, an automatic gain: what is shown first, a steady scale second (`yScaleSteadiness`) — the envelope of what is shown and of the hours around it (README_Full.md, *What counts around the window*), the axis grown at once, narrowed a step at a time while a gesture moves the time, on Chart.js's round ticks; from the values' ranges it is given. |
@@ -154,7 +155,7 @@ show it, and the conductor starts the card and wires the parts together.
      module, written once there, at the top or in its defaults (written again at each use
      is untidy — but never a business default).
 
-## What is done seldom: three moments
+## What is done seldom: four moments
 
 Set by the user: nothing scattered without a reason; where two logics conflict, the choice is
 justified. What isn't done at each drawing nor each refresh belongs to one of these moments:
@@ -163,11 +164,15 @@ justified. What isn't done at each drawing nor each refresh belongs to one of th
 |---|---|---|
 | **Once after an update of the card** (its version changed on this device; the card's first time too) | `card-storage.js` `versionIsNew`, once a page, before any card is made | What another version worked out let go (`DERIVED_KEYS`), never a choice of the user (`KEPT_KEYS`); the version kept; the title says "(new)" |
 | **The card opened**, what its display waits for | each step of its making, in the order they depend on each other | the user's saved data (`card-storage.js` `_readHaSaved`), then the curves' names (as the graphs are built), then the statistics probed (`card-history.js`, phase 0 — unless kept on this device since less than a day), then the entities listed (`card-selector.js` `requestEntityCollection`) |
-| **The card opened or shown again**, what nothing waits for — shown again: back on the dashboard after 2 s away, the page back in front, the entity dialog it opened closed (`shownAgain`), Home Assistant's configuration may have changed | `card-history.js` `_background` (`_readAgain`), once the window's curves are drawn | the entities with statistics; shown again, also the entities listed, the curves' names, the statistics probed |
+| **The card opened or shown again**, what nothing waits for — shown again: back on the dashboard after 2 s away, the page back in front, the entity dialog it opened closed (`shownAgain`), Home Assistant's configuration may have changed | `card-history.js` `_background` (`_readAgain`), once the window's curves are drawn | the entities with statistics; shown again, also the entities listed (which ones are recorded asked again only when they changed), the curves' names, the statistics probed |
+| **Home Assistant's theme changed**, the card in front or not: dark ↔ light, another font or text size — a font loaded after the first drawing, too | its colors: the card's `hass` setter, the info panel's update (`followTheme`); its text: `card-menus.js` `watchLayout` (the width of a hidden text, the fonts loaded) — the card's own size and the window's watched there too | the colors: the graphs restyled in place; the text: the toolbar and the menus open measured and laid out again (`resize`). Nothing asked of Home Assistant |
 
 **Why the opening isn't one place:** two logics conflict there, by moment or by dependency.
 Dependency wins: each of its steps needs the one before (no name without the saved curves, no
 request without the probe), and put together after the curves are drawn, they'd delay them.
+**Why the theme isn't read again when the card is shown again:** it changes under the user's eyes — dark
+at sunset, a font chosen, a font loaded late —, and a layout measured for another text is broken at once.
+It is told by the browser and Home Assistant, never looked for: nothing runs while nothing changes.
 **Nothing is written twice for that**: shown again, the same methods are called, each in its part.
 Something new to read from Home Assistant goes in the last place, unless the display waits for it.
 
@@ -187,7 +192,7 @@ Something new to read from Home Assistant goes in the last place, unless the dis
 | The values over a graph | `src/card-values.js` (what they are), `deps/chart-hec.js` (how they're shown, their gestures) |
 | The legend | `src/card-charts.js` (its parts), `src/legend-names.js` (shorter names), `deps/chart-hec.js` + `deps/Chart.js` (its layout) |
 | How data is fetched | `src/card-history.js` |
-| What is done seldom (after an update, the card opened or shown again) | the three moments above |
+| What is done seldom (after an update, the card opened or shown again, the theme changed) | the four moments above |
 | The entity selector | `src/card-selector.js` |
 | The time window | `src/card-timerange.js` |
 | An option | `src/history-options.js` (names, levels), `src/card-config.js` (applied) |

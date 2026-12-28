@@ -295,5 +295,41 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The lines of a legend as its values change (set by the user) ──
+    t = await openCard(card({ graphs: [1, 2, 3, 4].map(k => ({ type: 'line', entities: [0, 1, 2].map(j => ({ entity: 'sensor.s' + ( 3 * k - j ), name: 'A curve, its name ' + j })) })) }),
+        { mock: { series: true, clones: 12 }, height: 600, clock: '2026-11-20T12:00:00Z' });
+    await t.wait(1500);
+    {
+        await t.E(`document.getElementById('host').style.width = '560px'`); await t.wait(800);
+        // (the legend's values made as long as asked: its labels on more lines, or fewer)
+        await t.E(`(()=>{ window.__long = (i, n) => { const c = graphAt(i).chart; for( const d of c.data.datasets ) d.hecLegendValue = '(' + '8'.repeat(n) + ' W)'; c.update(0); };
+            window.__lines = i => { const c = graphAt(i).chart, l = c.legend; return [l._hecLines.length, Math.round(c.chartArea.top)]; };
+            el.instance._showCurrentValues = () => {}; el.instance._legendParts = () => ({}); })()`);
+        const at = async (n, i = 0) => { await t.E(`__long(${i}, ${n})`); return t.E(`__lines(${i})`); }, later = async ms => { await t.page.clock.runFor(ms); return t.E('__lines(0)'); };
+        await t.step('a legend\'s values shorter: fewer lines, the room of those it had kept — the plot still; needing yet another number: 5 minutes from then; then released', async () => {
+            await at(1); await t.E('graphAt(0).chart.hecReleaseLegend()');
+            const few = await at(1), most = await at(22), less = await at(8), soon = await later(4 * 60e3), one = await at(1), after4 = await later(4 * 60e3), after5 = await later(61e3);
+            const ok = few[0] < less[0] && less[0] < most[0] && most[1] > few[1] && [less, soon, one, after4].every(x => x[1] === most[1]) && after5[0] === few[0] && after5[1] === few[1];
+            return ok ? true : JSON.stringify({ few, most, less, soon, one, after4, after5 });
+        });
+        await t.step('shorter then as long again within the 5 minutes: nothing released', async () => {
+            const few = await at(1), most = await at(22); await at(1); await later(3 * 60e3); await at(22); await later(3 * 60e3); const end = await t.E('__lines(0)');
+            return end.join() === most.join() && most[1] > few[1] ? true : JSON.stringify({ few, most, end });
+        });
+        await t.step('fewer lines needed, then more, not as many as it has room for: still fewer than its current ones — 5 minutes from then, then released', async () => {
+            await at(1); await t.E('graphAt(0).chart.hecReleaseLegend()');
+            const few = await at(1), most = await at(22); await at(1); await later(4 * 60e3); const more = await at(8), kept = await later(4 * 60e3), end = await later(61e3);
+            return few[0] < more[0] && more[0] < most[0] && kept[1] === most[1] && end[0] === more[0] && end[1] > few[1] && end[1] < most[1] ? true : JSON.stringify({ few, most, more, kept, end });
+        });
+        await t.step('the graph leaving the screen, or coming on it: its spare lines released at once', async () => {
+            const top = () => t.E('__lines(0)[1]'), scroll = async y => { await t.E(`window.scrollTo(0, ${y})`); await t.page.clock.runFor(200); await t.wait(500); };
+            const few = await (async () => { await scroll(0); await at(1); await t.E('graphAt(0).chart.hecReleaseLegend(), graphAt(0).chart.update(0)'); return top(); })();
+            await at(22); await at(1); const kept = await top(); await scroll(900); const left = await top(), off = await t.E('!el.instance.graphShown(graphAt(0))');
+            await at(22); await at(1); const keptOff = await top(); await scroll(0); const back = await top();
+            return off && kept > few && left === few && keptOff > few && back === few ? true : JSON.stringify({ few, kept, off, left, keptOff, back });
+        });
+    }
+    done(await t.close());
+
     return { passed, failed };
 };

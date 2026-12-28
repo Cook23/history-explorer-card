@@ -247,7 +247,8 @@ const scenes = {
     'attributes': {
         width: 900, height: 900, clock: '2025-12-20T00:00:00Z', states: climate, devices: climateDevices,
         rows: { 'sensor.outside_temperature': numeric(DAY, 600, curve([[0, 3.2], [6, 2.4], [9, 4.5], [14, 9.8], [18, 7], [24, 4.1]]), { noise: 0.15, seed: 83, digits: 2 }) },
-        cfg: { type: 'custom:history-explorer-card', header: 'hide', defaultTimeRange: '24h', lineGraphHeight: 170, graphs: [{ type: 'line', entities: [{ entity: 'sensor.outside_temperature' }] }] },
+        // (the entities recorded only: the database's symbol before the field)
+        cfg: { type: 'custom:history-explorer-card', recordedEntitiesOnly: true, header: 'hide', defaultTimeRange: '24h', lineGraphHeight: 170, graphs: [{ type: 'line', entities: [{ entity: 'sensor.outside_temperature' }] }] },
         act: async d => {
             await d.search('living');
             await d.selLine('Climate'); await d.selLine('Thermostat'); await d.selLine('Living room');

@@ -26,14 +26,9 @@ module.exports = async function()
 
     step('lookups', () => {
         const st = mk('a@1', 'b@1', 'c@2');
-        st.list.push('d');
+        st.list.push({ entity: 'd' });
         return st.indexOf('c') === 2 && st.has('d') && !st.has('x') && st.find('b').groupId === 1 &&
             st.inGroup('a', 1)?.entity === 'a' && st.inGroup('a', 2) === undefined ? true : 'wrong lookup';
-    });
-    step('a legacy string entry becomes an object when it is changed', () => {
-        const st = mk('a@1'); st.list.push('d');
-        st.entry('d').hidden = true;
-        return typeof st.list[1] === 'object' && st.list[1].hidden === true ? true : JSON.stringify(st.list);
     });
     step('add registers an entry once', () => {
         const st = mk('a@1'); const e = { entity: 'b' };

@@ -109,6 +109,22 @@ module.exports = async function()
                 return { n: cases.length * 10, bad }; })()`);
             return r.n > 200000 && !r.bad.length ? true : JSON.stringify(r.bad);
         });
+        await t.step('a value past a graduation by less than a pixel of the axis: no graduation more — -5 W on an axis of 20 kW, 200.1 W —; by more: one (-79 W); a bound imposed kept as it is; 20 000 ranges at random, an axis alone or tied to another: never more than a pixel past its ends', async () => {
+            const r = await t.E(`(()=>{
+                const A = window.HXLocal_Chart.hecAxisTicks, ends = (lo, hi, o) => { const k = A({ dataMin: lo, dataMax: hi, digits: 4, length: 270, ...o }, 6); return [k[0], k[k.length - 1]].join(); }, bad = [];
+                const known = { ev: ends(-5, 16916), pool: ends(-0.014, 189.9), top: ends(0, 200.1), dip: ends(-79, 182), small: ends(-0.1, 0.3), without: ends(-5, 16916, { length: undefined }), fixed: ends(undefined, 16916, { min: -5 }) };
+                let seed = 11, kept = 0; const rnd = () => ( seed = ( seed * 1103515245 + 12345 ) % 2147483648 ) / 2147483648;
+                for( let k = 0; k < 20000; k++ ) {
+                    const m = Math.pow(10, Math.floor(rnd() * 8) - 3), lo = ( rnd() - 0.5 ) * m, hi = lo + ( 0.001 + rnd() ) * m, length = 60 + rnd() * 500, max = 2 + Math.floor(rnd() * 9);
+                    const grid = k % 2 ? { min: 0, max: 40, step: 10 } : undefined, o = { dataMin: lo, dataMax: hi, digits: 4, grid }, tk = A({ ...o, length }, max), was = A(o, max);
+                    const a = tk[0], b = tk[tk.length - 1], px = ( b - a ) / length * ( 1 + 1e-9 );
+                    if( a - lo > px || hi - b > px ) bad.push({ lo, hi, length, max, tk });
+                    if( tk.join() === was.join() ) kept++;
+                }
+                return { known, kept, bad: bad.slice(0, 3) }; })()`);
+            const want = { ev: '0,20000', pool: '0,200', top: '0,200', dip: '-100,200', small: '-0.1,0.3', without: '-5000,20000', fixed: '-5,20000' };
+            return JSON.stringify(r.known) === JSON.stringify(want) && !r.bad.length && r.kept > 15000 ? true : JSON.stringify(r);
+        });
         await t.step('any parameters — dataMin / dataMax, min / max, both (a soft bound), a smallest range (hecMinRange), margins (hecMarginMin / Max), a stepSize or not, 2 to 11 ticks —: each side the lowest of dataMin and min (the highest of dataMax and max), imposed as it is where it is min (max), else rounded out to a multiple of the step; never two labels nearer than the axis over maxTicks - 1; stepSize kept unless its labels overlap; else the tightest step of 1, 2, 5 × 10ⁿ', async () => {
             const r = await t.E(`(()=>{
                 const A = window.HXLocal_Chart.hecAxisTicks, bad = [], def = v => typeof v === 'number' && isFinite(v);
@@ -184,7 +200,7 @@ module.exports = async function()
                             scales: { xAxes: [{ type: 'linear', display: false }], yAxes: [{ id: 'y', ticks: Object.assign({ hecTicksApplied: x => { told = x.step; } }, o) }] } } });
                     const sc = chart.scales.y, tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lim = Math.max(2, Math.min(11, Math.ceil(sc.height / 24)));
                     // (no parameter on a side: the data's)
-                    const want = Chart.hecAxisTicks(Object.assign({ dataMin: mode === 'data' ? Math.min(v1, v2) : undefined, dataMax: mode === 'data' ? Math.max(v1, v2) : undefined }, o), lim);
+                    const want = Chart.hecAxisTicks(Object.assign({ dataMin: mode === 'data' ? Math.min(v1, v2) : undefined, dataMax: mode === 'data' ? Math.max(v1, v2) : undefined, length: sc.height }, o), lim);
                     n++;
                     if( JSON.stringify(tk) !== JSON.stringify(want.slice()) || told !== want.step ) bad.push({ h: sc.height, o, tk, want: want.slice(), told, step: want.step });
                     chart.destroy(); box.remove();
@@ -247,8 +263,8 @@ module.exports = async function()
                     for( const g of I.graphs ) {
                         const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lines = window.HXLocal_Chart.hecTickLinesMax(sc, Object.assign(tk.slice(), { step: sc._hecStep })),
                             lim = Math.max(2, Math.min(11, Math.ceil(sc.height / ( 12 * Math.max(2, 1.8 * lines - 0.6) ))));
-                        const t = sc.options.ticks, want = window.HXLocal_Chart.hecAxisTicks({ dataMin: t.dataMin, dataMax: t.dataMax, min: t.min, max: t.max, minRange: t.hecMinRange, digits: t.hecDigits }, lim, sc._hecDataLimits.min, sc._hecDataLimits.max);
-                        if( JSON.stringify(tk) !== JSON.stringify(want) || tk[0] > Math.min(lo, hi) || tk[tk.length - 1] < Math.max(lo, hi) ) bad.push({ lo, hi, h: sc.height, tk, want });
+                        const t = sc.options.ticks, want = window.HXLocal_Chart.hecAxisTicks({ dataMin: t.dataMin, dataMax: t.dataMax, min: t.min, max: t.max, minRange: t.hecMinRange, digits: t.hecDigits, length: sc._hecLength }, lim, sc._hecDataLimits.min, sc._hecDataLimits.max), px = ( sc.max - sc.min ) / sc.height;
+                        if( JSON.stringify(tk) !== JSON.stringify(want) || tk[0] > Math.min(lo, hi) + px || tk[tk.length - 1] < Math.max(lo, hi) - px ) bad.push({ lo, hi, h: sc.height, tk, want });
                     }
                 }
                 return bad; })()`);
@@ -344,7 +360,7 @@ module.exports = async function()
                     for( const g of I.graphs ) {
                         const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lim = Math.max(2, Math.min(11, Math.ceil(sc.height / 24)));
                         const d = { min: sc.options.ticks.dataMin ?? sc._hecDataLimits.min, max: sc.options.ticks.dataMax ?? sc._hecDataLimits.max }, fits = Math.ceil(d.max / 5 - 1e-9) - Math.floor(d.min / 5 + 1e-9) + 1 <= lim;
-                        if( fits ? sc._hecStep !== 5 || tk.some(x => x % 5) : JSON.stringify(tk) !== JSON.stringify(window.HXLocal_Chart.hecAxisTicks({ digits: 4, dataMin: d.min, dataMax: d.max }, lim)) ) bad.push({ lo, hi, h: sc.height, tk, fits });
+                        if( fits ? sc._hecStep !== 5 || tk.some(x => x % 5) : JSON.stringify(tk) !== JSON.stringify(window.HXLocal_Chart.hecAxisTicks({ digits: 4, dataMin: d.min, dataMax: d.max, length: sc._hecLength }, lim)) ) bad.push({ lo, hi, h: sc.height, tk, fits });
                         if( !fits ) ignored.add(I.graphs.indexOf(g));
                     }
                 }

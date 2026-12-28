@@ -9,7 +9,7 @@ import { configWarning, BINARY_DOMAINS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
 import { maxOf, naturalOrder } from "./history-arrays.js";
-import { LEAD_WIDTH, LINE_TEXT_GAP, flatWidths, MENU_Z } from "./card-menus.js";
+import { LEAD_EM, LINE_TEXT_GAP_EM, LINE_PAD_EM, emOf, MENU_LINE_STYLE, flatWidths, MENU_Z } from "./card-menus.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
 // visual confirmation the add was taken — nothing to read, they were shown before
@@ -20,8 +20,6 @@ const UNLISTED_DOMAINS = ['automation', 'script', 'zone', 'camera', 'persistent_
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
-// A line of the entity list: its padding on each side (px)
-export const LINE_PAD_X = 5;
 // What follows the name of a line opening a submenu
 const _SUB_MARK = ' ▸';
 // The room between a line and the tooltip over it (px: showMessage puts a message's top 16 px
@@ -40,6 +38,10 @@ export const MENU_SELECTOR = 2;
 // set by the user: the types of the card's curves, the other measures', the other binary
 // sensors', the rest
 const _BLOCK_TITLES = ['selector_used', 'selector_measures', 'selector_binaries', 'selector_misc'];
+// What an entity selector's field says while it's empty, by its list's state (_listState): none
+// yet, asked; there; there, but couldn't be made again the last time; none, it couldn't be got
+const _LIST_TEXTS = { loading: 'ui.label.loading', ready: 'ui.label.type_to_search', outdated: 'ui.label.list_outdated', unavailable: 'ui.label.list_unavailable' };
+
 const _isMenuSelector = idx => idx >= MENU_SELECTOR;
 
 export class CardSelector
@@ -55,16 +57,28 @@ export class CardSelector
         if( !input ) return;
         // (its text placed as its list's lines', once it's laid out)
         requestAnimationFrame(() => this.alignFieldText(i));
-        input.addEventListener('focusin', this.entitySelectorFocus.bind(this), true);
-        input.addEventListener('click', this.entitySelectorFocus.bind(this), true);
-        input.addEventListener('focusout', this.entitySelectorFocusOut.bind(this), true);
-        input.addEventListener('input', this.entitySelectorEntered.bind(this), true);
-        input.addEventListener('keydown', this.entitySelectorKeyDown.bind(this), true);
+        input.addEventListener('focusin', () => this.entitySelectorFocus(i), true);
+        input.addEventListener('click', () => this.entitySelectorFocus(i), true);
+        input.addEventListener('focusout', () => this._closeSelectorIfLeft(i), true);
+        input.addEventListener('input', () => this.entitySelectorEntered(i), true);
+        input.addEventListener('keydown', e => this.entitySelectorKeyDown(i, e), true);
     }
 
-    // The entities' box of selector i (a device's submenu — the types', the devices' preview
-    // nothing) listened to once: the entry a pointer is over previewed at the pointer — once per
-    // entry —, the one highlighted with the keyboard over it; the pointer's on a
+    // The lines items of selector idx in box — a device's entities, or an entity's value and its
+    // attributes —, each its series in its dataset; one that adds (its status: _seriesItem — the one its
+    // symbol's color says) previewed under a pointer
+    _fillSeries(idx, box, items)
+    {
+        this.fillMenuItems(box, items).forEach((a, i) => {
+            const { series, status } = items[i];
+            if( series ) a.dataset.series = series;
+            a._adding = status && { series, status };
+        });
+        this._listenPreview(idx, box);
+    }
+
+    // A box of series of selector i (_fillSeries) listened to once: the entry a pointer is over
+    // previewed at the pointer — once per entry —, the one highlighted with the keyboard over it; the pointer's on a
     // sign that a pointer is there: a move — a mouse's or a pen's hover, a finger dragged along
     // the list —, or a contact; never on an entry the list's scrolling brings under a pointer
     // still or gone. Choosing still happens on the entry's own click. Delegated on the box, so
@@ -76,11 +90,11 @@ export class CardSelector
         box._previewListened = true;
         let _previewed = null;
         const _preview = (e) => {
-            // (a selector that adds only — the card's, a graph's Add ▸; never a look's Entity ▸)
-            const _a = this._adds(i) ? e.target.closest('a[data-entity]') : null;
+            // (a line that adds only: never an entity opening its attributes, nor a look's Entity ▸)
+            const _l = e.target.closest('a'), _a = _l?._adding ? _l : null;
             // (where the pointer came on the line, just over the line — never on it: kept there
             // while it stays on it)
-            if( _a && _a !== _previewed ) { _previewed = _a; this.previewEntityTooltip(_a.dataset.entity, i, { x: e.clientX, y: _a.getBoundingClientRect().top - _TIP_GAP, el: _a }); }
+            if( _a && _a !== _previewed ) { _previewed = _a; this._sayAdding(_a._adding, i, { x: e.clientX, y: _a.getBoundingClientRect().top - _TIP_GAP, el: _a }); }
             else if( !_a ) _gone();
         };
         // (no line under the pointer — between them, on a title, out of the box —: the tooltip
@@ -88,7 +102,7 @@ export class CardSelector
         const _gone = () => { if( _previewed ) Chart.hecUi.closeMessage(_previewed); _previewed = null; };
         Chart.hecUi.hover(box, () => {}, _gone, _preview);
         // (a line highlighted with the keyboard: over it)
-        box._onHighlight = a => { if( a.dataset.entity && this._adds(i) ) { const r = a.getBoundingClientRect(); this.previewEntityTooltip(a.dataset.entity, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
+        box._onHighlight = a => { if( a._adding ) { const r = a.getBoundingClientRect(); this._sayAdding(a._adding, i, { x: r.left + r.width / 2, y: r.top - _TIP_GAP, el: a }); } };
     }
 
     // The box selector idx's lists are placed in: a toolbar's (#tb_N), a menu's toolbar's
@@ -117,7 +131,7 @@ export class CardSelector
                 if( ref?.hasAttribute('tabindex') ) d.tabIndex = 0;
                 _bar?.appendChild(d);
             }
-            if( this._listedGroups ) this._fillSelectorLines(k, this._listedGroups);
+            this._fillSelectorLines(k, this._entityList?.groups ?? []);
         }
         return k;
     }
@@ -139,13 +153,6 @@ export class CardSelector
         if( !_isMenuSelector(input_idx) ) this.fitEntityLines(input_idx, input.getBoundingClientRect().width);
         // Position relative to input: below if top selector (idx=0), above if bottom selector (idx=1)
         const inputRect = input.getBoundingClientRect();
-        // #tb_N directly, not dropdown.offsetParent — offsetParent of a display:none
-        // element is always null, and dropdown still has display:none at this exact
-        // point (before openMenu turns it on) on its very first open. #tb_N is already
-        // known to be the real positioned ancestor (see its position:relative in the
-        // HTML), so there's no need to read it back off an element that isn't shown yet.
-        const _tb = this._selectorBar(input_idx);
-        const parentRect = _tb ? _tb.getBoundingClientRect() : { top: 0, left: 0 };
         // (opened from its field — below it, or above it: openMenu, as every menu)
         // (a menu's — Entity ▸ —: a submenu of the cascade under its field's box, as wide —
         // both right-aligned, so left-aligned too —, its lines fitted again only when that
@@ -153,8 +160,8 @@ export class CardSelector
         if( _isMenuSelector(input_idx) ) {
             const _sub = input.closest('[id$="_sub"]'), _box = _sub.getBoundingClientRect(), _w = _box.width;
             if( dropdown._fitted !== _w ) { dropdown._fitted = _w; this.fitEntityLines(input_idx, _w); }
-            this.openMenu(dropdown, ( _box.right - parentRect.left ) + 'px', 'right', _w, _sub);
-        } else this.openMenu(dropdown, ( inputRect.left - parentRect.left ) + 'px', 'left', inputRect.width, input);
+            this.openMenu(dropdown, _box.right, 'right', _w, _sub);
+        } else this.openMenu(dropdown, inputRect.left, 'left', inputRect.width, input);
         this.alignFieldText(input_idx);
         // (kept on its field — see followAnchor)
         this.followAnchor(dropdown, input, () => { this.hideSeriesMenu(input_idx); this.hideSelectorList(input_idx); });
@@ -190,24 +197,15 @@ export class CardSelector
         this._lineSeparators(dropdown);
     }
 
-    entitySelectorFocus(event)
+    entitySelectorFocus(idx)
     {
-        if( !event.target ) return;
-
-        const idx = event.target.id.substr(3) * 1;
-
+        // (the list couldn't be got, or be made again: asked again — set by the user)
+        if( ['outdated', 'unavailable'].includes(this._listState) ) this._collectEntities();
         // (opened once: a click in a field without the focus gives its focus, then its click —
         // the click there to open a list closed while its field has the focus: after Escape, an add)
         this.hideSelectorList(idx ^ 1);
         if( this.selectorListOpen(idx) ) return;
         this.openSelectorList(idx);
-    }
-
-    entitySelectorFocusOut(event)
-    {
-        if( !event.target ) return;
-        const idx = event.target.id.substr(3) * 1;
-        this._closeSelectorIfLeft(idx);
     }
 
     // The dropdown of selector idx (and its series submenus) closed, unless the focus is
@@ -227,12 +225,9 @@ export class CardSelector
         this.hideSelectorList(idx);
     }
 
-    entitySelectorEntered(event)
+    entitySelectorEntered(idx)
     {
-        if( !event.target ) return;
-
-        const idx = event.target.id.substr(3) * 1;
-        const dropdown = this.byId(`es_${idx}`);
+        const dropdown = this.byId(`es_${idx}`), input = this.byId(`b7_${idx}`);
 
         // Refilter if already open (typing, paste, voice input, autofill, or a script
         // setting .value and firing this same event to keep the dropdown in sync). Only
@@ -240,7 +235,7 @@ export class CardSelector
         // fired by resetEntityInput after the user has already moved away from the field
         // must not pop the dropdown back open.
         const _open = dropdown.style.display === 'block';
-        if( !_open && document.activeElement !== event.target ) return;
+        if( !_open && document.activeElement !== input ) return;
         if( _open ) this._filterSelectorLines(idx);
         else this.openSelectorList(idx);
 
@@ -252,11 +247,8 @@ export class CardSelector
         }
     }
 
-    entitySelectorKeyDown(event)
+    entitySelectorKeyDown(idx, event)
     {
-        if( !event.target ) return;
-
-        const idx = event.target.id.substr(3) * 1;
         const dropdown = this.byId(`es_${idx}`);
         const input    = this.byId(`b7_${idx}`);
 
@@ -277,15 +269,6 @@ export class CardSelector
                 return false; // let the default click on _sel happen
             },
         });
-    }
-
-    entitySelectorEntryClicked(event)
-    {
-        // (a link's navigation not followed: Home Assistant takes a click on a link not
-        // prevented for a navigation, and closes its open dialogs first — its card editor's)
-        event.preventDefault();
-        const _line = event.target.closest('a');
-        this.showGroupMenu(_line.href.slice(-1) * 1, _line);
     }
 
     // Series id chosen in the selector idx of a menu that doesn't add (an entity, or one of its
@@ -311,13 +294,13 @@ export class CardSelector
     }
 
     // A series line of selector idx in box: label — one that adds, its symbol before it
-    // (addStatus, addLead) and its display types ▸ over box (refused: greyed, not taken) —
-    // else chosen at once (_selectSeries)
-    _seriesItem(idx, box, id, label)
+    // (addStatus, selectorLead) and its display types ▸ over box (refused: greyed, not taken) —
+    // else chosen at once (_selectSeries); recorded: an entity's line, whether it is recorded
+    _seriesItem(idx, box, id, label, recorded = undefined)
     {
-        if( !this._adds(idx) ) return { label, series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) };
+        if( !this._adds(idx) ) return { label, lead: recorded === undefined ? '' : this.selectorLead(recorded), series: id, choose: () => this._selectSeries(idx, id, this.nameByMode(id, 'full')) };
         const _status = this.addStatus(idx, id);
-        return { label: this._opening(label), lead: this.addLead(_status), series: id, disabled: _status === 'refused', opens: true,
+        return { label: this._opening(label), lead: this.selectorLead(recorded, _status), series: id, status: _status, disabled: _status === 'refused', opens: true,
                  choose: line => this._openSeriesDisplay(idx, box, line, id, _status) };
     }
 
@@ -354,7 +337,7 @@ export class CardSelector
         const _shownIn = this.graphs.filter(g => g.entities.some(e => e.entity === id));
         if( status === 'second' ) this.flagGraphs(_shownIn);
         this.openAddDisplay(idx, box, line, _next, [id], id, status);
-        if( _next.style.display === 'none' ) this._selectorTooltip(idx, i18n(status === 'second' ? 'ui.label.already_exists' : 'ui.label.add') + ': ' + id, _shownIn[0], null, status === 'second' ? 'notice' : true);
+        if( _next.style.display === 'none' ) this._sayAdding({ series: id, status }, idx, null, _shownIn[0]);
     }
 
     // A wildcard pattern's entities ids in selector idx: those it would add as new curves
@@ -397,19 +380,19 @@ export class CardSelector
         this.openInCascade(_dropdown, typeLine, _sub);
     }
 
-    // The entities ids of a device, in box opened over parent from line: each by its own name;
-    // one with attributes that can be shown marked ▸, opening them in a submenu over this one
+    // The entities ids of a device, in box opened over parent from line: each by its own name,
+    // its source before it (selectorLead); one with attributes that can be shown marked ▸, opening them
+    // in a submenu over this one
     // (its value first, then them — see _openSeries), the other ones chosen at once, with their
     // value — set by the user: a value shown in the cascade's last menu only, the one it's chosen in
     _openEntities(idx, parent, line, box, ids)
     {
         const _items = ids.map(id => this._hasAttributes(id)
-            ? { label: this._entityLabel(id), series: id, opens: true, choose: l => {
+            ? { label: this._entityLabel(id), lead: this.selectorLead(this._recorded.has(id)), series: id, opens: true, choose: l => {
                 this._openSeries(idx, box, l, this._moreBox(box), id, null);
             } }
-            : this._seriesItem(idx, box, id, this._entityLabel(id)));
-        this.fillMenuItems(box, _items).forEach((a, i) => { a.dataset.entity = _items[i].series; });
-        this._listenPreview(idx, box);
+            : this._seriesItem(idx, box, id, this._entityLabel(id), this._recorded.has(id)));
+        this._fillSeries(idx, box, _items);
         this.openInCascade(parent, line, box);
     }
 
@@ -465,7 +448,7 @@ export class CardSelector
             } });
         const _items = this._seriesLines(entity_id, path).map(x => x.sid ? this._seriesItem(idx, box, x.sid, x.text) : _group(x.key, x.text));
         if( _items.length ) _items[0].marked = true;
-        this.fillMenuItems(box, _items).forEach((a, i) => { if( _items[i].series ) a.dataset.series = _items[i].series; });
+        this._fillSeries(idx, box, _items);
         this.openInCascade(parent, line, box);
     }
 
@@ -519,23 +502,40 @@ export class CardSelector
         return regex.some(j => j.test(v));
     }
 
-    entityCollectorCallback(result)
+    // The list asked (ask: _collectEntities) answered: the recorded entities' ids, or none — it failed, what
+    // was there is kept (the list, or none), asked again by a focus or a click on a field
+    // (entitySelectorFocus) and by the card itself later (readAgainLater). Another one asked
+    // since: ignored
+    _listAnswered(ask, ids, error)
     {
-        this._fillEntitySelectors(Object.keys(result));
+        if( ask !== this._listAsked ) return;
+        this._listAsked = null;
+        if( ids ) {
+            this._listState = 'ready';
+            // (the entities Home Assistant records: their source in the list)
+            this._recorded = new Set(ids);
+            return void this._fillEntitySelectors();
+        }
+        console.error('history-explorer-card: the recorded entities could not be listed', error);
+        this.readAgainLater();
+        this._showListState(this.entityListReady() ? 'outdated' : 'unavailable');
     }
 
-    entityCollectorFailed(error)
+    // What an entity selector's field says while it's empty: the list's state (_LIST_TEXTS)
+    listFieldText()
     {
-        console.error('history-explorer-card: the recorded entities could not be listed (all entities offered instead)', error);
-        this.entityCollectAll();
-
-        for( let i of this.ui.inputField )
-            if( i ) i.placeholder = i18n("ui.label.error_retreiving");
+        return i18n(_LIST_TEXTS[this._listState ?? 'loading']);
     }
 
-    entityCollectAll()
+    // The list's state (state: a new one) said by every selector's field, the toolbars' sized for it
+    _showListState(state = this._listState)
     {
-        this._fillEntitySelectors(Object.keys(this._hass.states));
+        this._listState = state;
+        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) {
+            const _in = this.byId(`b7_${i}`);
+            if( _in ) _in.placeholder = this.listFieldText();
+        }
+        this.resizeSelector();
     }
 
     // The types of data the entity selector lists entities by, its first level — set by the
@@ -652,7 +652,7 @@ export class CardSelector
     // Every entity the selector lists (its types' entities)
     listedEntities()
     {
-        return ( this._listedGroups ?? [] ).flatMap(g => g.entities);
+        return ( this._entityList?.groups ?? [] ).flatMap(g => g.entities);
     }
 
     // An integration's name (platform: its domain): Home Assistant's, in the user's language,
@@ -691,26 +691,34 @@ export class CardSelector
         return ids.filter(e => !UNLISTED_DOMAINS.includes(domainOf(e)) && this.matchRegexList(_in, e) && !this.matchExcludeRegexList(_out, e));
     }
 
-    _fillEntitySelectors(candidates)
+    _fillEntitySelectors()
     {
         // (the names of the integrations and the domains — Home Assistant's, in the user's
         // language: loaded on demand (the translations' 'title') — asked once, the list built
         // again with them)
         if( this._titles === undefined && this._hass?.loadBackendTranslation ) {
             this._titles = null;
-            this._hass.loadBackendTranslation('title').then(l => { this._titles = l; }, () => {}).finally(() => this._fillEntitySelectors(candidates));
+            this._hass.loadBackendTranslation('title').then(l => { this._titles = l; }, () => {}).finally(() => { if( this.entityListReady() ) this._fillEntitySelectors(); });
         }
-        this._listedGroups = this.selectorTypes(this._listable(candidates));
-        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, this._listedGroups);
+        const _ids = this._listable(Object.keys(this._hass.states));
+        this._allTypes = { ids: _ids.join(), types: this.selectorTypes(_ids) };
+        this._listEntities();
+    }
 
-        for( let i of this.ui.inputField )
-            if( i ) i.placeholder = i18n("ui.label.type_to_search");
-        // (ready: the selector sized from its lines — measured once, kept on this device for
+    // The lists' lines made: every entity's types (_fillEntitySelectors), or their recorded ones only
+    // (listOthers)
+    _listEntities()
+    {
+        const groups = !this.state.recordedOnly ? this._allTypes.types
+            : this._allTypes.types.map(t => ({ ...t, entities: t.entities.filter(id => this._recorded.has(id)) })).filter(t => t.entities.length);
+        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this._fillSelectorLines(i, groups);
+
+        // (the selector sized from its lines — measured once, kept on this device for
         // the next time the card is shown, before its list is built)
-        this._entityList = { ready: true, widths: null, forms: null };
+        this._entityList = { groups, forms: null };
         const _w = this.entityLineWidths();
         if( _w.all ) this.keepSelectorWidths(_w);
-        this.resizeSelector();
+        this._showListState();
         // (a list open while it was made again — the card shown again: shown as when it opens,
         // the one way — ordered, its lines fitted, filtered, its blocks titled —, the submenus
         // open over its former lines closed)
@@ -762,14 +770,14 @@ export class CardSelector
         if( !datalist ) return;
         // (its lines new: fitted again — see openSelectorList)
         datalist._fitted = undefined;
-        while( datalist.firstChild ) datalist.removeChild(datalist.firstChild);
+        datalist.replaceChildren();
         for( const g of groups ) {
             const o = document.createElement('a');
-            o.href = `#s_${i}`;
+            o.href = '#';
             // (its group in dataset, never as its id: an id is the card's own name)
             o.dataset.group = g.key;
             o._entities = g.entities;
-            o.style = `display:block;padding:2px ${LINE_PAD_X}px;text-decoration:none;color:inherit;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden`;
+            o.style = MENU_LINE_STYLE;
             // (its name, the part shortened when the line is too long for the field, and ▸
             // after it, always shown)
             o.dataset.name = g.name;
@@ -779,7 +787,9 @@ export class CardSelector
             // (its kind, its place in the list — the lines ordered as it opens: _orderSelectorLines)
             o._rank = g.rank;
             o._order = datalist.childElementCount;
-            o.addEventListener('click', this.entitySelectorEntryClicked.bind(this), true);
+            // (a link's navigation not followed: Home Assistant takes a click on a link not
+            // prevented for a navigation, and closes its open dialogs first — its card editor's)
+            o.addEventListener('click', e => { e.preventDefault(); this.showGroupMenu(i, o); }, true);
             datalist.appendChild(o);
         }
     }
@@ -828,72 +838,83 @@ export class CardSelector
         const _w = this.textWidths(_all.flat());
         if( !_w.some(x => x > 0) ) return false;
         let _n = 0;
+        this._entityList.formsFont = this.fontKey(this.byId('maincard'));
         this._entityList.forms = new Map(_all.map((f, k) => [_lines[k].dataset.group, f.map(text => ({ text, width: _w[_n++] }))]));
         return true;
     }
 
-    // Is the entity list ready — its menu filled? (until then, the field reads "Loading…")
+    // Is the entity list ready — its menu filled? (what its field reads: listFieldText)
     entityListReady()
     {
-        return !!this._entityList?.ready;
+        return !!this._entityList;
     }
 
     // The widths selector's cascade needs (px, the list's border and scrollbar included) — adds:
     // an Add menu's (the card's field, a graph's Add ▸), else a menu's Entity ▸: { most: 90 % of
-    // its series, all: every one } (_cascadeWidths) — measured once, again once the fonts change
-    // (fontKey); until the list is built, as measured the last time on this device
+    // its series, all: every one } (_cascadeWidths) — measured once, see below; until the list is built, as measured the last time on this device
     // (savedSelectorWidths)
     entityLineWidths(adds = true)
     {
-        const L = this._entityList;
-        if( !L?.ready ) return this.savedSelectorWidths() ?? { most: 0, all: 0 };
+        if( !this.entityListReady() ) return this.savedSelectorWidths() ?? { most: 0, all: 0 };
         const _main = this.byId('maincard');
         if( !_main ) return { most: 0, all: 0 };
-        // (measured in the card's font — textWidths' without an element)
-        const _font = this.fontKey(_main);
-        if( !L.widths || L.widthsFont !== _font ) { L.widths = {}; L.widthsFont = _font; }
-        return L.widths[adds ? 'add' : 'pick'] ??= this._cascadeWidths(adds);
+        // (both lists' — every entity, the recorded ones — measured at once, thousands of texts, in the
+        // card's font: again only when the entities, those recorded, their names or that font change; not
+        // laid out: nothing kept)
+        const _of = [this.fontKey(_main), this._allTypes.ids, this._recorded, this._hass.entities, this._hass.devices, this._titles], _key = adds ? 'add' : 'pick';
+        if( !this._lineWidths || _of.some((x, k) => x !== this._lineWidths.of[k]) ) this._lineWidths = { of: _of };
+        const _w = this._lineWidths[_key] ?? this._cascadeWidths(adds);
+        if( _w.every.all ) this._lineWidths[_key] = _w;
+        return this.state.recordedOnly ? _w.recorded : _w.every;
     }
 
     // The widths the selector's cascade needs, flattened as every menu's (flatWidths): its
     // lines as the cascade writes them — the types', the devices', the entities', their
-    // attributes' (▸ when they open a submenu) —, adds: each series its symbol (LEAD_WIDTH) and
+    // attributes' (▸ when they open a submenu) —, each entity its symbol (LEAD_EM), adds:
+    // each series too, and
     // ▸, and its display submenu (its types: addTypeLabels) the box its path ends in, its title
     // (the series) a band over the first submenu; else the box of its
     // series. Sub-attributes left at their first level (their line, opening nothing more) →
-    // { most, all } (px, the list's border and scrollbar included)
+    // { every: { most, all }, recorded: the same } (px, the list's border and scrollbar included): every
+    // entity listed, the recorded ones only
     _cascadeWidths(adds)
     {
         const _texts = new Set(), _types = [true, false].map(n => this.addTypeLabels(n));
         // (the display submenus' titles: the series)
         _types.flat().forEach(t => _texts.add(t));
         // (the cascade, its texts first: measured at once)
-        const _tree = ( this._listedGroups ?? [] ).map(t => ({ text: this._opening(t.name), devices: this.selectorGroups(t.entities).map(d => ({ text: this._opening(d.name),
+        const _tree = this._allTypes.types.map(t => ({ text: this._opening(t.name), devices: this.selectorGroups(t.entities).map(d => ({ text: this._opening(d.name),
             entities: d.entities.map(id => ({ id, text: this._entityLabel(id), series: this._hasAttributes(id) ? this._seriesLines(id, null) : null })) })) }));
         // (a series' text with its ▸ too: an Add menu's)
         const _both = text => { _texts.add(text); _texts.add(this._opening(text)); };
         for( const t of _tree ) { _texts.add(t.text); for( const d of t.devices ) { _texts.add(d.text); for( const e of d.entities ) { _both(e.text); _texts.add(e.id); for( const x of e.series ?? [] ) { _both(x.text); if( x.sid ) _texts.add(x.sid); } } } }
         const _list = [..._texts], _w = new Map(this.textWidths(_list).map((w, k) => [_list[k], w]));
-        if( !maxOf([..._w.values()]) ) return { most: 0, all: 0 };
+        if( !maxOf([..._w.values()]) ) return { every: { most: 0, all: 0 }, recorded: { most: 0, all: 0 } };
         // (a line: its padding, its text, a gap after it — as a menu's line is measured; a box's
         // own width: its widest line)
-        const line = (text, lead = 0) => LINE_PAD_X + lead + _w.get(text) + LINE_TEXT_GAP;
-        const box = lines => ({ own: lines.length ? maxOf(lines) + LINE_PAD_X : null, lines: [] });
+        const _em = emOf(this.byId('maincard')), _pad = LINE_PAD_EM * _em, _lead = LEAD_EM * _em;
+        const line = (text, lead = 0) => _pad + lead + _w.get(text) + LINE_TEXT_GAP_EM * _em;
+        const box = lines => ({ own: lines.length ? maxOf(lines) + _pad : null, lines: [] });
         // (a box's lines: [width, the submenu it opens or null] — each opening one beside the
         // box's widest line, as flatWidths reads it; the box a path's end when one opens nothing)
         const node = lines => {
             const _widest = maxOf(lines.map(([w]) => w));
-            return { own: lines.some(([, sub]) => !sub) ? _widest + LINE_PAD_X : null, lines: lines.filter(([, sub]) => sub).map(([, sub]) => ({ w: _widest, sub })) };
+            return { own: lines.some(([, sub]) => !sub) ? _widest + _pad : null, lines: lines.filter(([, sub]) => sub).map(([, sub]) => ({ w: _widest, sub })) };
         };
         // (a display submenu: its types; its title — the series — a band over the first submenu)
         const _display = sid => ({ ...box(_types[this.isNumericEntity(sid) ? 0 : 1].map(t => line(t))), band: line(sid) });
         // (a series: in an Add menu, its symbol, ▸ and its display types; else a line its box
         // ends with — a group of sub-attributes ▸, opening nothing more here)
-        const _seriesLine = x => adds && x.sid ? [line(this._opening(x.text), LEAD_WIDTH), _display(x.sid)] : [line(x.text), x.sid ? null : box([])];
-        const _entityBox = entities => node(entities.map(e => e.series ? [line(e.text), node(e.series.map(_seriesLine))] : _seriesLine({ sid: e.id, text: e.text })));
-        const _root = node(_tree.map(t => [line(t.text), node(t.devices.map(d => [line(d.text), _entityBox(d.entities)]))]));
-        const r = flatWidths(_root), _border = 2 + this._scrollbarWidth();
-        return { most: r.most + _border, all: r.all + _border };
+        const _seriesLine = x => adds && x.sid ? [line(this._opening(x.text), _lead), _display(x.sid)] : [line(x.text, x.lead), x.sid ? null : box([])];
+        const _entityBox = entities => node(entities.map(e => e.series ? [line(e.text, _lead), node(e.series.map(_seriesLine))] : _seriesLine({ sid: e.id, text: e.text, lead: _lead })));
+        const _border = 2 + this._scrollbarWidth();
+        const _listing = test => {
+            const _of = (list, key, keep) => list.map(x => ({ ...x, [key]: keep(x[key]) })).filter(x => x[key].length);
+            const _kept = _of(_tree, 'devices', l => _of(l, 'entities', es => es.filter(test)));
+            const r = flatWidths(node(_kept.map(t => [line(t.text), node(t.devices.map(d => [line(d.text), _entityBox(d.entities)]))])));
+            return { most: r.most + _border, all: r.all + _border };
+        };
+        return { every: _listing(() => true), recorded: _listing(e => this._recorded.has(e.id)) };
     }
 
     // The lines of selector i fitted to its field, width px: each line too long shortened — its
@@ -902,15 +923,15 @@ export class CardSelector
     fitEntityLines(i, width)
     {
         const L = this._entityList;
-        if( !L?.ready ) return;
-        const _room = width - 2 * LINE_PAD_X - 2 - this._scrollbarWidth();
+        if( !L ) return;
+        const _room = width - 2 * LINE_PAD_EM * emOf(this.byId('maincard')) - 2 - this._scrollbarWidth();
         {
             const _es = this.byId(`es_${i}`), _lines = _es ? this._listLines(_es) : [];
             if( !_lines.length ) return;
-            // (each line's forms, and their widths, measured once — the two lists hold the same
+            // (each line's forms, and their widths, measured once per font — the two lists hold the same
             // lines; prepared out of the way once the list is built, see _prepareEntityForms;
             // the menu opened before: here)
-            if( !L.forms && !this._setEntityForms(_lines, this._computeEntityForms(_lines)) ) return;
+            if( ( !L.forms || L.formsFont !== this.fontKey(this.byId('maincard')) ) && !this._setEntityForms(_lines, this._computeEntityForms(_lines)) ) return;
             // (the first form that fits; then, two lines the same, the more shortened one back
             // a step, until none are)
             const F = _lines.map(a => L.forms.get(a.dataset.group));
@@ -980,20 +1001,34 @@ export class CardSelector
         if( this.entitiesPopulated && !this.ui.hideSelector ) this._collectEntities();
     }
 
-    // The entities the selectors list, from Home Assistant: those it records (recordedEntitiesOnly
-    // — a value in the last hour), else all of them
+    // The selectors list other entities (card-operations.js setRecordedOnly): their button says it,
+    // their list made again
+    listOthers()
+    {
+        this.paintListedButtons();
+        if( !this.entityListReady() ) return;
+        for( let i = 0; i < MENU_SELECTOR + 2; ++i ) this.closeSelector(i);
+        this._listEntities();
+    }
+
+    // Those of the entities ids that Home Assistant records — a value in the last hour, the one
+    // it had at its start included — → a promise of their ids
+    askRecorded(ids)
+    {
+        return this._hass.callWS(this.historyRequest(ids, moment(this.askNow()).subtract(1, 'hour'))).then(Object.keys);
+    }
+
+    // The entities Home Assistant records (askRecorded) asked, whatever the selectors
+    // list — all of them, or those only: each one's source is shown —; never asked twice at once, nor
+    // again while its entities are the same (shown again: what is recorded changes with Home
+    // Assistant's configuration only, once it is restarted) — their list made again, no more
     _collectEntities()
     {
-        if( this.pconfig.recordedEntitiesOnly ) {
-
-            const t0 = moment(this.askNow()).subtract(1, "hour");
-
-            this._hass.callWS(this.historyRequest(this._listable(Object.keys(this._hass.states)), t0)).then(this.entityCollectorCallback.bind(this), this.entityCollectorFailed.bind(this));
-
-        } else
-
-            this.entityCollectAll();
-
+        if( this._listAsked ) return;
+        const _ids = this._listable(Object.keys(this._hass.states)), _of = _ids.join();
+        if( this._listState === 'ready' && this._recordedOf === _of ) return this._fillEntitySelectors();
+        const _ask = this._listAsked = this.askRecorded(_ids);
+        _ask.then(ids => { this._recordedOf = _of; this._listAnswered(_ask, ids); }, e => this._listAnswered(_ask, null, e));
     }
 
     // --------------------------------------------------------------------------------------
@@ -1021,21 +1056,13 @@ export class CardSelector
         return new RegExp('^' + re + '$', 'i');
     }
 
-    // Shows the add/already-exists tooltip for a given entity_id, without any of the
-    // side effects that come with actually committing to it (no display submenu, no graph
-    // highlight) — a preview only (at: where — over the line). Used both on keyboard highlight
-    // (an entities' box's _onHighlight) and on pointer hover over an entity's line, so
-    // an ambiguous or duplicate friendly name can be resolved to its real entity_id before
-    // the user commits to a selection. Wildcard patterns aren't previewed here (only single
-    // resolved entity_ids reach this, one per dropdown entry).
-    previewEntityTooltip(entity_id, ii, at = null)
+    // What a line that adds would do (its _adding: _fillSeries), said over it (at), or over graph g
+    // — as its symbol says: a verb, what it does, framed blue or orange; a name, why it's refused, in
+    // red —, nothing done: an ambiguous or duplicate name told apart by its series before choosing it
+    _sayAdding({ series, status }, ii, at, g = null)
     {
-        if( this.stateOf(entity_id) === undefined ) return;
-        // (as its line's symbol says — addStatus —: framed blue, orange, red with its refusal)
-        const _status = this.addStatus(ii, entity_id);
-        const _existingG = _status === 'second' ? this.graphs.find(g => g.entities.some(e => e.entity === entity_id)) : null;
-        const _what = _status === 'refused' ? this.addRefusal(ii, entity_id) : i18n(_status === 'second' ? 'ui.label.already_exists' : 'ui.label.add');
-        this._selectorTooltip(ii, _what + ': ' + entity_id, _existingG, at, { add: true, second: 'notice', refused: false }[_status]);
+        const _what = status === 'refused' ? this.addRefusal(ii, series) : i18n(status === 'second' ? 'ui.label.duplicate' : 'ui.label.add');
+        this._selectorTooltip(ii, _what + ': ' + series, g, at, { add: true, second: 'notice', refused: false }[status]);
     }
 
     // A message over a point (at: the pointer, a line highlighted — { x, y, el }), else over
@@ -1072,7 +1099,6 @@ export class CardSelector
         if( !fi ) return;
         fi.value = '';
         fi.style.fontWeight = '';
-        delete fi.dataset.entityId;
         // Programmatically setting .value doesn't fire 'input' on its own — dispatch it so
         // the dropdown (if open) refilters/re-populates against the now-empty field, exactly
         // as it would for the user clearing the field by hand.

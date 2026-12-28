@@ -294,7 +294,8 @@ it each time. So:
   nothing;
 - **what is done seldom has its places, justified** (set by the user): after an update of the
   card; at its opening; when it's opened or shown again — what Home Assistant's configuration may
-  have changed. Where, what and why: `ARCHITECTURE.md`, *What is done seldom*;
+  have changed; when Home Assistant's theme changes — its colors, its font. Where, what and why:
+  `ARCHITECTURE.md`, *What is done seldom*;
 - **the code's organization is logical** (set by the user): nothing scattered, unless scattering is
   the more logical; when two logics conflict, the choice is justified, where it's made;
 - before writing code, say which part it belongs to and why; never put a behavior where it

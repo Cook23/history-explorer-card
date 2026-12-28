@@ -5,6 +5,7 @@
 // issue.
 
 import { Version } from "./version.js";
+import { copyToClipboard } from "./clipboard.js";
 import { PROBE_INFO } from "./card-history.js";
 import { REDRAW_CAUSES } from "./card-perf.js";
 import { minOf, maxOf, countsOf } from "./history-arrays.js";
@@ -17,22 +18,20 @@ const ISSUE_BODY_MAX = 6000;
 // The tests, in the submenu's order: its entry (i18n key), its dialog's title, and
 // build(body, card), which fills the dialog's body and returns { report(), dispose() }
 
-// text copied to the clipboard, hint (an element) saying so — the clipboard refused (outside
-// a secure context): copied through a selection, in a text box in hint's place
+// text copied to the clipboard, hint (an element) saying so — the clipboard refused: in a text
+// box in hint's place, to copy by hand
 function copyText(text, hint)
 {
-    const done = () => { hint.textContent = 'Copied.'; };
-    const byHand = () => {
+    copyToClipboard(text, hint.parentNode).then(ok => {
+        if( ok ) { hint.textContent = 'Copied.'; return; }
         const ta = document.createElement('textarea');
         ta.value = text;
         ta.className = 'mono';
         ta.rows = 8;
         hint.replaceWith(ta);
         ta.select();
-        if( !document.execCommand?.('copy') ) ta.insertAdjacentHTML('afterend', '<span class="hint">Copy it by hand.</span>');
-    };
-    if( navigator.clipboard?.writeText ) navigator.clipboard.writeText(text).then(done, byHand);
-    else byHand();
+        ta.insertAdjacentHTML('afterend', '<span class="hint">Copy it by hand.</span>');
+    });
 }
 export const CARD_TESTS = {
     pen: { label: 'ui.menu.test_pen', title: 'Pen events', build: buildPenEventsTest },

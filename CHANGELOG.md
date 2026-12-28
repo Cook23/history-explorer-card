@@ -4,6 +4,34 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.5] - 2026-12-28
+
+### Added
+- A button before the entity selector's field shows and changes what it lists: a database, the recorded entities only; a curve on its axes, all of them (`recordedEntitiesOnly`) — kept as the time range is
+- What that button and the ▾ button do, said under a pointer over them
+- The entity selector's list: each entity's source before its name — a database, recorded; a curve on its axes, not —, blue a new curve, orange a second one, struck out in red refused; an attribute's ⊕ and ⊜ in the same colors
+- The info panel: the entity's source, before Home Assistant's icon, else in the toolbar
+
+### Changed
+- The info panel: its curve menu opened by a cog, in place of *Curve ▾*
+- In every menu, the line whose submenu is open framed as the submenu; every line of the same height, the entity selector's types too, its sizes following the text's
+- What a line of the entity selector would do, said shorter: *Add*, *Duplicate*, and why it can't: *Already in graph*, *Incompatible*
+- The entity selector's list, whatever it lists, there once Home Assistant has said which entities it records
+- Home Assistant before 2022.11: its statistics no longer read
+
+### Fixed
+- A Y axis with one graduation more for a value past the last one by less than a pixel: -5 kW below 0 for -5 W
+- The recorded entities' list not answered by Home Assistant: the list there kept (*list out of date*), or none (*Entities unavailable*) — no longer every entity instead —, asked again by a click in the field
+- The entity selector's width measured once, no longer each time the card is shown again: a short freeze gone with many entities; the recorded entities asked again then only when the entities changed
+- What the card reads again when it is shown again, failed: tried again 30 s later
+- A long press on the magnifying glass, or beside a label, on a touch screen: its menu opened, then closed at once
+- Two entities of one device with the same name, one with its device's name in Home Assistant, the other without: that one alone shown with it; now both by their own names
+- An empty line left under a graph's legend when its values get shorter: gone after 5 minutes, or once the graph leaves the screen or comes back
+- An entity with attributes in the selector's list: no tooltip saying it would be added or is shown already; over its value and each of its attributes instead
+- A font of the theme changed: the toolbar and the menus open laid out again for it — the date and the zoom buttons never wrap, whatever the font
+- The entity selector's field: room no longer lost on each side — on a line of its own, as wide as the line
+- The info panel switched on or off: what the other cards' `defaultInfoPanel` say no longer forgotten, a conflict between them still told
+
 ## [v1.3.4] - 2026-12-27
 
 ### Changed

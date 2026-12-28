@@ -43,6 +43,7 @@ const DYNAMIC_ONLY = [
     ['a graph removed', null, `I.removeGraph(G('binary_sensor.a'))`],
     ['a curve split, then a graph moved', split('sensor.power_kw'), `I.moveGraph(G('binary_sensor.a'), G('sensor.power'), true)`],
     ['the magnifier\'s mode', null, `I.setZoomBoxMode('y')`],
+    ['the entities the selector lists', null, `I.setRecordedOnly(true)`],
 ];
 
 module.exports = async function()

@@ -199,7 +199,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/adding-entities.png" alt="Adding an entity: its type, its device, the entity" width="924">
 
 - **1** — type a name or an id in the entity selector (`*` as a wildcard: `*door*`, `sensor.*`).
-- **2** — choose its type of data, its device, then the entity (Enter opens the line highlighted); for an entity with attributes, its value or one of its attributes — ⊕ a new curve, ⊜ a second one.
+- **2** — choose its type of data, its device, then the entity (Enter opens the line highlighted); for an entity with attributes, its value or one of its attributes — in blue a new curve, in orange a second one.
 - **3** — its display types open, the best one in bold: pick one to add the curve.
 
 ```yaml
@@ -532,7 +532,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entityOptions`** | **Default** not set<br>Options given by entity id, device class, domain or pattern — see *2 — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the selector lists (`*` as a wildcard) — see *1 — *the card's only* |
 | **`excludeFilterEntities`** | **Default** none<br>The entities the selector leaves out of `filterEntities` — see *1 — *the card's only* |
-| **`recordedEntitiesOnly`** | **Default** `false`<br>`true`: the selector lists only the entities recorded in the database — *the card's only* |
+| **`recordedEntitiesOnly`** | **Default** `false`<br>`true`: the selector lists only the entities recorded in the database; the button on the left of its field changes it; a filter of that list only, never of what a curve is drawn from — *the card's only* |
 | **`combineSameUnits`** | **Default** `false`<br>`true`: an entity added from the card goes into a graph of compatible units — *the card's only* |
 
 *1 — `filterEntities`, `excludeFilterEntities`, `exclude`: a string or a list of strings, `*` as a wildcard; `exclude` also `{entity: '...'}` — see [Adding entities](#adding-entities).

@@ -165,7 +165,7 @@ module.exports = async function()
             return a.includes('false') && a === b && a === c ? true : [a, b, c].join('\n');
         });
         await t.step(`${device} turned with a menu open: still open, whole on the screen`, async () => {
-            await turn(W, H); await t.E(`el.instance.rangeMenuSetVisibility(0, true)`); await t.wait(400);
+            await turn(W, H); await t.E(`el.instance.openButtonMenu('range', 0)`); await t.wait(400);
             const at = () => t.E(`(()=>{ const m = el.querySelector('#ey_0'), r = m.getBoundingClientRect(); return { open: m.style.display === 'block', in: r.left >= 0 && r.right <= innerWidth + 1 && r.top < innerHeight && r.bottom <= innerHeight + 1, r: [r.left, r.right, r.top, r.bottom].map(Math.round) }; })()`);
             const a = await at(); await turn(H, W); const b = await at(); await turn(W, H); const c = await at();
             return [a, b, c].every(x => x.open && x.in) ? true : JSON.stringify([a, b, c]);

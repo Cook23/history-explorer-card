@@ -128,7 +128,7 @@ export class CardConfig
         P.defaultMagnifierMode =   c.defaultMagnifierMode ?? D.defaultMagnifierMode;
         P.timeTickDensity =        c.timeTicks?.density ?? D.timeTicks.density;
         P.timeTickShortDate =      c.timeTicks?.dateFormat === 'short';
-        // (on by default since 1.1.49: `automatic: false` turns it off)
+        // (on by default: `automatic: false` turns it off)
         P.refreshEnabled =         c.refresh?.automatic ?? D.refresh.automatic;
         P.refreshInterval =        c.refresh?.interval ?? undefined;
         // (the CSV export — see history-csv-exporter.js)
@@ -208,14 +208,21 @@ export class CardConfig
                 { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
     }
 
-    // How many of series ids have each name — { own: each entity's name alone, full: each
-    // friendly name } (by nameKey, legend-names.js: letters and digits, case and accents
+    // How many of series ids have each name — { own: each entity's name alone, placed: that name on
+    // its device (_placedNameOf) } (by nameKey, legend-names.js: letters and digits, case and accents
     // ignored) — the names nameMode auto may find alike; by default the card's series, each
     // once (a series shown in two graphs is alike with no other)
     nameCounts(ids = seriesOfGraphs(this.graphs))
     {
         const _ids = [...ids];
-        return { own: countsOf(_ids.map(id => nameKey(this._entityNameOf(id)))), full: countsOf(_ids.map(id => nameKey(this._fullNameOf(id)))) };
+        return { own: countsOf(_ids.map(id => nameKey(this._entityNameOf(id)))), placed: countsOf(_ids.map(id => this._placedNameOf(id))) };
+    }
+
+    // Series id's entity's name alone and its device's (nameKey's): what its full name tells — its
+    // friendly name may leave its device out
+    _placedNameOf(id)
+    {
+        return nameKey(this.deviceNameOf(id) ?? '') + '|' + nameKey(this._entityNameOf(id));
     }
 
     // Series id's full name: Home Assistant's friendly name, else its id
@@ -256,15 +263,15 @@ export class CardConfig
     // The name series id is shown with, by its nameMode (mode: e's — its curve, else the levels
     // above an entity): full, entity, device, as they are (nameByMode); auto, its entity's alone
     // unless another series has the same (counts: the names it may be alike with — by default
-    // the card's curves', nameCounts), then the full one — unless that one is alike too: the
-    // full names don't tell them apart, its entity's alone kept
+    // the card's curves', nameCounts), then the full one — unless that other one is of the same
+    // device: it doesn't tell them apart, its entity's alone kept
     nameOf(id, e = { entity: id }, mode = this.resolveOption(e, 'nameMode'), counts = null)
     {
         const n = this.nameByMode(id, mode), full = this._fullNameOf(id);
         if( mode !== 'auto' || n === full ) return n;
         counts ??= this.nameCounts();
         if( ( counts.own.get(nameKey(n)) ?? 0 ) <= 1 ) return n;
-        return ( counts.full.get(nameKey(full)) ?? 0 ) > 1 ? n : full;
+        return ( counts.placed.get(this._placedNameOf(id)) ?? 0 ) > 1 ? n : full;
     }
 
     getDeviceClass(entity)
@@ -585,7 +592,6 @@ export class CardConfig
                 configWarning(`graph '${graph.title ?? graph.type ?? '?'}' entities`, graph.entities, 'not a list — graph skipped');
             return null;
         }
-        const testEntityExclusionList = function(entity, excludes) { for( let i of excludes ) if( i.test(entity) ) return true; return false; };
         const opts = this._yamlGraphOptions(graph);
         const series = [];
         for( let e of graph.entities ) {
@@ -599,22 +605,12 @@ export class CardConfig
                 // the item's exclude (else its group:'s) applies to every wildcard entity in it;
                 // combined with (not replacing) this entity's own exclude, same pattern
                 // as the other graph-level defaults above.
-                const _graphExclude = opts.exclude ?? group?.exclude;
-                const _combinedExclude = _graphExclude
-                    ? [ ...(Array.isArray(_graphExclude) ? _graphExclude : [_graphExclude]),
-                        ...(Array.isArray(e.exclude) ? e.exclude : (e.exclude ? [e.exclude] : [])) ]
-                    : e.exclude;
-                const regexExcludes = this.buildFilterRegexList(_combinedExclude);
-                const regex = this.matchWildcardPattern(e.entity);
-                // Collect matches first, then add in natural alphabetical order —
-                // HA's state object iterates in entity creation order, which carries
-                // no meaningful logic a user could rely on (unlike entity_id/friendly_name,
-                // which the user actually names with intent).
-                const _matched = [];
-                for( let s in this._hass.states )
-                    if( regex && regex.test(s) && !testEntityExclusionList(s, regexExcludes) )
-                        _matched.push(s);
-                _matched.sort(naturalOrder);
+                const _exclude = this.buildFilterRegexList([opts.exclude ?? group?.exclude, e.exclude].flat());
+                const _regex = this.matchWildcardPattern(e.entity);
+                // Natural alphabetical order: HA's state object iterates in entity creation
+                // order, which carries no meaningful logic a user could rely on (unlike
+                // entity_id/friendly_name, which the user actually names with intent).
+                const _matched = Object.keys(this._hass.states).filter(s => _regex.test(s) && !this.matchExcludeRegexList(_exclude, s)).sort(naturalOrder);
                 for( let s of _matched ) series.push({ id: seriesId(s, e.attribute), ent: {...e, 'entity': s} });
             } else {
                 // (attribute: one of the entity's attributes instead of its state)

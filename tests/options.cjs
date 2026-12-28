@@ -136,7 +136,7 @@ module.exports = async function()
     await t.step('Enter reopens it; ↓ ↓ Enter picks Steffen, saved with the entity, both menus closed half a second later', async () => {
         await t.page.keyboard.press('Enter'); await t.wait(200);
         await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('Enter'); await t.wait(900);
-        const d = await t.E(ds); const p = await t.E(`el.instance.store.entry('sensor.power')?.interpolation`);
+        const d = await t.E(ds); const p = await t.E(`el.instance.store.find('sensor.power')?.interpolation`);
         const m = await t.E(`el.querySelector('#et_0').style.display+'/'+el.querySelector('#et_0_interp_sub').style.display`);
         return d.startsWith('steffen') && p === 'steffen' && m === 'none/none' ? true : [d, p, m].join(' ; ');
     });

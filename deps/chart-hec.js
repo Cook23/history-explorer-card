@@ -498,12 +498,44 @@ import { wrap } from "../src/history-stats.js";
     return out[0].items.length ? out : null;
   };
 
+  // How long a legend needing fewer lines keeps the room of those it had (ms)
+  var LEGEND_LINES_KEPT_MS = 5 * 60e3;
+
+  // The lines a top legend has room for (its current ones), needing `needed` — set by the user:
+  // needing more, more at once; needing fewer, as the values in its labels get shorter, the
+  // same ones — the plot not moving with them — for LEGEND_LINES_KEPT_MS, counted again from
+  // each change of how many it needs, or until its room is released (chart.hecReleaseLegend);
+  // key: its names and its room — changed, started over
+  Chart.hecLegendRoom = function (legend, key, needed) {
+    var k = legend._hecKept, chart = legend.chart;
+    if (!k || k.key !== key) {
+      if (k) clearTimeout(k.tid);
+      k = legend._hecKept = { key: key, lines: needed, needed: needed };
+    }
+    if (needed !== k.needed) {
+      clearTimeout(k.tid);
+      if (needed < k.lines) k.tid = setTimeout(function () { if (chart.hecReleaseLegend()) chart.update(0); }, LEGEND_LINES_KEPT_MS);
+    }
+    k.needed = needed;
+    return k.lines = Math.max(k.lines, needed);
+  };
+
+  // The room its legend keeps and no longer needs (Chart.hecLegendRoom) released, for the next
+  // drawing → whether there was some
+  Chart.prototype.hecReleaseLegend = function () {
+    var k = this.legend && this.legend._hecKept;
+    if (!k || k.lines === k.needed) return false;
+    clearTimeout(k.tid);
+    this.legend._hecKept = null;
+    return true;
+  };
+
   // Whether the floating icons at a top legend's top (the lock+handle zone, the close button)
   // are over one of its labels or its mark, its lines as Chart.hecLegendLines gives them —
   // each centred between its margins, as the legend draws them
   Chart.hecLegendUnderIcons = function (legend, lines, hb, padding, fontSize) {
     var c = legend.chart;
-    var icons = [c._hecHasControls && c._hecHasControls() ? c._hecLockAndHandleRect() : null, c._hecCloseButtonRect ? c._hecCloseButtonRect() : null]
+    var icons = [c._hecLockAndHandleRect(), c._hecCloseButtonRect()]
       .filter(function (r) { return r; });
     if (!icons.length) return false;
     var left = legend.left || 0, top = legend.top || 0;
@@ -690,7 +722,6 @@ import { wrap } from "../src/history-stats.js";
     ctx.restore();
   };
 
-
   // ---------------------------------------------------------------------------
   // Y labels drawn inside the plot (ticks.mirror) with ticks.hecBackdrop: over the datasets,
   // each in a rounded box of the graph's background (hecUi.background, BOX_OPACITY: the
@@ -792,7 +823,7 @@ import { wrap } from "../src/history-stats.js";
         ctx.font = _fontOf(m);
         if (ctx.measureText(_text).width > _right - 2) { ctx.restore(); return; }
         var _tl = xs.options.gridLines.drawTicks ? xs.options.gridLines.tickMarkLength : 0;
-        if (chart._hecLabelsAlphaOf) ctx.globalAlpha *= chart._hecLabelsAlphaOf(xs);
+        ctx.globalAlpha *= chart._hecLabelsAlphaOf(xs);
         ctx.fillStyle = helpers.valueOrDefault(m.fontColor, gd.defaultFontColor);
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
@@ -936,6 +967,7 @@ import { wrap } from "../src/history-stats.js";
     // (the chart gone: its overlay with it, and its tooltip — closed, nothing of the chart's
     // hover left to end)
     destroy: function (chart) {
+      if (chart.legend && chart.legend._hecKept) clearTimeout(chart.legend._hecKept.tid);
       var o = chart._hecOverlay;
       if (o && o.parentNode) o.parentNode.removeChild(o);
       chart._hecOverlay = null;
@@ -948,7 +980,8 @@ import { wrap } from "../src/history-stats.js";
   // dataMax (the values to hold), min / max (bounds), minRange (its smallest range),
   // marginMin / marginMax (a step more near a free side's value), stepSize (a step) — each side: its
   // lowest of dataMin and min (its highest of dataMax and max), imposed as it is where it is
-  // min (max) — dataMin not given, or above it —, else rounded out to a multiple of the step.
+  // min (max) — dataMin not given, or above it —, else rounded out to a multiple of the step —
+  // but one it goes past by less than a pixel (length: the axis', px): nothing to see there —.
   // The step: stepSize, unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ
   // whose labels don't, its labels of o.digits significant digits at
   // most (none given: any) — whichever way the ticks are chosen, but between two imposed sides.
@@ -1041,6 +1074,10 @@ import { wrap } from "../src/history-stats.js";
     var lo = _s.lo, hi = _s.hi, fixLo = _s.fixLo, fixHi = _s.fixHi;
     // (a single value: 1 on each free side — Chart.js' own)
     if( hi === lo ) { if( !fixLo ) lo -= 1; if( !fixHi || fixLo ) hi += 1; }
+    // (a free side past a tick by less than a pixel: no tick more for it — set by the user)
+    var _px = o.length > 2 ? ( hi - lo ) / o.length : 0;
+    if( !fixLo ) lo += _px;
+    if( !fixHi ) hi -= _px;
     // (an axis with a free side across 0 — a tick on the grid of its step — has two intervals
     // at least)
     var mt = Math.max(( !fixLo || !fixHi ) && lo < 0 && hi > 0 ? 3 : 2, Math.floor(maxTicks));
@@ -1566,6 +1603,20 @@ import { wrap } from "../src/history-stats.js";
   }
   function _originOf(el) { return el.style.position === 'fixed' ? { left: 0, top: 0 } : el.parentNode.getBoundingClientRect(); }
 
+  // A press acts once — on a graph, a button, a menu's line, all the same: a touch screen's long
+  // press, once the card's own acted, still brings the browser's context menu — while the finger
+  // is held (Android), or as it lifts (Windows: Chromium's showContextMenuOnMouseUp) —, wherever
+  // it lands (the line pressed may be gone). It's that press' own until PRESS_MENU_MS after its
+  // release: time for a computer, too short for a person to act again (0.2 s at least) — set by
+  // the user. _acted: that press, { released: when (ms, the events' own times) — Infinity: held }
+  var PRESS_MENU_MS = 100, _acted = null;
+  var _pressActed = function () { _acted = { released: Infinity }; };
+  var _ofActedPress = function (e) { return !!_acted && e.timeStamp - _acted.released < PRESS_MENU_MS; };
+  window.addEventListener('pointerdown', function () { _acted = null; }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    window.addEventListener(t, function (e) { if (_acted && _acted.released === Infinity) _acted.released = e.timeStamp; }, true);
+  });
+
   var hecUi = Chart.hecUi = {
 
     // How long a floating element takes to fade out (its CSS opacity transition)
@@ -1630,6 +1681,31 @@ import { wrap } from "../src/history-stats.js";
         if (_timer) { clearTimeout(_timer); _timer = null; double(e); return; }
         _timer = setTimeout(function () { _timer = null; single(e); }, Chart.hecGestures(e.pointerType || 'mouse').longPressMs);
       }, false);
+    },
+
+    // Is event e the acted press' own (its contextmenu, the focus the browser moves with it, to
+    // what is under the finger or to nothing)? → a menu it opened isn't left by it
+    ofActedPress: _ofActedPress,
+
+    // el's long press, as a graph's: onLong once the pointer's long-press duration passed, or on
+    // the browser's context menu (a right click, a pen's button) — but the acted press' own
+    // (_ofActedPress). The click the press then ends in does nothing
+    longPress: function (el, onLong) {
+      var _timer = null, _done = false;
+      var _cancel = function () { clearTimeout(_timer); };
+      el.addEventListener('pointerdown', function (e) {
+        _done = false;
+        if (e.button > 0) return;
+        _cancel();
+        _timer = setTimeout(function () { _done = true; _pressActed(); onLong(); }, Chart.hecGestures(e.pointerType || 'mouse').longPressMs);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { el.addEventListener(t, _cancel); });
+      el.addEventListener('click', function (e) { if (_done) { _done = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+      el.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        _cancel();
+        if (!_ofActedPress(e)) onLong();
+      });
     },
 
     // el's hover, every pointer alike: start() on a sign that a pointer is over el — a move
@@ -1766,11 +1842,8 @@ import { wrap } from "../src/history-stats.js";
     },
 
     // (Re)shows el and arms its fade-out: fades in (the two opacity writes must land
-    // in separate frames, or no transition), then startFade. With a third argument,
-    // only a render that directly follows a real pointer gesture (justMoved === true)
-    // may do so — a data refresh under a still pointer must not reopen a tooltip.
-    armAutoFade: function (el, duration, justMoved) {
-      if (arguments.length >= 3 && justMoved !== true) return;
+    // in separate frames, or no transition), then startFade.
+    armAutoFade: function (el, duration) {
       el.style.opacity = '0';
       requestAnimationFrame(function () { el.style.opacity = '1'; });
       hecUi.startFade(el, duration);
@@ -1969,10 +2042,9 @@ import { wrap } from "../src/history-stats.js";
       name: 'lockAndHandle',
       test: function (c, p) {
         var me = c.me;
-        var _inZone = me._hecInLockAndHandleZone(p.x0, p.y0) && !me._hecHandleButtons();
-        if (!_inZone) return false;
+        if (!me._hecOnLockAndHandle(p.x0, p.y0)) return false;
         var _gRect = me.canvas.getBoundingClientRect();
-        me._hecShowDragGhost('', _gRect.width, _gRect.height, p.native ? p.native.clientX : undefined, p.native ? p.native.clientY : undefined, 'topleft', null);
+        me._hecShowDragGhost('', _gRect.width, _gRect.height, p.native, 'topleft', null);
         return true;
       },
       onMove: function (c, p, e) {
@@ -1987,7 +2059,7 @@ import { wrap } from "../src/history-stats.js";
             dragOver(c, _hOther, e.native, { dropFactor: _hecDropFactor(_hr, e.native.clientY) });
             var _place = _hOther.options.insertionPlace || {};
             var _hy = _place.before ? _hr.top : _hr.bottom;
-            me._hecShowInsertionMarker(_hr.left, _hy, _hr.width, 3, true, _place.linked ? 'var(--success-color,#4caf50)' : undefined, !!_place.linked);
+            me._hecShowInsertionMarker(_hr.left, _hy, _hr.width, true, _place.linked ? 'var(--success-color,#4caf50)' : undefined, !!_place.linked);
           } else {
             me._hecHideInsertionMarker();
           }
@@ -2045,7 +2117,7 @@ import { wrap } from "../src/history-stats.js";
         var _color = me.data.datasets[_idx] && me.data.datasets[_idx].borderColor || null;
         var _text = me.legend && me.legend.legendItems && me.legend.legendItems[_idx] && me.legend.legendItems[_idx].text || '';
         p.dragColor = _color;
-        me._hecShowDragGhost(_text, _box && _box.width, _box && _box.height, p.native ? p.native.clientX : undefined, p.native ? p.native.clientY : undefined, 'center', _color);
+        me._hecShowDragGhost(_text, _box && _box.width, _box && _box.height, p.native, 'center', _color);
         return true;
       },
       onMove: function (c, p, e) {
@@ -2066,7 +2138,7 @@ import { wrap } from "../src/history-stats.js";
         var _lbl = me.data.labels[_idx];
         var _labelStr = Array.isArray(_lbl) ? _lbl.join(' ') : _lbl;
         var _labelW = me._hecRowRects()[_idx].width;
-        me._hecShowDragGhost(_labelStr, _labelW, 20, p.native ? p.native.clientX : undefined, p.native ? p.native.clientY : undefined, 'center', null);
+        me._hecShowDragGhost(_labelStr, _labelW, 20, p.native, 'center', null);
         return true;
       },
       onMove: function (c, p, e) {
@@ -2145,9 +2217,7 @@ import { wrap } from "../src/history-stats.js";
   function _hecDragMoveTick(c, p, e, noGhost) {
     var me = c.me;
     fire(c, 'dragmove', e.x, e.y, { overChart: e.native && e.native.clientX !== undefined ? me._hecChartAt(e.native.clientX, e.native.clientY) : null });
-    if (!noGhost && me._hecDragGhostEl && e.native) {
-      me._hecMoveDragGhost(e.native.clientX, e.native.clientY);
-    }
+    if (!noGhost) me._hecMoveDragGhost(e.native);
   }
 
   // Cross-graph drag feedback — scans for whichever OTHER chart's canvas
@@ -2306,7 +2376,7 @@ import { wrap } from "../src/history-stats.js";
     }
     // Grouped lock+handle zone: a true single click toggles the lock (singleclick — a
     // double-click there, or a tap-then-drag moving the graph, never does)
-    if (gestureType === 'singleclick' && me._hecInLockAndHandleZone(_hx, _hy) && !me._hecHandleButtons()) {
+    if (gestureType === 'singleclick' && me._hecOnLockAndHandle(_hx, _hy)) {
       me._hecToggleYAxisLock();
     }
     // A single click on a truncated Y-axis category label shows its full text (and a shortened
@@ -2638,23 +2708,21 @@ import { wrap } from "../src/history-stats.js";
   // The browser's context menu request: a right click, a long press, a tap with a pen's
   // button (Chrome: no contact reported at all, only this). On a graph the browser's own
   // menu never opens: it's the longpress gesture. During a contact, it's that contact's
-  // long press, fired now unless already; right after a contact released from its long
-  // press, at the same place (a browser reporting it at the release), it's that one's
+  // long press, fired now unless it already was (_ofActedPress)
   function hecContextMenu(c) {
-    var gs = c.gs, e = c.e, cfg = c.cfg;
+    var gs = c.gs, e = c.e, p = gs.pending;
     if (e.native) e.native.preventDefault();
-    var p = gs.pending;
-    if (p) {
-      if (p.longPressFired) return;
-      cancelLongPress(gs);
-      p.longPressFired = true;
-      fire(c, 'longpress', p.x0, p.y0);
-      return;
-    }
-    var last = gs.longPressReleased;
-    gs.longPressReleased = null;
-    if (last && Date.now() - last.t < cfg.contextMenuAfterMs && Math.abs(last.x - e.x) + Math.abs(last.y - e.y) <= cfg.dragSlop) return;
-    fire(c, 'longpress', e.x, e.y);
+    if (_ofActedPress(e.native)) return;
+    if (!p) { fire(c, 'longpress', e.x, e.y); return; }
+    cancelLongPress(gs);
+    longPressOf(c, p);
+  }
+
+  // The contact p's long press
+  function longPressOf(c, p) {
+    p.longPressFired = true;
+    _pressActed();
+    fire(c, 'longpress', p.x0, p.y0);
   }
 
   // Whether the label src dropped before or after the label tgt stays where it is
@@ -2699,7 +2767,6 @@ import { wrap } from "../src/history-stats.js";
       try { me.canvas.setPointerCapture(e.native.pointerId); } catch (_err) { /* pointer already gone */ }
     }
 
-    gs.longPressReleased = null;
     if (gs.count === 1) {
       // Independent events, defined purely by time and distance — the
       // pointer's gesture settings (cfg.dragSlop, cfg.longPressMs):
@@ -2752,8 +2819,7 @@ import { wrap } from "../src/history-stats.js";
         // gs.pending stays alive (not cleared) — with the finger still
         // down, long-press doesn't end the gesture: a normal drag can
         // still follow right after, in the same continuous contact.
-        _pending.longPressFired = true;
-        fire(c, 'longpress', _pending.x0, _pending.y0);
+        longPressOf(c, _pending);
       }, cfg.longPressMs);
 
     } else if (gs.count === 2) {
@@ -2884,9 +2950,7 @@ import { wrap } from "../src/history-stats.js";
         // Click and long-press are mutually exclusive — a long-press already
         // fired for this contact, so releasing without ever moving does NOT
         // become a click, even though gs.pending stayed alive to allow a drag
-        // to follow (which didn't happen here). A context menu the browser
-        // reports for it now, at the release, is that same long press's.
-        gs.longPressReleased = { t: Date.now(), x: pu.x0, y: pu.y0 };
+        // to follow (which didn't happen here).
       } else if (pu.barrelPressed) {
         // The barrel button was pressed while the tip stayed down: whatever it did
         // (a double press is a dblclick) was done then — no click at release
@@ -3133,7 +3197,7 @@ import { wrap } from "../src/history-stats.js";
     // The marker of a row dropped at y shown there (excludeIdx: the row dragged), or hidden
     _hecMarkRow: function (y, excludeIdx) {
       var at = this._hecYAxisInsertAt(y, excludeIdx, false), r = this.canvas.getBoundingClientRect();
-      if (at) this._hecShowInsertionMarker(r.left, r.top + at.markerY, r.width, 3, true);
+      if (at) this._hecShowInsertionMarker(r.left, r.top + at.markerY, r.width, true);
       else this._hecHideInsertionMarker();
     },
 
@@ -3427,12 +3491,8 @@ import { wrap } from "../src/history-stats.js";
       return typeof _t === 'string';
     },
 
-    /**
-        * @private
-        * Generic pointer/wheel gesture state machine feeding options.customEvent and
-        * options.panX/zoomX. See the comment block in handleEvent above
-        * for provenance of the timing constants and structure.
-        */
+    // The gesture detector's entry: one pointer, wheel or context menu event, to its part
+    // (GESTURE_EVENTS) — feeding options.customEvent and options.panX/zoomX
     // (cfg: the detector's fixed constants; the long-press duration and the immobility
     // distance are the pointer type's — Chart.defaults.global.gestures, see
     // Chart.hecGestures)
@@ -3581,7 +3641,7 @@ import { wrap } from "../src/history-stats.js";
     // lock+handle zone (fire), and from hecSetYAxisLocked.
     _hecToggleYAxisLock: function () {
       var me = this;
-      if (!me.options.scales || !me.options.scales.yAxes || !me.options.scales.yAxes.length) return;
+      if (!me._hecHasYAxisLock()) return;
       if (me._hecYAxisLock) {
         me._hecReleaseYAxes();
         me._hecUpdateYAxisState();
@@ -3731,18 +3791,19 @@ import { wrap } from "../src/history-stats.js";
 
     // ── The controls at the top left: the lock+handle zone, its buttons, the chain icon, their boxes ──
 
-    // Whether the lock+handle zone shows anything: the handle, the padlock or handleButtons
-    _hecHasControls: function () {
-      return this.options.moveHandleVisible !== false || this._hecHasYAxisLock() || !!this._hecHandleButtons();
-    },
 
     // Grouped lock+handle zone: around the icons shown (_hecLockAndHandleRect) — the move
     // handle and the lock icon, see _hecUpdateDragTouchOverlays, or options.handleButtons'
     // (18px per button when it shows more than one) — a floating icon
     // (_hecTopTargetAt): on it, or within the picking margin around it, wherever it is
-    // drawn; none while it shows nothing (_hecHasControls).
+    // drawn; none while it shows nothing.
     _hecInLockAndHandleZone: function (x, y) {
       return this._hecTopTargetAt(x, y) === 'lockAndHandle';
+    },
+
+    // On the lock+handle zone while it shows them — not handleButtons
+    _hecOnLockAndHandle: function (x, y) {
+      return this._hecInLockAndHandleZone(x, y) && !this._hecHandleButtons();
     },
 
     // The box around the icons shown in the lock+handle zone (canvas-relative), CTRL_H high
@@ -3834,9 +3895,8 @@ import { wrap } from "../src/history-stats.js";
       if (!b || !this._hecInLockAndHandleZone(x, y)) return null;
       // (each icon: its slot of the zone's box, less CTRL_BUTTON_INSET on each side)
       var _w = this._hecLockAndHandleWidth() / b.length;
-      var _x = this._hecLockAndHandleRect().x;
-      var _y = this._hecLockAndHandleRect().y;
-      var rects = b.map(function (btn, k) { return { x: _x + k * _w + CTRL_BUTTON_INSET, y: _y, width: _w - 2 * CTRL_BUTTON_INSET, height: CTRL_H }; });
+      var _z = this._hecLockAndHandleRect();
+      var rects = b.map(function (btn, k) { return { x: _z.x + k * _w + CTRL_BUTTON_INSET, y: _z.y, width: _w - 2 * CTRL_BUTTON_INSET, height: CTRL_H }; });
       var _i = _hecPick(x, y, rects);
       return _i === PICK_BETWEEN ? PICK_BETWEEN : _i >= 0 ? b[_i] : null;
     },
@@ -4603,8 +4663,8 @@ import { wrap } from "../src/history-stats.js";
     _hecShowLegendMarker: function (found, color) {
       if (!found) { this._hecHideInsertionMarker(); return; }
       var _r = this.canvas.getBoundingClientRect();
-      if (found.horizontal) this._hecShowInsertionMarker(_r.left + found.markerX, _r.top + found.markerY, found.markerW, 3, true, color);
-      else this._hecShowInsertionMarker(_r.left + found.markerX + 2, _r.top + found.markerY, 3, found.markerH, false, color);
+      if (found.horizontal) this._hecShowInsertionMarker(_r.left + found.markerX, _r.top + found.markerY, found.markerW, true, color);
+      else this._hecShowInsertionMarker(_r.left + found.markerX + 2, _r.top + found.markerY, found.markerH, false, color);
     },
 
     // Drag ghost — a small floating label that follows the pointer during a
@@ -4614,7 +4674,7 @@ import { wrap } from "../src/history-stats.js";
     // position:fixed on document.body (not the canvas's own parent) since the
     // ghost must follow the pointer anywhere on screen, not stay confined to
     // the chart's own bounds.
-    _hecShowDragGhost: function (text, width, height, clientX, clientY, anchor, color) {
+    _hecShowDragGhost: function (text, width, height, ev, anchor, color) {
       this._hecDestroyDragGhost();
       var _el = _div('position:fixed;pointer-events:none;z-index:9999;opacity:0.65;' +
         'background:var(--card-background-color,#fff);border:2px solid ' + (color || 'var(--primary-color,#03a9f4)') + ';' +
@@ -4625,12 +4685,12 @@ import { wrap } from "../src/history-stats.js";
       _el.textContent = text || '';
       document.body.appendChild(_el);
       this._hecDragGhostEl = _el;
-      this._hecMoveDragGhost(clientX, clientY);
+      this._hecMoveDragGhost(ev);
     },
 
-    _hecMoveDragGhost: function (clientX, clientY) {
+    _hecMoveDragGhost: function (ev) {
       var _el = this._hecDragGhostEl;
-      if (_el) { _el.style.left = clientX + 'px'; _el.style.top = clientY + 'px'; }
+      if (_el && ev) { _el.style.left = ev.clientX + 'px'; _el.style.top = ev.clientY + 'px'; }
     },
 
     _hecDestroyDragGhost: function () {
@@ -4642,7 +4702,7 @@ import { wrap } from "../src/history-stats.js";
     // per-chart) via Chart.prototype — only one drag can be in progress across
     // all charts at once.
     // (chain: a chain icon in its middle — a graph dropped into a group of linked graphs)
-    _hecShowInsertionMarker: function (x, y, width, height, horizontal, color, chain) {
+    _hecShowInsertionMarker: function (x, y, length, horizontal, color, chain) {
       var _el = document.getElementById('_hec_insert');
       if (!_el) {
         _el = document.createElement('div');
@@ -4654,15 +4714,15 @@ import { wrap } from "../src/history-stats.js";
         _el.style.cssText = 'position:fixed;pointer-events:none;z-index:9999;left:' + left + 'px;top:' + top + 'px;width:' + w + 'px;height:' + h + 'px;background:' + _c + ';border-radius:2px;';
       };
       if (horizontal) {
-        _bar(x, y - 1, width, 3);
+        _bar(x, y - 1, length, 3);
         _el.innerHTML = '<div style="position:absolute;left:-8px;top:-4px;width:0;height:0;' +
           'border-top:5px solid transparent;border-bottom:5px solid transparent;' +
           'border-left:8px solid ' + _c + ';"></div>' +
           ( chain ? '<div style="position:absolute;left:50%;top:1px;transform:translate(-50%,-50%);display:flex;padding:2px;border-radius:' + CTRL_H / 2 + 'px;background:' + _c + ';">' +
                     _chainIcon('var(--text-primary-color,#fff)') + '</div>' : '' );
       } else {
-        var _h15 = Math.round(height * 1.5);
-        _bar(x - 6, y + Math.round((height - _h15) / 2), 3, _h15);
+        var _h15 = Math.round(length * 1.5);
+        _bar(x - 6, y + Math.round((length - _h15) / 2), 3, _h15);
         _el.innerHTML = '<div style="position:absolute;top:-2px;left:-4px;width:0;height:0;' +
           'border-left:5px solid transparent;border-right:5px solid transparent;' +
           'border-top:5px solid ' + _c + ';"></div>';
@@ -4846,7 +4906,7 @@ import { wrap } from "../src/history-stats.js";
           var _bottom = Math.max.apply(null, _hb.map(function (b) { return b.top + b.height; }));
           me._hecPlaceAt(ensureOverlay('_hecLegendTouchEl'), _left - _margin, _top - _margin, _right - _left + 2 * _margin, _bottom - _top + 2 * _margin);
         }
-      } else if (_hasRows(me)) {
+      } else {
         // (the label column, or each name above its row — a zone of its own: never over the blocks)
         var _spots = me._hecRowNames() || [{ x: 0, y: 0, width: me.chartArea.left, height: me.canvas.offsetHeight }];
         _spots.forEach(function (r, i) { me._hecPlaceAt(ensureOverlay('_hecLabelTouchEl' + i), r.x, r.y, r.width, r.height); });
@@ -4964,7 +5024,9 @@ import { wrap } from "../src/history-stats.js";
       var _ar = anchorEl.getBoundingClientRect();
       _el._hecPoint = { anchor: anchorEl, dx: caret.x - _ar.left, dy: caret.y - _ar.top };
       Chart.hecUi.showIfPointShown(_el);
-      Chart.hecUi.armAutoFade(_el, _readingTime, justMoved);
+      // (only by a render that directly follows a real pointer gesture: a data refresh under a
+      // still pointer must not reopen a tooltip)
+      if (justMoved) Chart.hecUi.armAutoFade(_el, _readingTime);
 
       // The top-left corner of a box w × h beside the point (c.x, c.y), on the side its
       // alignment says — Chart.js's own rule (getBackgroundPoint in deps/Chart.js)

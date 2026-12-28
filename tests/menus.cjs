@@ -161,7 +161,7 @@ module.exports = async function()
         await t.page.keyboard.press('Escape'); await t.wait(300);
         await t.page.click('#b7_0'); await t.page.keyboard.type('pow'); await t.wait(400);
         await t.openDevice(0, 'sensor.power'); await t.wait(300);
-        const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('a[data-entity]')].find(a=>a.offsetParent && a.getBoundingClientRect().width); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+        const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('a[data-series]')].find(a=>a.offsetParent && a.getBoundingClientRect().width); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
         if( !p ) return 'no entity line';
         const msg = () => t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent : null; })()`);
         await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
@@ -176,7 +176,7 @@ module.exports = async function()
             await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(200);
             await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type(text); await t.wait(400);
             await t.openDevice(0, eid); await t.wait(300);
-            const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('[id^="es_0_series"] a[data-entity="${eid}"]')].find(a=>a.offsetParent); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
+            const p = await t.E(`(()=>{ const a=[...el.querySelectorAll('[id^="es_0_series"] a[data-series="${eid}"]')].find(a=>a.offsetParent); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.x+20,y:r.y+r.height/2}; })()`);
             if( !p ) return `no line: ${eid}`;
             await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
             return msg();
@@ -187,7 +187,7 @@ module.exports = async function()
         await t.page.click('#b7_0'); await t.page.keyboard.press('Control+A'); await t.page.keyboard.press('Backspace'); await t.page.keyboard.type('sensor.pow*'); await t.wait(400); await t.page.keyboard.press('Enter'); await t.wait(300);
         const out = await msg();
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 5); await t.wait(300);
-        return add === 'Add: sensor.power_kw / solid / blue' && second === 'Already in graph: sensor.power / solid / orange' && out === 'Already in graph: sensor.power / dashed / red'
+        return add === 'Add: sensor.power_kw / solid / blue' && second === 'Duplicate: sensor.power / solid / orange' && out === 'Already in graph: sensor.power / dashed / red'
             ? true : JSON.stringify({ add, second, out });
     });
     done(await t.close());
@@ -458,7 +458,7 @@ module.exports = async function()
             const g = await t3.E(`linePt(${line})`);
             await t3.page.mouse.move(g.x, g.y); await t3.page.mouse.down(); await t3.wait(100); await t3.page.mouse.up(); await t3.wait(400);
         }
-        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
+        const r = await t3.E(`(()=>{ const r = el.querySelector('#es_0_series_more a[data-series="${id}"]').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
         await t3.page.mouse.move(r.x, r.y); await t3.page.mouse.down(); await t3.wait(400); await t3.page.mouse.up(); await t3.wait(800);
         const chosen = await t3.E(`!!addBox()`);
         return chosen ? true : `${id} not chosen`;

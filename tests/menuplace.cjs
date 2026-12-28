@@ -20,7 +20,7 @@ module.exports = async function() {
   const scrollTo = async (sel, y) => { for( let k = 0; k < 120; k++ ) { const r = await R(sel); if( !r || r[0] <= y ) break; await t.E('window.scrollBy(0, 5)'); } await t.wait(300); };
   await t.step('a button under the stuck toolbar, little room below: its menu opens up, between the toolbar and the button — never on either', async () => {
     await scrollTo(`#bd-${barId}`, H - 130);
-    await t.E(`el.instance.intervalMenuSetVisibility(${barId}, true)`); await t.wait(500);
+    await t.E(`el.instance.openButtonMenu('interval', ${barId})`); await t.wait(500);
     const b = await R(`#bd-${barId}`), m = await R('#eb_0'), tb = await tbBottom(); await shut();
     return m && off(m, b) && m[0] >= tb - 1 && m[1] <= H ? true : JSON.stringify({ b, m, tb });
   });
@@ -28,7 +28,7 @@ module.exports = async function() {
     await t.E('window.scrollTo(0, 0)'); await t.wait(200);
     for( let k = 0; k < 120; k++ ) { const b = await R(`#bd-${barId}`), tb = await tbBottom(); if( !b || b[0] <= tb + 20 ) break; await t.E('window.scrollBy(0, 5)'); }
     await t.wait(300);
-    await t.E(`el.instance.intervalMenuSetVisibility(${barId}, true)`); await t.wait(500);
+    await t.E(`el.instance.openButtonMenu('interval', ${barId})`); await t.wait(500);
     const b = await R(`#bd-${barId}`), m = await R('#eb_0'), tb = await tbBottom(); await shut();
     return m && off(m, b) && m[0] >= tb - 1 && m[1] <= H ? true : JSON.stringify({ b, m, tb });
   });
@@ -145,5 +145,50 @@ module.exports = async function() {
     return m[2] !== 'none' && ( m[1] <= f[0] + 1 || m[0] >= f[1] - 1 ) ? true : JSON.stringify({ f, m });
   });
   done(await t2.close());
+  // ── The entity selector's field as wide as the room, whatever fraction of a pixel the card's width holds ──
+  const tw = await openCard({ type: 'custom:history-explorer-card', graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }, { mock: { series: true } });
+  await tw.step('the entity field as wide as the room allows, card widths with a fraction of a pixel: the date and the zoom buttons each stay on one line', async () => {
+    const r = await tw.E(`(()=>{ const I = el.instance, h = document.getElementById('host'), q = s => el.querySelector(s).getBoundingClientRect(), out = [];
+      I.entityLineWidths = () => ({ most: 300, all: 5000 });
+      for( const w of [980, 983.3, 990.5, 1000.25, 1007.7, 1013.9] ) { h.style.width = w + 'px'; I.resizeSelector(); if( q('#dr_0').height > 40 || q('#dl_0').height > 40 || Math.abs(q('#sl_0').top - q('#dl_0').top) > 20 ) out.push(w); }
+      return out; })()`);
+    return r.length === 0 ? true : 'wrapped at ' + r.join(', ');
+  });
+  await tw.step('every line of every menu of one height: the selector\'s types, devices, entities, attributes and display types, the options menu\'s and its submenus\'', async () => {
+    const heights = () => tw.E(`[...el.querySelectorAll('[id^="es_0"] > a, [id^="eo_0"] > a, [id^="eo_0"] > label')].filter(a => a.offsetParent).map(a => Math.round(( a.getBoundingClientRect().height - ( parseFloat(getComputedStyle(a).borderTopWidth) || 0 ) ) * 10) / 10)`);
+    const seen = [];
+    await tw.page.click('#b7_0'); await tw.wait(400); await tw.openDevice(0, 'climate.salon');
+    for( const id of ['#es_0_series_more a[data-series="climate.salon"]', '#es_0_series_more_more a'] ) { await tw.E(`el.querySelector('${id}').click()`); await tw.wait(300); }
+    seen.push(...await heights());
+    for( let i = 0; i < 6; i++ ) await tw.page.keyboard.press('Escape');
+    await tw.page.click('#bo_0'); await tw.wait(400);
+    for( const k of ['export', 'all', 'appearance'] ) { await tw.E(`el.querySelector('#eo_0_${k}').click()`); await tw.wait(250); seen.push(...await heights()); }
+    // (a theme's larger text: the lines and their symbols as much larger)
+    const size = () => tw.E(`(()=>{ const b = el.querySelector('#eo_0_export_sub'), a = b.querySelector('a'); b.style.display = 'block'; const r = [a, a.querySelector('svg')].map(x => x.getBoundingClientRect().height); b.style.display = 'none'; return r; })()`);
+    const was = await size(); await tw.E(`(document.body.style.fontSize = '20px', 0)`); const now = await size(), em = await tw.E(`parseFloat(getComputedStyle(el.querySelector('#eo_0')).fontSize)`); await tw.E(`(document.body.style.fontSize = '', 0)`);
+    const larger = em === 20 && now.every((h, k) => Math.abs(h / was[k] - 20 / 16) < 0.01);
+    return seen.length > 40 && new Set(seen).size === 1 && larger ? true : JSON.stringify({ n: seen.length, heights: [...new Set(seen)], em, was, now });
+  });
+  // ── The theme's font changed, the card and its menus open: nothing wraps, nothing out of the card ──
+  for( const w of [420, 700, 983.3] ) await tw.step(`a ${w} px card, the theme's font and its size changed (4 fonts, 11 to 24 px): the toolbar never wraps nor overlaps; the entity list, then a submenu of the options menu open: in the card, their lines of one height, never cut where there's room`, async () => {
+    await tw.E(`(()=>{ document.getElementById('host').style.width = '${w}px'; el.querySelectorAll('#tb_0 button, #b7_0').forEach(b => { b.style.font = 'inherit'; }); return 0; })()`);
+    const bar = () => tw.E(`(()=>{ const q = s => el.querySelector(s).getBoundingClientRect(), n = q('#tb_0'), mid = s => ( q(s).top + q(s).bottom ) / 2, bad = [];
+      for( const ids of [['#b1_0', '#bx_0', '#b2_0'], ['#bz_0', '#b4_0', '#by_0', '#b5_0'], ['#bd_0', '#b7_0', '#bo_0']] ) if( ids.some(k => Math.abs(mid(k) - mid(ids[0])) > 6) ) bad.push(ids[0] + ' wrapped');
+      for( const s of ['#dl_0', '#dr_0', '#bd_0', '#bo_0'] ) if( q(s).right > n.right + 1 || q(s).left < n.left - 1 ) bad.push(s + ' out');
+      if( Math.abs(mid('#sl_0') - mid('#dl_0')) < 8 && ( q('#dl_0').right > q('#bd_0').left + 0.6 || q('#bo_0').right > q('#dr_0').left + 0.6 ) ) bad.push('overlap');
+      const b = el.querySelector('#bx_0'); if( b.scrollWidth > b.clientWidth + 1 || q('#bx_0').height > 40 ) bad.push('date cut');
+      return bad.join(', '); })()`);
+    const menus = () => tw.E(`(()=>{ const bad = [], c = el.querySelector('#maincard').getBoundingClientRect(); for( const b of el.querySelectorAll('[data-card-menu]') ) if( b.style.display === 'block' && b.offsetParent ) {
+      const l = [...b.children].filter(a => a.tagName === 'A' && a.offsetParent), r = b.getBoundingClientRect(); if( new Set(l.map(a => Math.round(a.getBoundingClientRect().height))).size > 1 ) bad.push(b.id + ' heights');
+      if( r.right > c.right + 1 || r.left < c.left - 1 ) bad.push(b.id + ' out'); if( ${w} > 600 && ( b._root?._cascade.at(-1) === b || !b._cascade ) && l.some(a => a.scrollWidth > a.clientWidth + 1) ) bad.push(b.id + ' cut'); } return bad.join(', '); })()`);
+    const bad = [], fonts = async (what, look) => { for( const f of ['Arial', 'DejaVu Sans', 'Liberation Serif', 'Liberation Mono'] ) for( const z of [11, 16.3, 24] ) {
+      await tw.E(`(Object.assign(document.body.style, { fontFamily: '${f}', fontSize: '${z}px' }), 0)`); await tw.wait(90); const r = await look(); if( r ) bad.push(`${what}, ${f} ${z}px: ${r}`); } };
+    await fonts('toolbar', bar);
+    await tw.page.click('#b7_0'); await tw.wait(300); await fonts('list', menus); for( let i = 0; i < 3; i++ ) await tw.page.keyboard.press('Escape');
+    await tw.wait(200); await tw.page.click('#bo_0'); await tw.wait(300); await tw.E(`el.querySelector('#eo_0_all').click()`); await tw.wait(300); await fonts('options', menus);
+    await tw.E(`(el.instance.closeOptionsMenus(), Object.assign(document.body.style, { fontFamily: '', fontSize: '' }), 0)`); await tw.wait(200);
+    return bad.length ? bad.slice(0, 5).join(' | ') : true;
+  });
+  done(await tw.close());
   return { passed, failed };
 };

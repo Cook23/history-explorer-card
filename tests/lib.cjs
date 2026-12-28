@@ -116,7 +116,7 @@ class Tester
     async pickEntity(k, id, opts = {})
     {
         await this.openDevice(k, id);
-        await this.page.click(`#es_${k}_series_more a[data-entity="${id}"]`, opts);
+        await this.page.click(`#es_${k}_series_more a[data-series="${id}"]`, opts);
     }
     async tap(q) { await this.touch('touchStart', [q]); await this.wait(60); await this.touch('touchEnd', []); }
     async touchMove(a, c, steps = 16, ms = 30) { for( let i = 1; i <= steps; i++ ) { await this.touch('touchMove', [{ x: a.x + (c.x - a.x) * i / steps, y: a.y + (c.y - a.y) * i / steps }]); await this.wait(ms); } }

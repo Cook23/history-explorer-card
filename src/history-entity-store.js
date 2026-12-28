@@ -19,15 +19,12 @@
 
 import { insertAll, maxOf, entryOf } from "./history-arrays.js";
 
-// An entry is a plain string or an object with an .entity field
-export function entityIdOf(e)
-{
-    return typeof e === 'string' ? e : e.entity;
-}
-
 // Whether a group id is one (a graph alone: none)
 export const isGroup = id => id !== null && id !== undefined;
-const isObj = e => typeof e === 'object' && e !== null;
+
+// Entries copied: put in the store, they live on in the card — the ones copied (the YAML's) stay
+// as they are
+export const copiesOf = entries => JSON.parse(JSON.stringify(entries));
 
 // Field k of entry src taken over on dst: missing, it was cleared (a curve hidden back to
 // visible drops 'hidden' from what's saved) — cleared too, not skipped: skipping it would
@@ -40,7 +37,7 @@ export const takeField = (dst, src, k) => { if( src[k] === undefined ) delete ds
 // YAML's curves (added from the card)
 export function inYamlGroup(e, yaml)
 {
-    const y = isObj(e) ? yaml.find(y => keyOf(y) === keyOf(e)) : undefined;
+    const y = yaml.find(y => keyOf(y) === keyOf(e));
     return y ? y.groupId === e.groupId : null;
 }
 
@@ -60,7 +57,7 @@ export function yamlGraphKey(graphId)
 // existed. Kept by the curve whichever graph it moves to.
 export function keyOf(e)
 {
-    return isObj(e) && e.copy ? e.entity + '#' + e.copy : entityIdOf(e);
+    return e.copy ? e.entity + '#' + e.copy : e.entity;
 }
 
 export class EntityStore
@@ -84,19 +81,19 @@ export class EntityStore
     has(key) { return this.indexOf(key) >= 0; }
 
     // The curves of series id, whichever their copy
-    curvesOf(id) { return this.list.filter(e => entityIdOf(e) === id); }
+    curvesOf(id) { return this.list.filter(e => e.entity === id); }
 
     // The copy number of a new curve of series id: the first one free (0: none shown)
     newCopy(id)
     {
-        const used = new Set(this.curvesOf(id).map(e => ( isObj(e) && e.copy ) || 0));
+        const used = new Set(this.curvesOf(id).map(e => e.copy || 0));
         let n = 0;
         while( used.has(n) ) n++;
         return n;
     }
 
     // A curve's entry (by its key) within one group
-    inGroup(key, groupId) { return this.list.find(e => isObj(e) && keyOf(e) === key && e.groupId === groupId); }
+    inGroup(key, groupId) { return this.list.find(e => keyOf(e) === key && e.groupId === groupId); }
 
     statics() { return this.list.filter(e => e.isStatic); }
 
@@ -117,11 +114,11 @@ export class EntityStore
     // after the nearest entry before it still in the list, else first
     savedList()
     {
-        const out = this.list.filter(e => !e?.unsavedFrom);
-        for( const e of this.list.filter(e => e?.unsavedFrom) ) {
+        const out = this.list.filter(e => !e.unsavedFrom);
+        for( const e of this.list.filter(e => e.unsavedFrom) ) {
             const { unsavedFrom: u, ...saved } = e;
             for( const k of PLACEMENT_FIELDS ) takeField(saved, u, k);
-            const inGroup = k => isObj(out[k]) && out[k].groupId === u.groupId;
+            const inGroup = k => out[k].groupId === u.groupId;
             const after = test => {
                 for( let j = u.preceding.length - 1; j >= 0; j-- ) {
                     const k = out.findIndex(x => keyOf(x) === u.preceding[j]);
@@ -196,13 +193,13 @@ export class EntityStore
     // one) —, keeps the YAML ones
     removeDynamic(groupId = undefined)
     {
-        this.list = this.list.filter(e => ( isObj(e) && e.isStatic ) || ( groupId !== undefined && e?.groupId !== groupId ));
+        this.list = this.list.filter(e => e.isStatic || ( groupId !== undefined && e.groupId !== groupId ));
     }
 
     // Fields taken off an entry (what the levels then give it again, at its place)
     withoutFields(entry, fields)
     {
-        if( isObj(entry) ) for( const f of fields ) delete entry[f];
+        for( const f of fields ) delete entry[f];
     }
 
     // Entries (the YAML's, as it declares them — yaml: all of them, in its order) put back at
@@ -221,32 +218,23 @@ export class EntityStore
                 for( const k of before ) { const i = this.list.findIndex(e => keyOf(e) === k); if( i >= 0 && test(this.list[i]) ) return i; }
                 return -1;
             };
-            const inGroup = e => isObj(e) && e.groupId === entry.groupId;
+            const inGroup = e => e.groupId === entry.groupId;
             let i = after(inGroup);
             if( i >= 0 ) i++;
             else i = this.list.findIndex(inGroup);
             if( i < 0 ) {
                 const k = after(() => true);
                 i = k < 0 ? 0 : k + 1;
-                const g = isObj(this.list[k]) ? this.list[k].groupId : undefined;
-                while( k >= 0 && g !== undefined && i < this.list.length && isObj(this.list[i]) && this.list[i].groupId === g ) i++;
+                const g = this.list[k]?.groupId;
+                while( k >= 0 && g !== undefined && i < this.list.length && this.list[i].groupId === g ) i++;
             }
             this.list.splice(i, 0, entry);
             // (in the graph of its group the YAML puts it in, at that graph's place — graphIndex —
             // as the curves already there have it: the one before it, else the one after it)
-            const same = e => e !== entry && isObj(e) && e.groupId === entry.groupId && e.graphId === entry.graphId;
+            const same = e => e !== entry && e.groupId === entry.groupId && e.graphId === entry.graphId;
             const near = this.list.slice(0, i).reverse().find(same) ?? this.list.slice(i + 1).find(same);
             if( near?.graphIndex !== undefined ) entry.graphIndex = near.graphIndex;
         }
-    }
-
-    // A curve's entry, by its key, as an object (a string entry is converted in place)
-    entry(key)
-    {
-        const i = this.indexOf(key);
-        if( i < 0 ) return undefined;
-        if( !isObj(this.list[i]) ) this.list[i] = { entity: this.list[i] };
-        return this.list[i];
     }
 
     // Makes every group contiguous again, groups in order of first appearance
@@ -254,7 +242,7 @@ export class EntityStore
     {
         const groups = new Map();
         for( const e of this.list ) {
-            const key = (isObj(e) ? e.groupId : undefined) ?? Symbol();
+            const key = e.groupId ?? Symbol();
             entryOf(groups, key).push(e);
         }
         this.list = [...groups.values()].flat();
@@ -269,7 +257,7 @@ export class EntityStore
         this.list.splice(i, 1);
         entry.groupId = groupId;
         let last = -1;
-        this.list.forEach((e, k) => { if( isObj(e) && e.groupId === groupId ) last = k; });
+        this.list.forEach((e, k) => { if( e.groupId === groupId ) last = k; });
         if( last >= 0 ) this.list.splice(last + 1, 0, entry); else this.list.push(entry);
     }
 
@@ -280,7 +268,7 @@ export class EntityStore
     setGraphOrder(groupId, entities)
     {
         const keys = new Set(entities.map(keyOf));
-        const mine = e => isObj(e) && e.groupId === groupId && keys.has(keyOf(e));
+        const mine = e => e.groupId === groupId && keys.has(keyOf(e));
         const entries = this.list.filter(mine);
         const first = this.list.findIndex(mine);
         const rest = this.list.filter(e => !mine(e));
@@ -295,7 +283,7 @@ export class EntityStore
     syncGroupOrder(groupId, shownKeys)
     {
         if( !isGroup(groupId) ) return;
-        const mine = e => isObj(e) && e.groupId === groupId;
+        const mine = e => e.groupId === groupId;
         const first = this.list.findIndex(mine);
         if( first < 0 ) return;
         const rank = e => { const i = shownKeys.indexOf(keyOf(e)); return i < 0 ? Infinity : i; };
@@ -309,15 +297,15 @@ export class EntityStore
     // targetKeys — a graph (or a whole block) moved above or below another one
     moveBefore(movedKeys, targetKeys, before)
     {
-        const moving = e => isObj(e) && movedKeys.has(keyOf(e));
+        const moving = e => movedKeys.has(keyOf(e));
         const moved = this.list.filter(moving);
         const rest = this.list.filter(e => !moving(e));
         let at;
         if( before ) {
-            at = rest.findIndex(e => isObj(e) && targetKeys.has(keyOf(e)));
+            at = rest.findIndex(e => targetKeys.has(keyOf(e)));
         } else {
             let last = -1;
-            rest.forEach((e, k) => { if( isObj(e) && targetKeys.has(keyOf(e)) ) last = k; });
+            rest.forEach((e, k) => { if( targetKeys.has(keyOf(e)) ) last = k; });
             at = last < 0 ? rest.length : last + 1;
         }
         insertAll(rest, at < 0 ? rest.length : at, moved);

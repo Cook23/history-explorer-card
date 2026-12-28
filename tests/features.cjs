@@ -9,10 +9,11 @@ module.exports = async function()
 {
     let passed = 0, failed = 0;
     const done = r => { passed += r.passed; failed += r.failed; };
-    const wsOf = (t, type) => t.E(`__ws.filter(w=>w.type==='${type}')`);
+    // (the recorded entities' request, for the selector's list, apart — here, in OWN: a history's with no end)
+    const wsOf = (t, type) => t.E(`__ws.filter(w=>w.type==='${type}' && w.end)`);
     // (the requests for the window itself — not those of the values around it the automatic Y
     // axis asks: their time outside the window, see card-history.js _askNeighbours)
-    const OWN = `(w => { const I = el.instance; return ( w.end ? Date.parse(w.end) : Date.now() ) > Date.parse(I.startTime) && Date.parse(w.start) < Date.parse(I.endTime); })`;
+    const OWN = `(w => { const I = el.instance; return w.end && Date.parse(w.end) > Date.parse(I.startTime) && Date.parse(w.start) < Date.parse(I.endTime); })`;
     const ownWsOf = (t, type) => t.E(`__ws.filter(w=>w.type==='${type}').filter(${OWN})`);
 
     // ── History ──
@@ -23,7 +24,7 @@ module.exports = async function()
         const ws = await ownWsOf(t, 'history/history_during_period');
         const t0 = await t.E('Date.parse(el.instance.startTime)');
         const of = id => ws.filter(w => w.ids.length === 1 && w.ids[0] === id), ok = id => of(id).length >= 1 && Math.min(...of(id).map(w => Date.parse(w.start))) <= t0;
-        return ok('sensor.power') && ok('binary_sensor.a') && ws.every(w => w.ids.length === 1 && Date.parse(w.end) - Date.parse(w.start) <= 25 * HOUR) ? true : JSON.stringify(ws);
+        return ok('sensor.power') && ok('binary_sensor.a') && ws.every(w => w.ids.length === 1 && Date.parse(w.end) - Date.parse(w.start) <= 26 * HOUR) ? true : JSON.stringify(ws);   // (26 h in the minute after a whole hour: the hour before the window's start too)
     });
     await t.step('history: the curve gets every point, the timeline its state changes', async () => {
         const c = (await t.E('datasets(0)'))[0]; const tl = await t.E('datasets(1)');
@@ -102,7 +103,7 @@ module.exports = async function()
     const hours = () => t.E('el.instance.activeRange.minutes / 60');
     const dayAsked = () => t.E(`window.__ws.filter(${OWN}).some(w => w.type === 'recorder/statistics_during_period' && w.period === 'day')`);
     await t.step('the menu of the ranges: 1, 2, 5 and 10 years listed; 3, 4 and 6 to 9 years not listed (reached by the magnifiers)', async () => {
-        const r = await t.E(`(()=>{ el.instance.rangeMenuSetVisibility(0, true); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
+        const r = await t.E(`(()=>{ el.instance.openButtonMenu('range', 0); const y=[...el.querySelectorAll('#ey_0 a[id^="ey_0_"]')].map(a => +a.id.slice(5)).filter(h => h >= 8760).map(h => h / 8760).join(' '); el.instance._closeMenu(el.instance._rangeMenu(0)); return y; })()`);
         return r === '1 2 5 10' ? true : r;
     });
     await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in 3 blocks over the window and a month before it — nothing coarser asked', async () => {
@@ -112,7 +113,7 @@ module.exports = async function()
     });
     await t.step('the magnifier\'s zoom out (−): a year at a time, 2 to 10 years, then no further', async () => {
         const r = [];
-        for( let i = 0; i < 10; i++ ) { await t.E('el.instance.decZoom()'); await t.wait(300); r.push(( await hours() ) / 8760); }
+        for( let i = 0; i < 10; i++ ) { await t.E('el.instance.zoomOut()'); await t.wait(300); r.push(( await hours() ) / 8760); }
         return r.join(' ') === '2 3 4 5 6 7 8 9 10 10' ? true : r.join(' ');
     });
     await t.step('10 years: the cache reaches back to the window\'s start; the daily statistics asked and drawn — the tooltip naming them: Statistics 1 d', async () => {
@@ -956,7 +957,7 @@ module.exports = async function()
         return t.E(`(()=>{ const card=el.querySelector('#maincard').getBoundingClientRect();
             const els=[...el.querySelectorAll('#tb_0 button, #tb_0 select, #tb_0 input')].filter(b=>b.offsetParent);
             const out=els.filter(b=>{ const r=b.getBoundingClientRect(); return r.left<card.left-1||r.right>card.right+1; }).map(b=>b.id);
-            const rows=new Set(els.filter(b=>b.id!=='b7_0'&&b.id!=='bo_0').map(b=>Math.round(b.getBoundingClientRect().top/10))).size;
+            const rows=new Set(els.filter(b=>!['b7_0','bo_0','bd_0'].includes(b.id)).map(b=>Math.round(b.getBoundingClientRect().top/10))).size;
             const c=graphAt(0).chart, A=c.chartArea, s0=c.scales['y-axis-0'];
             return { out, rows, inside: c.options.scales.yAxes[0].ticks.mirror, outsideKept: !graphAt(1).chart.options.scales.yAxes[0].ticks.mirror,
                      plotLeft: Math.round(A.left), boxes: (s0._hecDeferredLabels||[]).length, boxColor: c.options.scales.yAxes[0].ticks.hecBackdrop ? c.constructor.hecUi.background(c.canvas, c.constructor.hecUi.BOX_OPACITY) : null,
@@ -1174,11 +1175,11 @@ module.exports = async function()
         const l6 = await live();
         const z = await at('#by_0'); await t.page.mouse.dblclick(z.x, z.y); await t.wait(1200);
         const [, , h] = await win(), mode = await t.E('!!el.instance.state.zoomMode'), l24 = await live();
-        await t.E('el.instance.incZoom()'); await t.wait(1200); const lInc = await live();
-        await t.E('el.instance.decZoom()'); await t.wait(1200); const lDec = await live();
+        await t.E('el.instance.zoomIn()'); await t.wait(1200); const lInc = await live();
+        await t.E('el.instance.zoomOut()'); await t.wait(1200); const lDec = await live();
         // (looking at the history: the window keeps its middle)
         await t.E('el.instance.showDay("2026-01-10")'); await t.wait(1200);
-        await t.E('el.instance.decZoom()'); await t.wait(1200);
+        await t.E('el.instance.zoomOut()'); await t.wait(1200);
         const [h0, h1] = await win();
         return h === 24 && mode === false && l6 && l24 && lInc && lDec && h0 === '2026-01-09T12:00:00Z' && h1 === '2026-01-11T12:00:00Z' ? true : JSON.stringify({ h, mode, l6, l24, lInc, lDec, h0, h1 });
     });
@@ -1616,8 +1617,8 @@ module.exports = async function()
     });
     await t.step('zoomed out or in, in real time: the present kept where it is', async () => {
         await t.E('el.instance.today()');
-        await t.E('el.instance.decZoom()'); const out = await liveWin();
-        await t.E('el.instance.incZoom()'); const back = await liveWin();
+        await t.E('el.instance.zoomOut()'); const out = await liveWin();
+        await t.E('el.instance.zoomIn()'); const back = await liveWin();
         return out.live && back.live && atPresent(out, 0) && atPresent(back, 0) && out.span === 2 * 86400 && back.span === 86400 ? true : JSON.stringify({ out, back });
     });
     await t.step('zoomed out then in, in real time with some time empty after the present (less than a graduation): the present kept where it is on screen', async () => {
@@ -1626,8 +1627,8 @@ module.exports = async function()
         await t.E(`(()=>{ const I=el.instance; I.moveTimeWindow(new Date(+new Date(I.startTime) + 0.75 * I.graduationMs())); })()`);
         const pos = () => t.E(`(()=>{ const I=el.instance, a=+new Date(I.startTime), b=+new Date(I.endTime); return { f: Math.round((Date.now() - a) / (b - a) * 1000) / 1000, live: !!I.state.autoScroll, span: Math.round((b - a) / 1000), gap: Math.round((b - Date.now()) / 1000), grad: Math.round(I.graduationMs() / 1000) }; })()`);
         const r0 = await pos();
-        await t.E('el.instance.decZoom()'); const out = await pos();
-        await t.E('el.instance.incZoom()'); const back = await pos();
+        await t.E('el.instance.zoomOut()'); const out = await pos();
+        await t.E('el.instance.zoomIn()'); const back = await pos();
         const same = r => r.live && Math.abs(r.f - r0.f) <= 0.002;
         return r0.live && r0.gap > 0 && r0.gap < r0.grad && same(out) && same(back) && out.span === 2 * r0.span && back.span === r0.span ? true : JSON.stringify({ r0, out, back });
     });
@@ -1853,7 +1854,7 @@ module.exports = async function()
         await t.E(`el.style.width=''`); await t.wait(300);
         const forms = r.map(x => x[1]);
         // (the range on a line of its own — the card too narrow for both side by side —: its whole name)
-        const ok = forms.every((f, k) => k === 0 || f >= forms[k - 1]) && forms.includes(1) && r.every(x => x[2] === ( x[1] === 2 && !x[3] ? '50px' : '83px' ));
+        const ok = forms.every((f, k) => k === 0 || f >= forms[k - 1]) && forms.includes(1) && r.every(x => x[2] === ( x[1] === 2 && !x[3] ? '3.75em' : '6.25em' ));
         return ok ? true : JSON.stringify(r);
     });
     await t.step('French: the menus are in French', async () => {
@@ -1894,17 +1895,17 @@ module.exports = async function()
                     dl=q('#dl_0').getBoundingClientRect(), dr=q('#dr_0').getBoundingClientRect(), bo=q('#bo_0').getBoundingClientRect(), es=q('#es_0'), m=es.getBoundingClientRect(), W=I.entityLineWidths();
                     // (a line's lines: its text's, counted by their tops — never by its height, a symbol from another font, ▸, making a line taller)
                     const lines=[...es.children];
-                    return { most: W.most, all: W.all, bar: q('#tb_0').clientWidth, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
+                    return { most: W.most, all: W.all, buttons: q('#bo_0').offsetWidth + q('#bd_0').offsetWidth, bar: q('#tb_0').clientWidth, field: Math.round(f.width), oneLine: Math.abs(f.top-dl.top) < 20 && f.left > dl.right && f.right < dr.left,
                         // (the room between the date and the range, the middle column centered — as the toolbar lays it
                         // out: card-toolbar.js roomA — the date's and the range's widths as it measures them, their
-                        // margins, the options' chevron, its CORRECTION, 23 px)
+                        // margins, the two buttons, their gaps to the field and its padding, 2 + 2 × 10 px)
                         gap: Math.round(q('#tb_0').clientWidth - 2 * ( ( d => Math.max(d.dlwNow, d.drwNow) )(I._fitDateForm(0, q('#tb_0').clientWidth, q('#dl_0'), q('#dr_0'), q('#bx_0'), q('#by_0 span'))) + Math.max(...[q('#dl_0'), q('#dr_0')].map(e => { const c=getComputedStyle(e); return parseFloat(c.marginLeft)+parseFloat(c.marginRight); })) )
-                            - q('#bo_0').offsetWidth - ( parseFloat(getComputedStyle(q('#sl_0')).paddingLeft) + parseFloat(getComputedStyle(q('#sl_0')).paddingRight) ) - 23), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
+                            - q('#bo_0').offsetWidth - q('#bd_0').offsetWidth - 20 - 2), menu: Math.round(m.width), out: f.right > card.right + 1 || m.right > card.right + 1 || f.left < card.left - 1,
                         twice: lines.length - new Set(lines.map(a=>a.textContent)).size, tall: lines.filter(a => { const r=document.createRange(); r.selectNodeContents(a); return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 2; }).length,
                         short: lines.filter(a => a.textContent !== a.dataset.name + a.dataset.tail).map(a => a.dataset.name).slice(0, 1) }; })()`);
                 await t.page.keyboard.press('Escape'); await t.page.mouse.click(2, 2); await t.wait(200);
                 const _layout = r.oneLine ? r.gap >= r.most - 10 : r.gap < r.most + 10;
-                const _width = r.field <= r.all + 4 && ( r.field >= r.all - 4 || r.field >= Math.min(r.most, r.bar - 80) - 4 );
+                const _width = r.field <= r.all + 4 && ( r.field >= r.all - 4 || r.field >= Math.min(r.most, r.bar - r.buttons - 2) - 4 );
                 return r.most > 0 && _layout && _width && Math.abs(r.menu - r.field) <= 2 && !r.out && !r.twice && !r.tall ? true : JSON.stringify(r);
             });
         }
@@ -1913,8 +1914,8 @@ module.exports = async function()
                 const saved=k && JSON.parse(localStorage.getItem(k)), now=I.entityLineWidths();
                 const fk=Object.keys(localStorage).find(k=>k.startsWith('history-explorer_selector_forms_')), f=fk && JSON.parse(localStorage.getItem(fk));
                 const forms = f && Object.values(f)[0];
-                const L=I._entityList; I._entityList=null; I.insertUIHtmlText(0); const before=I.entityLineWidths(), ph=el.querySelector('#b7_0').placeholder;
-                I._entityList=L; I.insertUIHtmlText(0);
+                const L=I._entityList; I._entityList=null; I._listState='loading'; I.insertUIHtmlText(0); const before=I.entityLineWidths(), ph=el.querySelector('#b7_0').placeholder;
+                I._entityList=L; I._listState='ready'; I.insertUIHtmlText(0);
                 return { saved, now, before, ph, after: el.querySelector('#b7_0').placeholder, forms, ready: !!I._entityList.forms }; })()`);
             return r.saved && r.saved.all >= r.saved.most && r.saved.most > 0 && JSON.stringify(r.saved) === JSON.stringify(r.now) && JSON.stringify(r.before) === JSON.stringify(r.saved)
                 && /^(Loading|Chargement)…$/.test(r.ph) && r.after !== r.ph

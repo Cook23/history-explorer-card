@@ -10,16 +10,12 @@
 // Part of HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf, inYamlGroup, isGroup } from "./history-entity-store.js";
-import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown } from "./history-options.js";
+import { keyOf, inYamlGroup, isGroup, copiesOf } from "./history-entity-store.js";
+import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown, CARD_SETTINGS } from "./history-options.js";
 import { fillKept } from "./history-default-colors.js";
 
 // The Y axes' locked ranges saved this long after they last changed (keepYAxisLock)
 const YAXIS_LOCK_SAVE_MS = 500;
-
-// The YAML's entries given, copied: put back in the store, they live on in the card — the
-// YAML's own stay as it declares them
-const _yamlCopies = entries => JSON.parse(JSON.stringify(entries));
 
 export class CardOperations
 {
@@ -165,7 +161,7 @@ export class CardOperations
             // Every other saved field (type, lineMode, interval...) kept; its group, its
             // sub-graph, its colors and hidden change
             const _newGroupId = this.store.newGroupId();
-            const _entry = this.store.entry(keyOf(_entity));
+            const _entry = this.store.find(keyOf(_entity));
             if( _entry ) {
                 // (_entity is that same entry, changed in place)
                 _entry.groupId = _newGroupId;
@@ -326,8 +322,8 @@ export class CardOperations
         const _block = this.linkedBlock(tgt), _own = _block.includes(src);
         const _moved = _own ? [src] : this.linkedBlock(src);
         const _at = linked ? tgt : before ? _block[0] : _block[_block.length - 1];
-        if( _moved.includes(_at) ) return null;
-        if( !this.placeGraphs(_moved, _at, before) ) return null;
+        if( _moved.includes(_at) ) return;
+        if( !this.placeGraphs(_moved, _at, before) ) return;
         // The same move in the saved list — never derived from this.graphs, only right for
         // the pair just moved. Before graphIndex below, which reads the list's order.
         this.store.moveBefore(new Set(_moved.flatMap(g => g.entities.map(keyOf))), new Set(_at.entities.map(keyOf)), before);
@@ -337,7 +333,7 @@ export class CardOperations
             const _order = linked ? _block.filter(g => !_moved.includes(g)) : [];
             if( linked ) _order.splice(_order.indexOf(tgt) + ( before ? 0 : 1 ), 0, ..._moved);
             this._joinGroup(_moved, _groupId, linked ? _order : _moved);
-            return null;
+            return;
         }
         // graphIndex: as addGraph's — from the insertion point (_at, before), not from src's
         // own neighbors (they'd give back the place it already had)
@@ -354,7 +350,6 @@ export class CardOperations
         this._syncGroupOrder(src.groupId);
         this.refreshGraphControls();
         this.writeLocalState();
-        return null;
     }
 
     // A graph added from the card removed, with its entities
@@ -451,7 +446,7 @@ export class CardOperations
     setCurveType(g, idx, type, lineMode)
     {
         const _entity = g.entities[idx];
-        const _entry = this.store.entry(keyOf(_entity));
+        const _entry = this.store.find(keyOf(_entity));
         const _oldType = _entity.type ?? g.type;
         this._keepType([_entry], type, lineMode);
         if( _oldType === type ) {
@@ -485,7 +480,7 @@ export class CardOperations
             const _sameType = g.entities.every(e => ( e.type ?? g.type ) === type);
             // (a graph shown so already: as it is)
             if( _sameType && g.entities.every(e => this.resolveOption(e, 'lineMode') === lineMode || lineMode === undefined) ) continue;
-            this._keepType(g.entities.map(e => this.store.entry(keyOf(e))), type, lineMode);
+            this._keepType(g.entities.map(e => this.store.find(keyOf(e))), type, lineMode);
             if( _sameType ) this.setLineMode(g, g.entities.map((e, i) => i), lineMode);
             else { g.entities.forEach(e => { e.type = type; e.lineMode = lineMode; }); _rebuilt.push(g); }
         }
@@ -505,7 +500,7 @@ export class CardOperations
     _keepFill(entities)
     {
         for( const e of entities ) {
-            const _entry = this.store.entry(keyOf(e));
+            const _entry = this.store.find(keyOf(e));
             const _shown = this.graphs.flatMap(g => g.entities).find(x => keyOf(x) === keyOf(e));
             if( _entry && _shown ) _entry.fill = _shown.fill;
         }
@@ -597,7 +592,7 @@ export class CardOperations
                 e.color = value;
                 e.colorSet = true;
             } else
-                e[field] = field === 'fill' ? fillKept(value) : value;
+                e[field] = _kept;
             // (a width: a sizePoints the YAML sets, the larger of it and the dots' default for
             // that width — never a dot hidden by its own line; back to the YAML's for a thinner one)
             const _yamlSize = field === 'width' ? this.yamlOptionOf(e, 'sizePoints') : undefined;
@@ -651,6 +646,24 @@ export class CardOperations
         this.writeLocalState();
     }
 
+    // The card's settings (CARD_SETTINGS) as given, by their fields — one not given: its option's —,
+    // not saved
+    applyCardSettings(values = {})
+    {
+        for( const [k, { option, set }] of Object.entries(CARD_SETTINGS) ) this[set](values[k] ?? this.pconfig[option], false);
+    }
+
+    // The entities the selectors list: those Home Assistant records only (on), or all of them —
+    // recordedEntitiesOnly, changed by the button before their field (save: kept, as the time
+    // range is) or restored (card-storage.js)
+    setRecordedOnly(on, save = true)
+    {
+        const _changed = on !== this.state.recordedOnly;
+        this.state.recordedOnly = on;
+        if( _changed ) this.listOthers();
+        if( save ) this.writeLocalState();
+    }
+
     // The statistics export menu's period set — chosen there (save: kept on this device, as a
     // curve's tooltip behavior) or restored (card-storage.js); null, or one it doesn't offer: the
     // YAML's
@@ -677,7 +690,7 @@ export class CardOperations
     toggleCurveHidden(g, idx)
     {
         const _hidden = this.toggleDatasetHidden(g, idx);
-        const _e = this.store.entry(keyOf(g.entities[idx]));
+        const _e = this.store.find(keyOf(g.entities[idx]));
         if( _e ) _e.hidden = _hidden || undefined;
         this.showValues(g);
         this.writeLocalState();
@@ -695,17 +708,12 @@ export class CardOperations
         const _wasRaw = g.interval == RAW_INTERVAL;
         g.interval = interval;
         for( const en of g.entities ) {
-            const _e = this.store.entry(keyOf(en));
+            const _e = this.store.find(keyOf(en));
             if( _e ) _e.interval = interval;
         }
         // (bars <-> raw curves: rebuilt in place, each bar entity's dataset changing kind)
-        if( _wasRaw !== ( interval == RAW_INTERVAL ) ) {
-            const _nextG = this.nextGraph(g);
-            const _entities = [...g.entities];
-            this.detachGraph(g);
-            this.rebuildGraph(_entities, g.groupId, _nextG, { interval });
-        }
-        this.updateHistoryOf([g]);
+        if( _wasRaw !== ( interval == RAW_INTERVAL ) ) this.rebuildGraphs([g], { interval });
+        else this.updateHistoryOf([g]);
         this.writeLocalState();
     }
 
@@ -732,7 +740,7 @@ export class CardOperations
             const _back = _yaml.filter(y => _here(y) && inYamlGroup(this.store.find(keyOf(y)), _yaml) !== false);
             const _keys = new Set(_back.map(keyOf)), _unsettable = this.unsettableFields();
             for( const e of this.store.list.filter(e => _here(e) && !_keys.has(keyOf(e))) ) this.store.withoutFields(e, _unsettable);
-            this.store.backToYaml(_yamlCopies(_back), _yaml);
+            this.store.backToYaml(copiesOf(_back), _yaml);
         });
     }
 
@@ -740,7 +748,8 @@ export class CardOperations
     // the curves added from the card removed, the group as the YAML declares it (every change
     // made from the card forgotten: their order, types, colors, splits, hidden curves,
     // points…), its YAML curves away in another group back in it, a YAML curve away from
-    // its own group back there; the whole card's: the YAML's time range and magnifier's mode too
+    // its own group back there; the whole card's: the YAML's time range and settings
+    // (CARD_SETTINGS) too
     initialConfiguration(groupId = undefined)
     {
         const _yaml = this._pureYamlEntities ?? [];
@@ -748,10 +757,10 @@ export class CardOperations
         this._showUnsaved(() => {
             const _inGroup = new Set(this.store.list.filter(e => e.isStatic && _here(e)).map(keyOf));
             this.store.removeDynamic(groupId);
-            this.store.backToYaml(_yamlCopies(_yaml.filter(y => _here(y) || _inGroup.has(keyOf(y)))), _yaml);
+            this.store.backToYaml(copiesOf(_yaml.filter(y => _here(y) || _inGroup.has(keyOf(y)))), _yaml);
             if( groupId !== undefined ) return;
             this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
-            this.setZoomBoxMode(this.pconfig.defaultMagnifierMode, false);
+            this.applyCardSettings();
             this.setEndWindow();
         });
     }
@@ -777,7 +786,7 @@ export class CardOperations
     _showUnsaved(apply)
     {
         this.holdSaving();
-        this._shownAgain(apply);
+        this._rebuildShown(apply);
     }
 
     // What's shown kept (a reset, an import): saved as any change, the last one to speak — it reaches the other
@@ -791,18 +800,18 @@ export class CardOperations
     // What's shown not kept (a reset, an import): the card shown again as it is saved
     undoShown()
     {
-        this._shownAgain(() => this.savedApplied());
+        this._rebuildShown(() => this.savedApplied());
     }
 
-    // Every graph built again from the store as apply leaves it, their data asked again
-    _shownAgain(apply)
+    // Every graph built again from the store as apply leaves it, their data asked again (ask)
+    _rebuildShown(apply, ask = () => this.updateHistory())
     {
         this.removeGraphs([...this.graphs]);
         apply();
         this.refreshOptionsMenus();
         this.buildGraphsFromStore();
         this.refreshGraphControls();
-        this.updateHistory();
+        ask();
     }
 
     // What's shown taken again from the saved state as it now is — another device spoke,
@@ -812,13 +821,7 @@ export class CardOperations
     // built again — never to graphs of the list as it was (as initialConfiguration)
     showSaved(apply)
     {
-        this.removeGraphs([...this.graphs]);
-        apply();
-        this.refreshOptionsMenus();
-        this.setEndWindow();
-        this.buildGraphsFromStore();
-        this.refreshGraphControls();
-        this.reloadHistory();
+        this._rebuildShown(() => { apply(); this.setEndWindow(); }, () => this.reloadHistory());
     }
 
     // --------------------------------------------------------------------------------------

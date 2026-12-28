@@ -287,15 +287,15 @@ export class CardTimeRange
     }
 
     // The zoom buttons and the duration menu: where the window goes, setRange's rule
-    decZoom()
+    zoomOut()
     {
-        this.decZoomStep();
+        this.zoomOutStep();
         this.writeLocalState();
     }
 
-    incZoom()
+    zoomIn()
     {
-        this.incZoomStep();
+        this.zoomInStep();
         this.writeLocalState();
     }
 
@@ -355,14 +355,14 @@ export class CardTimeRange
     // --------------------------------------------------------------------------------------
 
     // A longer range: under an hour, twice as long, then the next one (RANGES)
-    decZoomStep(t_center = null, t_position = 0.5)
+    zoomOutStep(t_center = null, t_position = 0.5)
     {
         const m = this.activeRange.minutes, _next = 2 * m < 60 ? 2 * m : RANGES.find(r => r > m);
         if( _next ) this.setRange(_next, true, t_center, t_position);
     }
 
     // A shorter one: the one before, half as long from an hour on
-    incZoomStep(t_center = null, t_position = 0.5)
+    zoomInStep(t_center = null, t_position = 0.5)
     {
         const m = this.activeRange.minutes;
         this.setRange(RANGES.findLast(r => r < m) ?? m / 2, true, t_center, t_position);

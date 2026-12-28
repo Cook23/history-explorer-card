@@ -3,7 +3,7 @@ import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, st
 import { HistoryCardState } from "./history-explorer-card";
 import { domainOf } from "./history-series.js";
 import { getDeviceClassPure, isNumericPure } from "./card-config.js";
-import { curveMenuHtml, intervalMenuHtml } from "./card-menus.js";
+import { curveMenuHtml, intervalMenuHtml, sourceSvg, COG_SVG } from "./card-menus.js";
 import { timeButtonsHtml, rangeControlsHtml } from "./card-toolbar.js";
 import { i18n } from "./languages.js";
 import { infoPanelData, fetchInfoPanelData, takeInfoLook } from "./card-storage.js";
@@ -28,6 +28,13 @@ const litHtml = (g) => {
 };
 
 const html = litHtml(1);
+
+// The room Home Assistant leaves around its icon, drawn 20 px wide in a disc of 40 (state-badge):
+// deep in its own components, not measured
+const HA_ICON_ROOM_PX = 10;
+
+// The entity's source (_showSource), placed from the panel's top left corner, no room taken
+const SOURCE_HTML = html`<div style="position:relative"><div id="source" style="position:absolute;transform:translate(-50%,-50%);line-height:0"></div></div>`;
 
 // --------------------------------------------------------------------------------------
 // HA history more info panel override
@@ -84,9 +91,29 @@ function hxHookInfoPanel()
         }
     }
 
+    // The entity's source — a database, Home Assistant records it; a curve, it doesn't —, as in the
+    // entity selector's list, before the icon Home Assistant shows over the panel: level with its
+    // line, midway between the dialog's edge and that icon. Without that line (a light, a cover…): in the toolbar
+    __fn.prototype._showSource = function(instance)
+    {
+        const _over = this.previousElementSibling, line = _over?.localName === 'state-card-content' ? _over : null;
+        const _places = ['source', 'source_tb'].map(id => instance.byId(id)), el = _places[line ? 0 : 1], entity_id = this.entityId;
+        for( const x of _places ) if( x ) x.innerHTML = '';
+        if( !el ) return;
+        instance.askRecorded([entity_id]).then(ids => {
+            if( this.entityId !== entity_id ) return;
+            el.innerHTML = sourceSvg(ids.includes(entity_id));
+            if( !line ) return instance.resizeSelector();
+            el.style.left = `${( line.offsetLeft - this.offsetLeft + HA_ICON_ROOM_PX ) / 2}px`;
+            el.style.top = `${line.offsetTop + line.offsetHeight / 2 - this.offsetTop}px`;
+        }, e => console.error('history-explorer-card: history request failed', e));
+    }
+
     __fn.prototype._setEntityOptions = function(instance)
     {
         const entity_id = this.entityId;
+
+        this._showSource(instance);
 
         const entityOptions = instance.getEntityOptions(entity_id);
 
@@ -184,11 +211,12 @@ function hxHookInfoPanel()
 
         this._setEntityOptions(instance);
 
-        // The curve menu — the "Curve ▾" link opens the same menu as the main card's,
+        // The curve menu — the cog opens the same menu as the main card's,
         // conditioned identically (numeric entity state → full menu, otherwise not rendered)
         const _tf0 = instance.byId('tf_0');
         if( _tf0 ) {
             instance.ui.inputField[0] = _tf0;
+            _tf0.innerHTML = COG_SVG;
             // (the card's menu markup, without what only the card offers)
             const _etw = instance.byId('etw_0');
             if( _etw ) _etw.innerHTML = curveMenuHtml(0, false) + intervalMenuHtml(0);
@@ -204,7 +232,7 @@ function hxHookInfoPanel()
         instance.databaseCallback = this._databaseCallback.bind(this);
 
         instance.setTimeRangeFromString(instance.pconfig.defaultTimeRange);
-        instance.setZoomBoxMode(instance.pconfig.defaultMagnifierMode, false);
+        instance.applyCardSettings();
 
         instance.today(false);
 
@@ -212,8 +240,7 @@ function hxHookInfoPanel()
         instance.resizeSelector();
 
         // (laid out again as the card is: its format follows the panel's width)
-        let ro = new ResizeObserver(() => { instance.resize(); });
-        ro.observe(instance.byId('maincard'));
+        instance.watchLayout();
     };
 
     function isExcluded(hass, entity_id)
@@ -240,8 +267,6 @@ function hxHookInfoPanel()
             this.hec_instance._hass = this.hass;
             // (Home Assistant's clock, as for the card: see card-history.js noteHaClock)
             this.hec_instance.noteHaClock(this.hass);
-
-            this.hec_instance.version = this.hass.config.version.split('.').map(Number);
 
             if( isExcluded(this.hass, this.entityId) ) {
                 return this._oldUpdated(changedProps);
@@ -303,14 +328,16 @@ function hxHookInfoPanel()
         if( tools ) {
 
             return html`
+                ${SOURCE_HTML}
                 <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
                 <div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;margin-bottom:10px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;">
-                    <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;justify-self:start;"></div>
+                    <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;white-space:nowrap;justify-self:start;"></div>
                     <div id="sl_${i}" style="text-align:center;grid-area:sl;justify-self:center;min-width:0;">
-                        <span id="tf_${i}" style="display:${_isNumeric ? 'inline' : 'none'};cursor:pointer;text-decoration:underline;color:var(--primary-text-color);">${i18n('ui.menu.curve_label')}</span>
+                        <span id="source_tb"></span>
+                        <span id="tf_${i}" role="button" aria-label="${i18n('ui.menu.curve_label')}" style="display:${_isNumeric ? 'inline-block' : 'none'};cursor:pointer;padding:0 5px;height:30px;line-height:30px;color:var(--primary-text-color);"></span>
                         <div id="etw_${i}" style="display:contents"></div>
                     </div>
-                    <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;"></div>
+                    <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;white-space:nowrap;justify-self:end;"></div>
                 </div>
                 <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
                 </div>
@@ -320,6 +347,7 @@ function hxHookInfoPanel()
         } else {
 
             return html`
+                ${SOURCE_HTML}
                 <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
                 <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
                 </div>

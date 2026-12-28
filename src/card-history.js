@@ -445,6 +445,14 @@ export class CardHistory
         if( this._cacheReady() ) this._askMissing();
     }
 
+    // One of them failed: read again as when it's shown again, the background's longest pause
+    // later (AHEAD_GAP_MAX_MS)
+    readAgainLater()
+    {
+        clearTimeout(this._readAgainTid);
+        this._readAgainTid = setTimeout(() => this.shownAgain(), AHEAD_GAP_MAX_MS);
+    }
+
     // The time the cache holds widened by days days back (CACHE_MAX_DAYS at most)
     _growCache(days)
     {
@@ -499,7 +507,7 @@ export class CardHistory
     // not known, or the request failed: any may have some
     _askStatisticIds()
     {
-        this._hass.callWS({ type: 'recorder/list_statistic_ids' }).then(l => { this._statisticIds = new Set(l.map(x => x.statistic_id)); }, () => {});
+        this._hass.callWS({ type: 'recorder/list_statistic_ids' }).then(l => { this._statisticIds = new Set(l.map(x => x.statistic_id)); }, () => this.readAgainLater());
     }
 
     // May Home Assistant have statistics of series id — never of an attribute —, whether the card
@@ -1065,8 +1073,8 @@ export class CardHistory
                         SENSOR_GAPS.get(id).hour = s.short >= PROBE_COUNT;
                         PROBE_INFO.set(id, { ...PROBE_INFO.get(id), long: { n: s.n, short: s.short, shortest: s.shortest } });
                     }
-                }, () => { _told = false; for( const id of _sparse ) SENSOR_GAPS.get(id).hour = _was.get(id).hour; });
-            }).catch(() => { _told = false; for( const [id, v] of _was ) SENSOR_GAPS.set(id, v); }).finally(() => {
+                }, () => { _told = false; for( const id of _sparse ) SENSOR_GAPS.get(id).hour = _was.get(id).hour; this.readAgainLater(); });
+            }).catch(() => { _told = false; for( const [id, v] of _was ) SENSOR_GAPS.set(id, v); this.readAgainLater(); }).finally(() => {
                 _fresh.forEach(id => PROBES.delete(id));
                 if( _told ) this.keepProbes(_fresh.map(id => [id, SENSOR_GAPS.get(id)]));
             });
@@ -1344,7 +1352,7 @@ export class CardHistory
         while( t0 - Math.max(HORIZON * r, this._sideOf(r)) < this.cache.from && this.cacheSize < CACHE_MAX_DAYS ) this._growCache(YEAR_DAYS);
 
         const _ids = this.historyEntityIds();
-        if( !_ids.length || r <= 0 ) return;
+        if( r <= 0 ) return;
         const _statIds = this._statisticsIds(), _hasStats = new Set(_statIds);
 
         // Phase 0: the entities with statistics not probed yet — needed when statistics shorter
@@ -2211,7 +2219,7 @@ export class CardHistory
     statisticsRequest(ids, t0, t1, period)
     {
         return {
-            type: ( this.version[0] > 2022 || this.version[1] >= 11 ) ? "recorder/statistics_during_period" : "history/statistics_during_period",
+            type: "recorder/statistics_during_period",
             start_time: utcText(t0),
             end_time: utcText(t1),
             period,

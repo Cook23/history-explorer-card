@@ -6,7 +6,7 @@
 import { defaultColors, colorSpec, fillKept, TRANSPARENT, CLASS_COLORS, UNIT_CLASSES } from "./history-default-colors.js";
 import { seriesOf } from "./history-series.js";
 import { i18n } from "./languages.js";
-import { keyOf, entityIdOf, isGroup } from "./history-entity-store.js";
+import { keyOf, isGroup } from "./history-entity-store.js";
 import { areSICompatible, axesFit } from "./history-units.js";
 import { typesCompatible, GRAPH_SCOPE_KEYS, HEADER_ALIGNS, CURVE_LEVEL_KEYS, CURVE_VALUE_KEYS, CURVE_FIELD_OF, CARD_ENTITY_KEYS, GRAPH_DEFAULTS, isCurveType, isRowType } from "./history-options.js";
 
@@ -178,8 +178,7 @@ export class CardGraphs
         // #rf_1 as a fallback — it's always rendered, even when both are hidden, so this
         // anchor always exists once the bottom section has been rendered at all. Graphs
         // must be inserted before it, never appended after — #graphlist holds both the
-        // toolbars and the graphs since the v1.1.27 unified pipeline, unlike the pre-1.1.27
-        // layout where toolbars lived outside it.
+        // toolbars and the graphs.
         const _anchorEl = this.byId('tb_1') ?? this.byId('rf_1');
         if( !_anchorEl ) return null;
         let _node = _anchorEl;
@@ -999,8 +998,7 @@ export class CardGraphs
             // whatever's been built so far — correct precisely because we're
             // walking the group in its true display order already.
             _group.entities.forEach((_e) => {
-                const _eid = entityIdOf(_e);
-                this.addGraph(_eid, { color: _e.color, fill: _e.fill, hidden: _e.hidden, isStatic: _e.isStatic, interval: _e.interval, groupId: _group.groupId, entry: _e });
+                this.addGraph(_e.entity, { color: _e.color, fill: _e.fill, hidden: _e.hidden, isStatic: _e.isStatic, interval: _e.interval, groupId: _group.groupId, entry: _e });
             });
         } });
         this._rebuildGraphIndex = null;

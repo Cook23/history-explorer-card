@@ -4,10 +4,10 @@
 // history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { keyOf, inYamlGroup, takeField, PLACEMENT_FIELDS } from "./history-entity-store.js";
+import { keyOf, inYamlGroup, takeField, PLACEMENT_FIELDS, copiesOf } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
 import { DAY_MS } from "./history-series.js";
-import { PERSISTENCE_CATEGORIES, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField } from "./history-options.js";
+import { PERSISTENCE_CATEGORIES, CARD_SETTINGS, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField } from "./history-options.js";
 import { Version } from "./version.js";
 
 // --------------------------------------------------------------------------------------
@@ -21,6 +21,10 @@ const GESTURES_KEY = 'history-explorer-gestures';
 const INFO_PANEL_KEY = 'history-explorer-info-panel';
 // (Home Assistant only: the switch { enabled }, and the registry of the cards' defaultInfoPanel)
 const INFO_PANEL_SWITCH_KEY = 'history-explorer-infopanel-enabled';
+
+// The card's settings (CARD_SETTINGS) under the names they're saved by — of (key, option): the
+// name, get (key, option): the value
+const _settingsAs = (of, get) => Object.fromEntries(Object.entries(CARD_SETTINGS).map(([k, { option }]) => [of(k, option), get(k, option)]));
 
 const _readLocal = key => { try { return JSON.parse(window.localStorage.getItem(key)); } catch(e) { return null; } };
 // A value kept on this device (nothing done when the browser refuses it: its room full, a private page)
@@ -244,7 +248,7 @@ export class CardStorage
             this._lastHaEntities         = data.entities;
             this._lastHaTimeRangeHours   = data.timeRangeHours;
             this._lastHaTimeRangeMinutes = data.timeRangeMinutes;
-            this._lastHaZoomBox          = data.zoomBox;
+            this._lastHaSettings         = _settingsAs(k => k, k => data[k]);
             this._keepLocal();
         } catch(e) {}
     }
@@ -265,7 +269,7 @@ export class CardStorage
     // The entities as the YAML gives them, before what was saved is applied
     _startFromYaml()
     {
-        this.store.reset(structuredClone(this._pureYamlEntities ?? []));
+        this.store.reset(copiesOf(this._pureYamlEntities ?? []));
     }
 
     // The state saved on this device — what it last wrote, its images of the YAML and of Home
@@ -285,7 +289,6 @@ export class CardStorage
     _keepLocal()
     {
         const data = this._savedNow();
-        _removeLocal('history-explorer-card');
         _writeLocal(CARD_KEY + this.id, data);
         return data;
     }
@@ -301,14 +304,13 @@ export class CardStorage
             // (the time range: its hours, or its minutes under an hour)
             timeRangeHours      : this.activeRange.minutes < 60 ? 0 : this.activeRange.minutes / 60,
             timeRangeMinutes    : this.activeRange.minutes < 60 ? this.activeRange.minutes : 0,
-            // (the magnifier's mode: kept as the time range is — _resolveZoomBox)
-            zoomBox             : this.state.zoomBox,
+            ..._settingsAs(k => k, k => this.state[k]),
             // (the statistics export's period: kept on this device only, always —
             // _resolveExportStatsPeriod)
             exportStatsPeriod   : this.state.exportStatsPeriod,
             // YAML mirrors (last YAML value seen — detect YAML change across restarts)
             yaml_defaultTimeRange  : this.pconfig.yamlDefaultTimeRange,
-            yaml_defaultMagnifierMode : this.pconfig.yamlDefaultMagnifierMode,
+            ..._settingsAs((k, o) => 'yaml_' + o, (k, o) => this.pconfig.yamlSettings?.[o]),
             yaml_exportStatsPeriod : this.pconfig.yamlExportStatsPeriod,
             yaml_defaultInfoPanel  : this.pconfig.defaultInfoPanel,
             yaml_gestures          : this.pconfig.gestures,
@@ -317,7 +319,7 @@ export class CardStorage
             ha_entities         : this._lastHaEntities,
             ha_timeRangeHours   : this._lastHaTimeRangeHours,
             ha_timeRangeMinutes : this._lastHaTimeRangeMinutes,
-            ha_zoomBox          : this._lastHaZoomBox,
+            ..._settingsAs(k => 'ha_' + k, k => this._lastHaSettings?.[k]),
             ha_infoPanelEnabled : this._lastHaInfoEnabled,
             ha_gestures         : this._lastHaGestures,
         };
@@ -349,7 +351,7 @@ export class CardStorage
     // (unsettableFields); any other, as it is
     settableEntry(e, yaml, unsettable = this.unsettableFields())
     {
-        if( typeof e !== 'object' || e === null || inYamlGroup(e, yaml) !== true ) return e;
+        if( inYamlGroup(e, yaml) !== true ) return e;
         const _out = { ...e };
         for( const f of unsettable ) delete _out[f];
         return _out;
@@ -373,7 +375,7 @@ export class CardStorage
             this._registerInfoPanelDefault();
             await this.writeLocalState();
             if( _infoPanelChanged ) this.applyInfoPanelState();
-            return false;
+            return;
         }
         this._haSavedRead = _haRead.then(ha => {
             const _list = this.store.list, _now = this._savedNow();
@@ -399,7 +401,6 @@ export class CardStorage
         this._haSavedRead.then(() => { this._haSavedRead = null; this.writeLocalState(); this._registerInfoPanelDefault(); });
         const _infoPanelChanged = this._restoreSaved(_ls, this._haAsLastSeen(_ls));
         if( _infoPanelChanged ) this.applyInfoPanelState();
-        return false;
     }
 
     // Home Assistant's user data as this device last saw it (its images on this device)
@@ -407,7 +408,7 @@ export class CardStorage
     {
         return {
             haCard: _ls.ha_entities === undefined && _ls.ha_timeRangeHours === undefined ? null
-                : { entities: _ls.ha_entities, timeRangeHours: _ls.ha_timeRangeHours, timeRangeMinutes: _ls.ha_timeRangeMinutes, zoomBox: _ls.ha_zoomBox },
+                : { entities: _ls.ha_entities, timeRangeHours: _ls.ha_timeRangeHours, timeRangeMinutes: _ls.ha_timeRangeMinutes, ..._settingsAs(k => k, k => _ls['ha_' + k]) },
             haInfoEnabled: _ls.ha_infoPanelEnabled ?? undefined,
             haGestures: _ls.ha_gestures ?? undefined,
         };
@@ -420,7 +421,7 @@ export class CardStorage
         this._lastHaEntities         = _haCard?.entities        ?? _ls?.ha_entities        ?? null;
         this._lastHaTimeRangeHours   = _haCard?.timeRangeHours  ?? _ls?.ha_timeRangeHours  ?? null;
         this._lastHaTimeRangeMinutes = _haCard?.timeRangeMinutes?? _ls?.ha_timeRangeMinutes?? null;
-        this._lastHaZoomBox          = _haCard?.zoomBox         ?? _ls?.ha_zoomBox         ?? null;
+        this._lastHaSettings         = _settingsAs(k => k, k => _haCard?.[k] ?? _ls?.['ha_' + k] ?? null);
         this._lastHaInfoEnabled      = _haInfoEnabled            ?? _ls?.ha_infoPanelEnabled ?? null;
         this._lastHaGestures         = _haGestures               ?? _ls?.ha_gestures        ?? null;
     }
@@ -437,7 +438,7 @@ export class CardStorage
     // one to speak winning, source by source —: the entity list put in the store (data: what's
     // shown is built from it by the caller), the rest returned, never applied here — a merge
     // only compared with another one changes nothing shown (readLocalState). → { range (null:
-    // none spoke), zoomBox, exportStatsPeriod, infoPanel (null: as it is), gestures, images }
+    // none spoke), settings (the card's: CARD_SETTINGS), exportStatsPeriod, infoPanel (null: as it is), gestures, images }
     _decideSaved(_ls, { haCard: _haCard, haInfoEnabled: _haInfoEnabled, haGestures: _haGestures })
     {
         // The YAML as last seen — by this device, else (a new device: nothing stored here yet)
@@ -456,7 +457,7 @@ export class CardStorage
 
         this._resolveEntities(_ls, _haCard, _yamlImage, _noStatics);
         return { range: this._resolveTimeRange(_ls, _haCard, _yamlImage, _noStatics),
-                 zoomBox: this._resolveZoomBox(_ls, _haCard, _yamlImage, _noStatics),
+                 settings: this._resolveCardSettings(_ls, _haCard, _yamlImage, _noStatics),
                  exportStatsPeriod: this._resolveExportStatsPeriod(_ls, _yamlImage),
                  infoPanel: this._resolveInfoPanel(_ls, _haInfoEnabled, _yamlImage),
                  gestures: this._resolveGestures(_ls, _haGestures, _yamlImage),
@@ -469,7 +470,7 @@ export class CardStorage
     _applySaved(d)
     {
         if( d.range ) this.setRange(d.range);
-        this.setZoomBoxMode(d.zoomBox, false);
+        this.applyCardSettings(d.settings);
         this.setExportStatsPeriod(d.exportStatsPeriod, false);
         keepGestures(d.gestures);
         const _infoPanelChanged = d.infoPanel !== null && d.infoPanel.on !== infoPanelEnabled;
@@ -532,7 +533,7 @@ export class CardStorage
     // defaultAll and the option isn't set (see _resolvePersistenceDefault)
     _cardPersists(category, defaultAll)
     {
-        const _on = raw => this._resolvePersistenceDefault(raw, PERSISTENCE_CATEGORIES, defaultAll).has(category);
+        const _on = raw => this._resolvePersistenceDefault(raw, defaultAll).has(category);
         return { multi: _on(this.pconfig.enableMultidevicePersistence), local: _on(this.pconfig.enablePersistence) };
     }
 
@@ -556,7 +557,7 @@ export class CardStorage
         const _haEntities   = _read(_haCard?.entities);
         // The YAML's entries as they are (pure, pre-merge, a copy: the entries themselves go
         // on living in the card) — what the card goes back to, see initialConfiguration
-        this._pureYamlEntities = JSON.parse(JSON.stringify(_yamlEntities));
+        this._pureYamlEntities = copiesOf(_yamlEntities);
         // The YAML's image saved by writeLocalState: what each entity gets from every level of
         // the YAML (yamlEntryOf) — a change at any level is the YAML speaking —, only what the
         // YAML says, uncontaminated by whichever fields HA/local ended up winning below: a
@@ -567,15 +568,14 @@ export class CardStorage
         // saved — only what could be worked out is compared: the YAML hasn't spoken for that)
         const _yamlMirror   = _yamlImage?.yaml_entities ?? [];
         const _yamlSeen = _yamlEntities.map(e => this.stateOf(e.entity) ? this.yamlEntryOf(e) : _yamlMirror.find(m => keyOf(m) === keyOf(e)) ?? this.yamlEntryOf(e));
-        this._yamlSeenEntities = JSON.parse(JSON.stringify(_yamlSeen));
+        this._yamlSeenEntities = copiesOf(_yamlSeen);
         const _haMirror     = _read(_ls?.ha_entities);
         const _ids = (list, isStatic) => list.filter(e => !!e.isStatic === isStatic).map(keyOf);
 
         // Union of entity ids to resolve: current YAML statics, always. A genuinely dynamic
         // entity (isStatic falsy, known only from localStorage or HA) has no YAML entry to
         // fall back to, so — unlike static entities — it defaults to full persistence
-        // ('all') when the card-level option isn't configured at all, restoring the
-        // pre-1.1.32 behavior; an explicit `enable_multidevice_persistence: none` (or
+        // ('all') when the card-level option isn't configured at all; an explicit `enable_multidevice_persistence: none` (or
         // `enable_persistence: none`) opts back out. A static entity removed from YAML is
         // dropped either way — never resurrected from a stale local/HA snapshot.
         const _dynamicEntities = this._cardPersists('entities', true);
@@ -735,15 +735,16 @@ export class CardStorage
         return this.rangeAtLeast(60 * ( _from?.timeRangeHours || 0 ) + ( _from?.timeRangeMinutes || 0 )) || null;
     }
 
-    // --- Last one to speak wins — the magnifier's mode ---
-    // Resolved as the time range is (_cardPersists('range')), its YAML being
-    // defaultMagnifierMode
-    _resolveZoomBox(_ls, _haCard, _yamlImage, noStatics)
+    // --- Last one to speak wins — the card's settings (CARD_SETTINGS) ---
+    // Each resolved as the time range is (_cardPersists('range')), its YAML being its option.
+    // → by its field, undefined: its option's
+    _resolveCardSettings(_ls, _haCard, _yamlImage, noStatics)
     {
-        const _who = lastToSpeak({ yaml: this.pconfig.yamlDefaultMagnifierMode, yamlImage: _yamlImage?.yaml_defaultMagnifierMode,
-                                   ha: _haCard?.zoomBox, haImage: _ls?.ha_zoomBox, ...this._cardPersists('range', noStatics) });
-        const _mode = _who === 'yaml' ? undefined : _who === 'ha' ? _haCard.zoomBox : _ls?.zoomBox;
-        return _mode ?? this.pconfig.defaultMagnifierMode;
+        return _settingsAs(k => k, (k, option) => {
+            const _who = lastToSpeak({ yaml: this.pconfig.yamlSettings?.[option], yamlImage: _yamlImage?.['yaml_' + option],
+                                       ha: _haCard?.[k], haImage: _ls?.['ha_' + k], ...this._cardPersists('range', noStatics) });
+            return _who === 'yaml' ? undefined : _who === 'ha' ? _haCard[k] : _ls?.[k];
+        });
     }
 
     // --- Last one to speak wins — the statistics export's period ---
@@ -852,7 +853,7 @@ export class CardStorage
     {
         const _resolve = (_entityFields, _cardRaw) => {
             if( _entityFields !== undefined ) return _entityFields;
-            const _cardSet = this._resolvePersistenceDefault(_cardRaw, PERSISTENCE_CATEGORIES, !staticEntry);
+            const _cardSet = this._resolvePersistenceDefault(_cardRaw, !staticEntry);
             return _cardSet.has('entities') ? new Set(this._entityPersistenceFields()) : new Set();
         };
         // (a 'local' field — see ENTITY_FIELD_SCOPE: never synced, never in multi; kept on
@@ -882,7 +883,8 @@ export class CardStorage
         infoPanelEnabled = !infoPanelEnabled;
         // (HA's image: what it holds, once written — see writeLocalState)
         const _v = infoPanelEnabled;
-        _writeHa(this._hass, INFO_PANEL_SWITCH_KEY, { enabled: _v }).then(() => { this._lastHaInfoEnabled = _v; this._keepLocal(); }, () => {});
+        // (beside it: the cards' defaultInfoPanel, kept — _registerInfoPanelDefault)
+        _readHa(this._hass, INFO_PANEL_SWITCH_KEY).then(d => _writeHa(this._hass, INFO_PANEL_SWITCH_KEY, { ...d, enabled: _v })).then(() => { this._lastHaInfoEnabled = _v; this._keepLocal(); }, () => {});
         this.applyInfoPanelState();
     }
 
@@ -927,13 +929,12 @@ export class CardStorage
     // contextual default only when the option was never configured at all (raw === undefined
     // — an explicit 'none' already normalizes to an empty Set, which is left as-is here).
     // The default differs by context: dynamic entities (added through the UI, no YAML entry
-    // to fall back to) default to 'all' — restoring the pre-1.1.32 behavior unless explicitly
-    // overridden with 'none' — while static entities and range default to 'none', since they
+    // to fall back to) default to 'all' — unless explicitly overridden with 'none' — while static entities and range default to 'none', since they
     // always have a YAML value to fall back to.
-    _resolvePersistenceDefault(raw, allCategories, defaultAll)
+    _resolvePersistenceDefault(raw, defaultAll)
     {
         if( raw !== undefined ) return raw;
-        return defaultAll ? new Set(allCategories) : new Set();
+        return new Set(defaultAll ? PERSISTENCE_CATEGORIES : []);
     }
 
     // Fields of a static entity that enable_persistence/enable_multidevice_persistence can

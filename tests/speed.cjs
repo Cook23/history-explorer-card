@@ -230,7 +230,7 @@ module.exports = async function()
         const ms = await t.E(`(()=>{ const I = el.instance, g = selGroup(0, 'climate.salon'); let t0 = performance.now();
             I.showGroupMenu(0, g); const type = Math.round(performance.now() - t0);
             t0 = performance.now(); selDevice(0, 'climate.salon').click(); const device = Math.round(performance.now() - t0);
-            const a = el.querySelector('#es_0_series_more a[data-entity="climate.salon"]'); t0 = performance.now(); a.click();
+            const a = el.querySelector('#es_0_series_more a[data-series="climate.salon"]'); t0 = performance.now(); a.click();
             return { type, device, entity: Math.round(performance.now() - t0), lines: el.querySelectorAll('#es_0_series a').length, attributes: el.querySelector('#es_0_series_more_more')?.style.display !== 'none' }; })()`);
         return ms.type <= 200 && ms.device <= 200 && ms.entity <= 200 && ms.attributes ? true : JSON.stringify(ms);
     });

@@ -578,7 +578,7 @@ axisAddMarginMin: False
 # Whether to add a margin to the top of line charts to give extra space for curves in case they overshoot the graphing area
 axisAddMarginMax: False
 
-# Whether to show all entities known to HA (the default), or to only show entities which are available in the database
+# Whether the entity selector lists all entities known to HA (the default), or only those recorded in the database: a filter of that list, never of what a curve is drawn from
 recordedEntitiesOnly: False
 
 # Which entities to show in the UI dropdown list. Can be provided as a string, or a list of strings, with wildcards. 

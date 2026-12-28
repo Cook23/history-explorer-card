@@ -25,7 +25,7 @@ import { CardMenus, watchDensity, repaintMagnifierStrokes, MENU_MAX_HEIGHT_VH } 
 import { CardStorage } from "./card-storage.js";
 import { CardValues } from "./card-values.js";
 import { CardYaml } from "./card-yaml.js";
-import { withLook, OPTION_DEFAULTS, PERSISTENCE_CATEGORIES, UI_PLACES } from "./history-options.js";
+import { withLook, OPTION_DEFAULTS, PERSISTENCE_CATEGORIES, UI_PLACES, CARD_SETTINGS } from "./history-options.js";
 import { GESTURE_SETTINGS, clampGesture, applyGestures } from "./gesture-settings.js";
 import { localGestures, versionIsNew } from "./card-storage.js";
 import "./history-info-panel.js"
@@ -79,7 +79,6 @@ export class HistoryCardState {
         this.pconfig.closeButtonColor     = undefined;
         this.pconfig.graphs               = {};
         this.pconfig.groups               = {};
-        this.pconfig.lockAllGraphs        = false;
         this.pconfig.nextDefaultColor     = 0;
         this.pconfig.entities             = [];
         // Every change to pconfig.entities goes through the store (history-entity-store.js)
@@ -97,6 +96,8 @@ export class HistoryCardState {
         this.state.zoomMode      = false;
         // (the magnifier's mode: what the elastic box zooms — 'x' the time, 'y' the Y axes, 'xy' both)
         this.state.zoomBox       = OPTION_DEFAULTS.defaultMagnifierMode;
+        // (the entities the selector lists: those Home Assistant records only, or all — see setRecordedOnly)
+        this.state.recordedOnly  = OPTION_DEFAULTS.recordedEntitiesOnly;
         // (the statistics export's period chosen in its menu — null: the YAML's; see
         // exportStatsPeriod)
         this.state.exportStatsPeriod = null;
@@ -131,7 +132,6 @@ export class HistoryCardState {
 
         this._hass = null;
         this._this = null;
-        this.version = [];
         this.contentValid = false;
         this.entitiesPopulated = false;
         this.iid = 0;
@@ -237,7 +237,7 @@ export class HistoryCardState {
             for( let i = 0; i < 2; i++ ) this.wireToolbar(i);
 
             _step('toolbar');
-            const _needsIntervalRedraw = await this.readLocalState();
+            await this.readLocalState();
             _step('saved state');
             // (the info panel's switch as read: the options menu shows it)
             this.refreshOptionsMenus();
@@ -259,17 +259,10 @@ export class HistoryCardState {
             this.today(false);
             _step('drawn');
 
-            // Now that startTime/endTime are initialized, apply interval restoration if needed
-            if( _needsIntervalRedraw ) this.updateHistory();
-
-            // Register observer to resize the graphs whenever the maincard dimensions change
-            // (the content's own: the one of a content made before stopped — see letGo)
-            this._resizeObserver?.disconnect();
-            this._resizeObserver = new ResizeObserver(() => { this.resize(); });
-            this._resizeObserver.observe(this.byId('maincard'));
-            // (laid out again as the window is resized — the content's own, as above)
-            this._windowWatch?.();
-            this._windowWatch = this.watchWindow();
+            // (laid out again with its size, the window's and its text's — the content's own: the one of
+            // a content made before stopped, see letGo)
+            this._layoutWatch?.();
+            this._layoutWatch = this.watchLayout();
 
             // Update the info panel config in the browser local storage to sync with the YAML
             this.writeInfoPanelConfig();
@@ -293,9 +286,8 @@ export class HistoryCardState {
     {
         clearInterval(this.iid); this.iid = null;
         clearInterval(this._refreshTimer); this._refreshTimer = null;
-        this._resizeObserver?.disconnect(); this._resizeObserver = null;
         this._densityWatch?.(); this._densityWatch = null;
-        this._windowWatch?.(); this._windowWatch = null;
+        this._layoutWatch?.(); this._layoutWatch = null;
         this.clearGraphs();
         this.stopWatchingShown();
         this.stopClosingPointedOut();
@@ -608,8 +600,6 @@ class HistoryExplorerCard extends HTMLElement
         // the same one as for the states changed meanwhile, see scheduleAutoRefresh: one refresh)
         if( this._tookBack ) { this._tookBack = false; this.instance.scheduleAutoRefresh(); }
 
-        this.instance.version = hass.config.version.split('.').map(Number);
-
         if( !this.instance.i18n.valid )
             this.instance.initLocalization();
 
@@ -660,7 +650,7 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.applyConfig(config);
         // (the card's own: what's saved and how, the info panel)
         this.instance.pconfig.yamlDefaultTimeRange =   config.defaultTimeRange;
-        this.instance.pconfig.yamlDefaultMagnifierMode = config.defaultMagnifierMode;
+        this.instance.pconfig.yamlSettings = Object.fromEntries(Object.values(CARD_SETTINGS).map(({ option }) => [option, config[option]]));
         this.instance.pconfig.enableMultidevicePersistence = this.instance.normalizePersistenceCategories(config.enableMultidevicePersistence, PERSISTENCE_CATEGORIES, 'enableMultidevicePersistence');
         this.instance.pconfig.enablePersistence = this.instance.normalizePersistenceCategories(config.enablePersistence, PERSISTENCE_CATEGORIES, 'enablePersistence');
 

@@ -4,27 +4,31 @@
 
 import { i18n } from "./languages.js";
 import { BAR_INTERVALS } from "./history-options.js";
-import { MENU_BOX_STYLE, MENU_Z, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { MENU_BOX_STYLE, MENU_Z, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, sourceSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { seriesOfGraphs } from "./history-series.js";
 import { maxOf } from "./history-arrays.js";
 import { saveFile, fileTime } from "./history-csv-exporter.js";
+import { copyToClipboard } from "./clipboard.js";
 import { fromYaml } from "./history-yaml.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
 const BUTTON_STYLE = 'margin:0px;border:0px solid black;color:inherit;background-color:#00000000';
 // The range's width at most on its button: its whole name, or its short form
-const RANGE_PX = { whole: '83px', short: '50px' };
+const RANGE_WIDTH = { whole: '6.25em', short: '3.75em' };
 // The room left between the date and the range (px): for a form of theirs to fit, and to go back
 // to a longer one (a hysteresis: no flicker at the edge)
 const FORM_ROOM_PX = 10, FORM_BACK_ROOM_PX = 20;
-// The room the entity selector's field leaves beside its button (px): its own borders and
-// padding, the gap between the two, a margin; less on a line of its own (a narrow card)
-const FIELD_ROOM_PX = 23, FIELD_ROOM_NARROW_PX = 16;
+// The room around the entity selector's field (px): the gap to each of its two buttons; the padding
+// on each side of the three between the date and the range — none on a line of their own
+const FIELD_GAP_PX = 1, FIELD_PAD_PX = 10;
 // The chevron of a button opening a menu (the options', the range's): turned over while its
 // menu is open (_showButtonMenu)
 const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
+
+// How far under a button what it does is said (px — showMessage puts a text 16 px over its point)
+const TIP_BELOW_PX = 20;
 
 // The toolbar's time buttons, its left part (#dl_N's content): '<', the date, '>' — the
 // card's and the info panel's. (Side by side, '<' and '>' in bold, the date's padding
@@ -59,26 +63,8 @@ export function rangeControlsHtml(i, invertZoom)
         // (the range: a button showing it, its chevron after it, opening and closing the menu of
         // the ranges — ey_N, a menu as the card's others, the chevron as the options': a click
         // confirmed single; a double-click, the default range)
-        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:${RANGE_PX.whole};overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
+        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:${RANGE_WIDTH.whole};overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
         `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
-}
-
-// text copied to the clipboard → whether it is: by the clipboard, else — refused, outside a
-// secure context — through a selection of a text box put in host for that time
-function copyToClipboard(text, host)
-{
-    const byHand = () => {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-        ( host ?? document.body ).appendChild(ta);
-        ta.select();
-        let ok = false;
-        try { ok = !!document.execCommand?.('copy'); } catch( e ) { ok = false; }
-        ta.remove();
-        return ok;
-    };
-    return navigator.clipboard?.writeText ? navigator.clipboard.writeText(text).then(() => true, byHand) : Promise.resolve(byHand());
 }
 
 export class CardToolbar
@@ -130,21 +116,22 @@ export class CardToolbar
         if( tools || selector ) html += `<div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;">`;
 
         if( tools ) html += `
-            <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;justify-self:start;">${timeButtonsHtml(i)}
+            <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;white-space:nowrap;justify-self:start;">${timeButtonsHtml(i)}
             </div>`;
 
         if( selector ) html += `
-            <div id='sl_${i}' style="display:none;padding-left:10px;padding-right:10px;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
+            <div id='sl_${i}' style="display:none;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
+                <button id="bd_${i}" style="${BUTTON_STYLE};flex:none;height:30px"></button>
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
                 <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;z-index:${MENU_Z + 1}"></div>
                 <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;z-index:${MENU_Z + 2}"></div>
                 ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
-                <button id="bo_${i}" style="${BUTTON_STYLE};height:30px;margin-left:1px">${CHEVRON_SVG}</button>
+                <button id="bo_${i}" style="${BUTTON_STYLE};flex:none;height:30px">${CHEVRON_SVG}</button>
                 ${optionsMenuHtml(i)}
             </div>`;
 
         if( tools ) html += `
-            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;justify-self:end;">${rangeControlsHtml(i, invertZoom)}
+            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;white-space:nowrap;justify-self:end;">${rangeControlsHtml(i, invertZoom)}
             </div>`;
 
         if( tools || selector ) html += `</div>`;
@@ -179,8 +166,8 @@ export class CardToolbar
         this.byId(`b1_${i}`)?.addEventListener('click', () => this.stepDay(-1), false);
         this.byId(`b2_${i}`)?.addEventListener('click', () => this.stepDay(1), false);
         this.showRealTime();
-        this.byId(`b4_${i}`)?.addEventListener('click', this.decZoom.bind(this), false);
-        this.byId(`b5_${i}`)?.addEventListener('click', this.incZoom.bind(this), false);
+        this.byId(`b4_${i}`)?.addEventListener('click', this.zoomOut.bind(this), false);
+        this.byId(`b5_${i}`)?.addEventListener('click', this.zoomIn.bind(this), false);
         // (the date: a single click opens the calendar, a double-click goes back to real time —
         // Chart.hecUi.clicks; its link's navigation never followed — see entitySelectorEntryClicked)
         const _date = this.byId(`bx_${i}`);
@@ -193,7 +180,6 @@ export class CardToolbar
         const _range = this.byId(`by_${i}`);
         // (its chevron: opening and closing the menu — listenMenuButton, as the options')
         this.listenMenuButton(_range, 'range', i, { double: () => this.defaultRange() });
-        this.initRangeMenu(i);
 
         // (a magnifier under the pointer shown twice as large — every pointer: a CSS hover rule
         // would follow the device's primary pointer only, a tablet's pen left out; a pen still
@@ -208,9 +194,12 @@ export class CardToolbar
         // (the magnifier: a long press — or a right click, a pen's button — opens the menu of its
         // modes, ez_N: what the elastic box zooms; another closes it — listenMenuButton, as the others)
         this.listenMenuButton(this.byId(`bz_${i}`), 'zoom', i, { long: true });
-        this.initZoomMenu(i);
         // (the options' chevron: opening and closing their menu — listenMenuButton, as the range's)
         this.listenMenuButton(this.byId(`bo_${i}`), 'options', i);
+        // (the entities the selector lists: a click changes them, at once)
+        this.byId(`bd_${i}`)?.addEventListener('click', () => this.setRecordedOnly(!this.state.recordedOnly), false);
+        this.paintListedButtons();
+        for( const [id, text] of [['bd', 'ui.label.entity_source'], ['bo', 'ui.label.card_settings'], ['tf', 'ui.menu.curve_label']] ) this._listenTip(this.byId(`${id}_${i}`), text);
         // A click on the toolbar beside its small buttons — none under it: the one picked
         // (Chart.hecUi.pick: the nearest, unless about halfway between two)
         this.byId(`tb_${i}`)?.addEventListener('click', (e) => {
@@ -219,7 +208,7 @@ export class CardToolbar
             const _k = Chart.hecUi.pick(e.clientX, e.clientY, _buttons, e.pointerType || 'mouse');
             if( _k >= 0 ) _buttons[_k].click();
         }, false);
-        this.initOptionsMenu(i);
+        this.initButtonMenus(i);
 
         this.bindEntitySelector(i, this.byId(`b7_${i}`));
 
@@ -228,32 +217,38 @@ export class CardToolbar
         this.ui.zoomButton[i] = this.byId(`bz_${i}`);
     }
 
-    // A long press on a button (the pointer's long-press delay, as the graphs' gestures), or
-    // the browser's context menu on it (a right click, a pen's button): onLong — the click
-    // the press then ends in does nothing
-    listenLongPress(el, onLong)
+    // What button el does (text: its translation), said under it while a mouse or a pen hovers it —
+    // never a finger, which has no hover —, until it's pressed
+    _listenTip(el, text)
     {
         if( !el ) return;
-        let _timer = null;
-        const _cancel = () => { clearTimeout(_timer); _timer = null; };
-        el.addEventListener('pointerdown', (e) => {
-            if( e.button > 0 ) return;
-            _cancel();
-            el._longPressed = false;
-            _timer = setTimeout(() => { _timer = null; el._longPressed = true; onLong(); }, Chart.hecGestures(e.pointerType || 'mouse').longPressMs);
+        // (_shown: it's said; _over: said or pressed — nothing more until the pointer has left)
+        let _shown = false, _over = false;
+        const _hide = () => { if( _shown ) Chart.hecUi.closeMessage(el); _shown = false; };
+        Chart.hecUi.hover(el, () => {}, () => { _hide(); _over = false; }, e => {
+            if( e.type === 'pointerdown' ) { _hide(); _over = true; }
+            if( _over || e.pointerType === 'touch' ) return;
+            _shown = _over = true;
+            const r = el.getBoundingClientRect();
+            this.showMessage(i18n(text), r.left + r.width / 2, r.bottom + TIP_BELOW_PX, 'center', el);
         });
-        for( const t of ['pointerup', 'pointercancel', 'pointerleave'] ) el.addEventListener(t, _cancel);
-        el.addEventListener('click', (e) => { if( el._longPressed ) { el._longPressed = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-        el.addEventListener('contextmenu', (e) => { e.preventDefault(); _cancel(); onLong(); });
     }
 
     insertUIHtmlText(i)
     {
-        // The entity field's prompt: "Loading…" until its list is built (see requestEntityCollection)
         const _in = this.byId(`b7_${i}`);
-        if( _in ) _in.placeholder = i18n(this.entityListReady() ? 'ui.label.type_to_search' : 'ui.label.loading');
+        if( _in ) _in.placeholder = this.listFieldText();
         const by = this.byId(`by_${i}`);
         if( by ) this.showRangeText(by);
+    }
+
+    // The buttons before the entity selectors' fields (#bd_N): what they list (sourceSvg)
+    paintListedButtons()
+    {
+        for( let i = 0; i < 2; ++i ) {
+            const b = this.byId(`bd_${i}`);
+            if( b ) b.innerHTML = sourceSvg(this.state.recordedOnly);
+        }
     }
 
     // The range's button (by) showing the range (rangeText) before its chevron, its text as wide
@@ -323,16 +318,17 @@ export class CardToolbar
 
         this.resizeSelector();
         // (its menus open placed again, now that it's laid out — the window's height alone
-        // changed: watchWindow)
+        // changed: watchLayout)
         this.placeOpenMenus();
     }
-    // The width of el on one line, unwrapped
+    // The width of el on one line, unwrapped — exact, never rounded to a pixel: a fraction of one short
+    // wraps it
     _naturalWidth(el)
     {
         if( !el ) return 0;
         const pWS = el.style.whiteSpace, pW = el.style.width;
         el.style.whiteSpace = 'nowrap'; el.style.width = 'max-content';
-        const nw = el.offsetWidth;
+        const nw = el.getBoundingClientRect().width;
         el.style.whiteSpace = pWS; el.style.width = pW;
         return nw;
     }
@@ -354,17 +350,17 @@ export class CardToolbar
         const _mw = el => this._naturalWidth(el);
         // (measured long, then short)
         if( bxEl && this.i18n._styleDateLong ) this._showStartDate(bxEl, this.i18n._styleDateLong);
-        if( byEl ) byEl.style.maxWidth = RANGE_PX.whole;
+        if( byEl ) byEl.style.maxWidth = RANGE_WIDTH.whole;
         const dlwLong = _mw(dl);
         const drwLong = _mw(dr);
         if( bxEl && this.i18n._styleDateShort ) this._showStartDate(bxEl, this.i18n._styleDateShort);
-        if( byEl ) byEl.style.maxWidth = RANGE_PX.short;
+        if( byEl ) byEl.style.maxWidth = RANGE_WIDTH.short;
         const dlwShort = _mw(dl);
         const drwShort = _mw(dr);
 
-        const _forms = [{ need: dlwLong + drwLong, fmt: this.i18n._styleDateLong, range: RANGE_PX.whole, dlw: dlwLong, drw: drwLong },
-                        { need: dlwShort + drwLong, fmt: this.i18n._styleDateShort, range: RANGE_PX.whole, dlw: dlwShort, drw: drwLong },
-                        { need: dlwShort + drwShort, fmt: this.i18n._styleDateShort, range: RANGE_PX.short, dlw: dlwShort, drw: drwShort }];
+        const _forms = [{ need: dlwLong + drwLong, fmt: this.i18n._styleDateLong, range: RANGE_WIDTH.whole, dlw: dlwLong, drw: drwLong },
+                        { need: dlwShort + drwLong, fmt: this.i18n._styleDateShort, range: RANGE_WIDTH.whole, dlw: dlwShort, drw: drwLong },
+                        { need: dlwShort + drwShort, fmt: this.i18n._styleDateShort, range: RANGE_WIDTH.short, dlw: dlwShort, drw: drwShort }];
         this._toolbarForm ??= [];
         const _prev = this._toolbarForm[i] ?? 0;
         let _k = _forms.findIndex((f, k) => f.need <= tbw - ( k < _prev ? FORM_BACK_ROOM_PX : FORM_ROOM_PX ));
@@ -392,42 +388,43 @@ export class CardToolbar
             const input = this.byId(`b7_${i}`);
             const sl = this.byId(`sl_${i}`);
 
-            const _width = () => tb ? tb.clientWidth : w, tbwNow = _width();
+            const _width = () => tb ? tb.getBoundingClientRect().width : w, tbwNow = _width();
             const bxEl = this.byId(`bx_${i}`);
             // (the range's text, before its chevron: the part shortened)
             const byEl = this._this.querySelector(`#by_${i} span`);
+            // (its width its font's now)
+            if( byEl ) this.showRangeText(byEl.parentNode);
             const { dlwNow, drwNow, dlwShort, drwShort } = this._fitDateForm(i, tbwNow, dl, dr, bxEl, byEl);
 
             const totNow = dlwNow + drwNow || 1;
             const dlFrNow = Math.round(dlwNow / totNow * 100), _sides = `${dlFrNow}fr ${100 - dlFrNow}fr`;
             const _lay = (columns, areas) => { if( tb ) Object.assign(tb.style, { gridTemplateColumns: columns, gridTemplateAreas: areas }); };
-            const _showField = () => Object.assign(sl.style, { display: 'flex', alignItems: 'center', justifyContent: 'center' });
+            const _showField = () => Object.assign(sl.style, { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: FIELD_GAP_PX + 'px' });
 
             // (a narrow card — even the compact date and range don't fit side by side: each on
             // a line of its own, centered, never wrapped — layout D below)
             const narrow = dlwShort + drwShort > tbwNow - FORM_ROOM_PX;
             // (the range on a line of its own: its whole name)
-            if( narrow && byEl ) byEl.style.maxWidth = RANGE_PX.whole;
-            for( const [el, side] of [[dl, 'start'], [dr, 'end']] ) if( el ) {
+            if( narrow && byEl ) byEl.style.maxWidth = RANGE_WIDTH.whole;
+            for( const [el, side] of [[dl, 'start'], [dr, 'end']] ) if( el )
                 el.style.justifySelf = narrow ? 'center' : side;
-                el.style.whiteSpace = narrow ? 'nowrap' : '';
-            }
             // (the entity selector's field: the layout chosen from the width 90 % of its list's
             // lines need — its placeholder's at least —; then as wide as the room there, up to
             // the width every line needs; the lines still too long shortened — fitEntityLines)
             const _lw = this.entityLineWidths();
             const _minW = input ? Math.max(this._placeholderWidth(input), _lw.most) : 0;
             const _maxW = Math.max(_minW, _lw.all);
-            const _inputW = room => Math.max(0, Math.min(room, _maxW));
+            const _inputW = room => Math.max(0, Math.floor(Math.min(room, _maxW)));
             // (the menu as wide as the field: its lines fitted to the field when it opens, and
             // as the field changes while it's open)
             const _setInputW = room => {
-                input.style.boxSizing = 'border-box'; input.style.width = _inputW(room) + 'px';
+                Object.assign(input.style, { boxSizing: 'border-box', width: _inputW(room) + 'px', minWidth: '0' });
+                this.alignFieldText(i);
                 if( this.selectorListOpen(i) ) this.fitEntityLines(i, input.getBoundingClientRect().width);
             };
 
-            // Layout C : no selector — dl, dr, and the info panel's curve link (sl): on one line,
-            // each side as wide as it needs; else as with a selector: the link on a line of its own
+            // Layout C : no selector — dl, dr, and the info panel's curve menu button (sl): on one line,
+            // each side as wide as it needs; else as with a selector: the button on a line of its own
             // (B), a line each (D)
             if( !input || !sl ) {
                 if( narrow ) _lay('1fr', "'dl' 'dr' 'sl'");
@@ -439,27 +436,24 @@ export class CardToolbar
             // (sl shown first, to be measured)
             if( sl.style.display === 'none' ) _showField();
             const bo = this.byId(`bo_${i}`);
-            const bow = this._naturalWidth(bo);
-            const _bothSides = (el, k) => { const cs = el ? getComputedStyle(el) : {}; return ( parseFloat(cs[k + 'Left']) || 0 ) + ( parseFloat(cs[k + 'Right']) || 0 ); };
-            const slBtnsW = bow + _bothSides(sl, 'padding');
+            // (its two buttons and their gaps; the field alone gives way where the room falls short —
+            // the date and the zoom buttons' boxes never wrap)
+            const _besideW = this._naturalWidth(bo) + this._naturalWidth(this.byId(`bd_${i}`)) + 2*FIELD_GAP_PX;
+            const _margins = el => { const cs = el ? getComputedStyle(el) : {}; return ( parseFloat(cs.marginLeft) || 0 ) + ( parseFloat(cs.marginRight) || 0 ); };
 
             // (the room between the date and the range, the toolbar's middle column centered)
-            const roomA = tbwNow - 2*(Math.max(dlwNow, drwNow) + Math.max(_bothSides(dl, 'margin'), _bothSides(dr, 'margin'))) - slBtnsW - FIELD_ROOM_PX;
+            const roomA = tbwNow - 2*(Math.max(dlwNow, drwNow) + Math.max(_margins(dl), _margins(dr))) - _besideW - 2*FIELD_PAD_PX, _alone = roomA < _minW;
+            sl.style.padding = _alone ? '0' : `0 ${FIELD_PAD_PX}px`;
 
-            if( roomA >= _minW ) {
+            if( !_alone ) {
                 // Layout A : dl | sl | dr on one line
                 _lay('1fr auto 1fr', "'dl sl dr'");
-                _showField();
                 _setInputW(roomA);
-            } else if( !narrow ) {
-                // Layout B : dl | dr on line 1, sl centered on line 2
-                _lay(_sides, "'dl dr' 'sl sl'");
-                _setInputW(_width() - slBtnsW - FIELD_ROOM_PX);
             } else {
-                // Layout D (a narrow card) : dl, dr and sl each on a line, the input as wide
-                // as the card leaves beside the options button
-                _lay('1fr', "'dl' 'dr' 'sl'");
-                _setInputW(_width() - slBtnsW - FIELD_ROOM_NARROW_PX);
+                // Layout B : dl | dr on line 1, sl on line 2; layout D (a narrow card) : a line each
+                if( narrow ) _lay('1fr', "'dl' 'dr' 'sl'");
+                else _lay(_sides, "'dl dr' 'sl sl'");
+                _setInputW(_width() - _besideW);
             }
         }
     }

@@ -202,7 +202,7 @@ module.exports = async function()
     });
     await t.step('Straight: every curve of the graph straight, in its graph, saved with each', async () => {
         await pick(0, 'rep', '2');
-        const r = { shown: await shown(), saved: await t.E(`['sensor.power','sensor.power2'].map(id=>el.instance.store.entry(id).lineMode).join()`) };
+        const r = { shown: await shown(), saved: await t.E(`['sensor.power','sensor.power2'].map(id=>el.instance.store.find(id).lineMode).join()`) };
         // (each curve's interpolation its own, copied when it's added: monotone)
         return r.shown.startsWith('line:power/lines/monotone+power2/lines/monotone | ') && r.saved === 'lines,lines' ? true : JSON.stringify(r);
     });
@@ -332,9 +332,9 @@ module.exports = async function()
         const close = async () => { for( let i = 0; i < 5; i++ ) await t.page.keyboard.press('Escape'); await t.page.mouse.click(5, 1590); await t.wait(400); };
         // (the display types open: their names; the entity's line: refused or not)
         const types = () => t.E(`[...(addBox()?.querySelectorAll('a') ?? [])].filter(a=>/_\\d$/.test(a.id)).map(a=>a.textContent).join(' | ')`);
-        const refused = eid => t.E(`el.querySelector('#es_2_series_more a[data-entity="${eid}"]')?.getAttribute('aria-disabled') === 'true'`);
+        const refused = eid => t.E(`el.querySelector('#es_2_series_more a[data-series="${eid}"]')?.getAttribute('aria-disabled') === 'true'`);
         // (its tooltip, the pointer on its line: its text, its frame)
-        const tip = async eid => { const p = await t.E(`(()=>{ const r=el.querySelector('#es_2_series_more a[data-entity="${eid}"]').getBoundingClientRect(); return {x:r.x+30,y:r.y+r.height/2}; })()`);
+        const tip = async eid => { const p = await t.E(`(()=>{ const r=el.querySelector('#es_2_series_more a[data-series="${eid}"]').getBoundingClientRect(); return {x:r.x+30,y:r.y+r.height/2}; })()`);
             await t.page.mouse.move(p.x - 5, p.y); await t.page.mouse.move(p.x, p.y); await t.wait(300);
             return t.E(`(()=>{ const m=el.instance._this.getRootNode()._hecMessageEl; return m && m.isConnected ? m.textContent + ' / ' + getComputedStyle(m).borderTopStyle : null; })()`); };
         const choose = label => t.E(`[...addBox().querySelectorAll('a')].find(a=>a.textContent==='${label}').click()`).then(() => t.wait(800));
@@ -353,8 +353,8 @@ module.exports = async function()
         const L = 'power+power_kw | a | rain+gas | tank';
         return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.here && !r.hereBox && r.hereLayout === L && /warning-color/.test(r.dup || '')
             && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline'
-            && r.addTip === 'Add: sensor.gas / solid / blue' && r.secondTip === 'Already in graph: sensor.tank / solid / orange'
-            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible type: binary_sensor.b / dashed' ? true : JSON.stringify(r);
+            && r.addTip === 'Add: sensor.gas / solid / blue' && r.secondTip === 'Duplicate: sensor.tank / solid / orange'
+            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible: binary_sensor.b / dashed' ? true : JSON.stringify(r);
     });
     done(await t.close());
 

@@ -236,7 +236,7 @@ module.exports = async function()
     const range = () => t.E('el.instance.activeRange.minutes');
     await t.step('range: zoomed out on this device, kept after a reload and on another device', async () => {
         const r0 = await range();
-        await t.E('el.instance.decZoom()'); await t.wait(1500);
+        await t.E('el.instance.zoomOut()'); await t.wait(1500);
         const r1 = await range();
         await reload(); const r2 = await range();
         await newDevice(); const r3 = await range();
@@ -268,7 +268,7 @@ module.exports = async function()
     });
     await t.step('defaultTimeRange and defaultMagnifierMode removed from the YAML: the YAML spoke — their defaults back (24 h, xy), the choices made on the card lost', async () => {
         const mode = () => t.E('el.instance.state.zoomBox + "/" + graphAt(0).chart.options.zoomBoxAxes');
-        await t.E('el.instance.incZoom()'); await t.wait(1500);
+        await t.E('el.instance.zoomIn()'); await t.wait(1500);
         const r0 = await range(), m0 = await mode();
         await reload(YAML({ enable_multidevice_persistence: 'range' }));
         const r1 = await range(), m1 = await mode();
@@ -286,6 +286,30 @@ module.exports = async function()
         const m1 = await mode();
         await reload(); const m2 = await mode();
         return m0 === 'y/y' && m1 === 'x/x' && m2 === 'y/y' ? true : [m0, m1, m2].join(' → ');
+    });
+    done(await t.close());
+
+    // ── The entities the selector lists: its button, kept as the magnifier's mode ──
+    t = await openCard(YAML({ enable_multidevice_persistence: 'range' }), { mock: { series: true, notRecorded: ['sensor.rain'] }, height: 1200 });
+    await t.step('the button before the entity field: all the entities, a click the recorded ones only, kept; a change of recordedEntitiesOnly in the YAML wins; a click, all of them again', async () => {
+        const now = async () => { await t.wait(1500); return t.E(`(()=>{ const I=el.instance; return [I.state.recordedOnly, selAll(0).includes('sensor.rain'), selAll(0).includes('sensor.power'), el.querySelector('#bd_0 path').getAttribute('fill') !== 'none', el.querySelector('#b7_0').placeholder].join(); })()`); };
+        // (what is recorded asked the same way whatever is listed: the button asks nothing more)
+        const asked = () => t.E(`__ws.filter(w => w.type === 'history/history_during_period' && !w.end).length`);
+        const all = 'false,true,true,false,Add an entity', recorded = 'true,false,true,true,Add an entity', r = [await now()], n = await asked();
+        // (nor measures any width again: a filter only — and the card shown again, its entities the same: nothing asked nor measured)
+        await t.E(`(()=>{ const I = el.instance, f = I._cascadeWidths; window.__m = 0; I._cascadeWidths = function(...a) { __m++; return f.apply(this, a); }; return 0; })()`);
+        await t.page.click('#bd_0'); r.push(await now());
+        await t.E(`(el.instance.refreshEntityList(), 0)`); await t.wait(500);
+        const m = await t.E('__m'); if( m ) return `measured ${m} times`;
+        // (each list's own width: the recorded ones' narrower, their names shorter — one measure for both)
+        const w = await t.E(`(()=>{ const I = el.instance, on = I.state.recordedOnly; I._recorded = new Set(['sensor.power']); const r = [true, false, true].map(v => { I.state.recordedOnly = v; return I.entityLineWidths().all; }); I.state.recordedOnly = on; I._recorded = new Set(Object.keys(I._hass.states).filter(id => id !== 'sensor.rain')); return [...r, __m]; })()`);
+        if( !( w[0] < w[1] && w[2] === w[0] && w[3] === 1 ) ) return 'widths ' + w.join();
+        if( n !== 1 || await asked() !== 1 ) return `asked ${n}, then ${await asked()}`;
+        await reload(); r.push(await now());
+        await reload(YAML({ enable_multidevice_persistence: 'range', recordedEntitiesOnly: false })); r.push(await now());
+        await reload(YAML({ enable_multidevice_persistence: 'range', recordedEntitiesOnly: true })); r.push(await now());
+        await t.page.click('#bd_0'); r.push(await now());
+        return JSON.stringify(r) === JSON.stringify([all, recorded, recorded, all, recorded, all]) ? true : r.join(' → ');
     });
     done(await t.close());
 

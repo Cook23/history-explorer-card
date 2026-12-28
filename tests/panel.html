@@ -28,7 +28,8 @@ customElements.define('ha-more-info-history', FakeMoreInfoHistory);
 <script>if( window.LOAD_TWICE ) document.write('<script src="../history-explorer-card.js?again"><\/script>');</script>
 <script>
 // Opens the entity dialog's history of entity eid
-window.openPanel=(eid)=>{ const p=document.createElement('ha-more-info-history'); p.entityId=eid; p.hass=mkHass(); document.getElementById('host').appendChild(p); p.requestUpdate(); window.P=p; window.hassTargets=[p]; return true; };
+// (the line Home Assistant shows over it: its icon — 40 px —, its name, its state)
+window.openPanel=(eid, line=true)=>{ const s=document.createElement('state-card-content'); s.style.cssText='display:block;height:40px;margin:24px 24px 16px'; s.innerHTML='<div class=badge style="width:40px;height:40px"></div>'; if( line ) document.getElementById('host').appendChild(s); const p=document.createElement('ha-more-info-history'); p.entityId=eid; p.hass=mkHass(); document.getElementById('host').appendChild(p); p.requestUpdate(); window.P=p; window.hassTargets=[p]; return true; };
 window.inst=()=>window.P.hec_instance;
 window.captureSave=()=>{ window.__saved=null; window.saveAs=(blob,name)=>blob.text().then(t=>{ window.__saved={name,text:t,type:blob.type}; }); };
 window.datasets=(gi)=>inst().graphs[gi].chart.data.datasets.map(d=>({ label:d.label, n:d.data.length, circular:d.circularPeriod, type:d.type }));

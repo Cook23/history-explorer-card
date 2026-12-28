@@ -95,7 +95,34 @@ module.exports = async function()
         const n1 = await t.E('__sheet'), on = await t.E('inst().state.zoomMode');
         return ta === 'none' && n1 === n0 && !on ? true : JSON.stringify({ ta, n0, n1, on });
     });
+    await t.step('the magnifier held by a finger, as the browser itself gives it: its menu opens and stays, held then released; a tap elsewhere closes it; a tap on the magnifier: the elastic box ready, a second one: off', async () => {
+        const open = () => t.E(`getComputedStyle(inst().byId('ez_0')).display !== 'none'`), on = () => t.E('!!inst().state.zoomMode'), c = await t.page.context().newCDPSession(t.page);
+        const p = await t.E(`(()=>{ const r=inst().byId('bz_0').getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
+        await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }); await t.wait(900); const opened = await open();
+        await t.E(`(inst().byId('bz_0').focus(), 0)`); await t.wait(400); const held = await open();
+        await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.wait(500); const released = await open();
+        await t.tap({ x: 5, y: 600 }); await t.wait(500); const left = await open();
+        await t.tap(p); await t.wait(500); const on1 = await on(); await t.tap(p); await t.wait(500); const on2 = await on();
+        return opened && held && released && !left && on1 && !on2 ? true : JSON.stringify({ opened, held, released, left, on1, on2 });
+    });
     done(await t.close());
+
+    // ── The entity's source, before Home Assistant's icon ──
+    for( const [recorded, notRecorded] of [[true, []], [false, ['sensor.power']]] ) {
+        t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true, notRecorded }, height: 800 });
+        await t.E(`openPanel('sensor.power')`); await t.wait(2000);
+        await t.step(`an entity ${recorded ? 'recorded: a database' : 'not recorded: a curve'}, midway between the dialog's edge and Home Assistant's icon, level with it; the panel no lower for it`, async () => {
+            const r = await t.E(`(()=>{ const b=e=>e.getBoundingClientRect(), svg=inst().byId('source').querySelector('svg'), i=svg && b(svg.querySelector('path')), l=b(document.querySelector('state-card-content .badge'));
+                return { i: i && [i.left, i.right, i.top+i.height/2], l: [l.left, l.top+l.height/2], db: svg?.innerHTML.includes('M12,3C'), top: b(inst().byId('maincard')).top - b(P).top }; })()`);
+            return r.i && r.i[1] <= r.l[0] + 0.5 && Math.abs(r.i[0] - ( r.l[0] + 10 - r.i[1] )) <= 2 && Math.abs(r.i[2] - r.l[1]) <= 1 && r.db === recorded && r.top === 0 ? true : JSON.stringify(r);
+        });
+        if( recorded ) await t.step('without Home Assistant\'s line (a light, a cover…): in the toolbar, between the dates and the range, on their line', async () => {
+            await t.E(`(()=>{ P.remove(); document.querySelector('state-card-content').remove(); openPanel('binary_sensor.a', false); })()`); await t.wait(2000);
+            return t.E(`(()=>{ const b=id=>inst().byId(id).getBoundingClientRect(), s=inst().byId('source_tb').querySelector('svg')?.getBoundingClientRect(), d=b('dl_0'), r=b('dr_0');
+                return !inst().byId('source').innerHTML && !!s && s.left >= d.right && s.right <= r.left && s.top >= d.top && s.bottom <= d.bottom || JSON.stringify([s, d, r]); })()`);
+        });
+        done(await t.close());
+    }
 
     t = await open('sensor.wind');
     await t.step('an angle (unit °) is drawn as circular, period 360', async () => {
@@ -208,14 +235,14 @@ module.exports = async function()
 
     // ── The toolbar, by the room there is, as the card's ──
     t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true }, height: 800 });
-    await t.step('its toolbar, as the card\'s: on one line where it fits; each side whole; else "Curve ▾" centered under the date and the range; a line each on a panel narrower still; nothing cut, wrapped nor touching', async () => {
+    await t.step('its toolbar, as the card\'s: on one line where it fits; each side whole; else the cog centered under the date and the range; a line each on a panel narrower still; nothing cut, wrapped nor touching', async () => {
         const at = async w => { await t.E(`document.body.style.width='${w}px'`); await t.wait(600);
             return t.E(`(()=>{ const I = inst(), m = I.byId('maincard').getBoundingClientRect(), b = ['dl_0', 'dr_0', 'sl_0'].map(id => I.byId(id).getBoundingClientRect()), [d, r, c] = b;
                 const wrapped = ['dl_0', 'dr_0', 'sl_0'].some(id => I._naturalWidth(I.byId(id)) > I.byId(id).getBoundingClientRect().width + 1);
                 const over = (p, q) => p.left < q.right - 0.5 && q.left < p.right - 0.5 && p.top < q.bottom - 0.5 && q.top < p.bottom - 0.5;
                 const out = wrapped || b.some(x => x.left < m.left - 0.5 || x.right > m.right + 0.5) || [[d, r], [d, c], [r, c]].some(([p, q]) => over(p, q));
                 return ( out ? 'cut ' : '' ) + ( r.top >= d.bottom ? 3 : c.top >= d.bottom ? 2 : 1 ); })()`); };
-        // (a curve, then states: no link)
+        // (a curve, then states: no cog)
         const out = {}; for( const id of ['sensor.power', 'binary_sensor.a'] ) {
             await t.E(`document.body.style.width='900px'`); await t.E(`window.P?.remove(); openPanel('${id}')`); await t.wait(2500);
             const r = out[id] = []; for( const w of [900, 560, 348, 268, 180, 900] ) r.push(await at(w)); }
@@ -245,11 +272,11 @@ module.exports = async function()
 
     // ── A number without a unit, its sensor unavailable: told by its history, as on the card ──
     t = await open('sensor.power');
-    await t.step('a number without a unit nor a state class, unavailable now: its display link there, as on the card; a text\'s: hidden', async () => {
+    await t.step('a number without a unit nor a state class, unavailable now: its cog there, as on the card; a text\'s: hidden', async () => {
         const link = async (state) => {
             await t.E(`(()=>{ const h = mkHass(), s = h.states['sensor.power']; h.states = { ...h.states, 'sensor.power': { ...s, state: '${state}', attributes: { friendly_name: 'Power' } } }; P.hass = h; })()`); await t.wait(500);
             // (rendered again, as Home Assistant does when a state changes)
-            return t.E(`/id="tf_0" style="display:inline/.test(ser(P.render()))`);
+            return t.E(`/id="tf_0"[^>]*style="display:inline/.test(ser(P.render()))`);
         };
         const r = [await link('unavailable'), await link('open')];
         return r[0] && !r[1] ? true : JSON.stringify(r);

@@ -439,8 +439,9 @@ The info panel shows one interactive line, bar, timeline or arrowline graph of t
 - **Y axis** — its padlock, and a drag on the left label area to pan it (the pointer turns to `↕`);
 - **Touch screen** — two fingers: a vertical pinch zooms the Y axis, a horizontal one the time, both moving together pan;
 - **Tooltip** — on a click or a tap, then following the pointer;
-- **Curve menu** — its *Display*, *Appearance* and *Interpolation* submenus, through the *Curve ▾* link (when the entity's state is a number); what is chosen there isn't saved;
-- **Long term statistics** — the graph goes on past the history's retention.
+- **Curve menu** — its *Display*, *Appearance* and *Interpolation* submenus, through the cog between the dates and the range (when the entity's state is a number); what is chosen there isn't saved;
+- **Long term statistics** — the graph goes on past the history's retention;
+- **Entity source** — before Home Assistant's icon: a database, the entity is recorded; a curve on its axes, it isn't — see [Adding entities](#adding-entities). In the toolbar for an entity shown without that icon (a light, a cover…).
 
 Opened from a curve of a card — a click on its value, or *Info* in its menu —, the panel shows that curve as it looks on the card: its display type, its interpolation, its color, its fill, its line's width and style, its points and its extremes. Opened from anywhere else, the graph type and display options for the entity are taken from the card's `entityOptions` configuration, so an entity configured as `arrowline` in the YAML appears as an arrowline in the info panel too.
 
@@ -478,12 +479,29 @@ type: custom:history-explorer-card
 graphs:
 ```
 
-By default the entity list offers every entity Home Assistant knows — many, on a large installation. The card can offer only the entities actually recorded in the database instead: that asks the database, a few seconds on a large installation, the card usable meanwhile; the list becomes available as soon as it's loaded. In the YAML:
+By default the entity list offers every entity Home Assistant knows — many, on a large installation. One that isn't recorded has no history: its curve starts when the card opens, from the states received then, and is lost when the page is reloaded. The card can offer only the entities actually recorded in the database instead. Either way the card asks the database which ones are recorded, a few seconds on a large installation, the card usable meanwhile; the list becomes available as soon as it's loaded. Home Assistant not answering, the field says *Entities unavailable*, or *list out of date* when the list there couldn't be updated: a click in it asks again, and the card by itself 30 s later. The button on the left of the field (*Entity source*) shows which entities it lists — a database: the recorded ones only; a curve on its axes: all of them —, a click changes it, kept as the time range is. It only filters that list: once an entity is chosen, its curve is drawn from the best source there is for it (see [Long term statistics](#long-term-statistics)), whatever the button says. Its default, in the YAML:
 
 ```yaml
 type: custom:history-explorer-card
 recordedEntitiesOnly: true
 ```
+
+**Which entities are recorded** — Home Assistant decides it, never the card: every one by default, else those its [`recorder:`](https://www.home-assistant.io/integrations/recorder/#configure-filter) option keeps (`configuration.yaml`, Home Assistant restarted after a change):
+
+```yaml
+recorder:
+  include:             # only these are recorded
+    domains:
+      - binary_sensor
+    entity_globs:
+      - sensor.outside_*
+    entities:
+      - climate.living_room
+```
+
+- **Recorded** — a history, as far back as the recorder keeps it (`purge_keep_days`), its attributes' too, and statistics for an entity with a state class;
+- **Not recorded** — neither history nor statistics: with this example, every other entity;
+- **No longer recorded** — shown as recorded as long as the database holds some of its history.
 
 The entity selector lists the types of data — by what an entity is, never by its state — in titled sections: *Types used* (the card's curves'), *Other measures* (a number's device class, else its unit's; *Number* without a unit), *Other binaries* (an on / off entity's device class, else its domain), *Miscellaneous* (another entity's domain, then *Other (%)*…: a unit of no device class, or of several). Home Assistant names them, in its language; two named alike are one, unless one holds binary sensors only: *(Binary sensor)* after its name. Each type opens its devices ▸, each device its entities ▸, each entity its attributes ▸. The entities without a device are grouped by integration (*Other* when unknown); automations, scripts, zones, cameras, notifications, timers and updates are never offered. The filter searches names and ids (case, accents, ligatures and exponents ignored); a device shows only the entities found. The id is shown in a tooltip, at the pointer, framed blue (added as a new curve), orange (already shown) or red (refused, with why). With the keyboard:
 
@@ -497,7 +515,7 @@ Clicking a line opens its submenu, a display type adds the entity.
 An entity's value now, after its name, is written with its `scale`, `process`, `unit`, `siConversionFactor` and `rounding`, as `entityOptions` and the card set them — its multiple never chosen automatically, there is no axis to choose it by.
 
 An entity can also be shown through one of its attributes (a thermostat's measured temperature, its setpoint, what it's doing…):
-- **The submenu** — an entity with attributes that can be shown opens a submenu first, over the list, level with the entity (in bold while it's open): *Value* (its own state) first, pre-selected — Enter opens its display types —, then each attribute with its current value;
+- **The submenu** — an entity with attributes that can be shown opens a submenu first, over the list, level with the entity (in bold, framed, while it's open): *Value* (its own state) first, pre-selected — Enter opens its display types —, then each attribute with its current value;
 - **Keys** — the arrows move through it, Enter or a click chooses, ← or Escape goes back to the list;
 - **Without attributes** — the entity's own line opens its display types; a wildcard pattern adds the entities' states only.
 
@@ -513,10 +531,12 @@ The attributes offered hold a number, a text or a yes/no — or a dictionary, or
 - a date, with or without its time (`last_triggered`, `next_rising`, `last_seen`…);
 - an icon's name (`mdi:water`) or a free text of 40 characters or more (a description, a message).
 
-An entity without attributes, or an entity's *Value* and each of its attributes, show before their name how they would be added, and open (▸) the display types they can take, the most fitting one in bold; nothing is added before a type is chosen:
-- **⊕** — a new curve; the entity's id in a band over the first submenu, framed in blue;
-- **⊜** — a second curve of one already shown; the band and the graphs showing it framed in orange;
-- **⊜ struck out** — refused (a graph's *Add ▸*: the graph shows it already, or can't show it), greyed, not offered;
+Each entity shows its source before its name: a database when Home Assistant records it, a curve on its axes when it doesn't.
+
+An entity without attributes (the color of its source), or an entity's *Value* and each of its attributes (a symbol), show before their name how they would be added, and open (▸) the display types they can take, the most fitting one in bold; nothing is added before a type is chosen:
+- **Blue, ⊕** — a new curve; the entity's id in a band over the first submenu, framed in blue;
+- **Orange, ⊜** — a second curve of one already shown; the band and the graphs showing it framed in orange;
+- **Struck out in red** — refused (a graph's *Add ▸*: the graph shows it already, or can't show it), greyed, not offered;
 - **Always opened** — even for an entity whose state isn't a number (on/off, text…): it then only offers *Timeline*, to check before adding.
 
 The full behavior — the type in bold, the wildcard's *Default* — in [Choosing an entity's display type](#choosing-an-entitys-display-type) below.
@@ -555,7 +575,7 @@ An entity whose current state can be read as a number — never a list of choice
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/add-type.png" alt="An entity being added: its display types, the type that fits it in bold" width="912">
 
-The curve menu's items each open their submenu over the menu, level with it — its right edge on the menu's right edge; the item whose submenu is open is in bold:
+The curve menu's items each open their submenu over the menu, level with it — its right edge on the menu's right edge; the item whose submenu is open is in bold, framed as the submenu:
 - **Display ▸** — open as soon as the menu opens: *Smart*, *Curve*, *Straight*, *Stepped*, *Bar*, *Direction*, *Timeline*;
 - **Appearance ▸** — how an entity shown looks, for a curve or a bar; for an arrowline's row, *Color*, *Extremes*, *Fill* and *Length* only; for a timeline's row, *Fill* only:
   - *Color ▸* — *Automatic*: the color it's given when it's added (its configuration's, else the one of what it measures — see [Colors of curves and bars](#colors-of-curves-and-bars)), in bold when it has it; *Choose…*: the browser's own color picker, the curve's color preselected, opened in the middle of the screen (Firefox on Windows opens the system's own, where Windows places it); the color chosen is the curve's own (`color`), a fill of its color following it — for a bar too. *Entity ▸*: the color from an entity (see below);
@@ -605,7 +625,7 @@ For a **wildcard match** (multiple new entities added at once), the entities alr
 
 The type chosen is kept as everything added from the card: in the Home Assistant user's account, on every device.
 
-In the [info panel](#info-panel--replacing-the-ha-more-info-popup), the *Curve ▾* link, between the date and the range selectors, opens the same menu when the entity's state is a number.
+In the [info panel](#info-panel--replacing-the-ha-more-info-popup), the cog between the date and the range selectors opens the same menu when the entity's state is a number.
 
 ### Interactive navigation
 
@@ -754,7 +774,7 @@ A double-click on a graph's ⠿ zone takes that graph out of its block, right be
 A curve's legend label dragged onto another graph moves the curve there (on a touch screen: tap the label, then press it again right away and drag):
 - **Any line or bar graph** — accepts it, whatever its unit: lines and bars mixed, a YAML graph included, in or out of a group of linked graphs; a second group of units gets the right Y axis, more groups share one axis (see [Two Y axes](#two-y-axes)). Units only matter when an entity is added: `combineSameUnits` only joins compatible ones on its own;
 - **Another display type** — an entity whose state is a number takes the graph's: a curve dropped onto a timeline becomes one of its rows; an arrowline's entity dropped onto a line graph becomes a curve — its own default display when it fits that graph (*Smart* or its line mode, *Bar* for a quantity that adds up), else the graph's;
-- **A state that isn't a number** (on/off, text) — only a timeline: dropped onto any other graph, it's refused with a brief tooltip (*Incompatible type*);
+- **A state that isn't a number** (on/off, text) — only a timeline: dropped onto any other graph, it's refused with a brief tooltip (*Incompatible*);
 - **Its color** — kept; an automatic color the target graph already uses: the next free one of its class, else of the palette.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/drag-label.png" alt="A curve's label dragged onto another graph" width="910">
@@ -846,7 +866,7 @@ labelAreaWidth: 160
 ```
 
 **Names** — Home Assistant names an entity of a device with the device's name and the entity's (`Channel 2 Électrolyseur Piscine`, the device `Channel 2`); a device may hold entities of other functions than its name says. The entity's own name is the one Home Assistant gives it without the device's; a device's main entity keeps the full name. `nameMode` (the card, `entityOptions`, a graph, an entity) chooses the name a curve is shown with:
-- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); the full name where two different entities of the card would have the same (letters and digits compared, case and accents ignored), unless their full names are alike too;
+- **`auto`** — the default: the entity's own name (`Électrolyseur Piscine`); the full name where two different entities of the card would have the same (letters and digits compared, case and accents ignored), unless they are of the same device;
 - **`entity`** — the entity's own name, always;
 - **`device`** — the device's name (`Channel 2`), always; an entity without a device keeps its own;
 - **`full`** — Home Assistant's name, the device's and the entity's.
@@ -978,7 +998,8 @@ The same with a peak lasting the whole hour, at `50`: 8 kW, 5.4 kW, 2.8 kW, 36 W
 The only limits:
 - **a month** on each side — what is loaded around the window; further, the axis would change as the data comes;
 - **0.01** — the smallest range shown, in the unit written on the axis: nothing smaller means anything in a house; `yrange` sets another one;
-- **4 significant digits** — the graduations' (`9 999`, `12.34`), as the values shown.
+- **4 significant digits** — the graduations' (`9 999`, `12.34`), as the values shown;
+- **A pixel** — a curve going past a graduation by less than a pixel doesn't bring one more: -5 W on an axis of 20 kW leaves it at 0.
 
 The hourly statistics over `D` are asked as the card opens (72 rows by sensor and side for an hour shown, at 50). Without statistics (no `state_class`, or turned off), only what is loaded counts: the window alone at first, its sides once they're loaded (see [Long term statistics](#long-term-statistics)). Bars, stacked curves and angles: only what is shown.
 
@@ -1077,7 +1098,7 @@ The ▾ button beside the entity selector opens the options menu, in submenus:
 
 Arrows move through it, Enter or → opens a submenu, ← or Escape goes back.
 
-<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/menu-options.png" alt="The options menu, Export open" width="918">
+<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/menu-options.png" alt="The options menu, Export open" width="919">
 
 ### Exporting data as CSV
 
@@ -2192,7 +2213,7 @@ header: 'My sample history'
 
 #### Dark mode
 
-The card's colors follow the theme, dark or light, as Home Assistant says it is. With the default theme, or another modern theme that sets the dark mode flag, the default settings are right. With an older theme that uses the legacy format and doesn't properly set the dark mode flag, the card may end up in the wrong mode. The mode is then forced, dark or light:
+The card's colors follow the theme, dark or light, as Home Assistant says it is; its menus, the theme's font and its size. With the default theme, or another modern theme that sets the dark mode flag, the default settings are right. With an older theme that uses the legacy format and doesn't properly set the dark mode flag, the card may end up in the wrong mode. The mode is then forced, dark or light:
 
 ```yaml
 type: custom:history-explorer-card
@@ -2409,6 +2430,7 @@ What each variable obeys, for its persistence on this device and on every device
 |---|---|---|
 | The time range | `range` (either option) | `enableMultidevicePersistence: range` |
 | The magnifier's mode | `range` (either option) | `enableMultidevicePersistence: range` |
+| The entities the selector lists (`recordedEntitiesOnly`) | `range` (either option) | `enableMultidevicePersistence: range` |
 | The graphs' order, the linked graphs' too | `order` (either option) | `enableMultidevicePersistence: order` |
 | Every option of a curve — `type`, `color`, `fill`, `lineMode`, `interpolation`, `lineWidth`, `alignment`, `siHarmonizeMultiple`, `siConversionFactor`, `pointsPerHour`… —, its `groupId` (its splits) | `entities` (either option) — a YAML entity: its own option first | `enableMultidevicePersistence: entities` — a YAML entity: its own `enableMultidevicePersistence` first |
 | A curve hidden (`hidden`), its points (`showPoints`), its tooltip behaviors, its graph's Y axes locked with their ranges (`yAxisLock`: the padlock, or a gesture on a Y axis) | `enablePersistence: entities` — a YAML entity: its own `enablePersistence` first | Never |
@@ -2668,7 +2690,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the entity selector lists: a pattern (`sensor.*energy*`, `*` as a wildcard) or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
 | **`excludeFilterEntities`** | **Default** none<br>The entities left out of `filterEntities`' result: a pattern or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
-| **`recordedEntitiesOnly`** | **Default** `false`<br>`true`: the entity selector lists only the entities recorded in Home Assistant's database — the others have no history to show — see [Adding entities](#adding-entities) — *the card's only* |
+| **`recordedEntitiesOnly`** | **Default** `false`<br>`true`: the entity selector lists only the entities recorded in Home Assistant's database — the others have no history, only the states received while the card is open. It only filters that list, never what a curve is drawn from. The button on the left of its field changes it — see [Adding entities](#adding-entities) — *the card's only* |
 | **`combineSameUnits`** | **Default** `false`<br>`true`: an entity added from the card goes into an existing graph of compatible units (W and kW), instead of a new graph — see [Grouping multiple entities into a single graph](#grouping-multiple-entities-into-a-single-graph) — *the card's only* |
 
 #### Curve and graph options

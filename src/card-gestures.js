@@ -276,13 +276,13 @@ export class CardGestures
         }
         this._drag = null;
         this._stopAutoScroll();
-        this._clearAllDragFeedback();
+        this._unfreezeChart();
         const _drop = info.drop ?? { chart: null, index: -1, insertBefore: true };
         const _tgt = _drop.chart ? this.graphs.find(t => t.chart === _drop.chart) : undefined;
         if( !_tgt ) return;
         if( d.kind === 'graph' ) {
             const _place = this.graphDropPlace(d.g, _tgt, _drop.dropFactor);
-            return this.sayRefused(this.moveGraph(d.g, _tgt, _place.before, _place.linked), info, d.g);
+            return this.moveGraph(d.g, _tgt, _place.before, _place.linked);
         }
         // (a curve dropped on its own graph: only next to one of its labels — a row, anywhere)
         if( d.kind === 'curve' && _tgt === d.g && _drop.index < 0 ) return;
@@ -291,7 +291,7 @@ export class CardGestures
 
     // panX: a drag (or the fingers of a pinch) moves the time window — phase 'start', 'move'
     // (deltaFactor: in widths of the time axis, > 0 rightward, so towards the past) or 'end'.
-    // While it moves, only the graph being dragged is redrawn, unless lockAllGraphs.
+    // While it moves, only the graph being dragged is redrawn.
     // A pinch that starts in real time stays there when a finger starts or ends it on the
     // right of the plot area (see _keepsEnd): its end puts the end (realTimeEnd) back where it was.
     onTimePan(info)
@@ -299,7 +299,7 @@ export class CardGestures
         if( info.phase === 'start' ) {
             const g = this.graphs.find(g => g.chart === info.chart);
             this.state.drag = true;
-            this.state.updateCanvas = ( this.pconfig.lockAllGraphs || !g ) ? null : g.canvas;
+            this.state.updateCanvas = g?.canvas ?? null;
             this._panRestMs = 0;
             this._pinchLive = info.source === 'pinch' && this.isLive();
         } else if( !this.state.drag ) {
@@ -342,16 +342,12 @@ export class CardGestures
         if( info.centerFactor === undefined ) return;
         const _live = info.source === 'pinch' ? this._pinchLive : this.isLive();
         const [tc, tp] = ( _live && this._keepsEnd(info) ) ? this.endAnchor() : [this.factorToTimecode(info.centerFactor), info.centerFactor];
-        if( info.step > 0 ) this.incZoomStep(tc, tp); else this.decZoomStep(tc, tp);
+        if( info.step > 0 ) this.zoomInStep(tc, tp); else this.zoomOutStep(tc, tp);
     }
 
     // A short message near a point (Chart.hecUi.showMessage), kept within the card
     showMessage(label, clientX, clientY, align = 'left', anchorEl = document.body, frame = undefined) {
         Chart.hecUi.showMessage(label, clientX, clientY, align, anchorEl, this.byId('maincard'), frame);
-    }
-
-    _getScrollContainer() {
-        return document.scrollingElement || document.documentElement;
     }
 
     // ── Drag visual feedback helpers ──────────────────────────────────────────
@@ -363,13 +359,8 @@ export class CardGestures
         return drop.index >= 0 ? ( drop.insertBefore ? drop.index : drop.index + 1 ) : -1;
     }
 
-    _clearAllDragFeedback() {
-        this._unfreezeChart();
-    }
-
     _freezeChart(g) {
-        if( this._frozenChart === g ) return;
-        this._frozenChart = g || null;
+        this._frozenChart = g;
     }
 
     _unfreezeChart() {
@@ -381,9 +372,6 @@ export class CardGestures
     _startAutoScroll(clientY) {
         this._stopAutoScroll();
         const _scroll = () => {
-            if( !this._autoScrollActive ) return;
-            const _container = this._getScrollContainer();
-            if( !_container ) { this._autoScrollRaf = requestAnimationFrame(_scroll); return; }
             const _threshold = 80;
             // (near the edges of the part of the screen the page is shown on — shownRect)
             const _s = Chart.hecUi.shownRect(), _y = this._autoScrollY - _s.top;
@@ -393,17 +381,15 @@ export class CardGestures
                 _speed = -Math.round((_threshold - _y) / 4);
             else if( _y > _viewH - _threshold )
                 _speed = Math.round((_threshold - (_viewH - _y)) / 4);
-            if( _speed !== 0 ) _container.scrollTop += _speed;
+            if( _speed !== 0 ) document.scrollingElement.scrollTop += _speed;
             this._autoScrollRaf = requestAnimationFrame(_scroll);
         };
-        this._autoScrollActive = true;
         this._autoScrollY = clientY;
         this._autoScrollRaf = requestAnimationFrame(_scroll);
     }
 
     _stopAutoScroll() {
-        this._autoScrollActive = false;
-        if( this._autoScrollRaf ) { cancelAnimationFrame(this._autoScrollRaf); this._autoScrollRaf = null; }
+        cancelAnimationFrame(this._autoScrollRaf);
     }
 
     // --------------------------------------------------------------------------------------
@@ -465,10 +451,10 @@ export class CardGestures
         if( !this.graphs.includes(src) ) return this._endCut();
         // (a graph: as a drop at that graph's top or bottom edge — graphDropPlace)
         const _place = idx === null ? this.graphDropPlace(src, g, id === 'above' ? 0 : 1) : null;
-        const _paste = () => id === 'paste' ? this.moveCurve(src, idx, g, -1) : this.moveGraph(src, g, _place.before, _place.linked);
         if( _btn.disabled ) return this.sayRefused(this.curveMoveRefusal(src, idx, g), info, g);
         this._endCut();
-        if( id !== 'cancel' ) this.sayRefused(_paste(), info, g);
+        if( id === 'paste' ) this.sayRefused(this.moveCurve(src, idx, g, -1), info, g);
+        else if( id !== 'cancel' ) this.moveGraph(src, g, _place.before, _place.linked);
     }
 
     // The cut over: the graphs' zones back to their handle and padlock

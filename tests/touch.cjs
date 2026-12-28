@@ -8,6 +8,15 @@ const CFG = { type: 'custom:history-explorer-card', defaultTimeRange: '24', stat
         { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }, { entity: 'binary_sensor.b' }] },
         { type: 'line', entities: [{ entity: 'sensor.days_to_watering' }] }] };
 
+// A finger's press on selector s held: the card's own long press, then the browser's context
+// menu — ms after the release (none: still held)
+const heldPress = async (t, s, ms) => {
+    const ev = k => `el.querySelector('${s}').dispatchEvent(new PointerEvent('${k}', { bubbles: true, composed: true, cancelable: true, pointerType: 'touch', pointerId: 5, isPrimary: true }));`;
+    await t.E(ev('pointerdown')); await t.wait(900);
+    await t.E(`(async()=>{ ${ms === undefined ? ev('contextmenu') + ev('pointerup') : `${ev('pointerup')} await new Promise(r => setTimeout(r, ${ms})); ${ev('contextmenu')}`} })()`);
+    await t.wait(300);
+};
+
 module.exports = async function()
 {
     // (the curves: a value every 3 hours over 4 days, around their state — points a tap can land
@@ -67,7 +76,7 @@ module.exports = async function()
         const w0 = await win(), y0 = await E(`yRange(${li})`), a = await E(`graphPtAt(${li},0.45)`);
         await t.swipe({ x: a.x - 40, y: a.y - 40 }, { x: a.x + 40, y: a.y + 50 });
         const w1 = await win(), y1 = await E(`yRange(${li})`), mode = await E('el.instance.state.zoomMode');
-        await E(`graphAt(${li}).chart.hecSetYAxisLocked(false)`); await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await t.wait(600);
+        await E(`graphAt(${li}).chart.hecSetYAxisLocked(false)`); await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await t.wait(600);
         return w1[1] - w1[0] < w0[1] - w0[0] && y1[1] - y1[0] < y0[1] - y0[0] && !mode ? true : JSON.stringify({ w0, w1, y0, y1, mode });
     });
     await step('tap then drag the move handle reorders graphs', async () => {
@@ -276,7 +285,7 @@ module.exports = async function()
         const d = await E(`(()=>{ const a=selDevice(0, 'sensor.energy'); return a ? linePt(a) : null; })()`);
         if( !d ) return 'no device line';
         await t.tap(d); await t.wait(500);
-        const pt = await E(`(()=>{ const a=el.querySelector('#es_0_series_more a[data-entity="sensor.energy"]'); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.left+10,y:r.top+r.height/2}; })()`);
+        const pt = await E(`(()=>{ const a=el.querySelector('#es_0_series_more a[data-series="sensor.energy"]'); if(!a) return null; const r=a.getBoundingClientRect(); return {x:r.left+10,y:r.top+r.height/2}; })()`);
         if( !pt ) return 'entry not in its device\'s submenu';
         await t.tap(pt); await t.wait(600);
         const open = await E('!!addBox()');
@@ -284,6 +293,28 @@ module.exports = async function()
         return open ? true : 'display types not open';
     });
     await t.step('the persisted entities agree with what is shown', async () => (await E('storeProblems()')) || true);
+    await t.step('the magnifier held by a finger, as the browser itself gives it: its menu stays open — the focus given to the magnifier as the browser\'s long press comes (Android), or by the release\'s mouse events; a tap elsewhere closes it', async () => {
+        const open = () => E(`getComputedStyle(el.querySelector('#ez_0')).display !== 'none'`), c = await t.page.context().newCDPSession(t.page);
+        const p = await E(`(()=>{ const r=el.querySelector('#bz_0').getBoundingClientRect(); return { x: r.left+r.width/2, y: r.top+r.height/2 }; })()`);
+        await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }); await t.wait(900); const opened = await open();
+        await E(`(el.querySelector('#bz_0').focus(), 0)`); await t.wait(400); const held = await open();
+        await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.wait(500); const released = await open();
+        await t.tap({ x: 5, y: 200 }); await t.wait(500); const left = await open();
+        // (a curve's name, the focus taken by nothing — a graph takes none)
+        const label = () => E(`el.querySelector('#et_0').style.display === 'block'`), q = await E('legendNamePt(0,0)');
+        await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [q] }); await t.wait(900);
+        await E(`(el.getRootNode().activeElement?.blur(), document.activeElement?.blur(), 0)`); await t.wait(400); const name = await label();
+        await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await t.wait(300);
+        await t.tap({ x: 5, y: 200 }); await t.wait(500); const gone = !await label();
+        return opened && held && released && !left && name && gone ? true : JSON.stringify({ opened, held, released, left, name, gone });
+    });
+    await t.step('the magnifier held: its menu opened by the card\'s long press, the browser\'s context menu of that press ignored — still held, or just released —; one long after, its own: the menu closed', async () => {
+        const open = () => E(`getComputedStyle(el.querySelector('#ez_0')).display !== 'none'`);
+        await heldPress(t, '#bz_0'); const held = await open(); await E(`el.querySelector('#ez_0_xy').click()`); await t.wait(900);
+        await heldPress(t, '#bz_0', 5); const released = await open(); await E(`el.querySelector('#ez_0_xy').click()`); await t.wait(900);
+        await heldPress(t, '#bz_0', 300); const after = await open();
+        return held && released && !after ? true : JSON.stringify({ held, released, after });
+    });
     const r = await t.close();
 
     // ── A text shortened, shown in full in place by a tap ──

@@ -15,7 +15,7 @@ import { keyOf, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { seriesOfGraphs, seriesOf, seriesId } from "./history-series.js";
 import { isColorSeries, colorSpec, hasRules, isBlendable, TRANSPARENT } from "./history-default-colors.js";
 import { maxOf, entryOf, sharedOf } from "./history-arrays.js";
-import { MENU_SELECTOR, LINE_PAD_X } from "./card-selector.js";
+import { MENU_SELECTOR } from "./card-selector.js";
 import { isNumber, numberOf } from "./history-units.js";
 // What a text's width depends on in an element's style (textWidths) — each property, never the
 // font shorthand: Firefox gives it empty
@@ -35,7 +35,13 @@ const _CURVE_MENU_DEFS = [
     { type: 'timeline',  lineMode: null, label: 'ui.menu.type_timeline' },
 ];
 // A menu line's style
-const _MENU_LINE_STYLE = 'display:block;padding:5px 5px;text-decoration:none;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+// (one height for every line of every menu, its line-height set: neither ▸ nor a symbol makes it higher;
+// all its sizes in em — set by the user: derived from the text's, whatever the theme's font)
+export const LINE_PAD_EM = 0.3125;
+const _LINE_BOX = `padding:0.25em ${LINE_PAD_EM}em;line-height:1.25`;
+// The size of el's text (px): what an em is there
+export const emOf = el => parseFloat(getComputedStyle(el).fontSize);
+export const MENU_LINE_STYLE = `display:block;${_LINE_BOX};text-decoration:none;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`;
 
 // The sections of the menus acting on curves — an entity's curve menu, a graph's, the card's
 // options menu (every graph of the card) —, each a line opening its submenu over the menu,
@@ -129,21 +135,30 @@ const _MENU_FIELDS = {
 // The symbols before the Export lines' names: what is saved to a file (a floppy disk: its
 // shutter at the top, its label at the bottom), what goes to the clipboard (a clipboard) —
 // in the text's color
-const _LEAD_SIZE = 17, _LEAD_GAP = 6;
-// The gap a line's measure keeps after its whole text (px — _lineTextWidth)
-export const LINE_TEXT_GAP = 8;
-// The room a symbol (lead) takes before a line's name (px)
-export const LEAD_WIDTH = _LEAD_SIZE + _LEAD_GAP;
-const _LEAD = d => `<svg viewBox="0 0 24 24" width="${_LEAD_SIZE}" height="${_LEAD_SIZE}" aria-hidden="true" style="vertical-align:middle;margin-right:${_LEAD_GAP}px"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
-const _FILE_ICON = _LEAD('M4 3h13l4 4v14H4z M8 3v5h8V3 M7 21v-7h10v7');
-const _CLIPBOARD_ICON = _LEAD('M9 4H6v18h12V4h-3 M9 2h6v4H9z');
+const _LEAD_SIZE = 1.0625, _LEAD_GAP = 0.375;
+// The gap a line's measure keeps after its whole text (em — _lineTextWidth)
+export const LINE_TEXT_GAP_EM = 0.5;
+// The room a symbol (lead) takes before a line's name (em)
+export const LEAD_EM = _LEAD_SIZE + _LEAD_GAP;
+const _LEAD = drawn => `<svg viewBox="0 0 24 24" aria-hidden="true" style="width:${_LEAD_SIZE}em;height:${_LEAD_SIZE}em;vertical-align:middle;margin:-0.25em ${_LEAD_GAP}em -0.25em 0">${drawn}</svg>`;
+const _STROKE = (d, color = 'currentColor') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+const _FILE_ICON = _LEAD(_STROKE('M4 3h13l4 4v14H4z M8 3v5h8V3 M7 21v-7h10v7'));
+const _CLIPBOARD_ICON = _LEAD(_STROKE('M9 4H6v18h12V4h-3 M9 2h6v4H9z'));
+// An entity's source: a database, Home Assistant records it; a curve on its axes, it doesn't — an
+// entity's in the selector's list, and which ones it lists (the button before its field)
+const _SOURCE = recorded => recorded
+    ? '<path fill="currentColor" d="M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z"/>'
+    : _STROKE('M4,3V20H21M8,15C10.5,15 10.5,7 13.5,7C16.5,7 16.5,12 20,12');
+export const sourceSvg = recorded => `<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;">${_SOURCE(recorded)}</svg>`;
+// The info panel's button opening the curve menu: a cog
+export const COG_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="currentColor" d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>';
 // The symbols before a series an Add menu offers (addStatus): added as a new curve (a plus in a
 // circle), as a second curve of one shown (an equals sign in a circle), refused here — the
-// graph shows it already, or can't (that equals sign struck out)
-const _ADD_LEADS = {
-    add:     _LEAD('M12 3a9 9 0 1 0 0.01 0z M12 8v8 M8 12h8'),
-    second:  _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8'),
-    refused: _LEAD('M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6'),
+// graph shows it already, or can't (that equals sign struck out) — each in its color, its frame's too
+const _ADD_LOOKS = {
+    add:     { d: 'M12 3a9 9 0 1 0 0.01 0z M12 8v8 M8 12h8', color: 'var(--primary-color,#03a9f4)' },
+    second:  { d: 'M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8', color: 'var(--warning-color,#ffa600)' },
+    refused: { d: 'M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6', color: 'var(--error-color,#f44336)' },
 };
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
 // the entity selector's too): each path through it, its boxes one after the other — in each box
@@ -174,7 +189,7 @@ export function flatWidths(node)
 
 // The frame of an Add menu's display submenu's title (its band — _showBand): a new curve, a
 // second one — drawn inside it (an outline within its padding: its size and its text untouched)
-const _ADD_FRAMES = { add: 'outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px', second: 'outline:2px solid var(--warning-color,#ffa600);outline-offset:-2px' };
+const _ADD_FRAME = status => `outline:2px solid ${_ADD_LOOKS[status].color};outline-offset:-2px`;
 
 // Wide enough for the curve menu's names with a submenu open beside them, over the menu
 const _CURVE_MENU_MIN_WIDTH = 260;
@@ -191,7 +206,8 @@ export const MENU_MAX_HEIGHT_VH = 50;
 // menu open over a graph covers it (seen, left as it is)
 export const MENU_Z = 10;
 
-export const MENU_BOX_STYLE = 'display:none;position:absolute;text-align:left;border:1px solid #444;border-radius:4px;box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none';
+const _BOX_BORDER = '1px solid #444', _BOX_RADIUS = '4px';
+export const MENU_BOX_STYLE = `display:none;position:absolute;text-align:left;border:${_BOX_BORDER};border-radius:${_BOX_RADIUS};box-shadow:0px 8px 16px 0px rgba(0,0,0,0.2);color:var(--primary-text-color);background-color:var(--card-background-color);outline:none`;
 
 // A menu line's highlight, as Home Assistant's lists: a veil of the text's color — the line
 // chosen with the keyboard (menuKeyDown), the line under a pointer, lighter
@@ -201,7 +217,7 @@ const _LINE_HOVER_TINT = 'linear-gradient(color-mix(in srgb, var(--primary-text-
 // motion) — clip-path and opacity only, never its place or its size, which the menus measure
 const _UNFOLD_MS = 120;
 // A menu's title line
-const _TITLE_STYLE = 'margin:1px;padding:4px 4px;font-weight:600;background-color:var(--secondary-background-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+const _TITLE_STYLE = `${_LINE_BOX};margin:0.0625em;padding:0.1875em 0.25em;font-weight:600;background-color:var(--secondary-background-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
 
 // A menu box (id), empty — filled when it opens (fillMenuItems) — and its submenus' boxes
 // (`${id}_${key}_sub`, its siblings: the same positioned parent), each a line wide at least;
@@ -340,11 +356,11 @@ export function intervalMenuHtml(i)
 // A menu line with a switch — a choice on or off: its name, then the switch on its right, in
 // Home Assistant's shape (a thin track, a larger knob over it), red while off and green while
 // on (the theme's colors, as the padlock's) — see setSwitch. Its name in its [data-label]
-const SWITCH_LINE_HTML = `<a href="#" role="switch" aria-checked="false" style="${_MENU_LINE_STYLE}">` +
+const SWITCH_LINE_HTML = `<a href="#" role="switch" aria-checked="false" style="${MENU_LINE_STYLE}">` +
     `<span style="display:flex;align-items:center;justify-content:space-between"><span data-label></span>` +
-    `<span data-switch style="position:relative;display:inline-block;flex:none;width:34px;height:14px;margin-left:14px">` +
-    `<span style="position:absolute;left:0;top:0;width:100%;height:100%;border-radius:7px;opacity:0.45"></span>` +
-    `<span style="position:absolute;top:-3px;width:20px;height:20px;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,0.4)"></span>` +
+    `<span data-switch style="position:relative;display:inline-block;flex:none;width:2.125em;height:0.875em;margin-left:0.875em">` +
+    `<span style="position:absolute;left:0;top:0;width:100%;height:100%;border-radius:0.4375em;opacity:0.45"></span>` +
+    `<span style="position:absolute;top:-0.1875em;width:1.25em;height:1.25em;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,0.4)"></span>` +
     `</span></span></a>`;
 
 // A switch line shown on or off
@@ -355,7 +371,7 @@ function setSwitch(line, on)
     const _c = on ? 'var(--success-color, #4caf50)' : 'var(--error-color, #db4437)';
     _track.style.background = _c;
     _knob.style.background = _c;
-    _knob.style.left = on ? '16px' : '-2px';
+    _knob.style.left = on ? '1em' : '-0.125em';
 }
 
 // How long a menu stays open after a choice that changed what it shows (a type, an
@@ -431,8 +447,8 @@ export class CardMenus
             const _line = this.byId(_box.id.slice(0, -4));
             if( !_line || _line.parentNode !== _box._parentBox ) { this.closeCascade(_el, _el._cascade.indexOf(_box)); break; }
             this._fillBox(m, _box, m.sub(_box._path));
-            _box._line = _line;
-            _line.style.fontWeight = 'bold';
+            _box._line = _box._from = _line;
+            this._markOpener(_line, true);
         }
     }
 
@@ -513,8 +529,7 @@ export class CardMenus
         this._cancelMenuClose(m.prefix);
         this.closeCascade(_el);
         this._fillMenu(m);
-        const _p = this._placedAgainst(_el)?.getBoundingClientRect() ?? { left: 0 };
-        this.openMenu(_el, x == null ? undefined : (x - _p.left) + 'px', align, undefined, from, y);
+        this.openMenu(_el, x, align, undefined, from, y);
         this.followAnchor(_el, from, () => m.close());
         _el.focus();
         this._throughOneChoice(_el);
@@ -543,6 +558,14 @@ export class CardMenus
     // from its last line. Never a submenu replacing a menu's lines
     // --------------------------------------------------------------------------------------
 
+    // The line whose submenu is open (on), or was: in bold — a line marked, the value in use, stays so —
+    // and framed as the submenu's box is, the cascade followed however wide its menus (the frame within
+    // the line: its size untouched)
+    _markOpener(line, on)
+    {
+        Object.assign(line.style, { fontWeight: on || line.dataset.marked ? 'bold' : '', outline: on ? _BOX_BORDER : '', outlineOffset: on ? '-1px' : '', borderRadius: on ? _BOX_RADIUS : '' });
+    }
+
     // Submenu box opened over parent — a menu, or a submenu of the same cascade — level with
     // its line: the submenus open after parent closed first; the line in bold while box is
     // open; box given the keyboard
@@ -554,7 +577,7 @@ export class CardMenus
         box._root = _root;
         box._line = line;
         _root._cascade.push(box);
-        line.style.fontWeight = 'bold';
+        this._markOpener(line, true);
         this.openSubmenu(box, line);
         // (its width as opened — its own —, the one the cascade's fit starts from)
         box._base = { minWidth: box.style.minWidth, maxWidth: box.style.maxWidth, width: box.style.width };
@@ -636,7 +659,7 @@ export class CardMenus
         const input = this.byId(`b7_${idx}`), list = this.byId(`es_${idx}`);
         if( !input?.isConnected || !list ) return;
         const _left = ( idx >= MENU_SELECTOR ? input.closest('[id$="_sub"]') : input ).getBoundingClientRect().left;
-        const _textAt = _left + ( parseFloat(getComputedStyle(list).borderLeftWidth) || 0 ) + LINE_PAD_X;
+        const _textAt = _left + ( parseFloat(getComputedStyle(list).borderLeftWidth) || 0 ) + LINE_PAD_EM * emOf(list);
         input.style.paddingLeft = Math.max(0, _textAt - input.getBoundingClientRect().left - ( parseFloat(getComputedStyle(input).borderLeftWidth) || 0 )) + 'px';
     }
 
@@ -681,12 +704,14 @@ export class CardMenus
         const _parent = menuEl.parentNode;
         // (its zone: its cascade's — the one openMenu placed it in, _fitMenuHeight)
         const _zone = this._zoneOf(menuEl._zoneEl ?? anchorEl);
-        let _last = { a: anchorEl.getBoundingClientRect(), p: _parent.getBoundingClientRect() };
+        // (where they were when the menu was last placed or shifted — _placeMenu's too)
+        menuEl._followed = () => { menuEl._last = { a: anchorEl.getBoundingClientRect(), p: _parent.getBoundingClientRect() }; };
+        menuEl._followed();
         const _watch = () => {
             if( menuEl.style.display === 'none' || !anchorEl.isConnected ) return;
             const _a = anchorEl.getBoundingClientRect(), _p = _parent.getBoundingClientRect();
-            const _dx = ( _a.left - _last.a.left ) - ( _p.left - _last.p.left ), _dy = ( _a.top - _last.a.top ) - ( _p.top - _last.p.top );
-            _last = { a: _a, p: _p };
+            const _dx = ( _a.left - menuEl._last.a.left ) - ( _p.left - menuEl._last.p.left ), _dy = ( _a.top - menuEl._last.a.top ) - ( _p.top - menuEl._last.p.top );
+            menuEl._last = { a: _a, p: _p };
             const _boxes = menuEl._cascade ?? [menuEl];
             if( _dx || _dy ) for( const _box of _boxes ) this._shiftBox(_box, _dx, _dy);
             // (a submenu where it stands from its line, its menu scrolled)
@@ -778,8 +803,7 @@ export class CardMenus
         for( const _box of _closed ) {
             _box.style.display = 'none';
             if( _box._band ) _box._band.style.display = 'none';
-            // (a line marked — the value in use — stays in bold)
-            if( _box._line ) _box._line.style.fontWeight = _box._line.dataset.marked ? 'bold' : '';
+            if( _box._line ) this._markOpener(_box._line, false);
         }
         if( _focused ) ( root._cascade?.[root._cascade.length - 1] ?? root ).focus({ preventScroll: true });
         // (a lazy line's submenu closed: the menu back to its width without it, _refitMenu)
@@ -812,7 +836,7 @@ export class CardMenus
         for( const b of boxes ) {
             if( !b._band || b.style.display === 'none' ) continue;
             // (its edges on the submenu's: no width of its own)
-            const _r = _first.getBoundingClientRect(), _p = this._placedAgainst(b._band)?.getBoundingClientRect() ?? { left: 0, top: 0, right: 0 };
+            const _r = _first.getBoundingClientRect(), _p = this._placedIn(b._band);
             Object.assign(b._band.style, { display: 'block', left: ( _r.left - _p.left ) + 'px', right: ( _p.right - _r.right ) + 'px' });
             b._band.style.top = ( _r.top - _p.top - b._band.offsetHeight ) + 'px';
         }
@@ -872,7 +896,7 @@ export class CardMenus
             // (a line highlighted: what the box shows of it, if anything — box._onHighlight)
             if( !_inInput ) this.menuKeyDown(e, box, { onHighlight: el => box._onHighlight?.(el) });
         });
-        box.addEventListener('focusout', () => root._whenLeft?.());
+        box.addEventListener('focusout', e => root._whenLeft?.(e));
     }
 
     // A function to call when the focus moves: close() runs once it has left every one of
@@ -883,16 +907,20 @@ export class CardMenus
     // line clicked (a link), only to the nearest focusable box around it
     // The same close() runs too once a pointer is put down out of them all, whatever the
     // focus (_closeWhenPointedOut): back in the app, the focus a menu had may not be given back
-    // — a click elsewhere then took nothing from it, and nothing closed it
+    // — a click elsewhere then took nothing from it, and nothing closed it. The focus taken by the
+    // browser with the long press that opened the menu (Chart.hecUi.ofActedPress) isn't leaving it
     whenFocusLeaves(boxes, close)
     {
         this._closeWhenPointedOut(boxes, close);
-        return () => setTimeout(() => {
-            const _boxes = boxes().filter(b => b);
-            const _a = _boxes[0]?.getRootNode()?.activeElement;
-            const _in = el => el.contains(document.activeElement) || ( _a && el.contains(_a) );
-            if( !_boxes.some(_in) ) close();
-        }, 150);
+        return e => {
+            if( e && Chart.hecUi.ofActedPress(e) ) return;
+            setTimeout(() => {
+                const _boxes = boxes().filter(b => b);
+                const _a = _boxes[0]?.getRootNode()?.activeElement;
+                const _in = el => el.contains(document.activeElement) || ( _a && el.contains(_a) );
+                if( !_boxes.some(_in) ) close();
+            }, 150);
+        };
     }
 
     // Every menu open (its boxes(): the first, the menu itself) closed — close() — once a
@@ -986,10 +1014,10 @@ export class CardMenus
             const _id = it.id ? ` id="${it.id}"` : '';
             const _t = document.createElement('template');
             _t.innerHTML = it.title ? ''
-                : it.input ? `<label${it.lineId ? ` id="${it.lineId}"` : ''} style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 5px;white-space:nowrap"><span${it.labelId ? ` id="${it.labelId}"` : ''} style="overflow:hidden;text-overflow:ellipsis;min-width:0"></span>` +
-                             `<input${_id} type="${it.input.text ? 'text' : 'number'}" style="${it.input.text ? 'flex:1 1 10em;width:10em' : 'flex:0 1 auto;width:5em'};min-width:3em;color:inherit;background:transparent;border:1px solid #888"></label>`
+                : it.input ? `<label${it.lineId ? ` id="${it.lineId}"` : ''} style="display:flex;align-items:center;justify-content:space-between;gap:0.5em;${_LINE_BOX};white-space:nowrap"><span${it.labelId ? ` id="${it.labelId}"` : ''} style="overflow:hidden;text-overflow:ellipsis;min-width:0"></span>` +
+                             `<input${_id} type="${it.input.text ? 'text' : 'number'}" style="${it.input.text ? 'flex:1 1 10em;width:10em' : 'flex:0 1 auto;width:5em'};min-width:3em;font-size:0.83em;line-height:normal;color:inherit;background:transparent;border:1px solid #888"></label>`
                 : it.on !== undefined ? SWITCH_LINE_HTML.replace('<a ', `<a${_id} `)
-                : `<a${_id} href="#" style="${_MENU_LINE_STYLE}"></a>`;
+                : `<a${_id} href="#" style="${MENU_LINE_STYLE}"></a>`;
             const _line = it.title ? this.menuTitle(it.label, it.id) : _t.content.firstChild;
             if( it.title ) {
                 _line.style.cssText += it.style ?? '';
@@ -1020,9 +1048,9 @@ export class CardMenus
                 if( it.style ) _line.style.cssText += it.style;
                 if( it.marked ) { _line.style[it.markedItalic ? 'fontStyle' : 'fontWeight'] = it.markedItalic ? 'italic' : 'bold'; _line.dataset.selected = '1'; if( !it.markedItalic ) _line.dataset.marked = '1'; }
                 if( it.strong ) { _line.style.fontWeight = 'bold'; _line.dataset.marked = '1'; }
-                if( it.disabled ) { _line.style.opacity = '0.45'; _line.setAttribute('aria-disabled', 'true'); }
+                if( it.disabled ) { _line.style.color = 'color-mix(in srgb, currentColor 45%, transparent)'; _line.setAttribute('aria-disabled', 'true'); }
                 // (a long press — or a right click — on the line: longPress, its click then nothing)
-                if( it.longPress ) this.listenLongPress(_line, () => it.longPress(_line));
+                if( it.longPress ) Chart.hecUi.longPress(_line, () => it.longPress(_line));
                 _line.addEventListener('click', (e) => {
                     e.preventDefault();
                     if( it.disabled ) return;
@@ -1599,7 +1627,7 @@ export class CardMenus
 
     // --------------------------------------------------------------------------------------
     // An Add menu — the card's entity selector, a graph's Add ▸: each series it offers marked
-    // by how it would be added (addStatus, its symbol: addLead), its display types in a
+    // by how it would be added (addStatus, its symbol: selectorLead), its display types in a
     // submenu over it (openAddDisplay); a graph's Add ▸ takes it as a curve dragged onto it
     // (shownIn): refused when it shows it already or can't show it
     // --------------------------------------------------------------------------------------
@@ -1621,7 +1649,7 @@ export class CardMenus
         for( const key of _INDIRECT_LOOK ) if( key !== source.key ) this.byId(`${m.prefix}_appearance_${key}_entity_sub`)?.replaceChildren();
         if( !source.add ) this.byId(`${m.prefix}_add_sub`)?.replaceChildren();
         this._menuSource = { m, ...source };
-        return [{ id: `b7_${k}`, lineId, label: '', input: { text: true, placeholder: i18n('ui.label.type_to_search') }, value: '',
+        return [{ id: `b7_${k}`, lineId, label: '', input: { text: true, placeholder: this.listFieldText() }, value: '',
                   bind: el => {
                       this.bindEntitySelector(k, el);
                       // (its box as wide as the list under it needs, its names whole — the list as
@@ -1662,10 +1690,15 @@ export class CardMenus
         return this.store.curvesOf(id).length ? 'second' : 'add';
     }
 
-    // The symbol before a series of an Add menu, by its addStatus
-    addLead(status)
+    // The symbol before a line of the entity selector, in the color of how the series would be added
+    // (status: its addStatus; none where nothing is added: the text's color) — an entity's: its source
+    // (recorded), struck out in red when it is refused, as grey as its line; an attribute's or a
+    // value's (recorded: undefined): _ADD_LOOKS'
+    selectorLead(recorded, status)
     {
-        return _ADD_LEADS[status];
+        const { d, color } = _ADD_LOOKS[status] ?? {};
+        return _LEAD(recorded === undefined ? _STROKE(d, color) : status === 'refused' ? _SOURCE(recorded) + _STROKE('M3 21L21 3', color)
+            : `<g color="${color ?? 'currentColor'}">${_SOURCE(recorded)}</g>`);
     }
 
     // The names of the display types a series being added may take (numeric: all of them, else
@@ -1684,7 +1717,7 @@ export class CardMenus
         const g = this._addingGraph(idx);
         this.fillMenuItems(box, this._addTypeLines(box.id, ids, g, (type, lineMode) => this._addChosen(idx, ids, type, lineMode)));
         this.openInCascade(parent, line, box);
-        this._showBand(box, title, _ADD_FRAMES[status]);
+        this._showBand(box, title, _ADD_FRAME(status));
     }
 
     // Series ids added from selector idx as type (lineMode): to its graph (a graph's Add ▸, its
@@ -1961,7 +1994,7 @@ export class CardMenus
             lines: () => {
                 const m = this._optionsMenu(i);
                 return [...this._sectionLines(m), ...['export', 'reset', 'all'].map(k => this._submenuLine(m, `eo_${i}_${k}`, i18n(_OPTIONS_SUBMENUS[k]), [k])),
-                        ...( this.infoPanel ? [] : [this._submenuLine(m, `eo_${i}_tests`, i18n(_OPTIONS_SUBMENUS.tests), ['tests'], ';border-top:1px solid #444')] )];
+                        ...( this.infoPanel ? [] : [this._submenuLine(m, `eo_${i}_tests`, i18n(_OPTIONS_SUBMENUS.tests), ['tests'], ';box-shadow:inset 0 1px #444')] )];
             },
             sub: path => this._optionsSubmenuLines(i, path),
             close: () => this.menuSetVisibility(i, false),
@@ -2079,97 +2112,53 @@ export class CardMenus
         return this._openFirstSubmenu(this._optionsMenu(i), key);
     }
 
-    // Listeners of the options menu and its submenus
-    initOptionsMenu(i)
+    // --------------------------------------------------------------------------------------
+    // The menus a button opens to choose one of several: the magnifier's modes, the ranges, a
+    // bar graph's intervals
+    // --------------------------------------------------------------------------------------
+
+    // A menu of choices — choices(): [{ key, label, icon, marked, choose }], the one it's at
+    // marked —, one chosen: done, the menu closed after (_menuChosen); id: its box, i its toolbar,
+    // kind: _buttonMenu's, of: what it's open for there (i by default)
+    _choiceMenu(id, i, kind, choices, of = () => i)
     {
-        this._listenMenu(this._optionsMenu(i));
+        const m = this._menuOf(id, {
+            index: i,
+            keys: [],
+            kind: () => kind,
+            lines: () => choices().map(({ key, choose, ...c }) => ({ id: `${id}_${key}`, ...c, final: true, choose: () => { choose(); this._menuChosen(m); } })),
+            sub: () => [],
+            close: () => this.openButtonMenu(kind, of(m), false),
+        });
+        return m;
     }
 
-    // --------------------------------------------------------------------------------------
-    // The magnifier's menu (ez_N): its modes, each its symbol — the one it's in marked
-    // --------------------------------------------------------------------------------------
-
+    // The magnifier's (ez_N): its modes, each its symbol
     _zoomMenu(i)
     {
-        return this._menuOf(`ez_${i}`, {
-            index: i,
-            keys: [],
-            kind: () => 'zoom',
-            lines: () => ZOOM_BOX_MODES.map(mode => ({ id: `ez_${i}_${mode}`, icon: magnifierSvg(mode), label: i18n(`ui.menu.zoom_${mode}`),
-                marked: this.state.zoomBox === mode, final: true,
-                choose: () => { this.setZoomBoxMode(mode); this._menuChosen(this._zoomMenu(i)); } })),
-            sub: () => [],
-            close: () => this._closeMenu(this._zoomMenu(i)),
-        });
+        return this._choiceMenu(`ez_${i}`, i, 'zoom', () => ZOOM_BOX_MODES.map(mode => ({ key: mode, icon: magnifierSvg(mode), label: i18n(`ui.menu.zoom_${mode}`),
+            marked: this.state.zoomBox === mode, choose: () => this.setZoomBoxMode(mode) })));
     }
 
-    // The magnifier's menu opened under it, or closed (_showButtonMenu, as the others)
-    zoomMenuSetVisibility(i, show)
-    {
-        this._showButtonMenu(this._zoomMenu(i), this.byId(`bz_${i}`), show);
-    }
-
-    // Listeners of the magnifier's menu
-    initZoomMenu(i)
-    {
-        this._listenMenu(this._zoomMenu(i));
-    }
-
-    // The menu of the ranges (ey_N): the ranges a menu offers (TIME_RANGES, menu), the one
-    // shown marked; one chosen: the window at that range (rangeChosen)
+    // The ranges' (ey_N): those a menu offers (TIME_RANGES, menu); one chosen: the window at
+    // that range (rangeChosen)
     _rangeMenu(i)
     {
-        return this._menuOf(`ey_${i}`, {
-            index: i,
-            keys: [],
-            kind: () => 'range',
-            lines: () => TIME_RANGES.filter(r => r.menu !== false).map(r => ({ id: `ey_${i}_${r.hours}`, label: this.rangeLabel(r),
-                marked: this.activeRange.minutes === 60 * r.hours, final: true,
-                choose: () => { this.rangeChosen(r.hours); this._menuChosen(this._rangeMenu(i)); } })),
-            sub: () => [],
-            close: () => this.rangeMenuSetVisibility(i, false),
-        });
+        return this._choiceMenu(`ey_${i}`, i, 'range', () => TIME_RANGES.filter(r => r.menu !== false).map(r => ({ key: r.hours, label: this.rangeLabel(r),
+            marked: this.activeRange.minutes === 60 * r.hours, choose: () => this.rangeChosen(r.hours) })));
     }
 
-    // The menu of the ranges opened under its button, or closed (_showButtonMenu, as the others)
-    rangeMenuSetVisibility(i, show)
-    {
-        this._showButtonMenu(this._rangeMenu(i), this.byId(`by_${i}`), show);
-    }
-
-    // Listeners of the menu of the ranges
-    initRangeMenu(i)
-    {
-        this._listenMenu(this._rangeMenu(i));
-    }
-
-    // The menu of a bar graph's intervals (eb_N, the graph it was opened for: its box's
-    // _graphId): BAR_INTERVALS, the graph's marked; one chosen: the graph shown by it
-    // (setBarInterval), its button telling it (showBarInterval)
+    // A bar graph's intervals' (eb_N, the graph it was opened for: its box's _graphId):
+    // BAR_INTERVALS; one chosen: the graph shown by it (setBarInterval), its button telling it
+    // (showBarInterval)
     _intervalMenu(i)
     {
-        return this._menuOf(`eb_${i}`, {
-            index: i,
-            keys: [],
-            kind: () => 'interval',
-            lines: () => {
-                const g = this.graphs.find(g => g.id === this._intervalMenu(i).el()?._graphId);
-                return g ? BAR_INTERVALS.map(b => ({ id: `eb_${i}_${b.code}`, label: i18n('ui.interval.' + b.label),
-                    marked: g.interval == b.code, final: true,
-                    choose: () => { this.setBarInterval(g, b.code); this.showBarInterval(g); this._menuChosen(this._intervalMenu(i)); } })) : [];
-            },
-            sub: () => [],
-            close: () => this.intervalMenuSetVisibility(this._intervalMenu(i).el()?._graphId, false),
-        });
-    }
-
-    // The interval menu (in toolbar 0's place, as the graph menu) opened under bar graph gid's
-    // interval button, for that graph — or closed (_showButtonMenu, as the others)
-    intervalMenuSetVisibility(gid, show)
-    {
-        const m = this._intervalMenu(0), _button = this.byId(`bd-${gid}`);
-        if( m.el() && show ) m.el()._graphId = gid;
-        this._showButtonMenu(m, _button, show);
+        const _of = m => m.el()?._graphId;
+        return this._choiceMenu(`eb_${i}`, i, 'interval', () => {
+            const g = this.graphs.find(g => g.id === _of(this._intervalMenu(i)));
+            return g ? BAR_INTERVALS.map(b => ({ key: b.code, label: i18n('ui.interval.' + b.label), marked: g.interval == b.code,
+                choose: () => { this.setBarInterval(g, b.code); this.showBarInterval(g); } })) : [];
+        }, _of);
     }
 
     // The options menus of both toolbars closed
@@ -2210,19 +2199,33 @@ export class CardMenus
     }
 
     // The menu of toolbar i a button opens — kind: 'options', 'range', 'zoom' (the magnifier's),
-    // 'interval' (i: a bar graph's id) — open(): whether it's open for this button (a menu
-    // shared by several buttons), else whether it's open
-    // → { m: the menu, setOpen(show): how it opens (_showButtonMenu) }
+    // 'interval' (i: a bar graph's id — one menu for every graph, in toolbar 0's place) → { m: the
+    // menu, button: its button, isOpen(): is it open for that button }
     _buttonMenu(kind, i)
     {
+        const _of = (m, button) => ({ m, button: this.byId(button), isOpen: () => this.menuOpen(m) });
         switch( kind ) {
-            case 'options': return { m: this._optionsMenu(i), setOpen: show => this.menuSetVisibility(i, show) };
-            case 'range':   return { m: this._rangeMenu(i), setOpen: show => this.rangeMenuSetVisibility(i, show) };
-            case 'zoom':    return { m: this._zoomMenu(i), setOpen: show => this.zoomMenuSetVisibility(i, show) };
-            // (i: the bar graph's id — one menu for every graph, open for this one only)
-            case 'interval': return { m: this._intervalMenu(0), setOpen: show => this.intervalMenuSetVisibility(i, show),
-                                      open: () => this.menuOpen(this._intervalMenu(0)) && this._intervalMenu(0).el()._graphId === i };
+            case 'options': return _of(this._optionsMenu(i), `bo_${i}`);
+            case 'range':   return _of(this._rangeMenu(i), `by_${i}`);
+            case 'zoom':    return _of(this._zoomMenu(i), `bz_${i}`);
+            case 'interval': { const m = this._intervalMenu(0); return { ..._of(m, `bd-${i}`), isOpen: () => this.menuOpen(m) && m.el()._graphId === i }; }
         }
+    }
+
+    // The menu of kind of toolbar i (_buttonMenu) opened, or closed: under its button
+    // (_showButtonMenu)
+    openButtonMenu(kind, i, show = true)
+    {
+        if( kind === 'options' ) return this.menuSetVisibility(i, show);
+        const { m, button } = this._buttonMenu(kind, i);
+        if( kind === 'interval' && m.el() && show ) m.el()._graphId = i;
+        this._showButtonMenu(m, button, show);
+    }
+
+    // Listeners of the menus of toolbar i's buttons and their submenus
+    initButtonMenus(i)
+    {
+        for( const kind of ['options', 'range', 'zoom'] ) this._listenMenu(this._buttonMenu(kind, i).m);
     }
 
     // The menu of kind of toolbar i (_buttonMenu) opened and closed by its button (the options'
@@ -2230,14 +2233,14 @@ export class CardMenus
     // it, or closes it if it was open as the button was pressed (read then: the menu, losing the
     // focus to the button, closes on its own before the gesture is known, whenFocusLeaves). The
     // gesture — how: a click (double: what a double-click does, Chart.hecUi.clicks — none: the
-    // click acts at once), or a long press ('long': listenLongPress — the button's click its own)
+    // click acts at once), or a long press ('long': Chart.hecUi.longPress — the button's click its own)
     listenMenuButton(button, kind, i, { double, long } = {})
     {
         if( !button ) return;
-        const { setOpen } = this._buttonMenu(kind, i), isOpen = () => { const b = this._buttonMenu(kind, i); return b.open?.() ?? this.menuOpen(b.m); };
+        const isOpen = () => this._buttonMenu(kind, i).isOpen();
         button.addEventListener('pointerdown', () => { button._menuWasOpen = isOpen(); });
-        const _toggle = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; setOpen(!_was); };
-        if( long ) this.listenLongPress(button, _toggle);
+        const _toggle = () => { const _was = button._menuWasOpen ?? isOpen(); button._menuWasOpen = undefined; this.openButtonMenu(kind, i, !_was); };
+        if( long ) Chart.hecUi.longPress(button, _toggle);
         else if( double ) Chart.hecUi.clicks(button, _toggle, double);
         else button.addEventListener('click', _toggle, false);
     }
@@ -2351,13 +2354,13 @@ export class CardMenus
     //           no need to measure the menu's rendered width and recompute afterward.
     // The positioned parent of the menus of toolbar i: the toolbar, or on a card without any
     // entity selector, their own (menusOnlyHtml)
-    // What el is placed against (CSS: its nearest positioned ancestor — read whether el is
-    // shown or not, as its offsetParent can't be while it's hidden), null: the page
-    _placedAgainst(el)
+    // The box el is placed in (CSS: its nearest positioned ancestor's — read whether el is
+    // shown or not, as its offsetParent can't be while it's hidden), else the page's
+    _placedIn(el)
     {
         for( let p = el?.parentElement; p; p = p.parentElement )
-            if( getComputedStyle(p).position !== 'static' ) return p;
-        return null;
+            if( getComputedStyle(p).position !== 'static' ) return p.getBoundingClientRect();
+        return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
     }
 
     menuParent(i)
@@ -2365,11 +2368,12 @@ export class CardMenus
         return this.byId(`tb_${i}`) ?? this.byId(`hm_${i}`);
     }
 
+    // A menu shown. x: where on the page its side align goes (null: where it is);
     // width: the menu's set (px) — a field's list: as wide as its field, the field's width
     // its list's lines' (see CardToolbar's layout, the field's _wantWidth) —; none: its own.
     // from: what opened it — a field, a button, a line of a menu (a submenu), an element pressed
     // at y (a curve's label, a graph's handle: a long press) —, its place: see _fitMenuHeight
-    openMenu(menuEl, left, align = 'left', width, from = null, y = null) {
+    openMenu(menuEl, x, align = 'left', width, from = null, y = null) {
         // (when: a pointer put down out of it before, not closing it — _closeWhenPointedOut)
         menuEl._openedAt = performance.now();
         // (unfolded only as it opens — a menu already open, shown again — its field's focus then
@@ -2380,15 +2384,16 @@ export class CardMenus
         for( const g of this.graphs ?? [] ) g.chart?.hecEndTooltip();
         menuEl.style.display = 'block';
         menuEl.style.clipPath = '';
-        if( left !== undefined ) menuEl.style.left = left;
         menuEl.style.transform = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
         for( let _a of menuEl.getElementsByTagName('a') ) { _a.style.background = ''; _a.style.backgroundImage = ''; }
         this._hoverLines(menuEl);
         this._fitMenuToSubmenus(menuEl);
         this._containScroll(menuEl);
-        // (what opened it, the point pressed on it — kept as it moves —, and the menu it's in)
+        // (what opened it, its place from it — the point pressed on it, too —, kept as it moves: _placeMenu;
+        // and the menu it's in)
         const _box = from?.closest('[data-card-menu]');
         menuEl._from = from;
+        menuEl._fromX = x == null ? null : x - ( from?.getBoundingClientRect().left ?? 0 );
         menuEl._fromY = y === null || !from ? null : y - from.getBoundingClientRect().top;
         menuEl._fromMenu = _box ?? null;
         menuEl._zoneEl = _box?._zoneEl ?? from ?? menuEl;
@@ -2397,7 +2402,7 @@ export class CardMenus
     }
 
     // Every menu open placed again — the display changed: the card laid out again (CardToolbar
-    // resize: a tablet turned, a window resized), the window's height alone (watchWindow)
+    // resize: a tablet turned, a window resized), the window's height alone (watchLayout)
     // — by the way it opened: its width (an entity
     // selector's list: its field's, as it opens — openSelectorList), its place (_placeMenu), then
     // its submenus', in the order of its cascade (fitCascade)
@@ -2413,23 +2418,39 @@ export class CardMenus
         }
     }
 
-    // The card laid out again each time the window is resized, whatever the card's own size: a
-    // large or a small screen (smallScreen), its height alone changing for the menus open
-    // (resize: the frame after) → a function stopping it
-    watchWindow()
+    // The card laid out again (resize) whenever what its layout is measured from changes: its size,
+    // the window's (a large or a small screen; its height alone, for the menus open), its text's — a font
+    // of the theme changed, one loaded: the width of a text nobody sees (one of the moments of
+    // ARCHITECTURE.md, *What is done seldom*). → stops watching
+    watchLayout()
     {
+        const _main = this.byId('maincard'), _text = document.createElement('span');
+        _text.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;pointer-events:none';
+        _text.textContent = 'Mmmmmiiiii0123456789';
+        _main.appendChild(_text);
+        const _seen = new ResizeObserver(() => this.resize());
+        for( const el of [_main, _text] ) _seen.observe(el);
         let _raf = null;
-        const _resized = () => { cancelAnimationFrame(_raf); _raf = requestAnimationFrame(() => this.resize()); };
-        window.addEventListener('resize', _resized);
-        return () => { cancelAnimationFrame(_raf); window.removeEventListener('resize', _resized); };
+        const _again = () => { cancelAnimationFrame(_raf); _raf = requestAnimationFrame(() => this.resize()); };
+        window.addEventListener('resize', _again);
+        document.fonts?.addEventListener('loadingdone', _again);
+        return () => {
+            cancelAnimationFrame(_raf);
+            _seen.disconnect();
+            _text.remove();
+            window.removeEventListener('resize', _again);
+            document.fonts?.removeEventListener('loadingdone', _again);
+        };
     }
 
     // A menu placed (openMenu, and again when its width changes: _refitMenu) — the one way: kept
     // on the screen sideways (clampToViewport), its side and height (_fitMenuHeight)
     _placeMenu(menuEl)
     {
+        if( menuEl._fromX !== null ) menuEl.style.left = ( menuEl._from?.getBoundingClientRect().left ?? 0 ) + menuEl._fromX - this._placedIn(menuEl).left + 'px';
         Chart.hecUi.clampToViewport(menuEl, this.byId('maincard'));
         this._fitMenuHeight(menuEl);
+        menuEl._followed?.();
     }
 
     // A menu's side and height — set by the user: every menu and submenu alike, the entity
@@ -2454,7 +2475,7 @@ export class CardMenus
         const _roomDown = z.bottom - _down, _roomUp = _up - z.top;
         const _below = _roomDown >= _need || _roomDown >= _roomUp;
         menuEl.style.maxHeight = Math.max(0, Math.min(_need, _below ? _roomDown : _roomUp)) + 'px';
-        const p = this._placedAgainst(menuEl)?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+        const p = this._placedIn(menuEl);
         if( _below ) Object.assign(menuEl.style, { bottom: '', top: ( _down - p.top ) + 'px' });
         else Object.assign(menuEl.style, { top: '', bottom: ( p.bottom - _up ) + 'px' });
     }
@@ -2657,7 +2678,7 @@ export class CardMenus
             _range.setStart(_text, 0);
             _range.setEnd(_text, Math.min(n, _text.length));
             // (its first characters: no more — a box over it starts right after; its whole text: a gap)
-            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? LINE_TEXT_GAP : 0 );
+            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? LINE_TEXT_GAP_EM * emOf(line) : 0 );
         } finally { if( _bold ) line.style.fontWeight = _weight; }
     }
 
@@ -2694,11 +2715,10 @@ export class CardMenus
     openSubmenu(subEl, itemEl)
     {
         const _menu = itemEl.offsetParent;
-        const _cb = (_menu?.offsetParent ?? document.body).getBoundingClientRect();
         // (its own width — the cascade fitted after, fitCascade)
         subEl.dataset.room = this._menuRoom();
         // (from its line: level with it, down or up — _fitMenuHeight)
-        this.openMenu(subEl, (_menu.getBoundingClientRect().right - _cb.left) + 'px', 'right', undefined, itemEl);
+        this.openMenu(subEl, _menu.getBoundingClientRect().right, 'right', undefined, itemEl);
     }
 
     // The lines shown in menu box menuEl, its lists' included

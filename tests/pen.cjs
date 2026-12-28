@@ -192,7 +192,7 @@ module.exports = async function()
         await t.openDevice(0, id); await t.wait(100); };
     await t.step('the entity selector: an entry the list brings under a pointer with no move previews nothing; a move over it: its preview, once', async () => {
         await openDevice('power', 'sensor.power');
-        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series_more a[data-entity]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.entity }; })()`);
+        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series_more a[data-series]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.series }; })()`);
         await E(`window.__msgs=[]; window.__show=window.__show||el.instance.showMessage.bind(el.instance); el.instance.showMessage=(...m)=>{ __msgs.push(m[0]); return __show(...m); }`);
         await t.pen('pointerover', a, 0, -1, 'mouse', 1); await t.pen('pointerenter', a, 0, -1, 'mouse', 1); await t.wait(200);
         const entered = await E('__msgs.length');
@@ -204,13 +204,13 @@ module.exports = async function()
     });
     await t.step('the entity selector: a finger\'s contact previews its entry; moves within it: no other preview; another entry: its preview; the list left, then the first again: previewed again', async () => {
         // (a device holding two entities of one type, at least)
-        const two = await E(`(()=>{ for( const ty of el.instance._listedGroups ) for( const d of el.instance.selectorGroups(ty.entities) ) if( d.entities.length > 1 ) return d.entities[0]; return null; })()`);
+        const two = await E(`(()=>{ for( const ty of el.instance._entityList.groups ) for( const d of el.instance.selectorGroups(ty.entities) ) if( d.entities.length > 1 ) return d.entities[0]; return null; })()`);
         if( !two ) return 'no device with two entities of a type';
         await openDevice('', two);
-        const ids = await E(`[...el.querySelectorAll('#es_0_series_more a[data-entity]')].slice(0,2).map(e=>e.dataset.entity)`);
+        const ids = await E(`[...el.querySelectorAll('#es_0_series_more a[data-series]')].slice(0,2).map(e=>e.dataset.series)`);
         if( ids.length < 2 ) return 'fewer than 2 entries: ' + JSON.stringify(ids);
         // (an entry's place, read just before each event: the list may move)
-        const at = (id, dx = 0) => E(`(()=>{ const r=el.querySelector('#es_0_series_more a[data-entity="${id}"]').getBoundingClientRect(); return { x: r.left+20+${dx}, y: r.top+r.height/2 }; })()`);
+        const at = (id, dx = 0) => E(`(()=>{ const r=el.querySelector('#es_0_series_more a[data-series="${id}"]').getBoundingClientRect(); return { x: r.left+20+${dx}, y: r.top+r.height/2 }; })()`);
         await E(`window.__msgs=[]; window.__show=window.__show||el.instance.showMessage.bind(el.instance); el.instance.showMessage=(...m)=>{ __msgs.push(m[0]); return __show(...m); }`);
         await t.pen('pointerdown', await at(ids[0]), 1, 0, 'touch', 9);
         await t.pen('pointermove', await at(ids[0], 3), 1, -1, 'touch', 9); await t.pen('pointermove', await at(ids[0], 6), 1, -1, 'touch', 9);
@@ -223,7 +223,7 @@ module.exports = async function()
     });
     await t.step('the entity selector: a pen still over an entry for longer than its silence (PEN_HOVER_TIMEOUT) — gone, its hover over —; moving again over it: previewed again', async () => {
         await openDevice('power', 'sensor.power');
-        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series_more a[data-entity]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.entity }; })()`);
+        const a = await E(`(()=>{ const e=el.querySelector('#es_0_series_more a[data-series]'); const r=e.getBoundingClientRect(); return { x: r.left+20, y: r.top+r.height/2, id: e.dataset.series }; })()`);
         await E(`window.__msgs=[]; window.__show=window.__show||el.instance.showMessage.bind(el.instance); el.instance.showMessage=(...m)=>{ __msgs.push(m[0]); return __show(...m); }`);
         await t.pen('pointermove', a, 0, -1, 'pen', 7); await t.wait(900);
         await t.pen('pointermove', { x: a.x + 2, y: a.y }, 0, -1, 'pen', 7); await t.wait(100);
@@ -289,8 +289,7 @@ module.exports = async function()
     await t.step('a long press, then the context menu a browser reports at the release: one long press only', async () => {
         const a = await E('legendNamePt(0,1)');
         await E(`(()=>{ window.__lp=0; const c=graphAt(0).chart; const f=c.options.customEvent; c.options.customEvent=(p)=>{ if( p.gestureType==='longpress' ) window.__lp++; return f(p); }; })()`);
-        await t.pen('pointerdown', a, 1, 0); await t.wait(900); await t.pen('pointerup', a, 0, 0);
-        await t.contextMenu(a); await t.wait(400);
+        await t.pen('pointerdown', a, 1, 0); await t.wait(900); await Promise.all([t.pen('pointerup', a, 0, 0), t.contextMenu(a)]); await t.wait(400);
         const n = await E('window.__lp'); const open = await menuOpen();
         await closeMenu();
         return n === 1 && open ? true : JSON.stringify({ n, open });

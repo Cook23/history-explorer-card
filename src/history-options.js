@@ -614,6 +614,14 @@ export const CARD_ENTITY_KEYS = [...ENTITY_OPTION_KEYS, 'fill'].filter(k => !ENT
 // The persistence options' categories (enablePersistence, enableMultidevicePersistence)
 export const PERSISTENCE_CATEGORIES = ['range', 'entities', 'order'];
 
+// The settings chosen on the card itself, each the state's field it's kept in: its option, which
+// gives its default, and its setter (value, save) — all saved and restored as the time range is
+// (card-storage.js _resolveCardSettings)
+export const CARD_SETTINGS = {
+    zoomBox:      { option: 'defaultMagnifierMode', set: 'setZoomBoxMode' },
+    recordedOnly: { option: 'recordedEntitiesOnly', set: 'setRecordedOnly' },
+};
+
 // Options that can be set at the graph level — under the graph's `options:`, or directly
 // on the graph next to `type:` / `entities:` (`options:` wins when both are set)
 const _GRAPH_OPTIONS = [...ENTITY_OPTION_KEYS.filter(k => !ENTITY_ONLY_KEYS.includes(k)), 'fill', 'arrowLength', 'arrowMax', 'arrowWeighting', 'showMinMax', 'showState', 'showStats', 'dashMode', 'lineMode', 'interpolation', 'lineWidth',

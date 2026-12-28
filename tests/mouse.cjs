@@ -242,7 +242,7 @@ module.exports = async function()
         const r1 = await win(), y1 = await E(`yRange(${li})`), locked = await E(`!!graphAt(${li}).chart._hecYAxisLock`);
         const gone = await E(`!graphAt(${li}).chart._hecZoomSelectionEl`), mode = await E('el.instance.state.zoomMode');
         await unlock(li);
-        await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await t.wait(600);
+        await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await t.wait(600);
         return box && gone && !mode && span(r1) < span(r0) && span(y1) < span(y0) && y1[0] >= y0[0] && y1[1] <= y0[1] && locked ? true : JSON.stringify({ box, gone, mode, r0, r1, y0, y1, locked });
     });
     await t.step('the elastic box, whatever its time (40 min, 3 h 10, 10, 15, 25, 40, 100 and 300 days, 6 years): the time range the first of the time ranges covering it — under an hour, its minutes —, centred on it', async () => {
@@ -296,7 +296,7 @@ module.exports = async function()
         // (what the left axis shows: its curves' points in the window)
         const v = await E(`(()=>{ const I=el.instance, c=graphAt(${li}).chart, t0=+new Date(I.startTime), t1=+new Date(I.endTime);
             const ys=c.data.datasets.filter(d=>( d.yAxisID ?? 'y-axis-0' ) === 'y-axis-0').flatMap(d=>d.data.filter(p=>p.y!==null && +new Date(p.x)>=t0 && +new Date(p.x)<=t1).map(p=>p.y)); return [Math.min(...ys), Math.max(...ys)]; })()`);
-        await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await t.wait(600);
+        await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await t.wait(600);
         return span(w1) < span(w0) && y1[0] <= v[0] && y1[1] >= v[1] && !locked ? true : JSON.stringify({ w0, w1, y0, y1, v, locked });
     });
     await t.step('Escape during the box: nothing applied, the box gone', async () => {
@@ -363,7 +363,7 @@ module.exports = async function()
         const w0 = await win(), y0 = await E(`yRange(${li})`), a = await E(`graphPtAt(${li},0.4)`);
         const band = await manualDrag({ x: a.x - 40, y: a.y - 40 }, { x: a.x + 40, y: a.y + 60 }, () => E(`(()=>{ const c=graphAt(${li}).chart, e=c._hecZoomSelectionEl, x=${a.x - 30}-c.canvas.getBoundingClientRect().left, d=e.getContext('2d').getImageData(Math.round(x*e.width/e.offsetWidth), Math.round((c.chartArea.top+3)*e.height/e.offsetHeight), 1, 1).data; return d[3] > 0; })()`));
         const w1 = await win(), y1 = await E(`yRange(${li})`);
-        await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await E('el.instance.decZoom()'); await t.wait(600);
+        await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await E('el.instance.zoomOut()'); await t.wait(600);
         return mode === 'x' && axes === 'x' && closed && sizes.every(w => w === sizes[1]) && band && span(w1) < span(w0) && y1.join() === y0.join() ? true : JSON.stringify({ mode, axes, closed, sizes, band, w0, w1, y0, y1 });
     });
     await t.step('the Y axis chosen: a box drawn the plot area\'s width, the Y axis zoomed, the time as it was', async () => {
@@ -444,6 +444,11 @@ module.exports = async function()
         return s1 < s0 && s1 - s2 >= 0.8 * span - 1000 && s1 - s2 <= 0.9 * span + 1000 ? true : JSON.stringify({ r, on: (s0 - s1) / 3600e3, beside: (s1 - s2) / 3600e3 });
     });
     await t.step('the persisted entities agree with what is shown', async () => (await E('storeProblems()')) || true);
+    await t.step('the buttons beside the entity field: what they do said under them while the mouse is over — Entity source, Card settings —, gone as it leaves', async () => {
+        const said = () => E(`(()=>{ const m=el.getRootNode().querySelector('#hec-label-tooltip')??document.querySelector('#hec-label-tooltip'); return m && getComputedStyle(m).opacity > 0.5 ? m.textContent : ''; })()`), r = [];
+        for( const id of ['bd_0', 'bo_0'] ) { await t.page.hover('#' + id); await t.wait(700); r.push(await said()); await t.page.mouse.move(5, 400); await t.wait(900); r.push(await said()); }
+        return r.join() === 'Entity source,,Card settings,' ? true : r.join();
+    });
     const r = await t.close();
 
     // ── The padlock: what it keeps when the data changes ──

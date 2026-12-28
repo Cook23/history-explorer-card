@@ -51,7 +51,7 @@ module.exports = async function()
         await pick('power two');
         const r = { frame: await t.E(`addBand()?.style.outline`), tip: await t.E('tip()'), outl: await t.E(`el.instance.graphs[0].canvas.parentNode.style.outline`),
                     menu: await t.E(`el.querySelector('#et_0').style.display !== 'none'`) };
-        return /warning-color/.test(r.frame || '') && /Already/.test(r.tip || '') && /solid/.test(r.outl) && /warning-color/.test(r.outl) && !r.menu ? true : JSON.stringify(r);
+        return /warning-color/.test(r.frame || '') && /^Duplicate/.test(r.tip || '') && /solid/.test(r.outl) && /warning-color/.test(r.outl) && !r.menu ? true : JSON.stringify(r);
     });
     await t.step('Escape: nothing added', async () => {
         for( let i = 0; i < 4; i++ ) await t.page.keyboard.press('Escape');

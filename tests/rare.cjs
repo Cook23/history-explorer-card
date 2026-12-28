@@ -54,12 +54,40 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── recordedEntitiesOnly, Home Assistant not answering: every entity offered instead ──
+    // ── recordedEntitiesOnly, Home Assistant not answering: no list, or the one there ──
     t = await openCard(card({ recordedEntitiesOnly: true, graphs: [] }), { mock: { series: true, fail: ['history/history_during_period'] } });
-    await t.step('recordedEntitiesOnly, the list refused by Home Assistant: every entity offered, the field saying so', async () => {
-        await t.page.click('#b7_0'); await t.wait(500);
-        const r = await t.E(`({ n: selAll(0).length, field: el.querySelector('#b7_0').placeholder })`);
-        return r.n > 10 && r.field === 'Entities unavailable' ? true : JSON.stringify(r);
+    await t.step('recordedEntitiesOnly, the list refused by Home Assistant: none, the field saying so; a click asks it again, one more with the focus there too — the list open filled once answered', async () => {
+        const _now = () => t.E(`({ n: selAll(0).length, field: el.querySelector('#b7_0').placeholder, asked: window.__asked })`);
+        await t.wait(800);
+        const was = await _now();
+        await t.E(`(()=>{ const h = el.instance._hass, ws = h.callWS; window.__asked = 0; window.__ok = false; h.callWS = d => !/^history/.test(d.type) ? ws.call(h, d) : ( __asked++, new Promise((y, n) => setTimeout(() => __ok ? y({ 'sensor.power': [] }) : n(new Error('lost')), 300)) ); })()`);
+        await t.page.click('#b7_0'); await t.wait(600); const first = await _now();
+        await t.E('window.__ok = true'); await t.page.click('#b7_0'); await t.wait(600); const again = await _now();
+        const open = await t.E('el.instance.selectorListOpen(0)');
+        await t.page.click('#b7_0'); await t.wait(600); const after = await _now();
+        const none = r => r.n === 0 && r.field === 'Entities unavailable';
+        return none(was) && none(first) && first.asked === 1 && again.asked === 2 && again.n === 1 && again.field === 'Add an entity' && open && after.asked === 2 ? true : JSON.stringify({ was, first, again, open, after });
+    });
+    done(await t.close());
+    t = await openCard(card({ recordedEntitiesOnly: true, graphs: [] }), { mock: { series: true, fail: ['history/history_during_period'] } });
+    await t.step('the list refused, nothing clicked: asked again by the card itself, 30 s later — a card without curves too', async () => {
+        const field = () => t.E(`el.querySelector('#b7_0').placeholder`), was = await field();
+        await t.E(`(()=>{ const h = el.instance._hass, ws = h.callWS; h.callWS = d => /^history/.test(d.type) ? Promise.resolve({ 'sensor.power': [] }) : ws.call(h, d); })()`);
+        await t.wait(20000); const before = await field();
+        for( let i = 0; i < 15 && await field() === before; i++ ) await t.wait(1000);
+        const after = await field();
+        return was === 'Entities unavailable' && before === was && after === 'Add an entity' ? true : JSON.stringify({ was, before, after });
+    });
+    done(await t.close());
+    t = await openCard(card({ recordedEntitiesOnly: true, graphs: [] }), { mock: { series: true } });
+    await t.step('the list there, asked again (the card shown again, an entity created), Home Assistant not answering: kept — the recorded entities only —, the field saying it is out of date; its focus asks again, answered: made again', async () => {
+        await t.wait(1500);
+        const _now = () => t.E(`({ n: selAll(0).length, field: el.querySelector('#b7_0').placeholder })`), was = await _now();
+        await t.E(`(()=>{ const h = el.instance._hass; window.__ws2 = h.callWS; h.callWS = d => /^history/.test(d.type) ? Promise.reject(new Error('lost')) : __ws2.call(h, d); h.states['sensor.created'] = { ...h.states['sensor.power'], entity_id: 'sensor.created' }; el.instance.refreshEntityList(); })()`);
+        await t.wait(500); const failed = await _now();
+        await t.E(`(()=>{ const h = el.instance._hass; h.callWS = d => /^history/.test(d.type) ? Promise.resolve({ 'sensor.power': [] }) : __ws2.call(h, d); })()`);
+        await t.page.click('#b7_0'); await t.wait(500); const again = await _now();
+        return was.n > 1 && was.field === 'Add an entity' && failed.n === was.n && failed.field === 'Add an entity (list out of date)' && again.n === 1 && again.field === 'Add an entity' ? true : JSON.stringify({ was, failed, again });
     });
     done(await t.close());
 
@@ -107,12 +135,18 @@ module.exports = async function()
             await I._registerInfoPanelDefault(); I._hass.callWS = ws; return { before, alerts: __alerts.slice(before), cards: Object.keys(seen.saved.registry), id: I.id }; })()`);
         return r.before === 0 && r.alerts.length === 1 && /defaultInfoPanel/.test(r.alerts[0]) && /old: false/.test(r.alerts[0]) && !r.cards.includes('old') && r.cards.includes('newer') && r.cards.includes(r.id) ? true : JSON.stringify(r);
     });
+    await t.step('the info panel switched from the menu: the switch saved, what the cards declare beside it kept', async () => {
+        const r = await t.E(`(async()=>{ const I = el.instance, ws = I._hass.callWS, seen = [];
+            I._hass.callWS = d => { if( d.key !== 'history-explorer-infopanel-enabled' ) return ws.call(I._hass, d); if( d.type === 'frontend/get_user_data' ) return Promise.resolve({ value: { enabled: true, registry: { other: { value: true, ts: 1 } } } }); seen.push(d.value); return Promise.resolve(); };
+            I.toggleInfoPanel(); await new Promise(r => setTimeout(r, 200)); I._hass.callWS = ws; return seen; })()`);
+        return r.length === 1 && typeof r[0].enabled === 'boolean' && r[0].registry?.other?.value === true ? true : JSON.stringify(r);
+    });
     done(await t.close());
 
     // ── Color ▸ Entity ▸ Thresholds ▸: a threshold's value changed, one deleted by a long press ──
     t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', color: { 100: 'blue', 400: 'red', default: 'grey' } }] }] }), { mock: { series: true }, height: 900 });
     await t.wait(1000);
-    await t.step('Thresholds ▸: a threshold\'s value changed — kept in order, its color with it —; a long press on one deletes it', async () => {
+    await t.step('Thresholds ▸: a threshold\'s value changed — kept in order, its color with it —; a long press on one deletes it, that one only', async () => {
         const click = async s => { await t.E(`el.querySelector('${s}').click()`); await t.wait(300); }, id = '#et_0_appearance_color_entity_series_th';
         const now = () => t.E(`JSON.stringify(graphAt(0).entities[0].color)`);
         await t.E(`(()=>{ const I=el.instance, g=I.graphs[0]; I.showEntityCurveMenu(0, g.entities[0].entity, g, { from: 'label', clientX: 100, clientY: 100 }); })()`); await t.wait(300);
@@ -125,7 +159,9 @@ module.exports = async function()
         await t.page.keyboard.press('Escape'); await t.wait(300);
         const p = await t.E(`(()=>{ const r=el.querySelector('${id}_t0').getBoundingClientRect(); return { x: r.left+15, y: r.top+r.height/2 }; })()`);
         const under = await t.E(`(()=>{ const e=el.getRootNode().elementFromPoint(${p.x}, ${p.y}); return (e?.closest('a')??e)?.id; })()`);
-        await t.longPress(p); await t.wait(900);
+        // (the browser's context menu of that press, on the line now there: ignored)
+        await t.page.mouse.move(p.x, p.y); await t.page.mouse.down(); await t.wait(900);
+        await t.E(`el.getRootNode().elementFromPoint(${p.x}, ${p.y})?.dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, composed: true, cancelable: true }))`); await t.page.mouse.up(); await t.wait(900);
         const c2 = await now();
         return /100.*400/.test(l0) && /400.*500/.test(l1) && /\[400,.*\[500,/.test(c1) && !/400/.test(c2) && /500/.test(c2) ? true : JSON.stringify({ l0, c1, l1, c2, p, under });
     });

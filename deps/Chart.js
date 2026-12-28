@@ -2009,7 +2009,6 @@
             var _HEC_PINCH_MIN_DIST = 5; // px — below this, spread change is noise, not zoom
             var _HEC_PINCH_DEAD_BAND = 0.1; // of the plot area's smaller side: a pinch's change one way within it does nothing
             var _HEC_WHEEL_DEBOUNCE_MS = 150;
-            var _HEC_CONTEXTMENU_AFTER_MS = 2500; // a contextmenu this soon after a contact released from its long press is that one's
 
             // (every gesture detected here, whatever the chart's options)
             {
@@ -2017,8 +2016,7 @@
               me._hecGestureHandler(e, {
                 pinchMinDist: _HEC_PINCH_MIN_DIST,
                 pinchDeadBand: _HEC_PINCH_DEAD_BAND,
-                wheelDebounceMs: _HEC_WHEEL_DEBOUNCE_MS,
-                contextMenuAfterMs: _HEC_CONTEXTMENU_AFTER_MS });
+                wheelDebounceMs: _HEC_WHEEL_DEBOUNCE_MS });
             }
 
             // (the gesture detector runs before the active elements are applied below: a
@@ -5015,7 +5013,7 @@
                 context.save();
                 // (fork) shown on a hover only (ticks.hecShowOnHover): as much as the pointer
                 // has made them (_hecLabelsAlphaOf)
-                if (me.chart && me.chart._hecLabelsAlphaOf) context.globalAlpha *= me.chart._hecLabelsAlphaOf(me);
+                context.globalAlpha *= me.chart._hecLabelsAlphaOf(me);
                 context.translate(itemToDraw.labelX, itemToDraw.labelY);
                 context.rotate(itemToDraw.rotation);
                 context.font = itemToDraw.major ? majorTickFont.font : tickFont.font;
@@ -5080,7 +5078,7 @@
 
               context.save();
               // (fork) the unit with the labels (ticks.hecShowOnHover: _hecLabelsAlphaOf)
-              if (me.chart && me.chart._hecLabelsAlphaOf) context.globalAlpha *= me.chart._hecLabelsAlphaOf(me);
+              context.globalAlpha *= me.chart._hecLabelsAlphaOf(me);
               context.font = scaleLabelFont.font;
               context.fillStyle = scaleLabelFontColor; // render in correct colour
               context.textAlign = 'center';
@@ -8204,7 +8202,6 @@
                 // Labels
 
                 // Width of each line of legend boxes. Labels wrap onto multiple lines when there are too many to fit on one
-                // Cook23: ratchet + marges fixes pour ca-N et bc-N
                 // (options.legend.leftMargin / rightMargin: room kept free at both ends of
                 // the legend's lines, for what the card draws there)
                 // (fork) the floating icons at the legend's top (lock+handle, close button) beside
@@ -8241,14 +8238,10 @@
                 me._hecMarginsOf = function (line) {
                   return line > 0 ? { l: 4, r: 4 } : { l: me.leftMargin, r: me.rightMargin };
                 };
-                // (the ratchet below keeps the lines' count while the values in the labels
-                // change; a change of names or of the room the lines have starts it over)
+                // (the lines kept room for while the values in the labels change, see
+                // Chart.hecLegendRoom: a change of names or of the room the lines have starts over)
                 var _baseKey = (me.chart ? me.chart.data.datasets.map(function(ds){ return ds.name || ds.label || ''; }).join('|') : '') +
                   '|' + Math.round(me.width) + '|' + me.leftMargin + '|' + me.rightMargin;
-                if (me._ratchetBaseKey !== _baseKey) {
-                    me._ratchetBaseKey = _baseKey;
-                    me._ratchetLineCount = 0;
-                }
 
                 var lineWidths = me.lineWidths = [0];
                 var totalHeight = me.legendItems.length ? fontSize + labelOpts.padding : 0;
@@ -8256,7 +8249,6 @@
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'top';
 
-                var _computedLineCount = 1;
                 // (fork) a label wider than a whole line: shortened — labels.hecShortNames
                 // (Chart.hecFitLegendTexts)
                 if (typeof labelOpts.hecShortNames === 'function' && me.legendItems.length) {
@@ -8308,17 +8300,7 @@
                 _lines.forEach(function (l, k) { l.items.forEach(function (i) { me._hecLineOf[i] = k; }); });
                 lineWidths = me.lineWidths = _lines.map(function (l) { return l.width; });
                 if (!lineWidths.length) lineWidths = me.lineWidths = [0];
-                _computedLineCount = Math.max(1, _lines.length);
-                totalHeight += (_computedLineCount - 1) * (fontSize + labelOpts.padding);
-
-                // Cook23 ratchet: ne jamais réduire le nombre de lignes
-                if (_computedLineCount > me._ratchetLineCount) {
-                    me._ratchetLineCount = _computedLineCount;
-                }
-                var _extraLines = me._ratchetLineCount - _computedLineCount;
-                for (var _el = 0; _el < _extraLines; _el++) {
-                    totalHeight += fontSize + labelOpts.padding;
-                }
+                totalHeight += (Chart.hecLegendRoom(me, _baseKey, Math.max(1, _lines.length)) - 1) * (fontSize + labelOpts.padding);
 
                 minSize.height += totalHeight;
 
@@ -8871,9 +8853,9 @@
               var tickFontSize = helpers.valueOrDefault(tickOpts.fontSize, defaults.global.defaultFontSize);
               // (fork) the length the axis is drawn over: its height less the half label the
               // layout keeps above and below it (fit's paddingTop / paddingBottom, past the
-              // boxes there — handleMargins), taken off once its ticks are made
+              // boxes there — handleMargins), taken off once its ticks are made — kept (_hecLength)
               var _pad = tickOpts.display && me.options.display ? tickFontSize / 2 : 0, _m = me.margins || {};
-              var _len = me.height - Math.max(_pad - ( _m.top || 0 ), 0) - Math.max(_pad - ( _m.bottom || 0 ), 0);
+              var _len = me._hecLength = me.height - Math.max(_pad - ( _m.top || 0 ), 0) - Math.max(_pad - ( _m.bottom || 0 ), 0);
               maxTicks = Math.min(tickOpts.maxTicksLimit ? tickOpts.maxTicksLimit : 11, Math.ceil(_len / (Math.max(2, 1.8 * (lines || 1) - 0.6) * tickFontSize)));
             }
 
@@ -9035,7 +9017,7 @@
             // — fewer when a label takes several lines (Chart.hecTickLinesMax)
             var _ticksOf = function (limit) { return Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
               minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, digits: tickOpts.hecDigits,
-              bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid() }, limit, me.min, me.max); };
+              bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid(), length: me._hecLength }, limit, me.min, me.max); };
             // (a wider step may bring a larger number, on more lines: until they fit)
             var _hec = _ticksOf(maxTicks);
             for (var _room = 1, _lines; _hec && (_lines = Chart.hecTickLinesMax(me, _hec)) > _room; _room = _lines) {

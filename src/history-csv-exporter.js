@@ -34,7 +34,7 @@ function localizeNumber(state, nf)
 // A cell of the file: nothing for no value (a value of 0 written); a list or an object (an
 // attribute's) as JSON; quoted when it holds the separator, a quote or a line break — its
 // quotes doubled
-function escapeSeperator(sep, state)
+function escapeCell(sep, state)
 {
     if( state === undefined || state === null ) return '';
     const v = typeof state === 'object' ? JSON.stringify(state) : String(state);
@@ -96,7 +96,7 @@ class CSVExporter {
     // A line of the file: its cells, separated
     _line(cells)
     {
-        return cells.map(x => escapeSeperator(this.separator, x)).join(this.separator) + '\r\n';
+        return cells.map(x => escapeCell(this.separator, x)).join(this.separator) + '\r\n';
     }
 
     // The file of series by entity: its columns' names after the time's, then for each entity
