@@ -303,7 +303,7 @@ module.exports = async function()
         await t.E(`document.getElementById('host').style.width = '560px'`); await t.wait(800);
         // (the legend's values made as long as asked: its labels on more lines, or fewer)
         await t.E(`(()=>{ window.__long = (i, n) => { const c = graphAt(i).chart; for( const d of c.data.datasets ) d.hecLegendValue = '(' + '8'.repeat(n) + ' W)'; c.update(0); };
-            window.__lines = i => { const c = graphAt(i).chart, l = c.legend; return [l._hecLines.length, Math.round(c.chartArea.top)]; };
+            window.__lines = i => { const c = graphAt(i).chart, l = c.legend; return [l.lineWidths.length, Math.round(c.chartArea.top)]; };
             el.instance._showCurrentValues = () => {}; el.instance._legendParts = () => ({}); })()`);
         const at = async (n, i = 0) => { await t.E(`__long(${i}, ${n})`); return t.E(`__lines(${i})`); }, later = async ms => { await t.page.clock.runFor(ms); return t.E('__lines(0)'); };
         await t.step('a legend\'s values shorter: fewer lines, the room of those it had kept — the plot still; needing yet another number: 5 minutes from then; then released', async () => {

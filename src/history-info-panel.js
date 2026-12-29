@@ -2,9 +2,9 @@
 import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, buttonsColor } from "./history-default-colors";
 import { HistoryCardState } from "./history-explorer-card";
 import { domainOf } from "./history-series.js";
-import { getDeviceClassPure, isNumericPure } from "./card-config.js";
-import { curveMenuHtml, intervalMenuHtml, sourceSvg, COG_SVG } from "./card-menus.js";
-import { timeButtonsHtml, rangeControlsHtml } from "./card-toolbar.js";
+import { getDeviceClassPure } from "./card-config.js";
+import { graphMenusHtml, sourceSvg, COG_SVG } from "./card-menus.js";
+import { toolbarHtml } from "./card-toolbar.js";
 import { i18n } from "./languages.js";
 import { infoPanelData, fetchInfoPanelData, takeInfoLook } from "./card-storage.js";
 
@@ -109,6 +109,15 @@ function hxHookInfoPanel()
         }, e => console.error('history-explorer-card: history request failed', e));
     }
 
+    // The curve menu's cog, offered as the card offers the menu — the rule of an entity's type: a
+    // state class, a unit, or a number (card-config.js isNumericEntity) —: known a number once its
+    // history is read, its state telling nothing now
+    __fn.prototype._showCog = function(instance)
+    {
+        const _tf = instance.byId('tf_0');
+        if( _tf ) _tf.style.display = instance.isNumericEntity(this.entityId) ? 'inline-block' : 'none';
+    }
+
     __fn.prototype._setEntityOptions = function(instance)
     {
         const entity_id = this.entityId;
@@ -142,24 +151,17 @@ function hxHookInfoPanel()
         // data, no separate copy. Its width: the curve's look, else entityOptions', else the
         // panel's default (1.001, given to applyConfig — the card's is 2.0).
         const _pcEntry = {
+            ..._look,
             entity   : entity_id,
             groupId  : instance.g_id,
             graphId  : instance.g_id,
-            type     : _look.type,
-            lineMode : _look.lineMode,
-            interpolation : _look.interpolation,
-            dashMode : _look.dashMode,
-            showPoints : _look.showPoints,
-            showMinMax : _look.showMinMax,
             width    : _look.width ?? entityOptions?.lineWidth,
-            interval : entityOptions?.interval ?? null,
             isStatic : true,
         };
         instance.store.reset([_pcEntry]);
 
         instance.graphs = [];
-        instance.addGraph(entity_id, { noAutoGroup: true, color: _look.color ?? entityOptions?.color, fill: _look.fill ?? entityOptions?.fill, isStatic: true,
-                                       interval: entityOptions?.interval, groupId: instance.g_id, entry: _pcEntry });
+        instance.addGraph(_pcEntry);
     }
 
     __fn.prototype._injectHistoryExplorer = function(instance)
@@ -169,16 +171,21 @@ function hxHookInfoPanel()
         // (always small by its room: its curve's tooltip as smallChartTooltip says, else its screen's)
         instance.infoPanel = true;
 
-        // (the toolbar's buttons and range selector: the card's markup)
-        const _dl = instance.byId('dl_0'), _dr = instance.byId('dr_0');
-        if( _dl ) _dl.innerHTML = timeButtonsHtml(0);
-        if( _dr ) _dr.innerHTML = rangeControlsHtml(0, hec_panel?.config?.uiLayout?.invertZoom === true);
+        const config = hec_panel.config ?? {};
+
+        // (the toolbar: the card's, in its middle the entity's source and the curve menu's cog, with
+        // the card's menus — without what only the card offers)
+        if( config.uiLayout?.toolbar != 'hide' )
+            instance.byId('tools').innerHTML = toolbarHtml(0, { tools: true, bgcol: buttonsColor(config.uiColors), invertZoom: config.uiLayout?.invertZoom === true, style: 'margin-bottom:10px;',
+                center: `<div id="sl_0" style="text-align:center;grid-area:sl;justify-self:center;min-width:0;">
+                    <span id="source_tb"></span>
+                    <span id="tf_0" role="button" aria-label="${i18n('ui.menu.curve_label')}" style="cursor:pointer;padding:0 5px;height:30px;line-height:30px;color:var(--primary-text-color);">${COG_SVG}</span>
+                    ${graphMenusHtml(0, false)}</div>` });
+        this._showCog(instance);
 
         instance.insertUIHtmlText(0);
 
         instance.wireToolbar(0);
-
-        const config = hec_panel.config ?? {};
 
         instance.g_id = 0;
 
@@ -211,19 +218,14 @@ function hxHookInfoPanel()
 
         this._setEntityOptions(instance);
 
-        // The curve menu — the cog opens the same menu as the main card's,
-        // conditioned identically (numeric entity state → full menu, otherwise not rendered)
+        // The curve menu — the cog opens the same menu as the main card's
         const _tf0 = instance.byId('tf_0');
         if( _tf0 ) {
             instance.ui.inputField[0] = _tf0;
-            _tf0.innerHTML = COG_SVG;
-            // (the card's menu markup, without what only the card offers)
-            const _etw = instance.byId('etw_0');
-            if( _etw ) _etw.innerHTML = curveMenuHtml(0, false) + intervalMenuHtml(0);
             instance.initEntityCurveMenu(0);
             _tf0.addEventListener('click', () => {
                 const _g = instance.graphs[0];
-                if( _g ) instance.showEntityCurveMenu(0, _g.entities[0].entity, _g, { from: 'panel', align: 'center' });
+                if( _g ) instance.showEntityCurveMenu(0, _g.entities[0].entity, _g, { from: 'panel' });
             });
         }
 
@@ -234,7 +236,7 @@ function hxHookInfoPanel()
         instance.setTimeRangeFromString(instance.pconfig.defaultTimeRange);
         instance.applyCardSettings();
 
-        instance.today(false);
+        instance.today();
 
         // Apply correct toolbar layout (always layout C in info-panel — no selector)
         instance.resizeSelector();
@@ -290,6 +292,7 @@ function hxHookInfoPanel()
             // in them — as the card's, see followTheme)
             this.hec_instance.followTheme();
             this.hec_instance.onStatesChanged();
+            this._showCog(this.hec_instance);
 
         }
     };
@@ -307,54 +310,21 @@ function hxHookInfoPanel()
             return this._oldRender();
         }
 
-        // (the curve menu offered as the card offers it — the rule of an entity's type: a state
-        // class, a unit, or a number — see card-config.js isNumericEntity —; its place always there:
-        // known a number once its history is read, its state telling nothing now)
-        const _isNumeric = isNumericPure(this.hass, entity_id, this.hec_instance?.lastUsableState(entity_id));
-
-        const bgcol = buttonsColor(hec_panel?.config?.uiColors);
-        const tools = hec_panel?.config?.uiLayout?.toolbar != 'hide';
-
         if( hec_panel.entity !== this.entityId ) {
             hec_panel.entity = this.entityId;
             hec_panel.show = undefined;
             if( this.hec_instance ) this._recreate = true;
         }
 
-        const i = 0;
-
-        // The toolbar: the card's (its time buttons and zoom controls filled in by
-        // _injectHistoryExplorer — this template renders no HTML string)
-        if( tools ) {
-
-            return html`
-                ${SOURCE_HTML}
-                <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
-                <div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;margin-bottom:10px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;">
-                    <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;white-space:nowrap;justify-self:start;"></div>
-                    <div id="sl_${i}" style="text-align:center;grid-area:sl;justify-self:center;min-width:0;">
-                        <span id="source_tb"></span>
-                        <span id="tf_${i}" role="button" aria-label="${i18n('ui.menu.curve_label')}" style="display:${_isNumeric ? 'inline-block' : 'none'};cursor:pointer;padding:0 5px;height:30px;line-height:30px;color:var(--primary-text-color);"></span>
-                        <div id="etw_${i}" style="display:contents"></div>
-                    </div>
-                    <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;white-space:nowrap;justify-self:end;"></div>
-                </div>
-                <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
-                </div>
-                </div>
-                `;
-
-        } else {
-
-            return html`
-                ${SOURCE_HTML}
-                <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
-                <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
-                </div>
-                </div>
-                `;
-
-        }
+        // (the toolbar filled in by _injectHistoryExplorer — this template renders no HTML string)
+        return html`
+            ${SOURCE_HTML}
+            <div id="maincard" style="display:${(hec_panel.show === false) ? 'none' : 'block'};margin-bottom: 16px">
+            <div id="tools"></div>
+            <div id='graphlist' style='margin-right:${PANEL_GRAPH_RIGHT_MARGIN_PX}px'>
+            </div>
+            </div>
+            `;
     };
 
     __fn.prototype._oldUpdated = __fn.prototype.updated;

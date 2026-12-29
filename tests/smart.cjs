@@ -19,7 +19,7 @@ const FAIL = ['history/history_during_period', 'recorder/statistics_during_perio
 // holding another value than the point before (wrong), the last point a plateau's end (endPlateau)
 const draw = f => `(()=>{
     const I = el.instance, id = 'sensor.rain', now = Date.now(), M = window.HXLocal_moment;
-    for( const l of ['hist', 'fine', 'stats'] ) I.cache.layers[l].delete(id);
+    for( const l of ['history', 'fine', 'stats'] ) I.cache.layers[l].delete(id);
     const day = i => M().subtract(i, 'day').startOf('day').valueOf();
     const H = (t, v) => ({ last_changed: t, state: String(v) });
     const S = (t, v) => ({ last_changed: t, state: v, statistics: { end: t + 300e3, min: v, mean: v, max: v } });
@@ -52,13 +52,13 @@ module.exports = async function()
         const r = await t.E(draw(`(day, now, H, S) => { const every = ${every};
             return [
                 // (two days ago, 12:00 to 18:00: a value every 10 minutes, ending at 31)
-                { layer: 'hist', slot: 2, rows: every(day(2) + 12 * 3600e3, day(2) + 18 * 3600e3, 600e3, t => 31, H) },
+                { layer: 'history', slot: 2, rows: every(day(2) + 12 * 3600e3, day(2) + 18 * 3600e3, 600e3, t => 31, H) },
                 // (yesterday and today until 20 minutes ago: the 5-minute statistics, 33 then 36)
                 { layer: 'fine', slot: 1, rows: every(day(1), day(0), 300e3, t => 33, S) },
                 { layer: 'fine', slot: 0, rows: every(day(0), now - 20 * 60e3, 300e3, t => 36, S) },
                 // (the last 15 minutes: the history after the statistics, 43 then 44 — each row in
                 // its day's answer, whatever the hour)
-                ...[1, 0].map(slot => ({ layer: 'hist', slot, from: now - 15 * 60e3, rows: every(now - 15 * 60e3, now, 300e3, t => t < now - 8 * 60e3 ? 43 : 44, H).filter(r => ( r.last_changed < day(0) ) === ( slot === 1 )) })),
+                ...[1, 0].map(slot => ({ layer: 'history', slot, from: now - 15 * 60e3, rows: every(now - 15 * 60e3, now, 300e3, t => t < now - 8 * 60e3 ? 43 : 44, H).filter(r => ( r.last_changed < day(0) ) === ( slot === 1 )) })),
             ]; }`));
         return r.source === 'fine' && r.n > 100 && r.back === -1 && r.wrong.length === 0 && r.plateaus === 0 ? true : JSON.stringify(r);
     });
@@ -66,7 +66,7 @@ module.exports = async function()
     await t.step('the statistics up to the end, no history after them: no ongoing silence drawn from the history\'s last value', async () => {
         const r = await t.E(draw(`(day, now, H, S) => { const every = ${every};
             return [
-                { layer: 'hist', slot: 2, rows: every(day(2) + 12 * 3600e3, day(2) + 18 * 3600e3, 600e3, t => 31, H) },
+                { layer: 'history', slot: 2, rows: every(day(2) + 12 * 3600e3, day(2) + 18 * 3600e3, 600e3, t => 31, H) },
                 { layer: 'fine', slot: 1, rows: every(day(1), day(0), 300e3, t => 33, S) },
                 { layer: 'fine', slot: 0, rows: every(day(0), now - 20 * 60e3, 300e3, t => 36, S) },
             ]; }`));
@@ -81,7 +81,7 @@ module.exports = async function()
                 rows.push(H(t, 10 + ( k % 7 )));
                 if( k % 60 === 30 ) t += ( 3 + ( Math.floor(k / 60) % 10 ) ) * 60e3;
             }
-            return [{ layer: 'hist', slot: 1, rows: rows.filter(r => r.last_changed < day(0)) }, { layer: 'hist', slot: 0, rows: rows.filter(r => r.last_changed >= day(0)) }]; }`));
+            return [{ layer: 'history', slot: 1, rows: rows.filter(r => r.last_changed < day(0)) }, { layer: 'history', slot: 0, rows: rows.filter(r => r.last_changed >= day(0)) }]; }`));
         return r.n > 20 && r.back === -1 && r.wrong.length === 0 ? true : JSON.stringify(r);
     });
 
@@ -105,7 +105,7 @@ module.exports = async function()
     await t.step('the same from the history, a value every 5 minutes, then a single 0: each plateau holds 0', async () => {
         const r = await t.E(draw(`(day, now, H, S) => { const every = ${every}; ${charges}
             const rows = every(T, now, P, at, H);
-            return ( ${byDay} )(rows.filter((r, k) => !k || r.state !== rows[k - 1].state), 'hist'); }`));
+            return ( ${byDay} )(rows.filter((r, k) => !k || r.state !== rows[k - 1].state), 'history'); }`));
         return r.back === -1 && r.wrong.length === 0 && r.held.length >= 8 && r.held.every(y => y === 0) ? true : JSON.stringify(r);
     });
     done(await t.close());
@@ -143,7 +143,7 @@ module.exports = async function()
             const a = now - 20 * 3600e3, b = now - 8 * 3600e3, c = now - 5 * 3600e3;
             // (each row in its day's answer — whatever the hour: the silence may be yesterday's)
             const rows = [...every(a, b, 60e3, t => 20 + ( t / 60e3 ) % 5, H), ...every(c, now, 60e3, t => 30 + ( t / 60e3 ) % 5, H)];
-            return [{ layer: 'hist', slot: 1, rows: rows.filter(r => r.last_changed < day(0)) }, { layer: 'hist', slot: 0, rows: rows.filter(r => r.last_changed >= day(0)) }]; }`));
+            return [{ layer: 'history', slot: 1, rows: rows.filter(r => r.last_changed < day(0)) }, { layer: 'history', slot: 0, rows: rows.filter(r => r.last_changed >= day(0)) }]; }`));
         return r.source === 'history' && r.back === -1 && r.wrong.length === 0 && r.plateaus >= 1 ? true : JSON.stringify(r);
     });
     done(await t.close());
@@ -156,8 +156,8 @@ module.exports = async function()
     await t.step('a source silent from 22:00 to 02:00, the state in force repeated at midnight: one silence — a plateau holding its last value —, no point at midnight', async () => {
         const r = await t.E(draw(`(day, now, H, S) => { const every = ${every}, m = day(0);
             const yesterday = every(m - 10 * 3600e3, m - 2 * 3600e3, 60e3, t => 20 + ( t / 60e3 ) % 5, H), _last = yesterday[yesterday.length - 1];
-            return [{ layer: 'hist', slot: 1, rows: yesterday },
-                    { layer: 'hist', slot: 0, rows: [{ ...H(m, _last.state), b: true }, ...every(m + 2 * 3600e3, now, 60e3, t => 30 + ( t / 60e3 ) % 5, H)] }]; }`)
+            return [{ layer: 'history', slot: 1, rows: yesterday },
+                    { layer: 'history', slot: 0, rows: [{ ...H(m, _last.state), b: true }, ...every(m + 2 * 3600e3, now, 60e3, t => 30 + ( t / 60e3 ) % 5, H)] }]; }`)
             .replace('return { source', 'const _m = day(0); return { midnight: d.filter(p => t(p) === _m && !p.hecVirtual).length, source'));
         return r.back === -1 && r.wrong.length === 0 && r.plateaus >= 1 && r.midnight === 0 ? true : JSON.stringify(r);
     });
@@ -225,7 +225,7 @@ module.exports = async function()
         // (a state pushed at about 00:02, 00:04, 00:06 — nothing else asked between them)
         for( const [m, v] of [[7, 20.5], [2, 20.4], [2, 20.3]] ) { await t.page.clock.fastForward(m * 60e3); await t.E(`setState('sensor.temp', ${v})`); await t.wait(600); }
         await t.step('states pushed after midnight, the page opened before: in the history in time order, each once', async () => {
-            const r = await t.E(`(()=>{ const rows = el.instance.cache.layers.hist.get('sensor.temp').rows, tt = x => +new Date(x.last_changed);
+            const r = await t.E(`(()=>{ const rows = el.instance.cache.layers.history.get('sensor.temp').rows, tt = x => +new Date(x.last_changed);
                 return { sorted: rows.every((x, k) => !k || tt(x) > tt(rows[k - 1])), after: rows.filter(x => tt(x) > ${at('2026-11-24T00:00:00')}).map(x => +x.state) }; })()`);
             return r.sorted && JSON.stringify(r.after) === '[20.5,20.4,20.3]' ? true : JSON.stringify(r);
         });
@@ -249,7 +249,7 @@ module.exports = async function()
         await t.wait(3000);
         const r = await t.E(`(()=>{ const I = el.instance, c = graphAt(0).chart, s = c.scales['x-axis-0'], a = Date.parse('${clock.slice(0, 10)}T00:00:00Z') - 3600e3, b = a + 4 * 3600e3;
             // (the history's values over the night — its recorded ones, a request's start aside —, and the curve's points)
-            const rows = I.cache.layers.hist.get('sensor.power').rows.filter(x => !x.b && +x.last_changed >= a && +x.last_changed <= b).map(x => +x.last_changed);
+            const rows = I.cache.layers.history.get('sensor.power').rows.filter(x => !x.b && +x.last_changed >= a && +x.last_changed <= b).map(x => +x.last_changed);
             const xs = c.data.datasets[0].data.filter(p => p.y != null && !p.hecVirtual).map(p => +new Date(p.x));
             const tick = l => { const k = s.ticks.indexOf(l); return k < 0 ? null : s._ticks[k].value; };
             const tip = t => I._tooltipTime({ x: t }, '', false);

@@ -4,6 +4,34 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.6] - 2026-12-29
+
+### Added
+- The entities Home Assistant doesn't record: their states listened to on every page of Home Assistant, a card shown or not, and kept 10 days on this device; at once when Home Assistant opens, with the card loaded by `frontend: extra_module_url`
+- The card's file checked each time Home Assistant is opened: a new version there the next time, the URL of `frontend: extra_module_url` never to change
+
+### Changed
+- The entity selector: the title over its submenus shown for an entity with attributes too, framed in its icon's color
+- The code cleaned: a curve shown and its saved entry handled as the one object they are, what was written twice merged, what nothing used removed (Chart.js: a tenth of its code)
+- *Reset ▸ Initial configuration*: the statistics export's period back to the YAML's too, as the other settings
+- *Export ▸ YAML*: a graph's options in another order
+- The icon of an entity not recorded (a curve on its axes): its axes thinner, with graduations
+- The entity selector: `raw_state` (LocalTuya: the entity's own state again) no longer offered among its attributes
+
+### Fixed
+- The entity selector: the title over its submenus stayed the entity's opened before
+- The entity selector: typing in its field after Escape didn't open its list again
+- `lineColor`: the curves added from the card to one graph all took its first color
+- `logarithmic`: the elastic box zoomed the Y axis on false values
+- The memory growing, slowly, as long as the page stayed open: every time drawn was kept
+- A curve deleted, split off or given another type in linked graphs: its graph went to the bottom of its group
+- A graph taken out of the middle of its linked graphs: shown above the last of them until the page was loaded again
+- Linked graphs: their time no longer aligned, or room left on the right, once a curve or a graph with a right Y axis was deleted, split off or taken out
+- `logarithmic`: the Y axis' side of an angle, or of states, chosen as on a logarithmic axis
+- The card opened while Home Assistant starts: every entity shown as not recorded until the page was loaded again
+- Back on the card, its window moved to now at once, no longer at the next change
+- A curve hidden by the YAML (`hidden`) and shown by a click: hidden again once its graph was built again
+
 ## [v1.3.5] - 2026-12-28
 
 ### Added

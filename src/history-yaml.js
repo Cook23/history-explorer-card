@@ -125,11 +125,13 @@ export function fromYaml(text)
         if( t.trim() !== '' ) lines.push({ indent: t.length - t.trimStart().length, text: t.trimStart(), line: i + 1 });
     });
     let at = 0;
+    // (is the line an item of a list?)
+    const _dash = () => /^-( |$)/.test(lines[at].text);
     // (the block whose lines are indented `indent`: a list, or a map)
     const block = indent => {
-        if( lines[at].text.startsWith('- ') || lines[at].text === '-' ) {
+        if( _dash() ) {
             const list = [];
-            while( at < lines.length && lines[at].indent === indent && ( lines[at].text.startsWith('- ') || lines[at].text === '-' ) ) {
+            while( at < lines.length && lines[at].indent === indent && _dash() ) {
                 const l = lines[at], rest = l.text.slice(1).trimStart();
                 if( rest === '' ) { at++; list.push(at < lines.length && lines[at].indent > indent ? block(lines[at].indent) : null); continue; }
                 // (an object — or a list — opened on its dash: its first key — item — there, the others under it)

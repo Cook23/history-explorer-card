@@ -5,7 +5,7 @@
 // (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF, Y_AXIS_SIDES, Y_AXIS_AUTO, isCurveType, isRowType } from "./history-options.js";
+import { stateLabel, OPTION_DEFAULTS, DASH_MODES, minMaxBand, allPointsShown, configWarning, CURVE_FIELD_OF, Y_AXIS_SIDES, Y_AXIS_AUTO, isCurveType, isRowType, sameValue } from "./history-options.js";
 import { numberOf, siUnitOf, axisUnit, imposedUnit, yAxisSides, unitsLabel, localNumber, groupSeparator, withUnit, isNumber, MEASURE_DIGITS } from "./history-units.js";
 import { TICK_LABEL_GAP_PX } from "./card-timerange.js";
 import { chooseYAxis, shownRange, hourly, axisValue, zoneOf } from "./card-yscale.js";
@@ -27,6 +27,8 @@ const groupKey = entities => entities.map(keyOf).sort().join();
 // The Y axes of a line or bar graph: on the left (Chart.js's own first Y axis), and on the
 // right for a second group of units (see _assignYAxes)
 const LEFT_Y_AXIS = 'y-axis-0';
+// Is a dataset on Y axis id? (the left one when none is said)
+const onAxis = id => d => ( d.yAxisID ?? LEFT_Y_AXIS ) === id;
 const RIGHT_Y_AXIS = 'y-axis-1';
 // A card narrower than this (px) is narrow: its graphs' Y labels inside their plot (see
 // yLabelsPlace), their text a little smaller (NARROW_FONT_PX)
@@ -79,6 +81,12 @@ export class CardCharts
     {
         return { label: d.name, hecLegendValue: d.showCurrentValue !== false ? this._legendValue(d) : '',
                  hecLegendHidden: !!d.legendHidden };
+    }
+
+    // Curve d's legend label written again, as it is now (a timeline's has none)
+    _writeLegend(d)
+    {
+        if( 'label' in d ) Object.assign(d, this._legendParts(d));
     }
 
     // Curve d's entity's value now, as the legend shows it after its name: '(400 W)' — with a
@@ -150,8 +158,8 @@ export class CardCharts
                 // (what the elastic box zooms: the magnifier's mode — setZoomBoxMode)
                 zoomBoxAxes: this.state.zoomBox,
                 // ylock: the Y axis can't be moved nor zoomed by hand (the padlock still works)
-                yAxisPanEnabled: !config?.ylock,
-                zoomYEnabled: !config?.ylock,
+                yAxisPanEnabled: !config.ylock,
+                zoomYEnabled: !config.ylock,
                 // (the Y axes locked or released, their locked ranges: kept — keepYAxisLock)
                 yAxisLockChanged: ranges => this.keepYAxisLock(canvas, ranges),
                 customEvent: (info) => this.onGesture(info),
@@ -162,14 +170,8 @@ export class CardCharts
                 topClipMargin : 4,
                 bottomClipMargin: 4,
                 ..._fit.chart,
-                animation: {
-                    duration: 0
-                },
                 tooltips: { ...this._chartTooltips(graphtype), ..._fit.tooltips },
                 hover: {
-                    // (mixed bar/line graph: see the hecMixed mode in deps/Chart.js)
-                    mode: ( _hasCurves && _hasBars ) ? 'hecMixed' : 'nearest',
-                    intersect: !_hasCurves,
                     // The tooltip opens on a contact (click, tap) on the plot area; a hover
                     // move — mouse, or a pen above the screen — then moves it, until the
                     // pointer leaves the plot area or the canvas (activateOnContact, see
@@ -180,11 +182,7 @@ export class CardCharts
                     hoverEnabled: true,
                     activateOnContact: true,
                     // (outside the tooltip mode, a hover on a value shows its dot)
-                    dotOnHover: true,
-                    // No delay (Chart.js's default is 400ms): handleEvent's move-threshold is
-                    // what prevents flicker, a delay would only add latency. Also governs hover
-                    // style updates (point/line highlighting), not just the tooltip.
-                    animationDuration: 0
+                    dotOnHover: true
                 },
                 // (a timeline's or arrowline's rows moved down when they fill the graph: rowsTopRoom)
                 layout: { padding: { ..._fit.padding, ...( isRowType(graphtype) ? { top: this.rowsTopPadding(graphtype, datasets.length, config) } : {} ) } },
@@ -197,8 +195,6 @@ export class CardCharts
                     hecPosition: this.graphOption(config, 'legendPosition'),
                     labels: {
                         fontColor: this.pconfig.graphLabelColor,
-                        usePointStyle: isCurveType(graphtype),
-                        boxWidth: 0,
                         // (the room around each label: as little as keeps them apart — the
                         // curves keep the rest)
                         padding: 6,
@@ -244,7 +240,7 @@ export class CardCharts
         // curves usually take — card-values.js humanText, card-history.js knownRange)
         if( g.legendCache !== this.cacheVersion() ) {
             g.legendCache = this.cacheVersion();
-            for( const d of g.chart.data.datasets ) if( 'label' in d ) Object.assign(d, this._legendParts(d));
+            for( const d of g.chart.data.datasets ) this._writeLegend(d);
         }
         // (the multiple its axes are written in: what the card knows of its curves decides it —
         // while they load too: a graph's last values may come well before the others')
@@ -320,12 +316,11 @@ export class CardCharts
     // guide too, see deps/chart-hec.js: hecDotDiameter), the one the tooltip shows 2 px wider;
     // the entity's showPoints, else the graph's — true: all shown; hover (the default): only
     // the hovered one; false: none, not even the hovered one
-    _pointRadii(own, graph, width, size)
+    _pointRadii(show, width, size)
     {
-        const _v = own !== undefined ? own : graph;
         const _d = +size > 0 ? +size : this.dotDiameterOf(width);
-        if( _v === false ) return { pointRadius: 0, pointHoverRadius: 0, hecDotDiameter: _d };
-        return { pointRadius: allPointsShown(_v) ? _d / 2 : 0, pointHoverRadius: _d / 2 + 1, hecDotDiameter: _d };
+        if( show === false ) return { pointRadius: 0, pointHoverRadius: 0, hecDotDiameter: _d };
+        return { pointRadius: allPointsShown(show) ? _d / 2 : 0, pointHoverRadius: _d / 2 + 1, hecDotDiameter: _d };
     }
 
     // The diameter of curve e's dots, for a line width `width`: its sizePoints as the levels
@@ -388,10 +383,9 @@ export class CardCharts
     {
         let _changed = false;
         for( const d of g.chart.data.datasets ) {
-            if( !( 'label' in d ) ) continue;
-            const _parts = this._legendParts(d);
-            if( _parts.hecLegendValue !== d.hecLegendValue ) _changed = true;
-            Object.assign(d, _parts);
+            const _was = d.hecLegendValue;
+            this._writeLegend(d);
+            if( d.hecLegendValue !== _was ) _changed = true;
         }
         if( _changed ) this.redrawChart(g);
         this.showValues(g);
@@ -412,7 +406,7 @@ export class CardCharts
                 const d = c.data.datasets[j], n = e.name ?? this.nameOf(e.entity, e, undefined, counts);
                 if( !d || d.name === n ) return;
                 d.name = n;
-                if( 'label' in d ) Object.assign(d, this._legendParts(d));
+                this._writeLegend(d);
                 if( c.data.labels && j < c.data.labels.length && this.pconfig.labelsVisible ) c.data.labels[j] = n;
                 _changed = true;
             });
@@ -420,6 +414,12 @@ export class CardCharts
             this.redrawChart(g);
             this.updateGraphHeader(g);
         }
+    }
+
+    // Curve e of graph g for Chart.js (a dataset for each of its entities, in their order)
+    _datasetOf(g, e)
+    {
+        return g.chart.data.datasets[g.entities.indexOf(e)];
     }
 
     // How a curve drawn in line mode `mode` bends
@@ -433,9 +433,8 @@ export class CardCharts
     setLineMode(g, indices, lineMode)
     {
         for( const i of indices ) {
-            const _ds = g.chart.data.datasets[i];
-            if( _ds ) Object.assign(_ds, this._lineModeStyle(lineMode));
-            if( g.entities[i] ) g.entities[i].lineMode = lineMode;
+            Object.assign(g.chart.data.datasets[i], this._lineModeStyle(lineMode));
+            g.entities[i].lineMode = lineMode;
         }
         this.redrawChart(g);
     }
@@ -443,10 +442,7 @@ export class CardCharts
     // Entities of graph g drawn with the interpolation algorithm algo
     setCurvesInterpolation(g, entities, algo)
     {
-        for( const e of entities ) {
-            const _ds = g.chart.data.datasets[g.entities.indexOf(e)];
-            if( _ds ) _ds.hecInterpolation = algo;
-        }
+        for( const e of entities ) this._datasetOf(g, e).hecInterpolation = algo;
         this.redrawChart(g);
     }
 
@@ -454,8 +450,8 @@ export class CardCharts
     showCurvePoints(g, entities, show)
     {
         for( const e of entities ) {
-            const _ds = g.chart.data.datasets[g.entities.indexOf(e)];
-            if( _ds ) Object.assign(_ds, this._pointRadii(show, undefined, _ds.borderWidth, this.pointsDiameterOf(e, _ds.borderWidth)));
+            const _ds = this._datasetOf(g, e);
+            Object.assign(_ds, this._pointRadii(show, _ds.borderWidth, this.pointsDiameterOf(e, _ds.borderWidth)));
         }
         this.redrawChart(g);
     }
@@ -463,8 +459,8 @@ export class CardCharts
     _curveDataset(d, graphtype, config)
     {
         // (without its line: its points, unless they're asked for otherwise)
-        const _points = !d.showLine && d.pointsMode === 'hover' ? true : d.showPoints;
-        const { pointRadius: _pointRadius, pointHoverRadius: _pointHoverRadius, hecDotDiameter: _dot } = this._pointRadii(_points, config?.showPoints, d.width, d.sizePoints);
+        const _points = !d.showLine && d.showPoints === 'hover' ? true : d.showPoints;
+        const { pointRadius: _pointRadius, pointHoverRadius: _pointHoverRadius, hecDotDiameter: _dot } = this._pointRadii(_points, d.width, d.sizePoints);
         return {
             // A curve in a bar graph (mixed bar/line): drawn as a line, never stacked
             type: ( graphtype == 'bar' && d.kind === 'line' ) ? 'line' : undefined,
@@ -479,7 +475,6 @@ export class CardCharts
             // (dashMode: a style's name, or its dashes and gaps)
             borderDash: Array.isArray(d.dashMode) ? d.dashMode : DASH_MODES[d.dashMode],
             pointRadius: _pointRadius,
-            pointStyle: 'circle',
             pointBackgroundColor: d.bColor,
             pointHoverRadius: _pointHoverRadius,
             hecDotDiameter: _dot,
@@ -524,7 +519,7 @@ export class CardCharts
             offset: ( graphtype == 'bar' ) ? _hasBars : undefined,
             // (barSpacing — mini-graph-card's bar_spacing: the room between two
             // bars, in px; Chart.js hecBarSpacing)
-            ...( graphtype == 'bar' && config?.barSpacing !== undefined ? { hecBarSpacing: config.barSpacing } : {} ),
+            ...( graphtype == 'bar' && config.barSpacing !== undefined ? { hecBarSpacing: config.barSpacing } : {} ),
             time: {
                 // (the time window from the start: without it, the axis would
                 // span the data first, ticked every few minutes — thousands of
@@ -552,7 +547,6 @@ export class CardCharts
                     unitStepSize: 1,
                     displayFormats: { 'day': this.i18n.styleDateTicks },
                 },
-                maxRotation: 0,
                 // (the year of the window's left end, in the margin left of the
                 // plot where there's room — Chart.js hecLeftLabel)
                 ...( config.showTimeLabels ? { hecLeftLabel: t => moment(t).format('YYYY') } : {} ),
@@ -563,7 +557,7 @@ export class CardCharts
                 color: config.showGrid ? this.pconfig.graphGridColor : TRANSPARENT,
                 drawTicks: !!config.showTimeLabels
             },
-            stacked: config?.stacked
+            stacked: config.stacked
         };
     }
 
@@ -578,7 +572,7 @@ export class CardCharts
     // the time window (state.drag), they narrow a step at a time
     _autoYAxis(chart, ax, { id, freeLo, freeHi, fixedLo, fixedHi, steady, log })
     {
-        const _indices = chart.data.datasets.map((ds, i) => ( ds.yAxisID ?? LEFT_Y_AXIS ) === id ? i : -1).filter(i => i >= 0);
+        const _indices = indicesOf(chart.data.datasets, onAxis(id));
         const shown = this._axisValues(chart, _indices, { stacked: !!ax.stacked, log, fixedLo: freeLo ? undefined : fixedLo, fixedHi: freeHi ? undefined : fixedHi });
         // (the axes chosen, by graph — its curves, each with what changes its values drawn
         // (scale, valueFactor, bars or not, process, stateMap) —, never its id, which a graph
@@ -586,7 +580,7 @@ export class CardCharts
         // two graphs — of two cards of the same name — whose curves are drawn otherwise, each
         // its own —, kept on this device: see card-storage.js keptYAxes)
         this._yAxesKept ??= this.keptYAxes();
-        const _g = this.graphs.find(g => g.chart === chart);
+        const _g = this.graphOfChart(chart);
         const _key = _g ? _g.entities.map((e, i) => [e.entity, this.scaleOf(e), chart.data.datasets[i]?.hecAxisFactor ?? 1, this._isBars(chart, chart.data.datasets[i]), e.process ?? '', JSON.stringify(this.resolveOption(e, 'stateMap'))].join('~')).join() : '';
         const _kept = this._yAxesKept[_key] ?? {};
         const a = this._graduation(_kept[id], shown, steady, log);
@@ -624,7 +618,7 @@ export class CardCharts
     // the sums when stacked; on a logarithmic axis, in decades), a fixed side's bound reached
     // too (fixedLo, fixedHi), null for none; around: the hours of its curves around it
     // (_hoursAround), none when stacked } — see _autoYAxis, _axisGain
-    _axisValues(chart, indices, { stacked = false, log = false, fixedLo, fixedHi } = {})
+    _axisValues(chart, indices, { stacked, log, fixedLo, fixedHi })
     {
         const _v = y => axisValue(y, log);
         // (each curve's entries — stacked: one, the sums)
@@ -664,7 +658,7 @@ export class CardCharts
     // angle (unwrapped around the window), a fixed value
     _hoursAround(chart, indices, log)
     {
-        const g = this.graphs.find(g => g.chart === chart), sides = this.yScaleSides();
+        const g = this.graphOfChart(chart), sides = this.yScaleSides();
         if( !g || !sides.length ) return [];
         return indices.flatMap(j => {
             const e = g.entities[j], ds = chart.data.datasets[j];
@@ -721,10 +715,20 @@ export class CardCharts
     // _autoYAxis), fixedLo, fixedHi (the bounds fixed)
     _axisSettings(config, right)
     {
-        const _own = k => right ? ( config?.[k + 'Right'] ?? config?.[k] ) : config?.[k];
+        const _own = k => right ? ( config[k + 'Right'] ?? config[k] ) : config[k];
         const lo = _own('ymin'), hi = _own('ymax');
         return { lo, hi, range: _own('yrange'), steady: _own('yScaleSteadiness'),
                  fixedLo: typeof lo === 'number' ? lo : undefined, fixedHi: typeof hi === 'number' ? hi : undefined };
+    }
+
+    // What an axis holding curves (as _graphDatasets gives them) counts: period, all circular, of
+    // the same one; map, all of the same state_map; log, a logarithmic one — curves only, else
+    _axisKind(curves, graphtype, config)
+    {
+        const _first = curves[0], P = _first?.circular;
+        const period = P && curves.every(d => d.circular === P && ( d.hecAxisFactor ?? 1 ) === 1) ? P : undefined;
+        const map = _first?.stateMap?.length && curves.every(d => sameValue(d.stateMap, _first.stateMap)) ? _first.stateMap : null;
+        return { period, map, log: !!config.logarithmic && graphtype === 'line' && !period && !map };
     }
 
     // A Y axis, left or right (the right one only for a line or bar graph with a second
@@ -736,29 +740,23 @@ export class CardCharts
     _chartYAxis(id, graphtype, datasets, config, curvesOnly, auto)
     {
         // The curves of the axis (see _assignYAxes)
-        const _list = datasets.filter(d => ( d.yAxisID ?? LEFT_Y_AXIS ) === id);
+        const _list = datasets.filter(onAxis(id));
         // Its units, as they're written (_axisUnits), each once, separated by " / " (unitsLabel)
         const _unit = isCurveType(graphtype)
             ? unitsLabel(_list.map(d => d.axisUnit ?? d.unit))
             : undefined;
-        // An axis of circular curves only, all of the same period: its labels show the real
-        // values, in [0, period) (Chart.js ticks.period)
-        const _p0 = _list[0]?.circular;
-        const _period = ( _p0 && _list.every(d => d.circular === _p0 && ( d.hecAxisFactor ?? 1 ) === 1) ) ? _p0 : undefined;
+        // (circular: its labels show the real values, in [0, period) — Chart.js ticks.period)
+        const { period: _period, map: _map, log: _log } = this._axisKind(_list, graphtype, config);
         const _right = id === RIGHT_Y_AXIS;
         // Its bounds (_axisSettings)
         const { lo: _lo, hi: _hi, range: _range, steady: _steady, fixedLo: _fixedLo, fixedHi: _fixedHi } = this._axisSettings(config, _right);
-        // (a state_map's curves only, all with the same one: its labels, at their places)
-        const _map = _list.length && _list.every(d => d.stateMap?.length && JSON.stringify(d.stateMap) === JSON.stringify(_list[0].stateMap)) ? _list[0].stateMap : null;
-        // (a logarithmic axis: curves only)
-        const _log = config.logarithmic && graphtype == 'line' && !_period && !_map;
         // (its labels — labelsLeft / labelsRight, mini-graph-card's show.labels and show.labels_secondary):
         // false, none, the plot taking their room; hover, shown while the pointer is over the
         // graph — Chart.js ticks.hecShowOnHover; a timeline's or an arrowline's rows' names:
         // labelsVisible)
-        const _shown = isCurveType(graphtype) ? config?.[_right ? 'labelsRight' : 'labelsLeft'] : !!this.pconfig.labelsVisible;
+        const _shown = isCurveType(graphtype) ? config[_right ? 'labelsRight' : 'labelsLeft'] : !!this.pconfig.labelsVisible;
         // (what the card's width gives it; yLabelsMode, labelUnit, labelsShown: what fitToCardWidth reads)
-        const _fit = this._yAxisFit(config?.yLabels, _shown, _unit, graphtype);
+        const _fit = this._yAxisFit(config.yLabels, _shown, _unit, graphtype);
         // (the values its automatic sides hold — those without a fixed bound —: ticks.dataMin,
         // ticks.dataMax, given before each drawing — a curve's or a bar's axis: redrawChart)
         if( ( _fixedLo === undefined || _fixedHi === undefined ) && isCurveType(graphtype) && !_map )
@@ -767,7 +765,7 @@ export class CardCharts
             id,
             ...( _log ? { type: 'logarithmic' } : {} ),
             position: _right ? 'right' : 'left',
-            yLabelsMode: config?.yLabels,
+            yLabelsMode: config.yLabels,
             labelUnit: _unit,
             labelsShown: _shown,
             // (its labels' column — labelAreaWidth —, and the height of what is above: _yAxisRoom)
@@ -783,7 +781,7 @@ export class CardCharts
                 hecMinRange: this._minRange(_range, _list[0]?.axisMultiple),
                 hecMarginMin: !!( this.pconfig.axisAddMarginMin && curvesOnly ),
                 hecMarginMax: !!( this.pconfig.axisAddMarginMax && curvesOnly ),
-                stepSize: _map ? 1 : config?.ystepSize ?? undefined,
+                stepSize: _map ? 1 : config.ystepSize ?? undefined,
                 // (the step Chart.js drew the axis with: ystepSize unless its labels overlap — a
                 // state_map's 1 is its own)
                 ...( _map ? {} : { hecTicksApplied: ({ step }) => this._stepApplied(config, step) } ),
@@ -812,7 +810,7 @@ export class CardCharts
                 fontColor: this.pconfig.graphLabelColor
             },
             barThickness: this.pconfig.timelineBarHeight - 4,
-            stacked: config?.stacked
+            stacked: config.stacked
         };
     }
 
@@ -821,7 +819,7 @@ export class CardCharts
     // for the graph and that value
     _stepApplied(config, step)
     {
-        const want = config?.ystepSize;
+        const want = config.ystepSize;
         if( !( want > 0 ) || Math.abs(step - want) <= want * 1e-9 ) return;
         this._stepWarned ??= new WeakMap();
         const _done = this._stepWarned.get(config) ?? new Set();
@@ -940,13 +938,13 @@ export class CardCharts
     // graph, its units' row — its plot keeps its own height
     unitsRowHeight(graphtype, config)
     {
-        return isCurveType(graphtype) && this.yLabelsPlace(config?.yLabels, graphtype) === 'above' ? LABELS_ABOVE_PX : 0;
+        return isCurveType(graphtype) && this.yLabelsPlace(config.yLabels, graphtype) === 'above' ? LABELS_ABOVE_PX : 0;
     }
 
     // The least height of a timeline's or arrowline's row (px): its band — bandHeight —, its name above
     rowMinHeight(bandHeight, graphtype, config)
     {
-        return this.pconfig.labelsVisible && this.yLabelsPlace(config?.yLabels, graphtype) === 'above' ? bandHeight + LABELS_ABOVE_PX : 0;
+        return this.pconfig.labelsVisible && this.yLabelsPlace(config.yLabels, graphtype) === 'above' ? bandHeight + LABELS_ABOVE_PX : 0;
     }
 
     // The Y labels' ticks options, inside the plot — just above their grid line, so that the
@@ -997,7 +995,7 @@ export class CardCharts
             // (values set on an options object where they differ)
             const _set = (obj, values) => {
                 if( obj ) for( const [k, v] of Object.entries(values) )
-                    if( JSON.stringify(obj[k]) !== JSON.stringify(v) ) { obj[k] = v; _changed = true; }
+                    if( !sameValue(obj[k], v) ) { obj[k] = v; _changed = true; }
             };
             for( const ax of o.scales?.yAxes ?? [] ) {
                 const _axis = this._yAxisFit(ax.yLabelsMode, ax.labelsShown, ax.labelUnit, g.type);
@@ -1187,23 +1185,16 @@ export class CardCharts
     // kept for the session (_yAxisSides, by curve), the side it was on until then
     _assignYAxes(datasets, entities)
     {
-        const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), own: this._ownYAxis(entities[i]), mode: this._yAxisMode(entities[i]), side: _decided.get(keyOf(entities[i])) })));
+        const _sides = yAxisSides(datasets.map((d, i) => ({ ...this.axisCurveOf(entities[i]), ...this._yAxisChoice(entities[i]) })));
         datasets.forEach((d, i) => { d.yAxisID = _sides[i] === 'right' ? RIGHT_Y_AXIS : LEFT_Y_AXIS; });
     }
 
-    // Curve e's own Y axis side (resolveYAxis: left, right) — automatic: undefined
-    _ownYAxis(e)
+    // Curve e's Y axis (resolveYAxis), for yAxisSides → { own: a side of its own (left, right), mode:
+    // an automatic one's (Y_AXIS_AUTO), side: the one decided for it until now }
+    _yAxisChoice(e)
     {
         const s = this.resolveYAxis(e);
-        return Y_AXIS_SIDES.includes(s) ? s : undefined;
-    }
-
-    // Curve e's automatic Y axis mode (resolveYAxis: Y_AXIS_AUTO) — a side of its own: undefined
-    _yAxisMode(e)
-    {
-        const s = this.resolveYAxis(e);
-        return Y_AXIS_AUTO.includes(s) ? s : undefined;
+        return { own: Y_AXIS_SIDES.includes(s) ? s : undefined, mode: Y_AXIS_AUTO.includes(s) ? s : undefined, side: this._yAxisSides?.get(keyOf(e)) };
     }
 
     // The side of the Y axis curve e of graph g is drawn on: 'left' or 'right'
@@ -1238,13 +1229,13 @@ export class CardCharts
         // (each curve's usual values: all the card knows of it, whatever the window — a value near
         // 0 in it splits no axis)
         const _ranges = g.entities.map(e => this._usualRange(e));
-        const _decided = this._yAxisSides ??= new Map();
-        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), own: this._ownYAxis(e), mode: this._yAxisMode(e), side: _decided.get(keyOf(e)),
+        const _sides = yAxisSides(g.entities.map((e, i) => ({ ...this.axisCurveOf(e), ...this._yAxisChoice(e),
                                                               lo: _ranges[i]?.lo, hi: _ranges[i]?.hi })),
                                   (i, main) => this._axisGain(g, i, main));
-        g.entities.forEach((e, i) => _decided.set(keyOf(e), _sides[i]));
+        this._yAxisSides ??= new Map();
+        g.entities.forEach((e, i) => this._yAxisSides.set(keyOf(e), _sides[i]));
         const _changed = g.entities.some((e, i) => _sides[i] !== this.yAxisSideOf(g, e));
-        if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) { this.restyleGraphs([g]); this.applyTimeAxes(); } });
+        if( _changed ) setTimeout(() => { if( this.graphs.includes(g) ) this.restyleGraphs([g]); });
         return _changed;
     }
 
@@ -1257,11 +1248,11 @@ export class CardCharts
         const _sets = g.chart.data.datasets;
         let _changed = false;
         for( const ax of g.chart.options.scales.yAxes ) {
-            const _idx = indicesOf(_sets, d => ( d.yAxisID ?? LEFT_Y_AXIS ) === ( ax.id ?? LEFT_Y_AXIS ));
+            const _idx = indicesOf(_sets, onAxis(ax.id ?? LEFT_Y_AXIS));
             const a = this._axisUnits(_idx.map(i => g.entities[i]));
             if( _idx.every((i, k) => _sets[i].axisUnit === a.units[k]) ) continue;
             _changed = true;
-            _idx.forEach((i, k) => { _sets[i].axisUnit = a.units[k]; Object.assign(_sets[i], this._legendParts(_sets[i])); });
+            _idx.forEach((i, k) => { _sets[i].axisUnit = a.units[k]; this._writeLegend(_sets[i]); });
             ax.ticks.hecMultiple = a.multiple;
             ax.ticks.hecMinRange = this._minRange(this._axisSettings(g.graphConfig, ax.id === RIGHT_Y_AXIS).range, a.multiple);
             ax.scaleLabel.labelString = unitsLabel(a.units);
@@ -1281,7 +1272,7 @@ export class CardCharts
         const _to = this._graduatedTo ??= new Map(), _sets = g.chart.data.datasets;
         let _further = false;
         for( const id of [LEFT_Y_AXIS, RIGHT_Y_AXIS] ) {
-            const _on = g.entities.filter((e, i) => ( _sets[i].yAxisID ?? LEFT_Y_AXIS ) === id), f = this._axisUnits(_on).toBase;
+            const _on = g.entities.filter((e, i) => onAxis(id)(_sets[i])), f = this._axisUnits(_on).toBase;
             if( !f ) continue;
             // (the curves of the largest one there: what it's graduated for)
             const e = _on.reduce((a, b) => this._usualOf([b]) > this._usualOf([a]) ? b : a);
@@ -1299,18 +1290,18 @@ export class CardCharts
     // window, or hidden — nothing shown higher
     _axisGain(g, i, main)
     {
-        const chart = g.chart, config = g.graphConfig, log = !!config?.logarithmic && g.type === 'line';
-        const _v = y => axisValue(y, log), own = this._axisValues(chart, [i], { log }).view;
-        if( !own || !( own.hi - own.lo > 0 ) ) return 0;
-        const _span = (indices, right) => {
-            const s = this._axisSettings(config, right);
-            const a = this._graduation(null, this._axisValues(chart, indices, { stacked: !!config?.stacked, log, fixedLo: s.fixedLo, fixedHi: s.fixedHi }), s.steady, log);
-            if( !a ) return NaN;
+        const chart = g.chart, config = g.graphConfig, _sets = chart.data.datasets.map(d => ({ circular: d.circularPeriod, stateMap: d.stateMap, hecAxisFactor: d.hecAxisFactor }));
+        // (the part of the axis' height curve i takes, on an axis holding curves indices)
+        const _share = (indices, right) => {
+            const { log } = this._axisKind(indices.map(k => _sets[k]), g.type, config), _v = y => axisValue(y, log);
+            const s = this._axisSettings(config, right), own = this._axisValues(chart, [i], { log }).view;
+            const a = this._graduation(null, this._axisValues(chart, indices, { stacked: !!config.stacked, log, fixedLo: s.fixedLo, fixedHi: s.fixedHi }), s.steady, log);
+            if( !own || !a ) return 0;
             const lo = s.fixedLo !== undefined ? _v(s.fixedLo) : a.min, hi = s.fixedHi !== undefined ? _v(s.fixedHi) : a.max;
-            return Math.max(hi - lo, !log && typeof s.range === 'number' ? s.range : 0);
+            return ( own.hi - own.lo ) / Math.max(hi - lo, !log && typeof s.range === 'number' ? s.range : 0);
         };
-        const L = _span([main, i], false), R = _span([i], true);
-        return R > 0 && L > 0 ? L / R : 0;
+        const L = _share([main, i], false), R = _share([i], true);
+        return R > 0 && L > 0 ? R / L : 0;
     }
 
     // What curve d (a dataset; e: its entity) usually takes, as drawn on its axis, in its unit's SI
@@ -1324,7 +1315,7 @@ export class CardCharts
 
     // The largest value (absolute) the curves of an axis usually take — ranges: theirs
     // (_usualRange) —, none known: undefined
-    _axisUsual(ranges)
+    usualMost(ranges)
     {
         const l = ranges.filter(Boolean);
         return l.length ? maxOf(l.flatMap(r => [Math.abs(r.lo), Math.abs(r.hi)])) : undefined;
@@ -1377,7 +1368,7 @@ export class CardCharts
     // known yet: their values now), and the furthest graduation of their Y axes (_noteGraduations)
     _usualOf(entities)
     {
-        const _values = this._axisUsual(entities.map(e => this._usualRange(e)))
+        const _values = this.usualMost(entities.map(e => this._usualRange(e)))
             ?? maxOf(entities.map(e => Math.abs(numberOf(this.valueNow(e)) || 0) * ( this._siUnit(e)?.factor ?? 1 )));
         return Math.max(_values, this._graduatedTo?.get(groupKey(entities)) ?? 0);
     }
@@ -1415,18 +1406,17 @@ export class CardCharts
     _multipleGroup(e)
     {
         const b = this._siUnit(e)?.base, _shares = x => this._siUnit(x)?.base === b && !this.isMeter(x) && !this.axisCurveOf(x).imposed;
-        const g = this.graphs.find(x => x.entities.includes(e));
+        const g = this.graphOf(e);
         return g && b && _shares(e) ? this.linkedBlock(g).flatMap(x => x.entities).filter(_shares) : [e];
     }
 
     // Graph gid of type with its curves (entities) and options (config), on its canvas, added
     // to the card's — its chart built at the end of the operation adding it, once it knows all
     // its curves (buildingGraphs, buildChart) → the graph
-    addGraphToCanvas(gid, type, entities, config, isStatic = false)
+    addGraphToCanvas(gid, type, entities, config, isStatic, h)
     {
         const canvas = this.byId(`graph${gid}`);
-        const h = this.calcGraphHeight(type, entities.length, config);
-        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "isStatic": isStatic, "groupId": config?.groupId ?? null, "graphId": config?.graphId,
+        const g = { "id": gid, "type": type, "canvas": canvas, "graphHeight": h, "chart": null, "entities": entities, "interval": config._graphInterval, "isStatic": isStatic, "groupId": config.groupId ?? null, "graphId": config.graphId,
                     "graphConfig": config };
         this.graphs.push(g);
         return g;
@@ -1438,7 +1428,7 @@ export class CardCharts
     valueOptionsOf(e)
     {
         return { unit: this.valueUnitOf(e), toInternal: raw => this.internalValue(e, raw), valueNow: () => this.valueNow(e), imposedAs: this._imposedAs(e),
-                 total: this.isMeter(e), rounding: this.roundingOf(e), domain: domainOf(e.entity), device_class: this.getDeviceClass(e.entity), entity_id: e.entity };
+                 total: this.isMeter(e), rounding: this.resolveOption(e, 'rounding'), domain: domainOf(e.entity), device_class: this.getDeviceClass(e.entity), entity_id: e.entity };
     }
 
     // Graph g's curves as its chart draws them (_chartConfig): each one's look and values'
@@ -1457,16 +1447,14 @@ export class CardCharts
                 "fillColor": this.fillAsColor(_fill),
                 // (a timeline's blocks: their fill — each block's when it's read indirectly, see
                 // _timelineFills)
-                "blockFill": d.type === 'timeline' ? this.blockFillOf(this.isRead(d, 'fill') ? undefined : d.fill) : undefined,
+                "blockFill": d.type === 'timeline' ? this.blockFillOf(this.fillRead(d) ? undefined : d.fill) : undefined,
                 // (its steps, when it varies: _applyPointColors)
                 "fillFade": d.fill === 'fade' && _fill !== undefined,
                 "dashMode": d.dashMode,
                 "mode": this.lineModeOf(d),
-                "interpolation": this.resolveInterpolation(d),
+                "interpolation": this.resolveOption(d, 'interpolation'),
                 "width": this.resolveOption(d, 'lineWidth'),
-                "showPoints": d.showPoints,
-                // (its points as resolved — hover, the default: only the one hovered)
-                "pointsMode": this.resolveOption(d, 'showPoints'),
+                "showPoints": this.resolveOption(d, 'showPoints'),
                 "sizePoints": this.pointsDiameterOf(d, this.resolveOption(d, 'lineWidth')),
                 "showMinMax": d.showMinMax,
                 "tooltip": this.tooltipBehaviorOf(d),
@@ -1496,7 +1484,7 @@ export class CardCharts
         if( isCurveType(type) ) {
             this._assignYAxes(datasets, entities);
             for( const id of [LEFT_Y_AXIS, RIGHT_Y_AXIS] ) {
-                const _idx = indicesOf(datasets, d => d.yAxisID === id), a = this._axisUnits(_idx.map(i => entities[i]));
+                const _idx = indicesOf(datasets, onAxis(id)), a = this._axisUnits(_idx.map(i => entities[i]));
                 _idx.forEach((i, k) => Object.assign(datasets[i], { axisUnit: a.units[k], hecAxisFactor: a.factors[k], axisMultiple: a.multiple }));
             }
         }

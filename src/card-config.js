@@ -8,7 +8,7 @@ import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState, numberLocale, isNumber } from "./history-units.js";
 import { naturalOrder, countsOf, entryOf } from "./history-arrays.js";
 import { yamlGraphKey } from "./history-entity-store.js";
-import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, ENTRY_OPTION_KEYS, OPTION_DEFAULTS, STATS_EXPORT_PERIODS, CHOICE_DOMAINS } from "./history-options.js";
+import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, ENTRY_OPTION_KEYS, OPTION_DEFAULTS, CHOICE_DOMAINS } from "./history-options.js";
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -39,7 +39,7 @@ function typeState(state, usable)
 
 // Whether an entity is a number (see CardConfig.isNumericEntity) — its state telling nothing now,
 // by its last one that does (usable), if any
-export function isNumericPure(hass, entity, usable)
+function isNumericPure(hass, entity, usable)
 {
     return !isTimelineState(typeState(seriesState(hass, entity), usable));
 }
@@ -135,10 +135,7 @@ export class CardConfig
         P.exportSeparator =        c.csv?.separator ?? D.csv.separator;
         P.exportTimeFormat =       c.csv?.timeFormat ?? D.csv.timeFormat;
         P.exportAttributes =       c.csv?.exportAttributes;
-        // (the statistics export menu's period, unless chosen there — one it doesn't offer: the default)
-        P.exportStatsPeriod =      STATS_EXPORT_PERIODS.some(p => p.period === c.csv?.statisticsPeriod) ? c.csv.statisticsPeriod : D.csv.statisticsPeriod;
-        // (the YAML's own, when it sets one: what speaks against the one saved on this device)
-        P.yamlExportStatsPeriod =  c.csv?.statisticsPeriod !== undefined ? P.exportStatsPeriod : undefined;
+        P.exportStatsPeriod =      c.csv?.statisticsPeriod ?? D.csv.statisticsPeriod;
         P.exportNumberLocale =     c.csv?.numberLocale;
 
         this.statistics.enabled =   c.statistics?.enabled ?? D.statistics.enabled;
@@ -208,13 +205,13 @@ export class CardConfig
                 { key: 'filtered_attribute', entity, current: true }, { key: 'source_entity', entity: s.entity, current: false }];
     }
 
-    // How many of series ids have each name — { own: each entity's name alone, placed: that name on
+    // How many of the card's series have each name — { own: each entity's name alone, placed: that name on
     // its device (_placedNameOf) } (by nameKey, legend-names.js: letters and digits, case and accents
-    // ignored) — the names nameMode auto may find alike; by default the card's series, each
+    // ignored) — the names nameMode auto may find alike; each series
     // once (a series shown in two graphs is alike with no other)
-    nameCounts(ids = seriesOfGraphs(this.graphs))
+    nameCounts()
     {
-        const _ids = [...ids];
+        const _ids = seriesOfGraphs(this.graphs);
         return { own: countsOf(_ids.map(id => nameKey(this._entityNameOf(id)))), placed: countsOf(_ids.map(id => this._placedNameOf(id))) };
     }
 
@@ -359,12 +356,6 @@ export class CardConfig
         return this.pconfig.groups[place?.groupId];
     }
 
-    // The curve interpolation algorithm of an entity (resolveOption)
-    resolveInterpolation(e)
-    {
-        return this.resolveOption(e, 'interpolation');
-    }
-
     // The tooltip's behavior of entity e from fields (card-charts.js tooltipFields): its room's
     // option (fields.chart) when set — the more precise —, else its screen's (fields.screen);
     // each its own, else its graph's, its entityOptions', the card's, else (the screen's only)
@@ -424,21 +415,6 @@ export class CardConfig
     resolveYAxis(e)
     {
         return this.resolveOption(e, 'yAxis');
-    }
-
-    // The decimals of entity e's values (see formatNumber; resolveOption) — undefined: at
-    // most 2
-    roundingOf(e)
-    {
-        return this.resolveOption(e, 'rounding');
-    }
-
-    // What a click on entity e's value does (tapAction — Home Assistant's actions: more-info,
-    // navigate, url, perform-action / call-service, none; resolveOption) — more-info when none
-    // is set
-    tapActionOf(e)
-    {
-        return this.resolveOption(e, 'tapAction');
     }
 
     // Whether an entity is a number — what the curve menu offers it (line, bar, arrowline,
@@ -678,15 +654,15 @@ export class CardConfig
     // The line mode an entity is drawn with
     lineModeOf(e)
     {
-        return this.resolveOption(e, 'lineMode') || 'curves';
+        return this.resolveOption(e, 'lineMode') ?? this.defaultLineModeOf(e.type);
     }
 
     // Is entity e of graph g a curve that's interpolated (curves or smart mode — the only
     // modes interpolation applies to)?
-    isInterpolated(e, g)
+    isInterpolated(e)
     {
         const _mode = this.lineModeOf(e);
-        return ( e.type ?? g.type ) === 'line' && ( _mode === 'curves' || _mode === 'smart' );
+        return e.type === 'line' && ( _mode === 'curves' || _mode === 'smart' );
     }
 
     // The shorter forms of names (legend-names.js) — items: [{ name, entity_id }] — from

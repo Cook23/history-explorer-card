@@ -339,7 +339,7 @@ module.exports = async function()
             const n = () => t.E('({ ...__n })');
             const n0 = await n();
             await closed('ha-more-info-dialog'); await t.wait(2000); const alien = await n();
-            await t.E(`el.instance.openEntityInfo(el.instance.graphs[0].entities[0], el.instance.graphs[0])`); await t.wait(2000); const opened = await n();
+            await t.E(`el.instance.openEntityInfo(el.instance.graphs[0].entities[0])`); await t.wait(2000); const opened = await n();
             await closed('dialog-box'); await t.wait(2000); const other = await n();
             await closed('ha-more-info-dialog'); await t.wait(4000); const back = await n();
             await closed('ha-more-info-dialog'); await t.wait(2000); const again = await n();

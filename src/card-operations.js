@@ -11,7 +11,7 @@
 
 import { i18n } from "./languages.js";
 import { keyOf, inYamlGroup, isGroup, copiesOf } from "./history-entity-store.js";
-import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown, CARD_SETTINGS } from "./history-options.js";
+import { typesCompatible, RAW_INTERVAL, STATS_EXPORT_PERIODS, allPointsShown, CARD_SETTINGS, sameValue } from "./history-options.js";
 import { fillKept } from "./history-default-colors.js";
 
 // The Y axes' locked ranges saved this long after they last changed (keepYAxisLock)
@@ -31,7 +31,7 @@ export class CardOperations
     curveMoveRefusal(src, idx, tgt)
     {
         const _e = src.entities[idx];
-        return tgt === src ? null : this.seriesRefusal(_e.entity, _e.type ?? src.type, _e.lineMode, tgt);
+        return tgt === src ? null : this.seriesRefusal(_e.entity, _e.type, _e.lineMode, tgt);
     }
 
     // Why series id, shown as type (lineMode), can't go into graph tgt — a curve moved there
@@ -52,7 +52,7 @@ export class CardOperations
     typeInto(src, idx, tgt)
     {
         const _e = src.entities[idx];
-        return this.shownIn(_e.entity, _e.type ?? src.type, _e.lineMode, tgt);
+        return this.shownIn(_e.entity, _e.type, _e.lineMode, tgt);
     }
 
     // How series id, as type (lineMode), is shown in graph tgt — the rule of typeInto: as it
@@ -73,23 +73,19 @@ export class CardOperations
     // its last) and the target with it. → its refusal (curveMoveRefusal), else null
     moveCurve(src, idx, tgt, insertIdx)
     {
-        const _refusal = tgt === src ? null : this.curveMoveRefusal(src, idx, tgt);
+        const _refusal = this.curveMoveRefusal(src, idx, tgt);
         if( _refusal ) return _refusal;
-        const _entity = src.entities[idx];
-        // (shown another way when tgt can't show it as it is: typeInto)
-        const _to = tgt === src ? null : this.typeInto(src, idx, tgt);
-        const _into = _to && _to.type !== ( _entity.type ?? src.type ) ? _to : null;
+        const e = src.entities[idx];
         if( tgt === src ) {
-            const _list = src.entities.filter((_, i) => i !== idx);
+            const _list = src.entities.filter(x => x !== e);
             // (insertIdx counts the moved entity itself)
             const _at = insertIdx > idx ? insertIdx - 1 : insertIdx;
-            _list.splice(_at < 0 ? _list.length : _at, 0, _entity);
-            const _groupId = this.store.find(keyOf(_list[0]))?.groupId;
-            if( _groupId !== undefined ) this.store.setGraphOrder(_groupId, _list);
+            _list.splice(_at < 0 ? _list.length : _at, 0, e);
+            this.store.setGraphOrder(_list);
             // Rebuilt right where it was, even inside a block of several linked graphs
             const _nextG = this.nextGraph(src);
             this.detachGraph(src);
-            this.rebuildGraph(_list, _groupId ?? null, _nextG);
+            this.rebuildGraph(_list, _nextG);
         } else {
             const _sameGroup = this.sameGroup(src, tgt);
             // Each graph is rebuilt right where it was — before its own next graph, not its
@@ -97,32 +93,26 @@ export class CardOperations
             // change. (Before the entity changes group: the display order is read from the
             // list's.)
             const _srcNext = this.nextGraph(src);
-            const _entry = this.store.find(keyOf(_entity));
-            const _tgtGroupId = this.store.find(keyOf(tgt.entities[0]))?.groupId;
-            if( typeof _entry === 'object' && _tgtGroupId !== undefined ) {
-                // A move is saved only when both graphs' placements are (a YAML graph's isn't,
-                // by default): otherwise the entity is saved where it was before
-                // (unsavedFrom), so that a reload puts everything back as it was — no
-                // duplicate, nothing lost. Moved back to its own group, it's saved there.
-                const _saved = ( this.graphPlacementPersisted(src) && this.graphPlacementPersisted(tgt) ) || _tgtGroupId === _entry.unsavedFrom?.groupId;
-                if( _saved ) delete _entry.unsavedFrom;
-                else _entry.unsavedFrom ??= this.store.placementOf(_entry);
-                // Every other persisted field (hidden...) stays — its type and line mode too,
-                // unless tgt shows it another way
-                if( _into ) { _entry.type = _into.type; _entry.lineMode = _into.lineMode; }
-                this.store.moveToGroup(_entry, _tgtGroupId);
-                // Joins the target's own sub-graph of that group (see splitCurve), and its options' graph
-                this.store.setGraphOf(_entry, tgt.entities[0]);
-                _entry.color = _entity.color;
-                _entry.fill = _entity.fill;
-            }
+            // A move is saved only when both graphs' placements are (a YAML graph's isn't,
+            // by default): otherwise the entity is saved where it was before
+            // (unsavedFrom), so that a reload puts everything back as it was — no
+            // duplicate, nothing lost. Moved back to its own group, it's saved there.
+            const _saved = ( this.graphPlacementPersisted(src) && this.graphPlacementPersisted(tgt) ) || tgt.groupId === e.unsavedFrom?.groupId;
+            if( _saved ) delete e.unsavedFrom;
+            else e.unsavedFrom ??= this.store.placementOf(e);
+            // Every other field (hidden...) stays — its type and line mode too, unless tgt
+            // shows it another way (typeInto)
+            const _to = this.typeInto(src, idx, tgt);
+            if( _to.type !== e.type ) Object.assign(e, _to);
+            this.store.moveToGroup(e, tgt.groupId);
+            // Joins the target's own sub-graph of that group (see splitCurve), and its options' graph
+            this.store.setGraphOf(e, tgt.entities[0]);
             this.detachAndRebuildRemaining(src, idx, _srcNext);
-            if( _into ) { _entity.type = _into.type; _entity.lineMode = _into.lineMode; }
             const _tgtNext = this.nextGraph(tgt);
             this.detachGraph(tgt);
             const _list = [...tgt.entities];
-            _list.splice(insertIdx < 0 || insertIdx > _list.length ? _list.length : insertIdx, 0, _entity);
-            this.rebuildGraph(_list, tgt.groupId, _tgtNext);
+            _list.splice(insertIdx < 0 || insertIdx > _list.length ? _list.length : insertIdx, 0, e);
+            this.rebuildGraph(_list, _tgtNext);
             if( _sameGroup ) this._syncGroupOrder(tgt.groupId);
         }
         // Saved after the rebuild: the graphIndex addGraph computed is saved
@@ -146,38 +136,20 @@ export class CardOperations
     // (a double-click on its label), else a group of its own
     splitCurve(g, idx, linked = true)
     {
-        const _entity = g.entities[idx];
-        if( linked ) {
-            // The curve moves into its own graph right below, in the same group (linked, chain
-            // icon) — only its sub-graph key changes. Put back later by a drag onto a graph of
-            // the group, or a click on the chain icon (mergeGraphUp).
-            this.store.setGraphKey(_entity, this.store.newGraphKey());
-            _entity.hidden = undefined;
-            const _nextG = this.nextGraph(g);
-            this.detachAndRebuildRemaining(g, idx, _nextG);
-            this.addGraph(_entity.entity, { noAutoGroup: true, color: _entity.color, fill: _entity.fill, before: _nextG, hidden: false, isStatic: g.isStatic, groupId: g.groupId, entry: _entity });
-            this._syncGroupOrder(g.groupId);
-        } else {
-            // Every other saved field (type, lineMode, interval...) kept; its group, its
-            // sub-graph, its colors and hidden change
-            const _newGroupId = this.store.newGroupId();
-            const _entry = this.store.find(keyOf(_entity));
-            if( _entry ) {
-                // (_entity is that same entry, changed in place)
-                _entry.groupId = _newGroupId;
-                this.store.setGraphKey(_entry, undefined);
-                _entry.color = _entity.color;
-                _entry.fill = _entity.fill;
-                _entry.hidden = undefined;
-                // (its groupId just changed, at its old place in the list: regrouped before
-                // anything reads the list's order — the next graph below)
-                this.store.regroup();
-            }
-            const _nextG = this.nextGroup(g);
-            this.detachAndRebuildRemaining(g, idx, _nextG);
-            // (right after the remaining entities' graph just rebuilt)
-            this.addGraph(_entity.entity, { noAutoGroup: true, color: _entity.color, fill: _entity.fill, before: _nextG, hidden: false, groupId: _newGroupId, entry: _entry ?? _entity });
+        const e = g.entities[idx];
+        e.hidden = false;
+        // Only its sub-graph key changes, linked (chain icon): put back later by a drag onto a
+        // graph of the group, or a click on the chain icon (mergeGraphUp); else its group, below g's
+        const _nextG = this.nextGraph(g), _place = linked ? _nextG : this.nextGroup(g);
+        this.store.setGraphKey(e, linked ? this.store.newGraphKey() : undefined);
+        if( !linked ) {
+            const _group = this.linkedBlock(g).flatMap(h => h.entities).filter(x => x !== e);
+            e.groupId = this.store.newGroupId();
+            this.store.moveBefore(new Set([keyOf(e)]), new Set(_group.map(keyOf)), false);
         }
+        this.detachAndRebuildRemaining(g, idx, _nextG);
+        this.rebuildGraph([e], _place);
+        if( linked ) this._syncGroupOrder(g.groupId);
         // Saved after the rebuild: the graphIndex addGraph computed is saved
         this.writeLocalState();
         this.updateHistoryOf([g]);
@@ -204,7 +176,7 @@ export class CardOperations
         const _nextG = this.nextGraph(g);
         this.detachGraph(_upper);
         this.detachGraph(g);
-        this.rebuildGraph(_all, _groupId, _nextG);
+        this.rebuildGraph(_all, _nextG);
         this._syncGroupOrder(_groupId);
         this.writeLocalState();
         this.updateHistoryOf([_upper, g]);
@@ -275,19 +247,21 @@ export class CardOperations
     // order `order` (its graphs, gs included, as they were before)
     _joinGroup(gs, groupId, order)
     {
-        const _next = this.nextGraph(gs[gs.length - 1]);
+        // (the entries are the graphs': the order of the group's graphs, by graphIndex)
+        const _number = () => order.forEach((h, k) => { for( const e of h.entities ) e.graphIndex = k + 1; });
         for( const h of gs ) {
             const _key = this.store.newGraphKey();
             for( const e of h.entities ) {
-                const _pe = this.store.find(keyOf(e)) ?? e;
-                _pe.groupId = groupId;
-                this.store.setGraphKey(_pe, _key);
+                e.groupId = groupId;
+                this.store.setGraphKey(e, _key);
             }
         }
+        // (the graph below them once in that group, in that order; numbered again as they're rebuilt)
+        _number();
+        const _next = this.nextGraph(gs[gs.length - 1]);
         for( const h of gs ) this.detachGraph(h);
-        this.buildingGraphs(() => { for( const h of gs ) this.rebuildGraph(h.entities, groupId, _next); });
-        // (the entries are the graphs': the order of the group's graphs, by graphIndex)
-        order.forEach((h, k) => { for( const e of h.entities ) e.graphIndex = k + 1; });
+        this.buildingGraphs(() => { for( const h of gs ) this.rebuildGraph(h.entities, _next); });
+        _number();
         this._syncGroupOrder(groupId);
         this.refreshGraphControls();
         this.writeLocalState();
@@ -339,13 +313,12 @@ export class CardOperations
         // own neighbors (they'd give back the place it already had)
         const _prevG = before ? this.previousGraph(_at) : _at;
         const _nextG = before ? _at : this.nextGraph(_at);
-        const _prevIdx = _prevG?.entities?.[0]?.graphIndex ?? 0;
-        const _nextIdx = _nextG?.entities?.[0]?.graphIndex;
-        const _index = _nextIdx !== undefined ? ( _prevIdx + _nextIdx ) / 2 : _prevIdx + 1;
+        const _prevIdx = this.graphIndexOf(_prevG), _nextIdx = _nextG ? this.graphIndexOf(_nextG) : _prevIdx + 2;
+        const _index = ( _prevIdx + _nextIdx ) / 2;
         // (a whole block moved: its graphs keep their own order, strictly increasing from
         // there within half the gap — graphIndex only decides the order inside a group,
         // the groups follow the list's order)
-        const _step = ( _nextIdx !== undefined ? Math.abs(_nextIdx - _prevIdx) || 1 : 1 ) / ( 2 * ( _moved.length + 1 ) );
+        const _step = ( Math.abs(_nextIdx - _prevIdx) || 1 ) / ( 2 * ( _moved.length + 1 ) );
         _moved.forEach((g, k) => { for( const e of g.entities ) e.graphIndex = _index + k * _step; });
         this._syncGroupOrder(src.groupId);
         this.refreshGraphControls();
@@ -356,7 +329,7 @@ export class CardOperations
     removeGraph(g)
     {
         for( const e of g.entities ) this.store.remove(e, true);
-        this.removeGraphs([g]);
+        this.detachGraph(g);
         this.refreshGraphControls();
         this.applyTimeAxes();
         this.writeLocalState();
@@ -366,62 +339,37 @@ export class CardOperations
     // Curves added, deleted
     // --------------------------------------------------------------------------------------
 
-    // Brand-new curves of series ids (a second curve of one already shown: in another
-    // graph — see keyOf), as type (lineMode) — 'default': each one's own; a series that
-    // isn't a number, always a timeline. → their names
-    addCurves(ids, type, lineMode)
+    // The type and the line mode a brand-new curve of series id takes, type (lineMode) asked —
+    // 'default': its own; not a number: always a timeline —, in graph `into` as it can show it
+    // (shownIn, as a curve dragged onto it; null: it can't)
+    typeAdded(id, type, lineMode, into = null)
     {
-        const _added = this.buildingGraphs(() => ids.map(id => {
-            const _numeric = this.isNumericEntity(id);
-            const _det = _numeric && type === 'default' ? this.detectDefaultType(id) : null;
-            return this._addCurve(id, !_numeric ? 'timeline' : _det ? _det.type : type, !_numeric ? null : _det ? _det.lineMode : lineMode);
-        }));
-        const _names = _added.map(a => a.name);
-        // (the graphs showing them: a graph they joined — rebuilt — or a new one)
-        this.updateHistoryOf(this.graphs.filter(g => _added.some(a => a.g === g)));
-        this.writeLocalState();
-        return _names;
+        const _asked = !this.isNumericEntity(id) ? { type: 'timeline', lineMode: null } : type === 'default' ? this.detectDefaultType(id) : { type, lineMode };
+        return into ? this.shownIn(id, _asked.type, _asked.lineMode, into) : _asked;
     }
 
-    // Brand-new curves of series ids added to graph g (its menu's Add): as type (lineMode) —
-    // 'default', each one's own —, shown as g can show them (shownIn, as a curve dragged onto
-    // it); one g can't show, or g shows already, not added → their names
-    addCurvesTo(g, ids, type, lineMode)
+    // Brand-new curves of series ids, as type (lineMode: typeAdded) — into graph `into` (its
+    // menu's Add; one it can't show, or shows already, not added), else where addGraph puts them (a
+    // second curve of one already shown: in another graph — see keyOf) → their names
+    addCurves(ids, type, lineMode, into = null)
     {
-        const _names = [];
+        const _names = [], _shown = new Set();
         this.buildingGraphs(() => { for( const id of ids ) {
-            if( g.entities.some(e => e.entity === id) ) continue;
-            const _numeric = this.isNumericEntity(id);
-            const _asked = !_numeric ? { type: 'timeline', lineMode: null } : type === 'default' ? this.detectDefaultType(id) : { type, lineMode };
-            const _to = this.shownIn(id, _asked.type, _asked.lineMode, g);
+            if( into?.entities.some(e => e.entity === id) ) continue;
+            const _to = this.typeAdded(id, type, lineMode, into);
             if( !_to ) continue;
-            // (g rebuilt by each one added: the next one into it as it now is)
-            const _added = this._addCurve(id, _to.type, _to.lineMode, g);
-            _names.push(_added.name);
-            if( _added.g ) g = _added.g;
+            const e = { entity: id, ..._to }, _copy = this.store.newCopy(id);
+            if( _copy ) e.copy = _copy;
+            this.addGraph(e, { into });
+            const g = this.graphOf(e);
+            _shown.add(g);
+            // (its graph rebuilt by each one added: the next one into it as it now is)
+            if( into && g ) into = g;
+            _names.push(this.nameOf(id));
         } });
-        this.updateHistoryOf([g]);
+        this.updateHistoryOf(this.graphs.filter(g => _shown.has(g)));
         this.writeLocalState();
         return _names;
-    }
-
-    // One brand-new curve of series id, as type (lineMode) — into graph `into`, else where
-    // addGraph puts it; → { name, g: the graph showing it }. (addGraph registers its entry
-    // itself, adopting the group of the graph it joins, if any)
-    _addCurve(id, type, lineMode, into = null)
-    {
-        const _entry = { type, lineMode };
-        const _copy = this.store.newCopy(id);
-        if( _copy ) _entry.copy = _copy;
-        this.addGraph(id, { entry: _entry, into });
-        const _g = this.graphs.find(g => g.entities.includes(_entry));
-        if( _g && !isGroup(_g.groupId) ) {
-            // (a brand-new graph: a group of its own)
-            const _gid = this.store.newGroupId();
-            _g.groupId = _gid;
-            _g.entities.forEach(e => { e.groupId = _gid; });
-        }
-        return { name: this.nameOf(id), g: _g ?? null };
     }
 
     // Entity idx of graph g deleted for good — its graph rebuilt with the others (removed
@@ -442,31 +390,26 @@ export class CardOperations
 
     // Entity idx of graph g shown as type (lineMode), saved so: the same type, only its line
     // mode changes; another one, it leaves its graph for a graph of its own type in its
-    // group (joining one there when it can), the others rebuilt in place
+    // group (joining one there when it can, else right below), the others rebuilt in place
     setCurveType(g, idx, type, lineMode)
     {
-        const _entity = g.entities[idx];
-        const _entry = this.store.find(keyOf(_entity));
-        const _oldType = _entity.type ?? g.type;
-        this._keepType([_entry], type, lineMode);
-        if( _oldType === type ) {
-            this.setLineMode(g, [idx], lineMode);
-            this.updateHistoryOf([g]);
-        } else {
-            const _others = g.entities.filter((_, i) => i !== idx);
-            // (its group kept: it may join a graph of its new type there again)
-            const _groupId = g.groupId;
-            const _nextG = this.nextGroup(g);
+        const e = g.entities[idx];
+        const _sameType = e.type === type;
+        e.type = type;
+        if( _sameType ) this.setLineMode(g, [idx], lineMode);
+        else {
+            e.lineMode = lineMode;
+            const _nextG = this.nextGraph(g);
             this.detachGraph(g);
-            // (each keeps its own fill across a type change: back to its former type, it has it again)
+            // (its group and its fill kept: it may join a graph of its new type there; back to its
+            // former type, the graph it left)
             this.buildingGraphs(() => {
-                this.rebuildGraph(_others, _groupId, _nextG);
-                this.addGraph(_entity.entity, { color: _entry?.color ?? _entity.color, fill: _entry?.fill ?? _entity.fill, before: _nextG, interval: _entity.interval, groupId: _groupId, entry: _entry ?? _entity });
+                this.rebuildGraph(g.entities.filter(x => x !== e), _nextG);
+                this.addGraph(e, { before: _nextG });
             });
-            this._keepFill([_entity]);
-            this.refreshGraphControls();
-            this.updateHistoryOf([g]);
+            this._syncGroupOrder(g.groupId);
         }
+        this.updateHistoryOf([g]);
         this.writeLocalState();
     }
 
@@ -477,33 +420,15 @@ export class CardOperations
     {
         const _rebuilt = [];
         for( const g of gs ) {
-            const _sameType = g.entities.every(e => ( e.type ?? g.type ) === type);
+            const _sameType = g.entities.every(e => e.type === type);
             // (a graph shown so already: as it is)
             if( _sameType && g.entities.every(e => this.resolveOption(e, 'lineMode') === lineMode || lineMode === undefined) ) continue;
-            this._keepType(g.entities.map(e => this.store.find(keyOf(e))), type, lineMode);
             if( _sameType ) this.setLineMode(g, g.entities.map((e, i) => i), lineMode);
             else { g.entities.forEach(e => { e.type = type; e.lineMode = lineMode; }); _rebuilt.push(g); }
         }
-        if( _rebuilt.length ) { this.rebuildGraphs(_rebuilt); this._keepFill(_rebuilt.flatMap(g => g.entities)); }
+        if( _rebuilt.length ) this.rebuildGraphs(_rebuilt);
         else this.updateHistoryOf(gs);
         this.writeLocalState();
-    }
-
-    // (the type and line mode saved in entries)
-    _keepType(entries, type, lineMode)
-    {
-        for( const e of entries ) if( e ) { e.type = type; e.lineMode = lineMode; }
-    }
-
-    // (the fill each of entities was given for its new type — rebuilt — saved in its entry,
-    // as the next rebuild reads it)
-    _keepFill(entities)
-    {
-        for( const e of entities ) {
-            const _entry = this.store.find(keyOf(e));
-            const _shown = this.graphs.flatMap(g => g.entities).find(x => keyOf(x) === keyOf(e));
-            if( _entry && _shown ) _entry.fill = _shown.fill;
-        }
     }
 
     // The entities of pairs ([{ g, curves }]: some of a graph's) drawn with the interpolation
@@ -512,7 +437,7 @@ export class CardOperations
     {
         for( const { g, curves } of pairs ) {
             // (a graph drawn again only when it changes there)
-            const _apply = curves.filter(e => this.isInterpolated(e, g) && e.interpolation !== algo);
+            const _apply = curves.filter(e => this.isInterpolated(e) && e.interpolation !== algo);
             if( !_apply.length ) continue;
             // (g.entities' are the store's own entries: saved with them)
             for( const e of _apply ) e.interpolation = algo;
@@ -521,22 +446,21 @@ export class CardOperations
         this.writeLocalState();
     }
 
-    // Graphs gs built again in their places, each from its entities (options: see
-    // rebuildGraph) — then the graphs' controls, what they lack asked, and what they show
+    // Graphs gs built again in their places, each from its entities — then the graphs' controls, what they lack asked, and what they show
     // worked out once for them all: theirs only (the series they show — every graph showing one)
-    rebuildGraphs(gs, options = {})
+    rebuildGraphs(gs)
     {
-        this._rebuildCharts(gs, options);
+        this._rebuildCharts(gs);
         this.updateHistoryOf(gs);
     }
 
     // Graphs gs built again in their places (see rebuildGraphs), what they show not worked out
-    _rebuildCharts(gs, options = {})
+    _rebuildCharts(gs)
     {
         this.buildingGraphs(() => { for( const g of gs ) {
             const _nextG = this.nextGraph(g);
             this.detachGraph(g);
-            this.rebuildGraph(g.entities, g.groupId, _nextG, options);
+            this.rebuildGraph(g.entities, _nextG);
         } });
         this.refreshGraphControls();
     }
@@ -584,7 +508,7 @@ export class CardOperations
         // (an alignment: a block's, as one graph — every graph of the block of each graph given)
         if( field === 'alignment' ) pairs = [...new Set(pairs.flatMap(p => this.linkedBlock(p.g)))].map(g => ({ g, curves: g.entities }));
         // (only the graphs it changes something in: the others as they are)
-        const _kept = field === 'fill' ? fillKept(value) : value, _same = e => field === 'color' ? e.colorSet && e.color === value : JSON.stringify(e[field]) === JSON.stringify(_kept);
+        const _kept = field === 'fill' ? fillKept(value) : value, _same = e => field === 'color' ? e.colorSet && sameValue(e.color, value) : sameValue(e[field], _kept);
         pairs = pairs.filter(p => p.curves.some(e => !_same(e)));
         if( !pairs.length ) return;
         for( const { curves } of pairs ) for( const e of curves ) {
@@ -601,10 +525,8 @@ export class CardOperations
         // (the points: only their size changes — the curves in the tooltip mode, the tooltip
         // open, the point hovered kept)
         if( field === 'showPoints' ) for( const { g, curves } of pairs ) this.showCurvePoints(g, curves, value);
-        else if( field !== 'alignment' ) this.restyleGraphs(pairs.map(p => p.g));
-        // (an alignment, a Y axis' side — a right one now, or none: the right room of every
-        // graph worked out again — see applyTimeAxis)
-        if( field === 'alignment' || field === 'yAxis' ) this.applyTimeAxes();
+        else if( field === 'alignment' ) this.applyTimeAxes();
+        else this.restyleGraphs(pairs.map(p => p.g));
         this.writeLocalState();
     }
 
@@ -665,11 +587,10 @@ export class CardOperations
     }
 
     // The statistics export menu's period set — chosen there (save: kept on this device, as a
-    // curve's tooltip behavior) or restored (card-storage.js); null, or one it doesn't offer: the
-    // YAML's
+    // curve's tooltip behavior) or restored (card-storage.js); one it doesn't offer: the YAML's
     setExportStatsPeriod(period, save = true)
     {
-        this.state.exportStatsPeriod = STATS_EXPORT_PERIODS.some(p => p.period === period) ? period : null;
+        this.state.exportStatsPeriod = STATS_EXPORT_PERIODS.some(p => p.period === period) ? period : this.pconfig.exportStatsPeriod;
         if( save ) this.writeLocalState();
     }
 
@@ -678,20 +599,19 @@ export class CardOperations
     // saved once they stop changing (a drag of a Y axis changes them at each move)
     keepYAxisLock(canvas, ranges)
     {
-        const g = this.graphs.find(x => x.canvas === canvas);
+        const g = this.graphs.find(g => g.canvas === canvas);
         const v = ranges ?? undefined;
-        if( !g || g.entities.every(e => JSON.stringify(e.yAxisLock) === JSON.stringify(v)) ) return;
+        if( !g || g.entities.every(e => sameValue(e.yAxisLock, v)) ) return;
         for( const e of g.entities ) e.yAxisLock = v;
         clearTimeout(this._yAxisLockSaveTid);
         this._yAxisLockSaveTid = setTimeout(() => this.writeLocalState(), YAXIS_LOCK_SAVE_MS);
     }
 
-    // Entity idx of graph g shown or hidden, the other way round — saved so
+    // Entity idx of graph g shown or hidden, the other way round — saved so (shown: false, said over
+    // the levels' hidden, never left to them)
     toggleCurveHidden(g, idx)
     {
-        const _hidden = this.toggleDatasetHidden(g, idx);
-        const _e = this.store.find(keyOf(g.entities[idx]));
-        if( _e ) _e.hidden = _hidden || undefined;
+        g.entities[idx].hidden = this.toggleDatasetHidden(g, idx);
         this.showValues(g);
         this.writeLocalState();
     }
@@ -707,12 +627,9 @@ export class CardOperations
     {
         const _wasRaw = g.interval == RAW_INTERVAL;
         g.interval = interval;
-        for( const en of g.entities ) {
-            const _e = this.store.find(keyOf(en));
-            if( _e ) _e.interval = interval;
-        }
+        for( const e of g.entities ) e.interval = interval;
         // (bars <-> raw curves: rebuilt in place, each bar entity's dataset changing kind)
-        if( _wasRaw !== ( interval == RAW_INTERVAL ) ) this.rebuildGraphs([g], { interval });
+        if( _wasRaw !== ( interval == RAW_INTERVAL ) ) this.rebuildGraphs([g]);
         else this.updateHistoryOf([g]);
         this.writeLocalState();
     }
@@ -806,7 +723,7 @@ export class CardOperations
     // Every graph built again from the store as apply leaves it, their data asked again (ask)
     _rebuildShown(apply, ask = () => this.updateHistory())
     {
-        this.removeGraphs([...this.graphs]);
+        for( const g of [...this.graphs] ) this.detachGraph(g);
         apply();
         this.refreshOptionsMenus();
         this.buildGraphsFromStore();

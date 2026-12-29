@@ -5,6 +5,9 @@ const { openCard } = require('./lib.cjs');
 const card = (extra) => ({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', ...extra });
 const HOUR = 3600e3;
 
+// (the series an export is asked for, as the options menu gives them: every graph's)
+const SHOWN = 'el.instance.graphs.flatMap(g => g.entities.map(e => e.entity))';
+
 module.exports = async function()
 {
     let passed = 0, failed = 0;
@@ -397,9 +400,9 @@ module.exports = async function()
     {
         // (each graph's type and title, each curve's options as the card resolves them)
         const SIG = `(()=>{ const I = el.instance; return I.graphsInDisplayOrder().map(g => ({ type: g.type, title: I.pconfig.graphs[g.groupId]?.title ?? null,
-            curves: g.entities.map(e => ({ entity: e.entity, type: e.type, lineMode: I.lineModeOf(e), interpolation: I.resolveInterpolation(e), width: e.width,
-                dash: I.resolveOption(e, 'dashMode'), minmax: e.showMinMax ?? null, yAxis: I.resolveYAxis(e), rounding: I.roundingOf(e) ?? null,
-                showState: I._resolveShow(e, 'showState') ?? null, pph: I.resolveAggregation(e).pointsPerHour ?? null, size: e.sizePoints ?? null,
+            curves: g.entities.map(e => ({ entity: e.entity, type: e.type, lineMode: I.lineModeOf(e), interpolation: I.resolveOption(e, 'interpolation'), width: e.width,
+                dash: I.resolveOption(e, 'dashMode'), minmax: e.showMinMax ?? null, yAxis: I.resolveYAxis(e), rounding: I.resolveOption(e, 'rounding') ?? null,
+                showState: I.resolveOption(e, 'showState') ?? null, pph: I.resolveAggregation(e).pointsPerHour ?? null, size: e.sizePoints ?? null,
                 color: I.entityColor(e), fill: e.fill })) })); })()`;
         const strip = sig => sig.map(g => ({ ...g, curves: g.curves.map(({ color, fill, ...c }) => c) }));
         const cards = {
@@ -467,7 +470,7 @@ module.exports = async function()
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.rain' }] }] }), { mock: { series: true } });
     const save = async (fn) => { await t.E('captureSave()'); await t.E(fn); for( let i = 0; i < 20 && !(await t.E('__saved')); i++ ) await t.wait(100); return t.E('__saved'); };
     await t.step('CSV export of the history: every entity, every point, the separator configured', async () => {
-        const f = await save('el.instance.exportFile()');
+        const f = await save(`el.instance.exportFile(${SHOWN})`);
         if( !f ) return 'nothing saved';
         const lines = f.text.split('\r\n');
         const spinner = await t.E(`!!(el.instance.ui.spinOverlay && el.instance.ui.spinOverlay.isConnected)`);
@@ -475,7 +478,7 @@ module.exports = async function()
             lines.filter(l => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d;/.test(l)).length > 200 && !spinner ? true : f.name + ' ' + lines.slice(0, 4).join(' | ') + ' spinner ' + spinner;
     });
     await t.step('CSV export of the statistics: mean, min and max per hour', async () => {
-        const f = await save('el.instance.exportStatistics()');
+        const f = await save(`el.instance.exportStatistics('hour', ${SHOWN})`);
         if( !f ) return 'nothing saved';
         const lines = f.text.split('\r\n');
         return lines[0] === 'Time stamp;State;Mean;Min;Max' && lines.includes('sensor.power') && lines.filter(l => l.split(';').length === 5).length > 20 ? true : lines.slice(0, 4).join(' | ');
@@ -547,12 +550,12 @@ module.exports = async function()
     await t.wait(1500);
     // (its daily statistics: two values in two days, its hourly ones aren't relevant — never exported)
     await t.step('the statistics of a value of 0: its mean, min and max written 0', async () => {
-        const f = await save(`el.instance.exportStatistics('day')`);
+        const f = await save(`el.instance.exportStatistics('day', ${SHOWN})`);
         const rows = (f?.text ?? '').split('\r\n').filter(l => /^\d{4}-/.test(l));
         return rows.length >= 1 && rows.every(l => l.endsWith(';;0;0;0')) ? true : rows.slice(0, 3).join(' | ') || 'nothing saved';
     });
     await t.step('the history: a value of 0 written 0; a state holding the separator and quotes quoted, its quotes doubled', async () => {
-        const f = await save('el.instance.exportFile()');
+        const f = await save(`el.instance.exportFile(${SHOWN})`);
         const lines = (f?.text ?? '').split('\r\n');
         // (an entity's lines: from its name to the next one's)
         const section = id => { const i = lines.indexOf(id) + 1, j = lines.findIndex((l, k) => k >= i && !/^\d{4}-/.test(l)); return lines.slice(i, j < 0 ? undefined : j); };
@@ -565,7 +568,7 @@ module.exports = async function()
     await t.step('CSV export failing: no error, the spinner goes away', async () => {
         // (the cache emptied: the export asks Home Assistant, which fails)
         await t.E(`MOCK.fail=['history/history_during_period']`); await t.E('el.instance.reloadHistory()'); await t.wait(300);
-        await t.E('captureSave()'); await t.E('el.instance.exportFile()'); await t.wait(800);
+        await t.E('captureSave()'); await t.E(`el.instance.exportFile(${SHOWN})`); await t.wait(800);
         const spinner = await t.E(`!!(el.instance.ui.spinOverlay && el.instance.ui.spinOverlay.isConnected)`);
         await t.E(`MOCK.fail=[]`);
         return !spinner && !(await t.E('__saved')) ? true : 'spinner left: ' + spinner;
@@ -613,7 +616,7 @@ module.exports = async function()
     });
     await t.step('Export ▸ History, the window in the cache: nothing asked, the file saved — named "History - start - end"', async () => {
         const n0 = await t.E(`__ws.filter(w => w.type === 'history/history_during_period').length`);
-        await t.E('captureSave()'); await t.E('el.instance.exportFile()');
+        await t.E('captureSave()'); await t.E(`el.instance.exportFile(${SHOWN})`);
         for( let i = 0; i < 20 && !(await t.E('__saved')); i++ ) await t.wait(100);
         const r = await t.E(`({ n: __ws.filter(w => w.type === 'history/history_during_period').length, name: __saved?.name, lines: __saved?.text.split('\\n').length })`);
         return r.n === n0 && /^History - \d{4}-\d\d-\d\d \d\d-\d\d - (\d{4}-\d\d-\d\d )?\d\d-\d\d\.csv$/.test(r.name ?? '') && r.lines > 10 ? true : JSON.stringify({ n0, ...r });
@@ -621,7 +624,7 @@ module.exports = async function()
     await t.step('Export ▸ Statistics ▸ Hour, the cache emptied of them: the days asked, the file saved — named "Statistics 1 h - …"', async () => {
         const n0 = await t.E(`__ws.filter(w => w.period === 'hour').length`);
         await t.E(`el.instance.cache.layers.stats.delete('sensor.power')`);
-        await t.E('captureSave()'); await t.E(`el.instance.exportStatistics('hour')`);
+        await t.E('captureSave()'); await t.E(`el.instance.exportStatistics('hour', ${SHOWN})`);
         for( let i = 0; i < 30 && !(await t.E('__saved')); i++ ) await t.wait(100);
         const r = await t.E(`({ asked: __ws.filter(w => w.period === 'hour').length - ${n0}, name: __saved?.name, rows: __saved?.text.split('\\n').filter(l => /^\\d{4}-/.test(l)).length })`);
         return r.asked >= 1 && /^Statistics 1 h - /.test(r.name ?? '') && r.rows >= 20 ? true : JSON.stringify(r);
@@ -665,7 +668,7 @@ module.exports = async function()
         const fine = () => t.E(`el.instance.exportAvailability(['sensor.stopped']).periods['5minute']`);
         // (12 hours, begun `ago` hours before now)
         const at = async ago => { await t.E(`el.instance.setTimeRangeFromString('12h', true)`); await t.E(`el.instance.moveTimeWindow(${NOW} - ${ago} * 3600e3)`); await t.wait(1500); };
-        const exported = async () => { await t.E('captureSave()'); await t.E(`(__said = null, el.instance.exportStatistics('5minute', undefined, { clientX: 100, clientY: 100 }))`);
+        const exported = async () => { await t.E('captureSave()'); await t.E(`(__said = null, el.instance.exportStatistics('5minute', ${SHOWN}, { clientX: 100, clientY: 100 }))`);
             for( let i = 0; i < 40 && !( await t.E('!!( __saved || __said )') ); i++ ) await t.wait(100);
             return t.E(`({ file: !!__saved, said: __said, spinner: !!document.querySelector('body > div > svg circle[stroke-opacity]') })`); };
         await at(48);
@@ -708,7 +711,7 @@ module.exports = async function()
         const n0 = await t.E(`__ws.filter(w => w.type === 'recorder/statistics_during_period').length`), menu = await exportLines(false), periods = await exportLines(true);
         const files = [];
         for( const p of ['5minute', 'hour'] ) {
-            await t.E('captureSave()'); await t.E(`el.instance.exportStatistics('${p}')`);
+            await t.E('captureSave()'); await t.E(`el.instance.exportStatistics('${p}', ${SHOWN})`);
             for( let i = 0; i < 30 && !(await t.E('__saved')); i++ ) await t.wait(100);
             files.push(await t.E(`__saved?.text.split('\\n').filter(l => /^\\d{4}-/.test(l)).length ?? 0`));
         }
@@ -1170,7 +1173,7 @@ module.exports = async function()
     });
     await t.step('a double-click on the range: the default range back, the zoom mode as it was; in real time, kept there — as every range change: the buttons, the duration menu', async () => {
         const live = async () => { const [, t1] = await win(); return await t.E('el.instance.isLive()') && await t.E(`Math.abs(Date.now() - new Date(${JSON.stringify(t1)}).getTime()) < 120e3`); };
-        await t.E('el.instance.todayNoReset()'); await t.wait(1200);
+        await t.E('el.instance.today()'); await t.wait(1200);
         await t.E('(()=>{ el.instance.setRange(60 * 6, true); })()'); await t.wait(1200);
         const l6 = await live();
         const z = await at('#by_0'); await t.page.mouse.dblclick(z.x, z.y); await t.wait(1200);
@@ -2079,7 +2082,7 @@ module.exports = async function()
     await t.step('another card of the same name, other curves (its YAML): a cache of its own — never the first one\'s', async () => {
         const r = await t.E(`(async()=>{ const e = ${another(`{ ...window.CFG, graphs: [{ type: 'line', entities: [{ entity: 'sensor.rain' }] }] }`)};
             await new Promise(r => setTimeout(r, 1500));
-            const shared = e.instance.cache.layers.hist.has('sensor.power'); e.remove(); return { shared }; })()`);
+            const shared = e.instance.cache.layers.history.has('sensor.power'); e.remove(); return { shared }; })()`);
         return !r.shared ? true : JSON.stringify(r);
     });
     await t.step('the card off the page more than 10 minutes: its cache let go — the card made again asks its window again', async () => {
@@ -2282,7 +2285,7 @@ module.exports = async function()
         await t.wait(4000);
         await t.step('the day before held (its last row 0 at 23:56), the day asked apart (Home Assistant: 0 in force at 00:00): no row at 00:00 in the cache', async () => {
             const r = await t.E(`(()=>{ const I = el.instance, m = ${at('2026-11-14T00:00:00')};
-                const all = ( I.cache.layers.hist.get('sensor.pulse')?.rows ?? [] ).map(x => +new Date(x.last_changed));
+                const all = ( I.cache.layers.history.get('sensor.pulse')?.rows ?? [] ).map(x => +new Date(x.last_changed));
                 return { midnight: all.filter(x => x === m).length, before: all.filter(x => x < m).length }; })()`);
             return r.midnight === 0 && r.before > 0 ? true : JSON.stringify(r);
         });
@@ -2352,7 +2355,7 @@ module.exports = async function()
             const r = { ...await t.E(_lastOf(id)), asked: await t.E(`__ws.some(x => x.type === 'history/history_during_period' && x.at > ${_t} && x.at < ${_t} + 6000)`) };
             return r.asked && String(r.v) === String(last) && Math.abs(r.at - _t) < 1000 ? true : JSON.stringify({ ...r, set: _t });
         });
-        const _at = () => t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.hist.get('${id}')?.rows ?? [] ).filter(x => Math.abs(+new Date(x.last_changed) - ${_t}) < 1000).map(x => ({ v: x.state, live: !!x.live })); })()`);
+        const _at = () => t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.history.get('${id}')?.rows ?? [] ).filter(x => Math.abs(+new Date(x.last_changed) - ${_t}) < 1000).map(x => ({ v: x.state, live: !!x.live })); })()`);
         await t.wait(4000);
         await t.E(`setState('sensor.power2', '302')`); await t.wait(3500);   // (written since; another curve shown changing: a refresh, asked from after it)
         await t.step(`${what}: written since, the next refresh — asked from after it — keeps it: one row at its time`, async () => {
@@ -2385,7 +2388,7 @@ module.exports = async function()
         const _t = await t.E(`(()=>{ const t = Date.now(); setState('sensor.late', '250'); return t; })()`);
         await t.wait(1000); await t.E(`setState('sensor.late', '100')`); await t.wait(3000);
         await t.step('100, 250, then 100 again, written 6 s late: the 250 between them in the history at once, at its time (shorter than a column: in the cache)', async () => {
-            const r = await t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.hist.get('sensor.late')?.rows ?? [] ).filter(x => +x.state === 250).map(x => +new Date(x.last_changed) - ${_t}); })()`);
+            const r = await t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.history.get('sensor.late')?.rows ?? [] ).filter(x => +x.state === 250).map(x => +new Date(x.last_changed) - ${_t}); })()`);
             return r.length === 1 && Math.abs(r[0]) < 1000 ? true : JSON.stringify(r);
         });
     }
@@ -2476,7 +2479,7 @@ module.exports = async function()
     await t.step('an empty history for a day ended long before it was asked (history kept 2 days, a block 5 days back): where it begins remembered — nothing before it lacking any more', async () => {
         const r = await t.E(`(async()=>{ const I = el.instance, D = 86400e3, t1 = Date.now() - 5 * D; I._histFrom?.delete('sensor.power');
             await I._ask('history', t1 - D, t1, ['sensor.power'], { phase: 2 });
-            return { from: I._histFrom?.get('sensor.power') ?? null, t1, lacking: I._lacking('hist', 'sensor.power', t1 - 3 * D, t1).length }; })()`);
+            return { from: I._histFrom?.get('sensor.power') ?? null, t1, lacking: I._lacking('history', 'sensor.power', t1 - 3 * D, t1).length }; })()`);
         // (the time asked: whole seconds, as Home Assistant is asked — see _ask)
         return r.from === Math.ceil(r.t1 / 1000) * 1000 && r.lacking === 0 ? true : JSON.stringify(r);
     });
@@ -2487,7 +2490,7 @@ module.exports = async function()
         { mock: { states: { 'sensor.new': { state: 7, unit: 'W', state_class: 'measurement' } }, rows: { 'sensor.new': [[600, '7']] } } });
     await t.wait(3000);
     await t.step('an entity made 10 minutes ago, a window of 3 days: its first value there, from its time', async () => {
-        const r = await t.E(`(()=>{ const I = el.instance, rows = ( I.cache.layers.hist.get('sensor.new')?.rows ?? [] ).filter(x => !x.live); return rows.map(x => Math.round(( Date.now() - +new Date(x.last_changed) ) / 60e3)); })()`);
+        const r = await t.E(`(()=>{ const I = el.instance, rows = ( I.cache.layers.history.get('sensor.new')?.rows ?? [] ).filter(x => !x.live); return rows.map(x => Math.round(( Date.now() - +new Date(x.last_changed) ) / 60e3)); })()`);
         return r.length && r.some(m => m >= 9 && m <= 11) ? true : JSON.stringify(r);
     });
     done(await t.close());

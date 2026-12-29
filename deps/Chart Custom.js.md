@@ -29,6 +29,7 @@ only:
 | Chart.js → card | `options.panX` / `options.zoomX` (§1) | Moves of the time window, the one axis shared by every graph |
 | Both | `Chart.hecUi` (§7) | Floating elements, messages, outlines |
 | Both | `Chart.hecCircular` (§1) | Values that wrap around (angles): one rule placing them, for the card's samples and Chart.js's view |
+| Card → Chart.js | `Chart.helpers.hecAlpha(color, opacity)` | A CSS color at an opacity, as the min–max band and the fading fills draw it (black for one that can't be read) |
 | Both | `src/history-stats.js`, imported by `deps/timeline.js` | The means — `meanOf`, for an angle Home Assistant's circular mean (`wrapDiff`: the differences to it) —: one rule for the card's columns of pixels and each arrow of an arrowline, which Chart.js averages over its zone (`deps/timeline.js.md`). Data only — no DOM, no Chart, no entity —; the one file of the card Chart.js imports |
 
 Rules that keep it that way (checked by the `architecture` test):
@@ -109,8 +110,7 @@ or `maintainAspectRatio`.
 
 `{ mouse: { longPressMs, slop }, touch: { longPressMs, slop }, readingWordMs }` (default 500 ms each, 8 px for a mouse or a pen and 12 px for a finger; `readingWordMs` 400: the reading time of a word, every pointer alike — `Chart.hecUi.readingTime`) — the two thresholds every gesture is told apart by, for a mouse or a pen (`mouse`) and for a finger (`touch`), the same for every chart of the page (`Chart.hecGestures(pointerType)` reads them). `longPressMs`: a press held that long is a `longpress`; a second press within that long of a release — and within `slop` of it — is a `dblclickdown`; a click on a draggable zone keeps `touch-action: none` there that long (§5); the barrel button pressed twice within it is a `dblclick`. `slop`: a pointer that moved more than this (px, x + y) is dragging; a swipe on `handleButtons` shorter than it is none; a target within it of the pointer can be picked (`_hecPick`). The card sets them from its `gestures` settings.
 
-None of these existed in stock 2.7.1 — `options.hover.mode`,
-`options.scales.yAxes[0].ticks.min/max`, `options.legend`, etc. are all
+None of these existed in stock 2.7.1 — `options.scales.yAxes[0].ticks.min/max`, `options.legend`, etc. are all
 standard 2.7.1 options this fork reads/writes but didn't introduce.
 
 ### Linear scale option
@@ -165,12 +165,6 @@ standard 2.7.1 options this fork reads/writes but didn't introduce.
 | `hecVirtual` | `boolean` | The point only shapes the curve — not a value: no dot, never hit, never hovered nor shown in a tooltip. |
 
 The card sets both from its `lineMode: smart` (a silence: the curve held flat, then a virtual point where the next value starts).
-
-### Interaction mode
-
-| Mode | Effect |
-|---|---|
-| `hover.mode: 'hecMixed'` (also the tooltips') | A mixed bar/line graph: a curve's point near the pointer (8 px) wins — the curves are drawn over the bars —, else the bar under the pointer, else the plain `'nearest'`. The card sets it on a graph with both bars and curves. |
 
 ---
 
@@ -593,6 +587,7 @@ is passed in).
 | `longPress(el, onLong)` | `el`'s long press, as a graph's `longpress`: `onLong()` once the pointer's long-press duration passed, or on the browser's `contextmenu` (a right click, a pen's button) — never both for one press —; the click it ends in does nothing. |
 | `hover(el, start, end, move)` | `el`'s hover, every pointer alike: `start()` on a sign that a pointer is over `el` — a `pointermove` over it (a pen back in range, or moving again after being still, sends moves but no new entry), or a `pointerdown` (a finger, which has no hover) —, never on its `pointerenter` alone (the browser sends one when the page moves under a pointer still or gone: a scroll); `end()` when it goes — its `pointerleave`, a `pointercancel`, or a pen still for `PEN_HOVER_TIMEOUT` (`penHover`). Each called once per hover; `move(e)` (optional) at each of its signs — every `pointermove` and `pointerdown` —, its event given (where the pointer is). Used by the values over a chart (a text shown in full), the card's magnifiers and the entity selector's preview. |
 | `closeMessage(anchorEl)` | Closes the message of `anchorEl`'s document or shadow root. |
+| `frameColor(how)` / `frameLook(how)` | The color, and the border's look, of what is said: `how` `true` allowed, `'notice'` allowed, to notice, `false` refused, `undefined` nothing said (the text's color) — a graph's outline, a message's frame, the entity selector's symbols and title. |
 | `outline(el, valid)` / `clearOutline(el[, immediate])` | Outlines a graph's wrapper — solid primary color when valid, dashed error color otherwise (that one fades out when cleared). |
 
 ---
@@ -601,8 +596,8 @@ is passed in).
 
 Taken out of `deps/Chart.js`, used by nothing: the bubble, doughnut, pie, polar area, radar, scatter
 and horizontal bar charts, the radial scale, the arc element, the title plugin, the `Chart.Bar`… factories,
-the animations (a chart is drawn at once), the tooltip drawn on the canvas, the hover modes but `single`,
-`nearest` and `hecMixed`, the time labels skipped (`_autoSkip`) or counted by their width, and the functions
+the animations (a chart is drawn at once), the tooltip drawn on the canvas, the hover modes and
+the elements restyled when hovered, the points' shapes but the dot, the fills but down to the axis' base, the legend beside the chart and its box swatches, the labels rotated, `ticks.reverse`, the time axis' `distribution`, `bounds` and `ticks.source`, the code for browsers without `Math.log10`, `findIndex`…, the time labels skipped (`_autoSkip`) or counted by their width, and the functions
 nothing calls (`getElementsAtEvent`…). Its colors (`Chart.helpers.color`) are one small module, only what's used of them. A chart type or a
 function needed again: from the stock 2.7.1 (`deps/Chart.source.js`).
 
@@ -629,6 +624,7 @@ pointing to `deps/chart-hec.js` or to this file:
 | Linear and logarithmic scales, the tick parameters | Read through the scale's `_hecTickOptions()` (`deps/chart-hec.js`): its own `options.ticks`, the Y lock's range over them — a range set by the padlock, a drag or a pinch (`_hecSetYRanges`) is the chart's own state (`_hecLockRanges`), both sides imposed, never written in the axis' parameters; released, the parameters again. Its first and last labels removed when off the grid while it holds (`_hecLockedRange`) |
 | Scale, `update` | The data's limits worked out once per layout (`_dataLimitsCached`, cleared by the layout for each box — a timeline's or an arrowline's kept while its size is the same), and given back as they were (`_hecDataLimits`) at each of the layout's passes: making the ticks changes `min` and `max`, so each pass — the first at half the chart's height, the last at the axis' own — makes its ticks from the data's, for its own size, never from the ticks of the pass before |
 | Time scale, `generate` | Ticks in hours (`time.unit: 'hour'`, with major ticks): stepped by the clock, day by day — 00:00, then every `stepSize` hours of that day —, not by their length from the first one: a day of 23 or 25 hours (a change of daylight saving time) keeps every midnight ticked, its day labelled; an hour that doesn't exist that day skipped |
+| Logarithmic scale, `getPixelForValue`, `getValueForPixel` | One scale for both (`_hecLog`): the second gave a false value (divided by the axis' start instead of multiplied), also for an axis starting at 0 |
 | Scale, `update` | The Y lock's range holding (`_hecLockedRange`): the first and the last labels removed only when off the grid — not a multiple of the step between the labels inside (a logarithmic axis: both removed) |
 | Line controller, `updateBezierControlPoints` | `hecInterpolation` (§1): the control points are `helpers.hecControlPoints`'s (deps/chart-hec.js, the min–max band's too): another algorithm than `'monotone'` goes to `helpers.hecSplineCurve` |
 

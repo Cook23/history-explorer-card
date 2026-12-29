@@ -38,6 +38,8 @@ const NOT_SERIES_ATTRIBUTES = [
     "display_precision", "id", "unique_id", "user_id", "device_id", "area_id", "platform", "integration", "configuration_url",
     // the device
     "manufacturer", "model", "model_name", "model_id", "brand", "serial_number", "hw_version",
+    // the entity's own state, as its device writes it (LocalTuya)
+    "raw_state",
     // an update
     "title", "release_summary", "release_notes", "in_progress",
     // the limits and settings of input_*, number, counter, timer

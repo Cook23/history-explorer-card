@@ -275,7 +275,7 @@ module.exports = async function()
         const r = await E(`(()=>{ const all = el.instance.graphsInDisplayOrder(), c = graphAt(${li}).chart, x = c.scales[c.options.scales.xAxes[0].id], s = c.scales['y-axis-0'];
             const ys = c.data.datasets.filter(d => !d.hidden && ( d.yAxisID ?? 'y-axis-0' ) === 'y-axis-0').flatMap(d => d.data.filter(p => +new Date(p.x) >= x.min && +new Date(p.x) <= x.max).map(p => p.y)).filter(y => y !== null && isFinite(y));
             return { axes: c.data.datasets.map(d => d.yAxisID + (d.hidden ? '(h)' : '')), mins: [...new Set(all.map(g => { const ch = g.chart; return ch.scales[ch.options.scales.xAxes[0].id].min; }))].length, ymin: s.min, ymax: s.max, dmin: Math.min(...ys), dmax: Math.max(...ys) }; })()`);
-        await E('el.instance.todayNoReset ? el.instance.todayNoReset() : null'); await t.wait(800);
+        await E('el.instance.today()'); await t.wait(800);
         return r.mins === 1 && r.ymin <= r.dmin && r.ymax >= r.dmax && ( r.dmax - r.dmin ) >= 0.5 * ( r.ymax - r.ymin ) ? true : JSON.stringify(r);
     });
     await t.step('a tall, narrow box (narrower than the precision): the Y axis zoomed, the time as it was', async () => {

@@ -25,9 +25,9 @@ module.exports = async function()
     await t.step('answers coming out of order: an older one never replaces what a newer one put — it fills only where nothing newer is known', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.order';
             // (the newer: 60 to 120 min, asked at 200; the older, wider: 0 to 180 min, asked at 100)
-            I._mergeLayer('hist', id, [H(60 * M, 1), H(90 * M, 2)], T + 60 * M, T + 120 * M, T + 200 * M);
-            I._mergeLayer('hist', id, [H(0, 7), H(60 * M, 9), H(90 * M, 9), H(150 * M, 8)], T, T + 180 * M, T + 100 * M);
-            return { rows: rowsOf('hist', id), spans: spansOf('hist', id) }; })()`);
+            I._mergeLayer('history', id, [H(60 * M, 1), H(90 * M, 2)], T + 60 * M, T + 120 * M, T + 200 * M);
+            I._mergeLayer('history', id, [H(0, 7), H(60 * M, 9), H(90 * M, 9), H(150 * M, 8)], T, T + 180 * M, T + 100 * M);
+            return { rows: rowsOf('history', id), spans: spansOf('history', id) }; })()`);
         const want = { rows: [{ t: 0, v: 7, b: true }, { t: 60, v: 1, b: false }, { t: 90, v: 2, b: false }, { t: 150, v: 8, b: false }], spans: [[0, 60, 100], [60, 120, 200], [120, 180, 100]] };
         return JSON.stringify(r) === JSON.stringify(want) ? true : JSON.stringify(r);
     });
@@ -35,8 +35,8 @@ module.exports = async function()
     await t.step('a request\'s start where all the time before it is known: the same value, nothing; another, a value recorded at that very time; nothing known before it, the state in force there — in any order of the answers', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, run = (id, order) => {
                 const parts = [[[H(0, 1), H(10 * M, 2)], 0], [[H(60 * M, 2), H(70 * M, 3)], 60], [[H(120 * M, 5)], 120]];
-                for( const k of order ) { const [rows, a] = parts[k]; I._mergeLayer('hist', id, rows, T + a * M, T + ( a + 60 ) * M, T + 500 * M); }
-                return rowsOf('hist', id); };
+                for( const k of order ) { const [rows, a] = parts[k]; I._mergeLayer('history', id, rows, T + a * M, T + ( a + 60 ) * M, T + 500 * M); }
+                return rowsOf('history', id); };
             return { inOrder: run('sensor.start1', [0, 1, 2]), reversed: run('sensor.start2', [2, 1, 0]), mixed: run('sensor.start3', [1, 2, 0]) }; })()`);
         const want = JSON.stringify([{ t: 0, v: 1, b: true }, { t: 10, v: 2, b: false }, { t: 70, v: 3, b: false }, { t: 120, v: 5, b: false }]);
         return [r.inOrder, r.reversed, r.mixed].every(x => JSON.stringify(x) === want) ? true : JSON.stringify(r);
@@ -44,22 +44,22 @@ module.exports = async function()
 
     await t.step('a value at a request\'s very end: the next request\'s, never twice; values Home Assistant gives outside what was asked (a period begun before it): never kept', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.ends';
-            I._mergeLayer('hist', id, [H(0, 1), H(60 * M, 2)], T, T + 60 * M, T + 500 * M);
-            I._mergeLayer('hist', id, [H(60 * M, 2), H(90 * M, 3)], T + 60 * M, T + 120 * M, T + 500 * M);
+            I._mergeLayer('history', id, [H(0, 1), H(60 * M, 2)], T, T + 60 * M, T + 500 * M);
+            I._mergeLayer('history', id, [H(60 * M, 2), H(90 * M, 3)], T + 60 * M, T + 120 * M, T + 500 * M);
             const S = (t, v) => ({ last_changed: T + t, state: v, statistics: { end: T + t + 3600e3, min: v, mean: v, max: v } });
             I._mergeLayer('stats', id, [S(-30 * M, 4), S(30 * M, 5)], T, T + 120 * M, T + 500 * M);
-            return { hist: rowsOf('hist', id), stats: rowsOf('stats', id) }; })()`);
+            return { hist: rowsOf('history', id), stats: rowsOf('stats', id) }; })()`);
         const ok = JSON.stringify(r.hist.map(x => [x.t, x.v])) === '[[0,1],[60,2],[90,3]]' && JSON.stringify(r.stats.map(x => x.t)) === '[30]';
         return ok ? true : JSON.stringify(r);
     });
 
     await t.step('a state pushed: the history\'s row of the same time (to the ms) not doubled; one pushed late, at its time between others; the same value as the row before it, nothing', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.pushed';
-            I._mergeLayer('hist', id, [H(0.4, 1), H(30 * M + 0.25, 2), H(60 * M, 3)], T, T + 120 * M, T + 500 * M);
+            I._mergeLayer('history', id, [H(0.4, 1), H(30 * M + 0.25, 2), H(60 * M, 3)], T, T + 120 * M, T + 500 * M);
             I.addLiveState(id, T + 30 * M, '2');          // (the history's, to a fraction of a ms)
             I.addLiveState(id, T + 45 * M, '9');          // (late: between 30 and 60)
             I.addLiveState(id, T + 50 * M, '9');          // (the same as the row before it)
-            return rowsOf('hist', id).map(x => [Math.round(x.t), x.v]); })()`);
+            return rowsOf('history', id).map(x => [Math.round(x.t), x.v]); })()`);
         return JSON.stringify(r) === '[[0,1],[30,2],[45,9],[60,3]]' ? true : JSON.stringify(r);
     });
 
@@ -130,7 +130,7 @@ module.exports = async function()
     await t.wait(3000);
     await t.step('the purge past 1 000 000 rows, the history recorded at fractions of a ms: its limits between them — every rule of the cache kept (each row within a span, the state in force at the limit)', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.many', D = 86400e3;
-            for( let d = 10; d < 50; d++ ) { const a = T - d * D; I._mergeLayer('hist', id, Array.from({ length: 26000 }, (_, k) => ({ last_changed: a + k * 3.5 + 0.37, state: String(k % 3) })), a, a + D, T); }
+            for( let d = 10; d < 50; d++ ) { const a = T - d * D; I._mergeLayer('history', id, Array.from({ length: 26000 }, (_, k) => ({ last_changed: a + k * 3.5 + 0.37, state: String(k % 3) })), a, a + D, T); }
             const before = I.cacheRows(); window.__HEC_CACHE_ERRORS.length = 0; I._purge(); I._checkCache('test');
             return { before, after: I.cacheRows(), errors: window.__HEC_CACHE_ERRORS.slice(0, 3) }; })()`);
         return r.before > 1e6 && r.after <= 800000 && !r.errors.length ? true : JSON.stringify(r);
@@ -157,7 +157,7 @@ module.exports = async function()
     // for; elsewhere the one below it, cut at the edges, the history's value in force again ──
     const SEAMS = `window.seam = (range) => {
         const I = el.instance, id = 'sensor.rain', now = Date.now(), M = window.HXLocal_moment;
-        for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+        for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
         const at = (ch, t) => { let v = null; for( const [x, y] of ch ) if( x <= t ) v = y; return v; };
         const hist = (ch, a, b) => ch.filter(([x]) => x >= a && x < b).map(([x, y]) => ({ last_changed: x, state: String(y) }));
         const stats = (ch, a, b, P) => { const r = []; for( let p = a; p < b; p += P ) {
@@ -174,7 +174,7 @@ module.exports = async function()
         const r = await t.E(`(()=>{ const { I, id, now, M, at, hist, stats, tx, draw } = seam();
             const P = 300e3, end = Math.floor(( now - 150e3 ) / P) * P, d0 = M().subtract(6, 'day').startOf('day').valueOf();
             const ch = []; for( let x = d0; x < end - 150e3; x += 37 * 60e3 ) ch.push([x, 10 + ( ch.length % 4 ) * 10]); ch.push([end - 150e3, 99]);
-            I._mergeLayer('hist', id, hist(ch, d0, now), d0, now, now);
+            I._mergeLayer('history', id, hist(ch, d0, now), d0, now, now);
             I._mergeLayer('fine', id, stats(ch, d0, end, P), d0, end, now);
             const d = draw().filter(p => p.y != null), last = d[d.length - 1], after = d.filter(p => tx(p) >= end);
             return { source: sourceNeeded(I), last: last.y, atNow: tx(last) >= now - 60e3, after: after.map(p => p.y), virtual: after.filter(p => p.hecVirtual).length, lastMean: stats(ch, d0, end, P).pop().state }; })()`);

@@ -9,7 +9,7 @@ if( at ) {
     globalThis.__testsDate = class extends Date { constructor(...a) { if( a.length ) super(...a); else super(Date.now() + _shift); } static now() { return Date.now() + _shift; } };
     Module.prototype._compile = function(code, file) { return _compile.call(this, require('path').dirname(file) === __dirname ? 'const Date = globalThis.__testsDate;' + code : code, file); };
 }
-const SUITES = ['lint', 'architecture', 'size', 'store', 'legend', 'yaml', 'mouse', 'touch', 'cards', 'features', 'panel', 'curvemenu', 'arrowline', 'scale', 'same', 'options', 'persistence', 'devices', 'documented', 'pen', 'colors', 'yaxes', 'yscale', 'formats', 'graphmenu', 'attributes', 'copies', 'values', 'realtime', 'points', 'smart', 'settings', 'modes', 'minigraph', 'appearance', 'menus', 'menuplace', 'indirect', 'cache', 'rare', 'sweep', 'speed'];
+const SUITES = ['lint', 'architecture', 'size', 'store', 'legend', 'yaml', 'mouse', 'touch', 'cards', 'features', 'panel', 'curvemenu', 'arrowline', 'scale', 'same', 'options', 'persistence', 'devices', 'documented', 'pen', 'colors', 'yaxes', 'yscale', 'formats', 'graphmenu', 'attributes', 'copies', 'values', 'realtime', 'live', 'points', 'smart', 'settings', 'modes', 'minigraph', 'appearance', 'menus', 'menuplace', 'indirect', 'cache', 'rare', 'sweep', 'speed'];
 
 (async () => {
     const only = process.argv.slice(2).filter(a => !a.startsWith('at='));

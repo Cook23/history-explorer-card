@@ -346,7 +346,7 @@ module.exports = async function()
         await graphMenu('rain'); r.first = ( await menu() ).split(' || ')[1].split(' | ')[0]; await close();
         r.addTip = await tipOf('gas', 'sensor.gas'); r.secondTip = await tipOf('tank', 'sensor.tank');
         await add('rain', 'gas', 'sensor.gas'); r.types = await types(); await choose('Curve'); r.added = await layout(); await close();
-        await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereTip = await tip('sensor.gas'); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
+        await add('rain', 'gas', 'sensor.gas', true); r.here = await refused('sensor.gas'); r.hereTip = await tip('sensor.gas'); r.red = await t.E(`(()=>{ const c = [...el.querySelectorAll('#es_2_series_more a[data-series="sensor.gas"] svg [stroke]')].map(q => q.getAttribute('stroke')), m = el.getRootNode()._hecMessageEl ?? document._hecMessageEl; return c.some(x => /error-color/.test(x)) && /error-color/.test(m.style.border); })()`); r.hereBox = await t.E('!!addBox()'); r.hereLayout = await layout(); await close();
         await add('rain', 'tank', 'sensor.tank'); r.dup = await t.E(`addBand()?.style.outline`); await choose('Curve'); r.second = await layout(); await close();
         await add('rain', 'binary_sensor.b', 'binary_sensor.b', true); r.cant = await refused('binary_sensor.b'); r.cantTip = await tip('binary_sensor.b'); r.cantLayout = await layout(); await close();
         await add('a', 'binary_sensor.b', 'binary_sensor.b'); r.timeline = await types(); await close();
@@ -354,7 +354,7 @@ module.exports = async function()
         return r.first === 'Add ▸' && r.types === 'Smart | Curve | Straight | Stepped | Bar' && r.added === L && r.here && !r.hereBox && r.hereLayout === L && /warning-color/.test(r.dup || '')
             && r.second === 'power+power_kw | a | rain+gas+tank | tank' && r.cant && r.cantLayout === r.second && r.timeline === 'Timeline'
             && r.addTip === 'Add: sensor.gas / solid / blue' && r.secondTip === 'Duplicate: sensor.tank / solid / orange'
-            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible: binary_sensor.b / dashed' ? true : JSON.stringify(r);
+            && r.hereTip === 'Already in graph: sensor.gas / dashed' && r.cantTip === 'Incompatible: binary_sensor.b / dashed' && r.red ? true : JSON.stringify(r);
     });
     done(await t.close());
 

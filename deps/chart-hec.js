@@ -425,8 +425,7 @@ import { wrap } from "../src/history-stats.js";
   // hecDotDiameter (else the line width + 2 px), the ones its dataset already shows keeping their own size; a point that
   // only shapes the curve (hecVirtual) stays hidden
   // The radius of a point not hovered: its own (radius, from the dataset), else — Alt held —
-  // a sample's; one rule for every point shown, whether by Alt or by the dataset, also when
-  // a point hovered goes back (the line controller's removeHoverStyle)
+  // a sample's; one rule for every point shown, whether by Alt or by the dataset
   Chart.hecSampleRadius = function (chart, pt, radius) {
     if (radius > 0 || !chart._hecShowSamples || !chart.getDatasetMeta(pt._datasetIndex).dataset) return radius;
     var _ds = chart.data.datasets[pt._datasetIndex] || {}, _d = (_ds.data || [])[pt._index];
@@ -1393,30 +1392,30 @@ import { wrap } from "../src/history-stats.js";
   // straight, in steps, or curves of the line's interpolation (its tension,
   // cubicInterpolationMode and hecInterpolation — their control points as the line
   // controller's updateBezierControlPoints computes them), within the plot area
-  // (any CSS color — a name, #rgb, #rrggbb(aa), rgb(a)(), hsl(a)() — with that alpha; black otherwise)
   // (the band's opacity: twice the light fill's — fill: true —, so it shows over it)
   var MINMAX_BAND_ALPHA = 0.3;
   // (the same for an arrowline's extremes: deps/timeline.js)
   Chart.hecMinMaxBandAlpha = MINMAX_BAND_ALPHA;
-  function hecColorWithAlpha(color, alpha) {
+  // Any CSS color — a name, #rgb, #rrggbb(aa), rgb(a)(), hsl(a)() — at that opacity; black otherwise
+  helpers.hecAlpha = function (color, alpha) {
     var c = typeof color === 'string' ? helpers.color(color) : null;
     return c && c.valid ? c.alpha(alpha).rgbString() : 'rgba(0,0,0,' + alpha + ')';
-  }
+  };
   // A fill fading from the plot area's top to its bottom, in that color
   function _fading(ctx, area, color) {
     var g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
-    g.addColorStop(0, hecColorWithAlpha(color, 0.4));
-    g.addColorStop(1, hecColorWithAlpha(color, 0));
+    g.addColorStop(0, helpers.hecAlpha(color, 0.4));
+    g.addColorStop(1, helpers.hecAlpha(color, 0));
     return g;
   }
   // (a bar's too, as it's drawn: Rectangle.draw)
   helpers.hecFading = _fading;
-  // A legend label's dot fill (usePointStyle, see the legend's drawLegendBox): as the curve
+  // A legend label's dot fill (see the legend's drawLegendBox): as the curve
   // is filled — its min/max band's color (showMinMax: its line's at MINMAX_BAND_ALPHA); else
   // its own fill color (a fading fill's, kept by hecFillFade); none otherwise. lineColor,
   // fillColor: the dataset's, as the legend shows them (the last ones)
   Chart.hecLegendFill = function (dataset, lineColor, fillColor) {
-    if (dataset.showMinMax) return hecColorWithAlpha(lineColor, MINMAX_BAND_ALPHA);
+    if (dataset.showMinMax) return helpers.hecAlpha(lineColor, MINMAX_BAND_ALPHA);
     var f = dataset.hecFillFade && dataset.hecFillColor || fillColor;
     return typeof f === 'string' ? f : null;
   };
@@ -1462,7 +1461,7 @@ import { wrap } from "../src/history-stats.js";
         helpers.canvas.clipArea(ctx, _a);
         var _col = _lm.borderColor || dataset.borderColor;
         ctx.globalAlpha = MINMAX_BAND_ALPHA;
-        ctx.fillStyle = typeof _col === 'string' ? hecColorWithAlpha(_col, 1) : _col;
+        ctx.fillStyle = typeof _col === 'string' ? helpers.hecAlpha(_col, 1) : _col;
         runs.forEach(function (b) {
           // (a point alone: a bar over its span, a pixel wide at least; none without a span)
           if (b.length < 2) {
@@ -1947,22 +1946,28 @@ import { wrap } from "../src/history-stats.js";
       else hecUi.armAutoFade(_el, hecUi.readingTime(r.text));
     },
 
-    // Closes the text shown in full by reveal (only the one kept while hovered, when sticky)
-    closeReveal: function (anchorEl, sticky) {
+    // Closes the text shown in full by reveal, one kept while hovered
+    closeReveal: function (anchorEl) {
       var _el = _rootOf(anchorEl)._hecRevealEl;
-      if (_el && (!sticky || _el._hecSticky)) hecUi.closeFloating(_el);
+      if (_el && _el._hecSticky) hecUi.closeFloating(_el);
+    },
+
+    // The color of what says it (how, see frameLook) — a frame, a symbol —; undefined: nothing
+    // said, the text's
+    frameColor: function (how) {
+      return how === undefined ? 'currentColor' : how === true ? 'var(--primary-color,#03a9f4)' : how === 'notice' ? 'var(--warning-color,#ffa600)' : 'var(--error-color,#f44336)';
+    },
+
+    // A frame's look, by what it says (how): true — allowed — blue solid, 'notice' — allowed,
+    // to notice — orange solid, false — refused — red dashed (an outline's, a message's border)
+    frameLook: function (how) {
+      return (how === false ? 'dashed ' : 'solid ') + hecUi.frameColor(how);
     },
 
     // Outlines el (a graph's wrapper) — how: true, allowed (solid, the primary color);
     // 'notice', something to see there (solid, the warning color: an entity added again
     // shown there); false, a conflict (dashed, the error color). Any but the first fades out
     // (over 1.5 s) once clearOutline is called.
-    // A frame's look, by what it says (how): true — allowed — blue solid, 'notice' — allowed,
-    // to notice — orange solid, false — refused — red dashed (an outline's, a message's border)
-    frameLook: function (how) {
-      return how === true ? 'solid var(--primary-color,#03a9f4)' : how === 'notice' ? 'solid var(--warning-color,#ffa600)' : 'dashed var(--error-color,#f44336)';
-    },
-
     outline: function (el, how) {
       if (!el) return;
       if (el._hecOutlined) hecUi.clearOutline(el, true);
@@ -2889,7 +2894,7 @@ import { wrap } from "../src/history-stats.js";
       } else if (p && p.pid === pid && p.dragging) {
         if (p.handler) p.handler.onMove(c, p, e);
       }
-      if (p && p.pid === pid) { p.lastX = e.x; p.lastY = e.y; }
+      if (p && p.pid === pid) p.lastX = e.x;
       if (!p) {
         // No gesture pending at all — a plain hover with nothing pressed.
         var _hLegendIdx = me._hecLegendIndexAt(e.x, e.y);
@@ -3308,9 +3313,9 @@ import { wrap } from "../src/history-stats.js";
     // each shown line's point nearest it, along its drawn path (within the picking margin and
     // the line's half width) — its points joined as drawn (_hecDrawnPiece); -1, or
     // PICK_BETWEEN about halfway between two. Two curves drawn on top of each other there:
-    // the one drawn over (the first). only(i): the curves taken into account, all by default
-    _hecCurveAt: function (px, py, only) {
-      return _hecPickNearest(this._hecCurveCands(px, py, only));
+    // the one drawn over (the first)
+    _hecCurveAt: function (px, py) {
+      return _hecPickNearest(this._hecCurveCands(px, py));
     },
 
     // Each shown line's place nearest (px, py) along its drawn path — { d, x, y, size: the
@@ -3682,7 +3687,7 @@ import { wrap } from "../src/history-stats.js";
       var _path = _icon && _icon.firstChild;
       if (_path) {
         _path.setAttribute('d', me._hecYAxisLock ? LOCK_PATHS.closed : LOCK_PATHS.open);
-        _path.setAttribute('fill', me._hecYAxisLock ? 'var(--error-color, #db4437)' : 'var(--success-color, #4caf50)');
+        _path.setAttribute('fill', me._hecYAxisLock ? 'var(--error-color, #f44336)' : 'var(--success-color, #4caf50)');
       }
 
       // Y-axis touch overlay — exists only so touch-action applies to this small
@@ -4071,7 +4076,7 @@ import { wrap } from "../src/history-stats.js";
       if (_el._hecArmed !== _armed) {
         _el._hecArmed = _armed;
         _el.innerHTML = _armed
-          ? _svg(CLOSE_ARMED_D, CLOSE_ARMED_D, '0 0 12 12', '<circle cx="6" cy="6" r="5.25"/><path d="M4,4L8,8M8,4L4,8"/>', _CROSS + 'stroke="var(--error-color, #db4437)" fill="none"')
+          ? _svg(CLOSE_ARMED_D, CLOSE_ARMED_D, '0 0 12 12', '<circle cx="6" cy="6" r="5.25"/><path d="M4,4L8,8M8,4L4,8"/>', _CROSS + 'stroke="var(--error-color, #f44336)" fill="none"')
           : _svg(CLOSE_W, CLOSE_H, '0 0 10 10', '<path d="M1,1L9,9M9,1L1,9"/>', _CROSS + 'stroke="var(--primary-text-color)"');
       }
       me._hecPlaceControlBox(_el, _r, 'flex');
@@ -4213,7 +4218,7 @@ import { wrap } from "../src/history-stats.js";
     _hecShowReveal: function (r, sticky) {
       var me = this;
       if (!r) {
-        if (sticky && me._hecRevealKey) Chart.hecUi.closeReveal(me.canvas, true);
+        if (sticky && me._hecRevealKey) Chart.hecUi.closeReveal(me.canvas);
         me._hecRevealKey = null;
         return;
       }
@@ -4305,7 +4310,7 @@ import { wrap } from "../src/history-stats.js";
         _el.addEventListener('pointermove', function (ev) { if (ev.pointerType !== 'touch') me._hecRevealValuesCut(ev.target, true); });
         // (a pen still, or gone out of range without leaving: the text shown in full closed all
         // the same — moving again, the next mousemove shows it again)
-        Chart.hecUi.hover(_el, function () {}, function () { Chart.hecUi.closeReveal(_el, true); });
+        Chart.hecUi.hover(_el, function () {}, function () { Chart.hecUi.closeReveal(_el); });
       }
       if (_el.nextSibling !== _box || _el.parentNode !== _box.parentNode) _box.parentNode.insertBefore(_el, _box);
       var _narrow = v.layout === 'narrow';
@@ -4373,7 +4378,7 @@ import { wrap } from "../src/history-stats.js";
     // kept while hovered (sticky), else for a while; none: the one kept while hovered closes
     _hecRevealValuesCut: function (target, sticky) {
       var _c = target && target.closest && target.closest('.hec-cut');
-      if (!_c || _c.scrollWidth <= _c.clientWidth) { if (sticky) Chart.hecUi.closeReveal(this._hecValuesEl, true); return; }
+      if (!_c || _c.scrollWidth <= _c.clientWidth) { if (sticky) Chart.hecUi.closeReveal(this._hecValuesEl); return; }
       var r = _c.getBoundingClientRect();
       Chart.hecUi.reveal({ text: _c.textContent, left: r.left, right: r.right, top: r.top, bottom: r.bottom, align: 'left', font: getComputedStyle(_c).font },
         sticky, _c, _boundsOf(this.canvas, this));
@@ -4558,16 +4563,12 @@ import { wrap } from "../src/history-stats.js";
 
     // What follows the pointer shown as it is now — the elements hovered changed: the elements
     // highlighted (me.active) on the chart's overlay, the tooltip in its floating element —, the
-    // chart itself never drawn again for it (its points never restyled: see updateHoverStyle)
+    // chart itself never drawn again for it, its points never restyled
     _hecHoverChanged: function () {
       var me = this;
       _hecPaintOverlay(me);
       if (me.tooltip) { me.tooltip.transition(1); me.tooltip.draw(); }
     },
-
-    // (the elements hovered never restyled: their hover look drawn on the chart's overlay —
-    // _hecPaintOverlay —, the chart never drawn again for a hover)
-    updateHoverStyle: function () {},
 
     // The tooltip closed at once and its mode ended, the point it showed back to its normal
     // look, no hover dot — a menu opens over the card: nothing of the tooltip stays over it

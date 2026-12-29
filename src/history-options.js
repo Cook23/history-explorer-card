@@ -43,7 +43,7 @@ const _listKey = v => typeof v === 'string' ? v.replace(/\s+/g, '').toLowerCase(
 // case and spaces ignored; else what other(v) makes of it (a value outside the list: a color,
 // a number…); else not set (the option's default), with a warning (expected: what it says is
 // expected, the values by default)
-export function oneOf(option, values, { synonyms = {}, other, expected } = {})
+function oneOf(option, values, { synonyms = {}, other, expected } = {})
 {
     let _map = null;
     return v => {
@@ -187,6 +187,11 @@ export const GRAPH_BLOCK_FIELDS = Object.values(GRAPH_BLOCK_KEYS).flatMap(b => O
 // (a block of options: an object, not a list)
 export const isBlock = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
+// Two settings the same, whatever the order their blocks' keys are written in — a key undefined,
+// or a setting null, as one not set: the one comparison
+const _canon = v => JSON.stringify(v ?? null, (k, x) => isBlock(x) ? Object.fromEntries(Object.keys(x).sort().filter(n => x[n] !== undefined).map(n => [n, x[n]])) : x);
+export const sameValue = (a, b) => a === b || _canon(a) === _canon(b);
+
 // How a group of values gives its point (aggregateFunc, see history-stats.js groupOf),
 // and how values are grouped (groupBy) — mini-graph-card's
 const AGGREGATE_FUNCS = ['avg', 'median', 'min', 'max', 'first', 'last', 'sum', 'delta', 'diff'];
@@ -220,6 +225,8 @@ export const STATS_EXPORT_PERIODS = [
 ];
 const HA_PERIODS = STATS_EXPORT_PERIODS.map(p => p.period);
 export const UI_PLACES = { hide: 0, top: 1, bottom: 2, both: 3 };
+// (the two toolbars' indexes: over the graphs, under them)
+export const TOOLBARS = [0, 1];
 const BLOCK_VALUES = {
     tooltip   : { size: oneOf('tooltip.size', ['full', 'compact', 'slim', 'auto']), stateTextMode: oneOf('tooltip.stateTextMode', STATE_TEXT_MODES),
                   mode: oneOf('tooltip.mode', ['auto', 'all']) },
@@ -427,7 +434,7 @@ const OPTION_VALUES = {
     dashMode      : v => Array.isArray(_dashList(v)) ? _dashList(v) : _dashName(v),
     color         : normalizeColor,
     // (a color, or fade, true — the curve's color, light — or false)
-    fill          : oneOf('fill', [false, 'fade', 'light', 'solid'], { synonyms: { light: [true] }, other: normalizeFill, expected: 'false, fade, light (alias true), solid, a color, thresholds or an entity' }),
+    fill          : oneOf('fill', [], { other: normalizeFill, expected: 'false, fade, light (alias true), solid, a color, thresholds or an entity' }),
     // (the decimals: a whole number ≥ 0, else not set)
     rounding      : v => optionNumber(v, n => Number.isInteger(n) && n >= 0),
     // (an action's name alone stands for it)
@@ -478,7 +485,7 @@ export function normalizeOptions(o)
 {
     if( !o || typeof o !== 'object' || Array.isArray(o) ) return o;
     const r = { ...o };
-    if( r.show && typeof r.show === 'object' && !Array.isArray(r.show) )
+    if( isBlock(r.show) )
         for( const [k, v] of Object.entries(r.show) ) if( r['show_' + k] === undefined ) r['show_' + k] = v;
     // (mini-graph-card's show.extrema and show.average: the statistics shown — min and max,
     // the average)
@@ -556,8 +563,7 @@ export const OPTION_DEFAULTS = {
     arrowlinePeriod: 360,
     // (an arrowline's arrows' direction: weighted by their length, when a series gives it — card-datasets.js _arrowColumns)
     arrowWeighting: 'length',
-    // (a curve's Y axis side — CardConfig.resolveYAxis —, what a click on its value does —
-    // CardConfig.tapActionOf)
+    // (a curve's Y axis side — CardConfig.resolveYAxis —, what a click on its value does)
     yAxis: 'auto-unit', tapAction: { action: 'more-info' },
 };
 // (the graph's ones, given to every graph under the card's own)
@@ -591,7 +597,7 @@ export const CURVE_LEVEL_KEYS = ['dashMode', 'lineWidth', 'lineMode', 'interpola
 // (those its values are worked out and written by)
 export const CURVE_VALUE_KEYS = ['scale', 'valueFactor', 'process', 'unit', 'siConversionFactor', 'circular', 'rounding', 'stateMap'];
 // A curve's options given when it's added besides the levels' (card-graphs.js
-// _applyEntityDefaults: the palette's when none is set)
+// _giveColor: the palette's when none is set)
 export const CURVE_LOOK_KEYS = ['type', 'color', 'fill'];
 // The options that are bounds (a number, or soft — '~' and a number: see _yBound)
 export const BOUND_OPTIONS = Object.keys(OPTION_VALUES).filter(k => OPTION_VALUES[k] === _yBound);
@@ -616,51 +622,45 @@ export const PERSISTENCE_CATEGORIES = ['range', 'entities', 'order'];
 
 // The settings chosen on the card itself, each the state's field it's kept in: its option, which
 // gives its default, and its setter (value, save) — all saved and restored as the time range is
-// (card-storage.js _resolveCardSettings)
+// (card-storage.js _resolveCardSettings) — but one kept on this device only, always (local); yaml:
+// what the YAML says of it, its option by default
 export const CARD_SETTINGS = {
     zoomBox:      { option: 'defaultMagnifierMode', set: 'setZoomBoxMode' },
     recordedOnly: { option: 'recordedEntitiesOnly', set: 'setRecordedOnly' },
+    // (the statistics export menu's period: nothing another device would use)
+    exportStatsPeriod: { option: 'exportStatsPeriod', set: 'setExportStatsPeriod', local: true, yaml: c => c.csv?.statisticsPeriod },
 };
-
-// Options that can be set at the graph level — under the graph's `options:`, or directly
-// on the graph next to `type:` / `entities:` (`options:` wins when both are set)
-const _GRAPH_OPTIONS = [...ENTITY_OPTION_KEYS.filter(k => !ENTITY_ONLY_KEYS.includes(k)), 'fill', 'arrowLength', 'arrowMax', 'arrowWeighting', 'showMinMax', 'showState', 'showStats', 'dashMode', 'lineMode', 'interpolation', 'lineWidth',
-    'showPoints', 'sizePoints', 'netBars', 'interval', 'exclude', 'height', 'stacked', 'ylock',
-    'ymin', 'ymax', 'ystepSize', 'showTimeLabels', 'showGrid', 'yLabels', 'yAxis', 'tapAction', 'rounding', 'pointsPerHour', 'aggregateFunc', 'groupBy',
-    'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'valueFactor', 'stateMap', 'lineColor', 'colorTransition', 'showLine',
-    'showName', 'showIcon', 'icon', 'iconImage', 'alignHeader', 'alignIcon', 'alignState', 'fontSize', 'fontSizeHeader', 'nameAdaptiveColor', 'iconAdaptiveColor',
-    'showIndicator', 'showCurrentValues', 'showGraph', 'barSpacing', 'stateAdaptiveColor', 'nameMode', 'showStateFor', 'showStatsFor', 'siHarmonizeMultiple',
-    'largeScreenTooltip', 'smallScreenTooltip', 'largeChartTooltip', 'smallChartTooltip', 'tooltipBehavior'];
 
 // A graph's header and values options (see card-graphs.js updateGraphHeader): the graph's,
 // else the card's
 export const GRAPH_HEADER_KEYS = ['showName', 'showIcon', 'icon', 'iconImage', 'alignHeader', 'alignIcon', 'alignState', 'fontSize', 'fontSizeHeader',
     'nameAdaptiveColor', 'iconAdaptiveColor', 'showStateFor', 'showStatsFor'];
-export const GRAPH_OPTION_KEYS = [...new Set([..._GRAPH_OPTIONS, ..._GRAPH_OPTIONS.flatMap(k => OPTION_SYNONYMS[k] ?? []), 'show', 'tooltip', ...Object.keys(GRAPH_BLOCK_KEYS)])];
-// The graph options kept on the graph (CardConfig.pconfig.graphs) and on its entities: all
-// but those consumed while the graph is read — interval (its entities'), exclude (its
-// wildcards') — and tooltipBehavior (folded into the tooltips by normalizeOptions)
-export const GRAPH_STORED_KEYS = _GRAPH_OPTIONS.filter(k => !['interval', 'exclude', 'tooltipBehavior'].includes(k));
-
 // Options of the graph an entity is shown in (its Y axis, its size...) that can also be set
 // on the card (for every graph), in entityOptions or on an entity (for the graph it's in)
 export const GRAPH_SCOPE_KEYS = ['ymin', 'ymax', 'ystepSize', 'ylock', 'stacked', 'height', 'showTimeLabels', 'showGrid', 'yLabels',
     'yminRight', 'ymaxRight', 'yrange', 'yrangeRight', 'yScaleSteadiness', 'yScaleSteadinessRight', 'logarithmic', 'labelsLeft', 'labelsRight', 'alignment', 'legendPosition', ...GRAPH_BLOCK_FIELDS, 'barSpacing'];
 
-// The options the card sets for its curves and its graphs — every curve's (CURVE_OPTION_KEYS,
-// and those copied onto a curve with them: card-graphs.js _levelFields), every graph's
-// (CURVE_GRAPH_KEYS, its header, its scope's but its height), every entity's
-// (CARD_ENTITY_KEYS): kept in one place (CardConfig.pconfig.cardOptions), read through one
-// chain — the entity's, its graph's, entityOptions', the card's, the default
-// (CardConfig.resolveOption)
-export const CARD_LEVEL_KEYS = [...new Set([...CURVE_OPTION_KEYS, ...CURVE_GRAPH_KEYS, ...GRAPH_HEADER_KEYS, ...CARD_ENTITY_KEYS,
-    ...GRAPH_SCOPE_KEYS.filter(k => k !== 'height'), ...CURVE_LEVEL_KEYS, 'interval', 'lineColor'])].filter(k => !ENTITY_ONLY_KEYS.includes(k));
+// Options that can be set at the graph level: every curve's and every entity's (but those only an
+// entity sets), the graph's own, its header's, its curves' colors by place. Those kept on the
+// graph (CardConfig.pconfig.graphs) and on its entities, then all of them — under the graph's
+// `options:`, or directly on the graph next to `type:` / `entities:` (`options:` wins when both
+// are set) —: with those consumed while the graph is read, interval (its entities'), exclude (its
+// wildcards'), tooltipBehavior (folded into the tooltips by normalizeOptions), and their synonyms
+export const GRAPH_STORED_KEYS = [...new Set([...CARD_ENTITY_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_GRAPH_KEYS, ...GRAPH_SCOPE_KEYS, ...GRAPH_HEADER_KEYS, 'lineColor'])]
+    .filter(k => !ENTITY_ONLY_KEYS.includes(k));
+const _GRAPH_OPTIONS = [...GRAPH_STORED_KEYS, 'interval', 'exclude', 'tooltipBehavior'];
+export const GRAPH_OPTION_KEYS = [...new Set([..._GRAPH_OPTIONS, ..._GRAPH_OPTIONS.flatMap(k => OPTION_SYNONYMS[k] ?? []), 'show', 'tooltip', ...Object.keys(GRAPH_BLOCK_KEYS)])];
+
+// The options the card sets for its curves and its graphs: a graph's, but its height, and the
+// bars' interval — kept in one place (CardConfig.pconfig.cardOptions), read through one chain —
+// the entity's, its graph's, entityOptions', the card's, the default (CardConfig.resolveOption)
+export const CARD_LEVEL_KEYS = [...GRAPH_STORED_KEYS.filter(k => k !== 'height'), 'interval'];
 
 // The options an entry of the card's entity list may hold, under its fields' names
 // (CURVE_FIELD_OF) — every option of an entity, a curve, its graph, the card's for every
 // entity. On a YAML curve in its YAML group, those the card can't set (card-storage.js
 // settableEntry) are never saved nor read back: the YAML gives them, always
-export const ENTRY_OPTION_KEYS = [...new Set([...ENTITY_OPTION_KEYS, ...CURVE_LEVEL_KEYS, ...CURVE_LOOK_KEYS, ...GRAPH_STORED_KEYS, ...CARD_LEVEL_KEYS])];
+export const ENTRY_OPTION_KEYS = [...ENTITY_ONLY_KEYS, ...GRAPH_STORED_KEYS, 'interval'];
 export const ENTRY_OPTION_FIELDS = [...new Set(ENTRY_OPTION_KEYS.map(k => CURVE_FIELD_OF[k] ?? k))];
 
 // A bar graph's intervals, in the order its selector shows them: the code saved for each
@@ -736,9 +736,6 @@ export function withLook(config)
     return { ..._look, ...c, uiLayout: { ..._look.uiLayout, ...c.uiLayout } };
 }
 
-// A curve's fills the Fill submenu offers (fill), by the name it gives each: none, its color
-// light, fading out downwards
-export const FILL_VALUES = { none: false, fade: 'fade', light: 'light', solid: 'solid' };
 // The line widths the Width submenu offers (lineWidth), in px
 export const LINE_WIDTHS = [1, 2, 3, 4, 5];
 

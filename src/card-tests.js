@@ -798,7 +798,7 @@ function buildPerformanceTest(body, card)
     const realtime = async () => {
         out(`\n== ${PERF_REALTIME_S} s of real time`);
         step(`Watching the real time (${PERF_REALTIME_S} s)…`);
-        card.today(false);
+        card.today();
         record();
         for( let k = 0; k < PERF_REALTIME_S && !stopped; k++ ) await wait(1000);
         const r = stop();

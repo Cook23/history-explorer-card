@@ -17,12 +17,10 @@ Chart.scaleService.registerScaleType('timeline', Chart.scaleService.getScaleCons
 
     determineDataLimits: function() {
         const t = this.options.time, min = +moment(t.min), max = +moment(t.max);
-        // (max strictly higher than min: required by the lookup table)
+        // (max strictly higher than min)
         this.min = Math.min(min, max);
         this.max = Math.max(min + 1, max);
-        this._horizontal = this.isHorizontal();
-        this._table = [];
-        this._timestamps = { data: [], datasets: [], labels: [] };
+        this._timestamps = { datasets: [] };
     }
 
 }), Chart.scaleService.getScaleDefaults('time'));
@@ -36,23 +34,9 @@ function textColorOf(chart)
 // A block of a row: a rectangle from its top left corner
 const Block = Chart.elements.Rectangle.extend({
 
-    inXRange: function(x) {
-        const v = this._view;
-        return x >= v.x && x <= v.x + v.width;
-    },
-
-    inRange: function(x, y) {
-        const v = this._view;
-        return !!v && this.inXRange(x) && y >= v.y && y <= v.y + v.height;
-    },
-
-    getCenterPoint: function() {
+    tooltipPosition: function() {
         const v = this._view;
         return { x: v.x + v.width / 2, y: v.y + v.height / 2 };
-    },
-
-    tooltipPosition: function() {
-        return this.getCenterPoint();
     },
 
     // Its fill (fill): solid — the rectangle drawn with Alpha-Mix —; light — its color, as
@@ -158,8 +142,6 @@ Chart.controllers.timeline = Chart.controllers.bar.extend({
     draw: function() {
         this.getMeta().data.forEach(el => el.draw());
     },
-
-    removeHoverStyle: helpers.noop,
 
     setHoverStyle: helpers.noop
 
@@ -346,7 +328,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
             if( _whole && reach > 0 ) {
                 // (a whole disc about the arrow's middle — no side to start from —, within the
                 // band; ARROW_NO_LENGTH of that with no length given)
-                ctx.fillStyle = _color(color).alpha(Chart.hecMinMaxBandAlpha).rgbString();
+                ctx.fillStyle = helpers.hecAlpha(color, Chart.hecMinMaxBandAlpha);
                 ctx.beginPath();
                 ctx.arc(0, 0, Math.min(reach, ( ARROW_BOX + 6 ) / 2) * ( none ? ARROW_NO_LENGTH : 1 ), 0, 2 * Math.PI);
                 ctx.fill();
@@ -356,7 +338,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
                 // (a direction's angle on the canvas: 0 to the right, clockwise — the arrow's
                 // pointing up turned by _angle)
                 const _canvas = v => _angle(v) - Math.PI / 2;
-                ctx.fillStyle = _color(color).alpha(Chart.hecMinMaxBandAlpha).rgbString();
+                ctx.fillStyle = helpers.hecAlpha(color, Chart.hecMinMaxBandAlpha);
                 for( const [p, q] of [[value + lo, value], [value, value + hi]] ) {
                     if( p === q ) continue;
                     ctx.beginPath();

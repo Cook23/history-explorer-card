@@ -112,7 +112,7 @@ module.exports = async function()
         t = await openCard({}, { page: 'panel.html', panel: {}, mock: { series: true, notRecorded }, height: 800 });
         await t.E(`openPanel('sensor.power')`); await t.wait(2000);
         await t.step(`an entity ${recorded ? 'recorded: a database' : 'not recorded: a curve'}, midway between the dialog's edge and Home Assistant's icon, level with it; the panel no lower for it`, async () => {
-            const r = await t.E(`(()=>{ const b=e=>e.getBoundingClientRect(), svg=inst().byId('source').querySelector('svg'), i=svg && b(svg.querySelector('path')), l=b(document.querySelector('state-card-content .badge'));
+            const r = await t.E(`(()=>{ const b=e=>e.getBoundingClientRect(), svg=inst().byId('source').querySelector('svg'), p=svg && [...svg.querySelectorAll('path')].map(b), of=(f,k)=>Math[f](...p.map(x=>x[k])), i=svg && { left: of('min','left'), right: of('max','right'), top: of('min','top'), height: of('max','bottom')-of('min','top') }, l=b(document.querySelector('state-card-content .badge'));
                 return { i: i && [i.left, i.right, i.top+i.height/2], l: [l.left, l.top+l.height/2], db: svg?.innerHTML.includes('M12,3C'), top: b(inst().byId('maincard')).top - b(P).top }; })()`);
             return r.i && r.i[1] <= r.l[0] + 0.5 && Math.abs(r.i[0] - ( r.l[0] + 10 - r.i[1] )) <= 2 && Math.abs(r.i[2] - r.l[1]) <= 1 && r.db === recorded && r.top === 0 ? true : JSON.stringify(r);
         });
@@ -275,8 +275,7 @@ module.exports = async function()
     await t.step('a number without a unit nor a state class, unavailable now: its cog there, as on the card; a text\'s: hidden', async () => {
         const link = async (state) => {
             await t.E(`(()=>{ const h = mkHass(), s = h.states['sensor.power']; h.states = { ...h.states, 'sensor.power': { ...s, state: '${state}', attributes: { friendly_name: 'Power' } } }; P.hass = h; })()`); await t.wait(500);
-            // (rendered again, as Home Assistant does when a state changes)
-            return t.E(`/id="tf_0"[^>]*style="display:inline/.test(ser(P.render()))`);
+            return t.E(`inst().byId('tf_0').style.display === 'inline-block'`);
         };
         const r = [await link('unavailable'), await link('open')];
         return r[0] && !r[1] ? true : JSON.stringify(r);

@@ -115,10 +115,10 @@ export class CardDatasets
         return typeof c === 'string' ? c : e.paletteColor;
     }
 
-    // Is option k of entity e read — thresholds, another entity's state —, not a value itself
-    isRead(e, k)
+    // Is the fill of entity e read — thresholds, another entity's state —, not a value itself
+    fillRead(e)
     {
-        return !!optionSeriesOf(e, k) || ( typeof e[k] === 'object' && e[k] !== null );
+        return !!optionSeriesOf(e, 'fill') || ( typeof e.fill === 'object' && e.fill !== null );
     }
 
     // The fill of entity e drawn as kind (entityKind) as a style, f its fill's value (see fillLeaf) and
@@ -151,7 +151,7 @@ export class CardDatasets
     // arrowline's background
     entityFill(e, kind)
     {
-        return this.fillStyle(e, kind, this.isRead(e, 'fill') ? this.optionNow(e, 'fill') : e.fill, this.entityColor(e), false);
+        return this.fillStyle(e, kind, this.fillRead(e) ? this.optionNow(e, 'fill') : e.fill, this.entityColor(e), false);
     }
 
     // What entity e drawn as kind looks like along its time: a function (t, v) → its color and its
@@ -176,7 +176,7 @@ export class CardDatasets
     // the whole curve's (hecFillFade) without steps
     _applyPointColors(ds, e, s, look)
     {
-        const _blend = this.blendsColor(e), _fillRead = this.isRead(e, 'fill');
+        const _blend = this.blendsColor(e), _fillRead = this.fillRead(e);
         ds.hecValueGradient = undefined;
         if( _blend ) {
             ds.hecValueGradient = e.color.thresholds.map(([k, c]) => ({ value: k, color: c, fill: _fillRead ? undefined : this.fillAsColor(this.fillStyle(e, 'line', e.fill, c, true)) }));
@@ -321,23 +321,27 @@ export class CardDatasets
         return at + _points.length;
     }
 
-    // The graphs' datasets from the history (result: each entity's, in the graphs' order) —
-    // graphs: only those (the others as they are), none: every one
-    buildChartData(result, colorHistory, graphs = null)
+    // The times graph g draws (ms): the window's start and end, until when it has something to show
+    // (shownUntil), how long a column of its pixels lasts
+    _plotTimes(g)
     {
-        // The time window drawn: now (the later of this device's clock and Home Assistant's: see
-        // card-history.js askNow), its start and end
-        const w = { now: moment(this.askNow()), start: moment(this.startTime), end: moment(this.endTime) };
+        const [start, end] = this.windowTimes();
+        return { start, end, until: this.shownUntil(), column: Math.max(1, end - start) / Math.max(1, g.chart.hecPlotWidth()) };
+    }
 
-        let id = 0;
-
+    // The graphs' datasets from the history — histories: a graph → its entities', in their order
+    // (none: empty) —; graphs: only those (the others as they are), none: every one
+    buildChartData(histories, colorHistory, graphs)
+    {
         for( let g of this.graphs ) {
 
-            if( graphs && !graphs.includes(g) ) { id += g.entities.length; continue; }
+            if( graphs && !graphs.includes(g) ) continue;
+
+            const _histories = histories.get(g), w = this._plotTimes(g);
 
             let updated = false;
 
-            for( let j = 0; j < g.entities.length; j++, id++ ) {
+            for( let j = 0; j < g.entities.length; j++ ) {
 
                 if( this.state.updateCanvas && this.state.updateCanvas !== g.canvas ) continue;
 
@@ -346,19 +350,19 @@ export class CardDatasets
                 let s = [];
                 const _tp = performance.now();
 
-                if( result && result.length > id ) {
+                if( _histories ) {
 
                     // Per entity: a bar graph can hold curves too (see entityKind)
                     const _kind = this.entityKind(g, e);
                     // (its states as internal values: nothing after converts any — a timeline's and an
                     // arrowline's without a state_map; a timeline's, texts, are drawn as they are)
-                    const _rows = this.internalRows(e, result[id], isCurveType(_kind));
+                    const _rows = this.internalRows(e, _histories[j], isCurveType(_kind));
                     if( _kind === 'timeline' ) {
-                        s = this._timelineRows(g, _statesOf(_rows, w.now.valueOf()), w);
+                        s = this._timelineRows(_statesOf(_rows, w.until), w);
                         _dataset.blockFills = this._timelineFills(e, s, colorHistory);
                     } else {
                         // (any other: numbers, by the one path — history-stats.js)
-                        let held = this._heldValues(_rows, Math.min(w.now, w.end));
+                        let held = this._heldValues(_rows, w.until);
                         if( _kind === 'line' ) this.keepValueSamples(g, j, held.values);
 
                         // Circular values (angles): placed as a continuous curve, see _placeCircular
@@ -368,7 +372,7 @@ export class CardDatasets
 
                         const _look = this._lookFunction(e, _kind, colorHistory);
                         if( _kind === 'line' ) {
-                            s = this._lineSamples(e, held, w, g.chart.hecPlotWidth());
+                            s = this._lineSamples(e, held, w);
                             if( _circBand ) this._markCircularJumps(s, _circP);
                             if( _look ) this._applyPointColors(_dataset, e, s, _look);
                         } else if( _kind === 'bar' ) {
@@ -379,7 +383,7 @@ export class CardDatasets
                                 hecFillFade: _looks.map(l => typeof l.fill === 'object') });
                         } else {
                             const _len = this._arrowLengths(g, e, colorHistory);
-                            s = this._arrowColumns(e, held.values, w, g.chart.hecPlotWidth(), _len);
+                            s = this._arrowColumns(e, held.values, w, _len);
                             _dataset.arrowLength = _len?.drawn;
                             _dataset.arrowWeighting = this.resolveOption(e, 'arrowWeighting');
                             _dataset.arrowSpacing = ARROW_SPACING_PX;
@@ -417,16 +421,15 @@ export class CardDatasets
     // there: the same while the window moves within a column) → [from, to] (ms)
     rowsSpan(g, e)
     {
-        const [t0, t1] = this.windowTimes(), r = Math.max(1, t1 - t0), px = Math.max(1, g.chart.hecPlotWidth());
+        const { start: t0, end: t1, column: C } = this._plotTimes(g);
         const _kind = this.entityKind(g, e);
-        if( _kind === 'line' ) { const G = this._groupsOf(this.resolveAggregation(e), r / px); return [G.start(t0), G.next(G.start(t1))]; }
+        if( _kind === 'line' ) { const G = this._groupsOf(this.resolveAggregation(e), C); return [G.start(t0), G.next(G.start(t1))]; }
         if( _kind === 'bar' ) {
             const G = this._barGroups(g);
             return [G.start(t0), G.next(G.next(t1))];
         }
-        if( _kind === 'arrowline' ) { const Z = ARROW_SPACING_PX * r / px; return [Math.floor(t0 / Z) * Z, ( Math.floor(t1 / Z) + 1 ) * Z]; }
+        if( _kind === 'arrowline' ) { const Z = ARROW_SPACING_PX * C; return [Math.floor(t0 / Z) * Z, ( Math.floor(t1 / Z) + 1 ) * Z]; }
         // (a timeline: its narrow blocks merged from a column of pixels' start — see _timelineRows)
-        const C = r / px;
         return [Math.floor(t0 / C) * C, t1];
     }
 
@@ -457,22 +460,21 @@ export class CardDatasets
     // a long window, to the next); the band between their min and max (yMin, yMax) where
     // showMinMax wants it (bandWanted) —, its last value carried to the end of the window
     // (or now), its silences as plateaus in smart mode
-    _lineSamples(e, held, w, columns)
+    _lineSamples(e, held, w)
     {
         let s = [];
-        const _width = columns > 0 ? ( w.end.valueOf() - w.start.valueOf() ) / columns : 0;
-        const _until = ( w.now > w.end ? w.end : w.now ).valueOf();
+        const _until = w.until;
         // (fixedValue — mini-graph-card's fixed_value: its last value, flat over the whole
         // window)
         const _latest = held.values[held.values.length - 1];
         const { values: _values, gaps: _gaps } = this.resolveOption(e, 'fixedValue') && _latest
-            ? { values: [{ ..._latest, t: w.start.valueOf(), end: _until, min: _latest.y, max: _latest.y, stat: false }], gaps: [] } : held;
+            ? { values: [{ ..._latest, t: w.start, end: _until, min: _latest.y, max: _latest.y, stat: false }], gaps: [] } : held;
 
         // (the groups the values are put in: each column of pixels — or, aggregated
         // (_groupsOf), the groups asked, never narrower than a column)
-        const _agg = this.resolveAggregation(e), G = this._groupsOf(_agg, _width);
+        const _agg = this.resolveAggregation(e), G = this._groupsOf(_agg, w.column);
         // (a run of statistics held: its first period only, the rest is drawn as a silence — see _heldPlateaus)
-        const _start = G.start(w.start.valueOf()), _held = groupValues(_values, G, _start, _until).map(g => ({ ...g, parts: g.parts.filter(p => !p.silence) })).filter(g => g.parts.length);
+        const _start = G.start(w.start), _held = groupValues(_values, G, _start, _until).map(g => ({ ...g, parts: g.parts.filter(p => !p.silence) })).filter(g => g.parts.length);
         const _groups = _agg.explicit ? withEmptyGroups(_held, G, _start, _until) : _held;
         _groups.forEach(({ from, to, parts }, k) => {
             const _own = parts.filter(p => p.own), prev = _groups[k - 1];
@@ -584,7 +586,7 @@ export class CardDatasets
     // narrower than a column, nothing is drawn under a pixel
     _groupsOf(agg, width)
     {
-        const _columns = { start: t => width > 0 ? Math.floor(t / width) * width : t, next: t => width > 0 ? ( Math.round(t / width) + 1 ) * width : Infinity };
+        const _columns = { start: t => Math.floor(t / width) * width, next: t => ( Math.round(t / width) + 1 ) * width };
         if( agg.groupBy === 'date' && width <= DAY_MS )
             return { start: t => moment(t).startOf('day').valueOf(), next: t => moment(t).add(1, 'day').valueOf() };
         const _w = agg.groupBy === 'hour' ? HOUR_MS : agg.pointsPerHour > 0 ? HOUR_MS / agg.pointsPerHour : 0;
@@ -613,7 +615,7 @@ export class CardDatasets
         const s = [], G = this._barGroups(g), _start = G.start(w.start), _end = w.end + G.length;
         const _func = this.resolveAggregation(e).func ?? ( this.resolveOption(e, 'netBars') ? 'net' : this.scaleOf(e) < 0 ? 'fall' : 'rise' );
         let y;
-        for( const { from, to, parts } of withEmptyGroups(groupValues(values, G, _start, _end), G, _start, Math.min(w.now, w.end)) ) {
+        for( const { from, to, parts } of withEmptyGroups(groupValues(values, G, _start, _end), G, _start, w.until) ) {
             // (an interval without a value: the bar before's; none for a difference: 0)
             y = parts.length ? groupOf(_func, parts, this.circularPeriodOf(e)).y : DIFFERENCES.includes(_func) ? 0 : y;
             if( from < _start || from > _end ) continue;
@@ -628,9 +630,9 @@ export class CardDatasets
     // each as it is) — states following each other that are each narrower than MERGE_PX pixels merged
     // into one block ('multiple'): too thin to tell apart or to point at, unlike a wider one, always
     // drawn; a short state alone, and the last one, keep their own
-    _timelineRows(g, values, w)
+    _timelineRows(values, w)
     {
-        const _start = msOf(w.start), _end = Math.min(msOf(w.end), msOf(w.now)), _merge = MERGE_PX * ( msOf(w.end) - _start ) / Math.max(1, g.chart.hecPlotWidth());
+        const _start = w.start, _end = w.until, _merge = MERGE_PX * w.column;
         // (a state in force repeated: one block, judged by its whole length)
         const _blocks = [];
         for( const { t, end, y } of values ) {
@@ -724,7 +726,7 @@ export class CardDatasets
         const M = this.resolveOption(e, 'arrowMax');
         if( typeof M === 'number' ) return Math.abs(M);
         const _soft = M?.soft !== undefined ? Math.abs(M.soft) : undefined;
-        const [_t0, _t1] = this.windowTimes(), Z = ARROW_SPACING_PX * ( _t1 - _t0 ) / Math.max(1, g.chart.hecPlotWidth());
+        const { start: _t0, end: _t1, column } = this._plotTimes(g), Z = ARROW_SPACING_PX * column;
         const zones = this._zoneMeans(history?.[id] ?? [], Z).map(({ t, end, mean }) => ({ t, end, y: Math.abs(mean), min: Math.abs(mean), max: Math.abs(mean) }));
         const _shown = shownRange([zones.map(z => ({ x: z.t, lo: 0, hi: z.y }))], _t0, _t1);
         const view = _soft === undefined ? _shown : { lo: 0, hi: Math.max(_shown?.hi ?? 0, _soft) };
@@ -736,14 +738,14 @@ export class CardDatasets
         return a?.max;
     }
 
-    // An arrowline's rows, from its entity's values (heldValues') within the time window w, in the
-    // columns of pixels of its plot (columns of them; as a curve's, on a grid of time fixed from 1970)
+    // An arrowline's rows, from its entity's values (heldValues') within the times w (_plotTimes),
+    // in the columns of pixels of its plot (as a curve's, on a grid of time fixed from 1970)
     // — what Chart.js averages over each arrow's zone, and the tooltip shows (deps/timeline.js.md): a
     // value alone in its columns, its own row — over the columns it fills alone, joined —; a column
     // holding several, one row (_arrowRow). A gap: no row
-    _arrowColumns(e, values, w, columns, len)
+    _arrowColumns(e, values, w, len)
     {
-        const _start = msOf(w.start), _until = Math.min(msOf(w.end), msOf(w.now)), G = this._groupsOf({}, ( msOf(w.end) - _start ) / Math.max(1, columns));
+        const _start = w.start, _until = w.until, G = this._groupsOf({}, w.column);
         // (the values within the window, cut where their length's series changes, each with its length
         // there)
         const _cut = [], _times = len?.times ?? [];
@@ -843,7 +845,7 @@ export class CardDatasets
     // hand places them again around its middle (Chart.js, dataset option circularPeriod).
     _placeCircular(held, P, w)
     {
-        const { values, gaps } = held, _t0 = w.start.valueOf(), _t1 = w.end.valueOf();
+        const { values, gaps } = held, _t0 = w.start, _t1 = w.end;
         if( !values.length ) return { held, band: false };
         const _first = Math.max(0, values.findLastIndex(v => v.t <= _t0)), k = values.findIndex(v => v.t > _t1), _last = k < 0 ? values.length - 1 : k;
         const { mean } = meanOf(values.slice(_first, _last + 1), P, v => v.y, v => Math.min(v.end, _t1) - Math.max(v.t, _t0));

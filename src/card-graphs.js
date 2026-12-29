@@ -3,18 +3,18 @@
 // rebuilt, removed. What one graph is for Chart.js is card-charts.js's. Part of
 // HistoryCardState (added to it in history-explorer-card.js).
 
-import { defaultColors, colorSpec, fillKept, TRANSPARENT, CLASS_COLORS, UNIT_CLASSES } from "./history-default-colors.js";
+import { defaultColors, colorSpec, fillKept, defaultFill, CLASS_COLORS, UNIT_CLASSES } from "./history-default-colors.js";
 import { seriesOf } from "./history-series.js";
 import { i18n } from "./languages.js";
 import { keyOf, isGroup } from "./history-entity-store.js";
 import { areSICompatible, axesFit } from "./history-units.js";
-import { typesCompatible, GRAPH_SCOPE_KEYS, HEADER_ALIGNS, CURVE_LEVEL_KEYS, CURVE_VALUE_KEYS, CURVE_FIELD_OF, CARD_ENTITY_KEYS, GRAPH_DEFAULTS, isCurveType, isRowType } from "./history-options.js";
+import { appendAll, insertAll } from "./history-arrays.js";
+import { typesCompatible, GRAPH_SCOPE_KEYS, HEADER_ALIGNS, CURVE_LEVEL_KEYS, CURVE_VALUE_KEYS, CURVE_FIELD_OF, CARD_ENTITY_KEYS, GRAPH_DEFAULTS, isCurveType, isRowType, sameValue } from "./history-options.js";
 
 // The icon of an entity without its own, by its device class (mini-graph-card's)
 const DEVICE_CLASS_ICONS = { humidity: 'mdi:water-percent', illuminance: 'mdi:brightness-5', temperature: 'mdi:thermometer',
     battery: 'mdi:battery', pressure: 'mdi:gauge', power: 'mdi:flash', signal_strength: 'mdi:wifi', motion: 'mdi:walk',
     door: 'mdi:door-closed', window: 'mdi:window-closed', presence: 'mdi:account', light: 'mdi:lightbulb' };
-import { appendAll, insertAll } from "./history-arrays.js";
 const Chart = window.HXLocal_Chart;
 
 // The room above a timeline's or arrowline's rows when they fill the graph, in px (rowsTopRoom):
@@ -39,10 +39,10 @@ export class CardGraphs
     // (a mixed bar/line graph is sized like a line graph, plus the interval selector)
     calcGraphHeight(type, n, config)
     {
-        const h = config?.height, _units = this.unitsRowHeight(type, config);
+        const h = config.height, _units = this.unitsRowHeight(type, config);
         switch( type ) {
             case 'line': return ( h ? h : this.pconfig.lineGraphHeight ) + _units;
-            case 'bar':  return ( h ? h : config?._mixed ? this.pconfig.lineGraphHeight : this.pconfig.barGraphHeight ) + 24 + _units;
+            case 'bar':  return ( h ? h : config._mixed ? this.pconfig.lineGraphHeight : this.pconfig.barGraphHeight ) + 24 + _units;
             default:
                 // (room for its tooltip, as large as its size says — see tooltipSize; its rows
                 // moved down when they fill it — rowsTopRoom)
@@ -200,13 +200,12 @@ export class CardGraphs
         let _blockGroupId = Symbol();
         let _blockGraphs = [];
         const _flushBlock = () => {
-            _blockGraphs.sort((a, b) => (a.entities[0]?.graphIndex ?? 0) - (b.entities[0]?.graphIndex ?? 0));
+            _blockGraphs.sort((a, b) => this.graphIndexOf(a) - this.graphIndexOf(b));
             appendAll(_result, _blockGraphs);
             _blockGraphs = [];
         };
         for( let en of this.store.list ) {
-            if( typeof en !== 'object' ) continue;
-            const _g = this.graphs.find(gr => gr.entities.some(e => keyOf(e) === keyOf(en)));
+            const _g = this.graphOf(en);
             if( !_g || _seen.has(_g) ) continue;
             if( en.groupId !== _blockGroupId ) { _flushBlock(); _blockGroupId = en.groupId; }
             _seen.add(_g);
@@ -216,9 +215,20 @@ export class CardGraphs
         return _result;
     }
 
-    _firstGraph()
+    // The graph showing entry e; the graph of a chart
+    graphOf(e)
     {
-        return this.graphsInDisplayOrder()[0] ?? null;
+        return this.graphs.find(g => g.entities.includes(e)) ?? null;
+    }
+    graphOfChart(chart)
+    {
+        return this.graphs.find(g => g.chart === chart) ?? null;
+    }
+
+    // Graph g's place among the graphs (its entities': the same for all) — none: 0, before them
+    graphIndexOf(g)
+    {
+        return g?.entities[0]?.graphIndex ?? 0;
     }
 
     // The graph immediately before/after g on screen — needed to number a new graph's
@@ -250,12 +260,12 @@ export class CardGraphs
     {
         const _lastEntity = g.entities[g.entities.length - 1];
         const _list = this.store.list;
-        const _startIdx = this.store.indexOf(keyOf(_lastEntity));
+        const _startIdx = _list.indexOf(_lastEntity);
         if( _startIdx < 0 ) return null;
         for( let i = _startIdx + 1; i < _list.length; i++ ) {
             const _e = _list[i];
-            if( typeof _e !== 'object' || _e.groupId === g.groupId ) continue;
-            const _candidateG = this.graphs.find(gr => gr !== g && gr.entities.some(en => keyOf(en) === keyOf(_e)));
+            if( _e.groupId === g.groupId ) continue;
+            const _candidateG = this.graphOf(_e);
             if( _candidateG ) return _candidateG;
         }
         return null;
@@ -275,25 +285,16 @@ export class CardGraphs
         this._releaseGraph(g);
     }
 
-    // Removes g.entities[idx] and detaches g. If any entities remain, rebuilds g's
-    // replacement in the same spot (right before whatever graph followed g) with the same
-    // groupId — same "remove one entity from a combined graph" shared by splitCurve,
-    // the cross-graph legend drag (source side), and entity removal. Callers still handle
-    // whatever they do with the removed entity afterward (recreate it elsewhere, drop it,
-    // move it into a target graph, etc.) — this only ever rebuilds what's LEFT of g.
-    // nextG defaults to nextGroup(g), computed here — but a caller that mutates
-    // pconfig.entities' order or their groupId BEFORE calling this (e.g. splitCurve,
-    // regrouping the just-extracted entity under its new groupId first) must compute and
-    // pass its own, since nextGroup's scan depends on that order already being final.
-    // Returns the removed entity.
-    detachAndRebuildRemaining(g, idx, nextG = undefined)
+    // Entity idx of graph g taken out: g removed, and rebuilt with the others, if any, before
+    // nextG — in the same place: the graph below it (nextGraph), unless the caller, changing the
+    // list's order or g's group first, gives the one it had. Returns the entity: what becomes of
+    // it (rebuilt elsewhere, moved to another graph, dropped) is the caller's
+    detachAndRebuildRemaining(g, idx, nextG = this.nextGraph(g))
     {
         const _entity = g.entities[idx];
         const _remaining = g.entities.filter((_, i) => i !== idx);
-        const _origGroupId = g.groupId;
-        const _nextG = nextG !== undefined ? nextG : this.nextGroup(g);
         this.detachGraph(g);
-        this.rebuildGraph(_remaining, _origGroupId, _nextG);
+        this.rebuildGraph(_remaining, nextG);
         return _entity;
     }
 
@@ -375,23 +376,14 @@ export class CardGraphs
         return this.g_id++;
     }
 
-    // Graphs gs taken off the page
-    removeGraphs(gs)
-    {
-        for( const g of gs ) this.detachGraph(g);
-    }
-
     // Graphs moved (in their display order) put right before (before) or after graph tgt on
     // the page; → whether they could be (false: a graph not where it should be — the page
     // re-rendered under it)
     placeGraphs(moved, tgt, before)
     {
-        // (found again by their ids: the page may have been rendered again since)
         const _gl = this.byId('graphlist');
-        const _div = g => this.byId(`graph${g.id}`)?.parentNode.parentNode;
-        const _divs = moved.map(_div);
-        const _tgtDiv = _div(tgt);
-        if( !_gl || _divs.some(d => !d || d.parentNode !== _gl) || _tgtDiv?.parentNode !== _gl ) return false;
+        const _divs = moved.map(g => this.graphDiv(g)), _tgtDiv = this.graphDiv(tgt);
+        if( !_gl || [..._divs, _tgtDiv].some(d => d.parentNode !== _gl) ) return false;
         let _anchor = _tgtDiv;
         if( !before ) {
             _anchor = _tgtDiv.nextSibling;
@@ -419,8 +411,7 @@ export class CardGraphs
     // group of its own)
     linkedBlock(g)
     {
-        const _index = h => h.entities[0]?.graphIndex ?? 0;
-        return this.sameGroup(g, g) ? this.graphs.filter(h => this.sameGroup(h, g)).sort((a, b) => _index(a) - _index(b)) : [g];
+        return this.sameGroup(g, g) ? this.graphs.filter(h => this.sameGroup(h, g)).sort((a, b) => this.graphIndexOf(a) - this.graphIndexOf(b)) : [g];
     }
 
     // Same group of linked graphs (a static YAML graph split by double-click, or a group
@@ -438,69 +429,50 @@ export class CardGraphs
         this._updateGroupLinkMarkers();
     }
 
-    addGraph(entity_id, options = {})
+    addGraph(entry, place = {})
     {
         // (its chart built at the end of the operation adding it — this one alone, or the one
         // it's part of: see buildingGraphs)
-        this.buildingGraphs(() => this._addGraph(entity_id, options));
+        this.buildingGraphs(() => this._addGraph(entry, place));
     }
 
-    _addGraph(entity_id, { noAutoGroup = false, color = null, fill = null, before = null, hidden = undefined, isStatic = false, interval = null, groupId = null, entry = null, into = null, combine = this.pconfig.combineSameUnits } = {})
+    // Shows a curve, as its entry says (its series, its group, its type, its look — an entry of
+    // the entity list, or a new one, added to it): in a graph of its group it can join (its type,
+    // its sub-graph); one without a group, in the last graph if its units are compatible
+    // (combineSameUnits); else in a new graph placed right before `before` (last when null).
+    //   noAutoGroup  never joins a graph: a new graph
+    //   into         the graph it joins (a graph menu's Add), whatever the rules above
+    _addGraph(entry, { noAutoGroup = false, before = null, into = null } = {})
     {
-        // Shows an entity: in a graph of its group it can join (its type, its sub-graph),
-        // else — a new entity, without a group — in the last graph if its units are
-        // compatible (combineSameUnits), else in a new graph placed right before `before`
-        // (last when null). Options:
-        //   noAutoGroup  never joins a graph: a new graph
-        //   color, fill  the curve's color, else its entry's / entityOptions' / the palette's
-        //   hidden       the curve hidden (else as its entry or entityOptions say)
-        //   isStatic     a graph defined in YAML (no close button; kept static when rebuilt)
-        //   interval     the bar interval of the graph
-        //   groupId      the group the entity belongs to
-        //   entry        its entry of the entity list (pconfig.entities), when it has one
-        //   combine      without a group, joins the last graph whose units are compatible
-        //   into         the graph it joins (a graph menu's Add), whatever the rules above
-
+        const entity_id = entry.entity;
         if( this.stateOf(entity_id) == undefined ) return;
 
-        const { graphProps: _graphProps, options: entityOptions } = this._optionsInGraph(entity_id, { groupId, graphId: entry?.graphId });
+        const { graphProps: _graphProps, options: entityOptions } = this._optionsInGraph(entity_id, entry);
 
-        // (let: becomes the graph's type below, once combined)
-        let type = ( entry?.type ?? entityOptions?.type ) || this.baseTypeOf(entity_id);
+        // (the entity's own display type — kept per entity, since a graph can hold both line and
+        // bar entities, see entityKind; let: becomes the graph's type below, once combined)
+        let type = entry.type || entityOptions.type || this.baseTypeOf(entity_id);
+        entry.type = type;
 
-        // The entity's single source of truth: entry is already the
-        // pconfig.entities entry when the caller has one (the `_pe ?? en` pattern used
-        // throughout this file). If not (a genuinely new entity), create one now and use
-        // it — g.entities[0] below is this SAME object, never a copy, so there is nothing
-        // left to keep in sync between "session" and "persisted" entity data.
-        // (an entry that isn't a persisted entry yet — a plain runtime object —
-        // is registered as one, rather than leaving a second, disconnected copy)
-        const _pcEntry = this.store.add(entry ?? { entity: entity_id });
-        _pcEntry.entity = entity_id;
-        // The entity's own display type — kept per entity, since a graph can hold both
-        // line and bar entities (see entityKind)
-        _pcEntry.type = type;
-        // A YAML entity's graph stays static whichever operation rebuilds it (uncombine,
-        // drag, type change...) — not only the initial rebuild, which passes isStatic.
-        if( _pcEntry.isStatic ) isStatic = true;
+        // (g.entities are the list's own entries, never copies: nothing to keep in sync between
+        // what is shown and what is saved)
+        this.store.add(entry);
+        this._applyEntityDefaults(entry, entityOptions);
 
-        const _ownFill = this._applyEntityDefaults(_pcEntry, type, entityOptions, { color, fill, hidden });
-
-        let entities = [_pcEntry];
+        let entities = [entry];
 
         // Captured so the merged graph can be reinserted at the removed graph's DOM position
         // instead of always landing at the end of #graphlist
-        let _combineGl = null;
-        let _combineInsertBefore = null;
+        let _below = null;
         let _graphIndex;
 
-        const _cand = into && this.graphs.includes(into) ? into : noAutoGroup ? null : this._combineTarget(_pcEntry, type, groupId, combine);
+        const _cand = into && this.graphs.includes(into) ? into : noAutoGroup ? null : this._combineTarget(entry, type);
+        this._giveColor(entry, type, entityOptions, _cand?.entities.length ?? 0);
         if( _cand ) {
 
-            // If no groupId provided, adopt the target graph's groupId
-            if( groupId === null ) groupId = _cand.groupId;
-            // (its options the graph's it joins — graphId, as its groupId)
-            this.store.setGraphId(_pcEntry, _cand.graphId);
+            // In the group of the graph it joins, its options that graph's
+            entry.groupId = _cand.groupId;
+            this.store.setGraphId(entry, _cand.graphId);
             entityOptions.graphId = _cand.graphId;
 
             // Joining an existing graph always adopts its groupId AND its graphIndex —
@@ -508,37 +480,27 @@ export class CardGraphs
             // inserting into a solid block of several linked graphs (the only case where
             // a groupId's members could have different graphIndex values) is forbidden
             // elsewhere, so every entity of _cand already shares one value.
-            _graphIndex = _cand.entities[0].graphIndex ?? 1;
+            _graphIndex = this.graphIndexOf(_cand);
 
-            this._freeColorIn(this.groupCurves(groupId, _cand), _pcEntry, _ownFill);
+            this._freeColorIn(this.groupCurves(entry.groupId, _cand), entry);
 
             // Add the new entity to the previous ones
             entities = _cand.entities.concat(entities);
 
-            // Capture the DOM position of the graph being removed
-            const _candDiv = this.graphDiv(_cand);
-            _combineGl = _candDiv.parentNode;
-            let _sib = _candDiv.nextSibling;
-            while( _sib && !_combineGl.contains(_sib) ) _sib = _sib.nextSibling;
-            _combineInsertBefore = _sib;
-
-            // Delete the old graph, will be regenerated below including the new entity
-            _candDiv.remove();
-            this.graphs.splice(this.graphs.indexOf(_cand), 1);
-            this._releaseGraph(_cand);
+            // Its graph replaced by the new one, in its place
+            _below = this.graphDiv(_cand).nextSibling;
+            this.detachGraph(_cand);
 
         } else {
+            // (a brand-new graph: a group of its own)
+            if( !isGroup(entry.groupId) ) entry.groupId = this.store.newGroupId();
             _graphIndex = this._newGraphIndex(before);
-            this._freeColorIn(this.groupCurves(groupId), _pcEntry, _ownFill);
+            this._freeColorIn(this.groupCurves(entry.groupId), entry);
         }
         for( let e of entities ) e.graphIndex = _graphIndex;
 
-        // entityOptions.groupId was frozen before the combine block resolved the final
-        // groupId (e.g. adopting the target graph's groupId when it was null) — resync it
-        // here so the graph object built below gets the correct, final groupId. _pcEntry
-        // is g.entities[0] itself (no separate copy), so it must be kept in step too.
-        entityOptions.groupId = groupId;
-        _pcEntry.groupId = groupId;
+        // (the group it's in now: the graph built below takes it)
+        entityOptions.groupId = entry.groupId;
 
         // Y axis bounds: the graph's own options first, else the first entity of the graph
         // that sets them (on its YAML entry), else entityOptions — taken from every entity
@@ -555,31 +517,26 @@ export class CardGraphs
             type = entities.some(e => e.type === 'bar') ? 'bar' : 'line';
         const _mixed = type === 'bar' && entities.some(e => e.type !== 'bar');
         entityOptions._mixed = _mixed;
-        // The bar interval of the graph: the one asked for, else the one saved with its
-        // entities (any of them — a line entity rebuilt last must not reset it), else the
+        // The bar interval of the graph: the one saved with its entities (any of them — a line entity rebuilt last must not reset it), else the
         // configured one. Needed before the graph is built: it decides how bar entities
         // are drawn (bars, or raw curves for interval 4).
-        const _graphInterval = interval ?? entities.map(e => e.interval).find(v => v !== undefined && v !== null)
-            ?? entityOptions?.interval ?? this.resolveOption(null, 'interval');
+        const _graphInterval = entities.map(e => e.interval).find(v => v !== undefined && v !== null)
+            ?? entityOptions.interval ?? this.resolveOption(null, 'interval');
         entityOptions._graphInterval = _graphInterval;
 
         const h = this.calcGraphHeight(type, entities.length, entityOptions);
 
-        const e = this._graphElement(type, h, _graphIndex, _graphInterval);
+        const e = this._graphElement(type, h, _graphInterval);
 
-        this._placeGraphElement(e, before, _combineGl, _combineInsertBefore);
+        this._placeGraphElement(e, _below ?? ( before && this.graphDiv(before) ));
 
         // For bar graphs, the interval button opens the interval menu (as the range's)
         if( type == 'bar' && !this.ui.hideInterval )
             this.listenMenuButton(this.byId(`bd-${this.g_id}`), 'interval', this.g_id);
 
         // The graph, its chart built once the operation knows all its curves (buildingGraphs)
-        const _g = this.addGraphToCanvas(this.newGraphId(), type, entities, entityOptions, isStatic);
+        const _g = this.addGraphToCanvas(this.newGraphId(), type, entities, entityOptions, !!entry.isStatic, h);
         this.updateGraphHeader(_g); this._showPlot(_g);
-        if( interval !== null && interval !== undefined ) {
-            _g.interval = interval;
-            this.showBarInterval(_g);
-        }
     }
 
     // fn run as one operation on the graphs: the graphs it adds given all their curves first,
@@ -602,9 +559,7 @@ export class CardGraphs
             this.buildChart(g);
             this.restoreYAxisLock(g);
         }
-        if( !_new.length ) return;
-        this._updateMoVisibility();
-        this._updateGroupLinkMarkers();
+        if( _new.length ) this.refreshGraphControls();
     }
 
     // Graph g let go — taken off the page, or made again —: its chart destroyed (Chart.js lets
@@ -623,29 +578,17 @@ export class CardGraphs
     // then none); its curves given what it shows
     restoreYAxisLock(g)
     {
-        const _v = g.entities.map(e => JSON.stringify(e.yAxisLock ?? null));
-        const _ranges = _v.every(v => v === _v[0]) ? g.entities[0]?.yAxisLock : undefined;
+        const _lock = g.entities[0]?.yAxisLock, _ranges = g.entities.every(e => sameValue(e.yAxisLock, _lock)) ? _lock : undefined;
         for( const e of g.entities ) e.yAxisLock = _ranges ?? undefined;
         if( _ranges ) g.chart.hecSetYAxisLocked(true, _ranges);
     }
 
-    // A new graph's element e put in the page: where the graph it was combined from was (its
-    // parent combineGl, before combineNext), else right before graph `before`, else last
-    _placeGraphElement(e, before, combineGl, combineNext)
+    // A new graph's element e put in the page: right before next, else last (before the toolbar
+    // under the graphs)
+    _placeGraphElement(e, next)
     {
         const gl = this.byId('graphlist');
-        const _tgtDiv = ( before && before.canvas?.parentNode ) ? this.graphDiv(before) : null;
-        if( combineNext && (combineGl ?? gl).contains(combineNext) ) {
-            (combineGl ?? gl).insertBefore(e, combineNext);
-        } else if( _tgtDiv && _tgtDiv.parentNode ) {
-            // Insert right before `before` — "the graph this one belongs right before".
-            // `before` null (or no longer valid) falls through to the last-position
-            // fallback below, same as "nothing after it, insert last".
-            _tgtDiv.parentNode.insertBefore(e, _tgtDiv);
-        } else {
-            const _footer = this._footerAnchor(gl);
-            if( _footer ) gl.insertBefore(e, _footer); else gl.appendChild(e);
-        }
+        gl.insertBefore(e, next?.parentNode === gl ? next : this._footerAnchor(gl));
     }
 
     // An entity's options in the graph at place ({ groupId, graphId } — an entry's): from the
@@ -672,7 +615,7 @@ export class CardGraphs
     // on — a curve moved to another graph keeps them, as its color. Not the graph's
     // properties (yAxis, showState, showStats, showStateFor, showStatsFor): an exception agreed
     // by the user (CLAUDE.md, STANDARD) — they belong to the graph, resolved from it when drawn
-    // (resolveYAxis, _resolveShow)
+    // (resolveYAxis, showValues)
     _levelFields(id, place, keys = CURVE_LEVEL_KEYS)
     {
         const at = { entity: id, groupId: place?.groupId ?? null, graphId: place?.graphId };
@@ -707,59 +650,38 @@ export class CardGraphs
         return out;
     }
 
-    // An entry's display settings it doesn't set itself: the color asked for (color, fill),
-    // else the configuration's (colorSet), else the palette's; then each option from
-    // entityOptions or the card's defaults. Returns the entry's own fill, as it was before
-    // (an explicit per-entity fill always wins over the defaults and the palette's fill).
-    _applyEntityDefaults(e, type, entityOptions, { color, fill, hidden })
+    // An entry's display settings it doesn't set itself, but its color (_giveColor): each option
+    // from entityOptions or the card's defaults — its own from now on, see _levelFields
+    _applyEntityDefaults(e, entityOptions)
     {
-        const _ownFill = e.fill;
-        // (a fill given — its own, asked for, a level's —, else the default: a bar's, solid)
-        const _fillGiven = _ownFill !== undefined || fill != null || entityOptions?.fill !== undefined;
-        // (lineColor — a color by place in a graph, its place: the YAML's, else where it's added —:
-        // its graph's above its graph's color, the card's above the card's color, below
-        // entityOptions' — each level's the more precise of its own, below the levels above it)
-        const _gid = entityOptions?.groupId ?? null, _graphId = entityOptions?.graphId;
-        e.linePlace ??= this.graphs.find(g => g.groupId === _gid && g.graphId === _graphId)?.entities.length ?? 0;
-        if( color == null ) {
-            const _lc = this._lineColorAt(e.entity, entityOptions, e.linePlace);
-            if( _lc !== undefined ) { color = _lc; e.colorSet = true; }
-        }
+        const L = this._levelFields(e.entity, entityOptions);
+        for( const k in L ) e[k] = e[k] ?? L[k];
+        e.hidden ??= entityOptions.hidden;
+        // (written on it, as its other options: another device takes it from there)
+        if( e.type === 'bar' ) e.lineMode ??= this.defaultLineModeOf(e.type);
+    }
 
-        e.fill = e.fill ?? TRANSPARENT;
-
-        // (for every type — a timeline doesn't draw them, but they must round-trip through
-        // drag, uncombine and type changes)
-        if( color ) {
-            e.color = color;
-            // (its own fill, else the default one — the card's, its graph's or entityOptions')
-            e.fill = fill ?? entityOptions?.fill ?? TRANSPARENT;
-        } else if( entityOptions?.color ) {
-            e.color = entityOptions?.color;
-            e.fill = _ownFill ?? entityOptions?.fill ?? TRANSPARENT;
-            e.colorSet = true;
-        } else if( e.color == null ) {
-            // (none yet — a black chosen is a color like any other —, automatic: its class's color — the graph it joins gives it another one of its
-            // class if that one's taken in its group, see _freeColorIn —, else the palette's)
-            e.color = this.autoColor(e, []);
-            e.fill = _ownFill ?? entityOptions?.fill ?? 'light';
+    // An entry's color and fill, those it doesn't set itself: the configuration's (colorSet),
+    // else an automatic color; a level's fill, else its default. place: its place in the graph
+    // it's added to, for lineColor's color by place — the YAML's kept —: its graph's above its
+    // graph's color, the card's above the card's color, below entityOptions' — each level's the
+    // more precise of its own, below the levels above it
+    _giveColor(e, type, entityOptions, place)
+    {
+        e.linePlace ??= place;
+        if( e.color == null ) {
+            e.color = this._lineColorAt(e.entity, entityOptions, e.linePlace) ?? entityOptions.color;
+            if( e.color != null ) e.colorSet = true;
         }
-        e.fill = fillKept(e.fill);
+        const _colored = e.color != null;
+        // (automatic: its class's color — the graph it joins gives it another one of its class if
+        // that one's taken in its group, see _freeColorIn —, else the palette's)
+        if( !_colored ) e.color = this.autoColor(e, []);
+        e.fill = fillKept(e.fill ?? entityOptions.fill ?? defaultFill(type, _colored));
         // A color that isn't a constant (an entity's, thresholds) or isn't valid: the
         // palette's where none applies (see entityColor)
         if( !colorSpec(e.color)?.color )
             e.paletteColor = e.paletteColor ?? this.getNextDefaultColor().color;
-
-        // (every option of the curve the levels give it: its own from now on — see _levelFields)
-        const L = this._levelFields(e.entity, entityOptions);
-        for( const k in L ) e[k] = e[k] ?? L[k];
-        e.hidden     = hidden !== undefined ? hidden : (e.hidden ?? entityOptions?.hidden);
-
-        // (a bar's and a timeline's default fill: solid, its color defined or not)
-        if( ( type == 'bar' || type == 'timeline' ) && !_fillGiven ) e.fill = 'solid';
-        if( type == 'bar' ) e.lineMode = e.lineMode ?? entityOptions?.lineMode ?? this.defaultLineModeOf(type);
-
-        return _ownFill;
     }
 
     // Can curves (entities) be shown in one graph — never more than two multiples of one SI
@@ -780,23 +702,23 @@ export class CardGraphs
     //   re-combinable later.
     // - Dynamic with no groupId (brand-new entity from the UI): only the last graph is
     //   considered, joined if it has the same type and, for curves, compatible units
-    //   (combine: combineSameUnits, or a graph rebuilt)
+    //   (combineSameUnits)
     // Never a graph already showing its series (a curve once per graph) — but in its own
     // group, one already showing another curve of it (a copy: the same series several times
     // in a YAML graph, mini-graph-card's way — see keyOf)
-    _combineTarget(e, type, groupId, combine)
+    _combineTarget(e, type)
     {
         const _free = g => !g.entities.some(x => x.entity === e.entity);
-        const _freeOfCurve = g => !g.entities.some(x => keyOf(x) === keyOf(e));
+        const _freeOfCurve = g => !g.entities.includes(e);
         // (set by the user: never two multiples of one SI unit on one axis — more than two in a
         // graph, imposed by siConversionFactor: the curve in another graph of its group, axesFit)
         const _fits = g => this.fitsAxes([...g.entities, e]);
-        if( groupId !== null )
-            return this.graphs.filter(g => g.groupId === groupId && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e) && _fits(g)).pop() ?? null;
+        if( isGroup(e.groupId) )
+            return this.graphs.filter(g => this.sameGroup(g, e) && _freeOfCurve(g) && typesCompatible(g.type, type) && g.entities[0]?.graphKey === e.graphKey && this._sameSavedGraph(g.entities[0], e) && _fits(g)).pop() ?? null;
 
         const _last = this.graphs[this.graphs.length - 1];
         return _last && _free(_last) && _last.type === type && _fits(_last) &&
-               ( type == 'timeline' || combine && areSICompatible(this.valueUnitOf(e), this.valueUnitOf(_last.entities[0])) )
+               ( type == 'timeline' || this.pconfig.combineSameUnits && areSICompatible(this.valueUnitOf(e), this.valueUnitOf(_last.entities[0])) )
             ? _last : null;
     }
 
@@ -805,16 +727,12 @@ export class CardGraphs
     // class (classColors), else the palette's — only for a color the card picked: one the
     // configuration sets (colorSet) is kept. (Checked against the real target, whether or not
     // the caller knew it — e.g. a brand-new entity created from the curve menu.)
-    _freeColorIn(curves, e, ownFill)
+    _freeColorIn(curves, e)
     {
         if( e.color === undefined || e.colorSet ) return;
         const _usedColors = curves.filter(x => x !== e).map(x => x.color);
         if( !_usedColors.includes(e.color) ) return;
-        const _free = this.autoColor(e, _usedColors);
-        if( _free ) {
-            e.color = _free;
-            if( ownFill !== undefined ) e.fill = fillKept(ownFill);
-        }
+        e.color = this.autoColor(e, _usedColors) ?? e.color;
     }
 
     // lineColor's color for entity at place (linePlace) in the graph at graphPlace ({ groupId,
@@ -827,7 +745,7 @@ export class CardGraphs
             ?? ( _g?.color === undefined && this.getEntityOptions(entity)?.color === undefined ? this.pconfig.cardOptions.lineColor?.[place] : undefined );
     }
 
-    // The color the configuration gives curve e, as when it's made (_applyEntityDefaults):
+    // The color the configuration gives curve e, as when it's made (_giveColor):
     // its YAML line's, else lineColor's, else its graph's, entityOptions', the card's
     // (undefined: none — its color automatic, autoColor)
     configuredColor(e)
@@ -877,14 +795,8 @@ export class CardGraphs
     // graph's, rounded up, + 1 (or 1 if there are no graphs yet).
     _newGraphIndex(before)
     {
-        if( before?.entities?.[0]?.graphIndex !== undefined ) {
-            const _prevG = this.previousGraph(before);
-            const _beforeIdx = _prevG?.entities?.[0]?.graphIndex ?? 0;
-            return (_beforeIdx + before.entities[0].graphIndex) / 2;
-        }
-        const _all = this.graphsInDisplayOrder();
-        const _lastIdx = _all[_all.length - 1]?.entities?.[0]?.graphIndex;
-        return _lastIdx !== undefined ? Math.ceil(_lastIdx) + 1 : 1;
+        if( before ) return ( this.graphIndexOf(this.previousGraph(before)) + this.graphIndexOf(before) ) / 2;
+        return Math.ceil(this.graphIndexOf(this.graphsInDisplayOrder().pop())) + 1;
     }
 
     // Graph g's plot shown unless none of its curves is drawn (showGraph: false on each —
@@ -897,25 +809,12 @@ export class CardGraphs
 
     // The element of a new graph (its header, canvas, interval selector),
     // not yet in the page
-    _graphElement(type, h, graphIndex, graphInterval)
+    _graphElement(type, h, graphInterval)
     {
         let html = '';
-        // Spacing between graphs: a margin-top on this graph's own container unless it's
-        // the very first one on the page — found by comparing its own graphIndex to the
-        // current first graph's (this graph doesn't exist in this.graphs yet). Not by this.graphs.length (a transient
-        // count during construction that doesn't reflect final display order — e.g.
-        // rebuilding a graph in the middle of the page still finds this.graphs empty at
-        // that moment). Also skipped if the previous graph has showTimeLabels === false.
-        // A margin (not a <br> sibling) is structurally part of this graph's own div, so
-        // it can never end up misplaced relative to it — same reasoning as the toolbar.
-        const _currentFirst = this._firstGraph();
-        const _isFirstOnPage = !_currentFirst || graphIndex <= (_currentFirst.entities?.[0]?.graphIndex ?? Infinity);
-        const _prevG = _isFirstOnPage ? null : this.graphsInDisplayOrder().filter(g => (g.entities?.[0]?.graphIndex ?? Infinity) < graphIndex).pop();
-        const _prevShowTimeLabels = _prevG ? _prevG.showTimeLabels : true;
-        const _graphMarginTop = (!_isFirstOnPage && _prevShowTimeLabels) ? 8 : 0;
         // Its header: its title, or its name and its icon (filled by updateGraphHeader)
         html += `<div class='hec-graph-header'></div>`;
-        html += `<div style='height:${h}px;margin-top:${_graphMarginTop}px;position:relative'>`;
+        html += `<div style='height:${h}px;position:relative'>`;
         html += `<canvas id="graph${this.g_id}" height="${h}px"></canvas>`;
         if( type == 'bar' && !this.ui.hideInterval )
             html += this.createIntervalSelectorHtml(this.g_id, graphInterval);
@@ -930,16 +829,11 @@ export class CardGraphs
     // Rebuilding a graph
     // --------------------------------------------------------------------------------------
 
-    // Builds one graph of group groupId from entities (in that order), right before graph
-    // nextG (null: at the end) — combined into one graph whatever their units, each with its
-    // persisted entry of that group, its color and fill. options: more addGraph options for
-    // each (e.g. the graph's interval)
-    rebuildGraph(entities, groupId, nextG, options = {})
+    // Builds one graph from entities — entries of one group, in that order —, right before
+    // graph nextG (null: at the end): combined into one graph whatever their units
+    rebuildGraph(entities, nextG)
     {
-        this.buildingGraphs(() => entities.forEach((en, i) => {
-            const _pe = this.store.inGroup(keyOf(en), groupId);
-            this.addGraph(en.entity, { noAutoGroup: i === 0, combine: true, color: en.color, fill: en.fill, before: nextG, groupId, entry: _pe ?? en, ...options });
-        }));
+        this.buildingGraphs(() => entities.forEach((e, i) => this.addGraph(e, { noAutoGroup: i === 0, before: nextG })));
     }
 
     getNextDefaultColor()
@@ -957,30 +851,10 @@ export class CardGraphs
         // (the default colors given from the palette's start)
         this.pconfig.nextDefaultColor = 0;
         // Group by groupId, preserving first-occurrence order
-        const _groupMap = new Map();
-        const _groupOrder = [];
-        for( let e of this.store.list ) {
-            const _groupId = typeof e === 'object' ? e.groupId : undefined;
-            const _key = _groupId ?? Symbol();
-            if( !_groupMap.has(_key) ) {
-                _groupMap.set(_key, { groupId: _groupId, entities: [] });
-                _groupOrder.push(_key);
-            }
-            _groupMap.get(_key).entities.push(e);
-        }
-        // Sort each group's entities by their initial graphIndex — captured here,
-        // before any recomputation — so a solid block of several linked graphs
-        // (same groupId, different graphIndex) gets rebuilt in the order it was
-        // actually displayed in, not pconfig.entities' array order (which must stay
-        // untouched below for re-combine to keep working when a type becomes
-        // compatible again). Stable sort: entities that already share one
-        // graphIndex (one graph) keep their relative order.
-        for( let _group of _groupMap.values() )
-            _group.entities.sort((a, b) => (a.graphIndex ?? 0) - (b.graphIndex ?? 0));
-        // Physically regroup the persisted list the same way — never interleaved
-        // again, so its order stays the single source of truth for display order
-        // everywhere else (neighbor lookups, graphIndex averaging).
-        this.store.regroup();
+        // The list put in groups, never interleaved: its order is the display order's. A group
+        // rebuilt in the order its graphs were shown in (graphIndex, before any is worked out
+        // again) — the entities of one graph keep the list's
+        const _groups = this.store.regroup().map(l => l.sort((a, b) => ( a.graphIndex ?? 0 ) - ( b.graphIndex ?? 0 )));
 
         // Rebuild: call addGraph one entity at a time
         // (each in its group: _combineTarget)
@@ -989,18 +863,8 @@ export class CardGraphs
         // graph are combined again (see addGraph). Statics never persist graphIndex,
         // so for them this is always undefined === undefined — graphKey decides.
         this._rebuildGraphIndex = new Map(this.store.list.map(e => [e, e.graphIndex]));
-        this.buildingGraphs(() => { for( let _key of _groupOrder ) {
-            const _group = _groupMap.get(_key);
-            // _group.entities is sorted by graphIndex above — walk it in that order
-            // and always pass no `before`: addGraph's own combine logic
-            // (matched by groupId) merges compatible entities regardless, and any
-            // entity that can't combine simply becomes a new graph appended after
-            // whatever's been built so far — correct precisely because we're
-            // walking the group in its true display order already.
-            _group.entities.forEach((_e) => {
-                this.addGraph(_e.entity, { color: _e.color, fill: _e.fill, hidden: _e.hidden, isStatic: _e.isStatic, interval: _e.interval, groupId: _group.groupId, entry: _e });
-            });
-        } });
+        // (none placed before another: one that joins no graph is added last)
+        this.buildingGraphs(() => { for( const e of _groups.flat() ) this.addGraph(e); });
         this._rebuildGraphIndex = null;
         // The rebuild just recomputed graphIndex (and default colors, etc.) fresh
         // from scratch — persist that result now rather than leaving storage stale

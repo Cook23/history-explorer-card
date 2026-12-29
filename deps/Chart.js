@@ -288,7 +288,6 @@
       Chart.defaults = require(25);
       Chart.Element = require(26);
       Chart.elements = require(40);
-      Chart.Interaction = require(28);
       Chart.platform = require(48);
 
       require(31)(Chart);
@@ -328,7 +327,7 @@
         window.HXLocal_Chart = Chart;
       }
 
-    }, { "15": 15, "18": 18, "23": 23, "24": 24, "25": 25, "26": 26, "27": 27, "28": 28, "29": 29, "30": 30, "31": 31, "32": 32, "33": 33, "35": 35, "40": 40, "45": 45, "48": 48, "49": 49, "50": 50, "52": 52, "53": 53, "54": 54, "55": 55, "57": 57,  }], 15: [function (require, module, exports) {
+    }, { "15": 15, "18": 18, "23": 23, "24": 24, "25": 25, "26": 26, "27": 27, "29": 29, "30": 30, "31": 31, "32": 32, "33": 33, "35": 35, "40": 40, "45": 45, "48": 48, "49": 49, "50": 50, "52": 52, "53": 53, "54": 54, "55": 55, "57": 57,  }], 15: [function (require, module, exports) {
       'use strict';
 
       var defaults = require(25);
@@ -336,10 +335,6 @@
       var helpers = require(45);
 
       defaults._set('bar', {
-        hover: {
-          mode: 'label' },
-
-
         scales: {
           xAxes: [{
             type: 'category',
@@ -409,7 +404,6 @@
             rectangle._index = index;
 
             rectangle._model = {
-              datasetLabel: dataset.label,
               label: chart.data.labels[index],
               borderSkipped: custom.borderSkipped ? custom.borderSkipped : rectangleOptions.borderSkipped,
               backgroundColor: custom.backgroundColor ? custom.backgroundColor : helpers.valueAtIndexOrDefault(dataset.backgroundColor, index, rectangleOptions.backgroundColor),
@@ -432,17 +426,14 @@
             var model = rectangle._model;
             var vscale = me.getValueScale();
             var base = vscale.getBasePixel();
-            var horizontal = vscale.isHorizontal();
             var ruler = me._ruler || me.getRuler();
             var vpixels = me.calculateBarValuePixels(me.index, index);
             var ipixels = me.calculateBarIndexPixels(me.index, index, ruler);
 
-            model.horizontal = horizontal;
             model.base = reset ? base : vpixels.base;
-            model.x = horizontal ? reset ? base : vpixels.head : ipixels.center;
-            model.y = horizontal ? ipixels.center : reset ? base : vpixels.head;
-            model.height = horizontal ? ipixels.size : undefined;
-            model.width = horizontal ? undefined : ipixels.size;
+            model.x = ipixels.center;
+            model.y = reset ? base : vpixels.head;
+            model.width = ipixels.size;
           },
 
           /**
@@ -516,9 +507,8 @@
             var stackCount = me.getStackCount();
             var datasetIndex = me.index;
             var pixels = [];
-            var isHorizontal = scale.isHorizontal();
-            var start = isHorizontal ? scale.left : scale.top;
-            var end = start + (isHorizontal ? scale.width : scale.height);
+            var start = scale.left;
+            var end = start + scale.width;
             var i, ilen;
 
             for (i = 0, ilen = me.getMeta().data.length; i < ilen; ++i) {
@@ -670,18 +660,6 @@
             model.backgroundColor = custom.hoverBackgroundColor ? custom.hoverBackgroundColor : helpers.valueAtIndexOrDefault(dataset.hoverBackgroundColor, index, helpers.getHoverColor(model.backgroundColor));
             model.borderColor = custom.hoverBorderColor ? custom.hoverBorderColor : helpers.valueAtIndexOrDefault(dataset.hoverBorderColor, index, helpers.getHoverColor(model.borderColor));
             model.borderWidth = custom.hoverBorderWidth ? custom.hoverBorderWidth : helpers.valueAtIndexOrDefault(dataset.hoverBorderWidth, index, model.borderWidth);
-          },
-
-          removeHoverStyle: function (rectangle) {
-            var dataset = this.chart.data.datasets[rectangle._datasetIndex];
-            var index = rectangle._index;
-            var custom = rectangle.custom || {};
-            var model = rectangle._model;
-            var rectangleElementOptions = this.chart.options.elements.rectangle;
-
-            model.backgroundColor = custom.backgroundColor ? custom.backgroundColor : helpers.valueAtIndexOrDefault(dataset.backgroundColor, index, rectangleElementOptions.backgroundColor);
-            model.borderColor = custom.borderColor ? custom.borderColor : helpers.valueAtIndexOrDefault(dataset.borderColor, index, rectangleElementOptions.borderColor);
-            model.borderWidth = custom.borderWidth ? custom.borderWidth : helpers.valueAtIndexOrDefault(dataset.borderWidth, index, rectangleElementOptions.borderWidth);
           } });
 
 
@@ -698,10 +676,6 @@
       defaults._set('line', {
         showLines: true,
         spanGaps: false,
-
-        hover: {
-          mode: 'label' },
-
 
         scales: {
           xAxes: [{
@@ -742,11 +716,6 @@
             // Update Line
             if (showLine) {
               custom = line.custom || {};
-
-              // Compatibility: If the properties are defined with only the old name, use those values
-              if (dataset.tension !== undefined && dataset.lineTension === undefined) {
-                dataset.lineTension = dataset.tension;
-              }
 
               // Utility
               line._scale = scale;
@@ -851,14 +820,6 @@
             var pointOptions = me.chart.options.elements.point;
             var x, y;
 
-            // Compatibility: If the properties are defined with only the old name, use those values
-            if (dataset.radius !== undefined && dataset.pointRadius === undefined) {
-              dataset.pointRadius = dataset.radius;
-            }
-            if (dataset.hitRadius !== undefined && dataset.pointHitRadius === undefined) {
-              dataset.pointHitRadius = dataset.hitRadius;
-            }
-
             x = xScale.getPixelForValue(typeof value === 'object' ? value : NaN, index, datasetIndex);
             y = reset ? yScale.getBasePixel() : me.calculatePointY(value, index, datasetIndex);
 
@@ -884,7 +845,6 @@
               hecVirtual: hecVirtual,
               // Appearance
               radius: hecVirtual ? 0 : custom.radius || helpers.valueAtIndexOrDefault(dataset.pointRadius, index, pointOptions.radius),
-              pointStyle: custom.pointStyle || helpers.valueAtIndexOrDefault(dataset.pointStyle, index, pointOptions.pointStyle),
               backgroundColor: me.getPointBackgroundColor(point, index),
               borderColor: me.getPointBorderColor(point, index),
               borderWidth: me.getPointBorderWidth(point, index),
@@ -987,27 +947,6 @@
             model.backgroundColor = custom.hoverBackgroundColor || helpers.valueAtIndexOrDefault(dataset.pointHoverBackgroundColor, index, helpers.getHoverColor(model.backgroundColor));
             model.borderColor = custom.hoverBorderColor || helpers.valueAtIndexOrDefault(dataset.pointHoverBorderColor, index, helpers.getHoverColor(model.borderColor));
             model.borderWidth = custom.hoverBorderWidth || helpers.valueAtIndexOrDefault(dataset.pointHoverBorderWidth, index, model.borderWidth);
-          },
-
-          removeHoverStyle: function (point) {
-            var me = this;
-            var dataset = me.chart.data.datasets[point._datasetIndex];
-            var index = point._index;
-            var custom = point.custom || {};
-            var model = point._model;
-
-            // Compatibility: If the properties are defined with only the old name, use those values
-            if (dataset.radius !== undefined && dataset.pointRadius === undefined) {
-              dataset.pointRadius = dataset.radius;
-            }
-
-            model.radius = custom.radius || helpers.valueAtIndexOrDefault(dataset.pointRadius, index, me.chart.options.elements.point.radius);
-            // (fork) a point no longer hovered goes back to the size of the points shown —
-            // Alt's too (deps/chart-hec.js, hecSampleRadius), not to none
-            model.radius = Chart.hecSampleRadius(me.chart, point, model.radius);
-            model.backgroundColor = me.getPointBackgroundColor(point, index);
-            model.borderColor = me.getPointBorderColor(point, index);
-            model.borderWidth = me.getPointBorderWidth(point, index);
           } });
 
       };
@@ -1017,7 +956,6 @@
 
       var defaults = require(25);
       var helpers = require(45);
-      var Interaction = require(28);
       var platform = require(48);
 
       module.exports = function (Chart) {
@@ -1062,9 +1000,7 @@
           var newOptions = chart.options;
 
           // Update Scale(s) with options
-          if (newOptions.scale) {
-            chart.scale.options = newOptions.scale;
-          } else if (newOptions.scales) {
+          if (newOptions.scales) {
             newOptions.scales.xAxes.concat(newOptions.scales.yAxes).forEach(function (scaleOptions) {
               chart.scales[scaleOptions.id].options = scaleOptions;
               // (fork) ticks.minor / ticks.major following a change of ticks
@@ -1230,7 +1166,6 @@
           ensureScalesHaveIDs: function () {
             var options = this.options;
             var scalesOptions = options.scales || {};
-            var scaleOptions = options.scale;
 
             helpers.each(scalesOptions.xAxes, function (xAxisOptions, index) {
               xAxisOptions.id = xAxisOptions.id || 'x-axis-' + index;
@@ -1239,10 +1174,6 @@
             helpers.each(scalesOptions.yAxes, function (yAxisOptions, index) {
               yAxisOptions.id = yAxisOptions.id || 'y-axis-' + index;
             });
-
-            if (scaleOptions) {
-              scaleOptions.id = scaleOptions.id || 'scale';
-            }
           },
 
           /**
@@ -1262,15 +1193,6 @@
               (options.scales.yAxes || []).map(function (yAxisOptions) {
                 return { options: yAxisOptions, dtype: 'linear', dposition: 'left' };
               }));
-
-            }
-
-            if (options.scale) {
-              items.push({
-                options: options.scale,
-                dtype: 'radialLinear',
-                isDefault: true,
-                dposition: 'chartArea' });
 
             }
 
@@ -1296,12 +1218,6 @@
               scales[scale.id] = scale;
               scale.mergeTicksOptions();
 
-              // TODO(SB): I think we should be able to remove this custom case (options.scale)
-              // and consider it as a regular scale part of the "scales"" map only! This would
-              // make the logic easier and remove some useless? custom code.
-              if (item.isDefault) {
-                me.scale = scale;
-              }
             });
 
             Chart.scaleService.addScalesToLayout(this);
@@ -1338,25 +1254,6 @@
             }, me);
 
             return newControllers;
-          },
-
-          /**
-              * Reset the elements of all datasets
-              * @private
-              */
-          resetElements: function () {
-            var me = this;
-            helpers.each(me.data.datasets, function (dataset, datasetIndex) {
-              me.getDatasetMeta(datasetIndex).controller.reset();
-            }, me);
-          },
-
-          /**
-             * Resets the chart back to it's state before the initial animation
-             */
-          reset: function () {
-            this.resetElements();
-            this.tooltip.initialize();
           },
 
           update: function (config) {
@@ -1427,7 +1324,6 @@
                 if (_cur && _cur._view) _stillValid.push(_cur);
               });
               if (_stillValid.length) {
-                me.updateHoverStyle(_stillValid, me.options.hover.mode, true);
                 var _tt = me.tooltip;
                 if (_tt && (_tt._options.enabled || _tt._options.custom)) {
                   _tt._active = _stillValid;
@@ -1551,18 +1447,6 @@
 
             me.clear();
 
-            // High-level default behavior: the Y-axis lock auto-resets when the
-            // graph's own type changes (e.g. line <-> bar) — entirely Chart.js's own
-            // responsibility, no card involvement. Detected by comparing config.type
-            // across draw() calls, since the card mutates the same chart instance's
-            // type in place rather than recreating it.
-            if (me._hecLastType === undefined) {
-              me._hecLastType = me.config.type;
-            } else if (me._hecLastType !== me.config.type) {
-              me._hecLastType = me.config.type;
-              if (me._hecYAxisLock) me._hecReleaseYAxes();
-            }
-
             if (helpers.isNullOrUndef(easingValue)) {
               easingValue = 1;
             }
@@ -1577,10 +1461,6 @@
             helpers.each(me.boxes, function (box) {
               box.draw(me.chartArea);
             }, me);
-
-            if (me.scale) {
-              me.scale.draw();
-            }
 
             me.drawDatasets(easingValue);
             me._drawTooltip(easingValue);
@@ -1684,13 +1564,6 @@
 
             plugins.notify(me, 'afterTooltipDraw', [args]);
           },
-
-          // Get the single element that was clicked on
-          // @return : An object containing the dataset index and element index of the matching element. Also contains the rectangle that was draw
-          getElementAtEvent: function (e) {
-            return Interaction.modes.single(this, e);
-          },
-
 
           getDatasetMeta: function (datasetIndex) {
             var me = this;
@@ -1815,18 +1688,6 @@
             helpers.each(listeners, function (listener, type) {
               platform.removeEventListener(me, type, listener);
             });
-          },
-
-          updateHoverStyle: function (elements, mode, enabled) {
-            var method = enabled ? 'setHoverStyle' : 'removeHoverStyle';
-            var element, i, ilen;
-
-            for (i = 0, ilen = elements.length; i < ilen; ++i) {
-              element = elements[i];
-              if (element) {
-                this.getDatasetMeta(element._datasetIndex).controller[method](element);
-              }
-            }
           },
 
           /**
@@ -2034,20 +1895,9 @@
           // later, at its single click (chart-hec.js tapAtSingleClick), out of any event
           _hecApplyActive: function (e) {
             var me = this;
-            var hoverOptions = me.options.hover;
-            var changed;
-            // Remove styling for last active (even if it may still be active)
-            if (me.lastActive.length) {
-              me.updateHoverStyle(me.lastActive, hoverOptions.mode, false);
-            }
-
-            // Built in hover styling — (fork) a no-op: the hover look drawn on the chart's overlay
-            // (deps/chart-hec.js updateHoverStyle, _hecPaintOverlay)
-            if (me.active.length && hoverOptions.mode) {
-              me.updateHoverStyle(me.active, hoverOptions.mode, true);
-            }
-
-            changed = !helpers.arrayEquals(me.active, me.lastActive);
+            // (fork) no hover styling here: the hover look is drawn on the chart's overlay
+            // (deps/chart-hec.js _hecPaintOverlay)
+            var changed = !helpers.arrayEquals(me.active, me.lastActive);
 
             // Remember Last Actives
             me.lastActive = me.active;
@@ -2077,7 +1927,7 @@
 
       };
 
-    }, { "25": 25, "28": 28, "45": 45, "48": 48 }], 24: [function (require, module, exports) {
+    }, { "25": 25, "45": 45, "48": 48 }], 24: [function (require, module, exports) {
       'use strict';
 
       var helpers = require(45);
@@ -2303,46 +2153,6 @@
             }
           },
 
-          draw: function () {
-            var meta = this.getMeta();
-            var elements = meta.data || [];
-            var ilen = elements.length;
-            var i = 0;
-
-            if (meta.dataset) {
-              meta.dataset.draw();
-            }
-
-            for (; i < ilen; ++i) {
-              elements[i].draw();
-            }
-          },
-
-          removeHoverStyle: function (element, elementOpts) {
-            var dataset = this.chart.data.datasets[element._datasetIndex];
-            var index = element._index;
-            var custom = element.custom || {};
-            var valueOrDefault = helpers.valueAtIndexOrDefault;
-            var model = element._model;
-
-            model.backgroundColor = custom.backgroundColor ? custom.backgroundColor : valueOrDefault(dataset.backgroundColor, index, elementOpts.backgroundColor);
-            model.borderColor = custom.borderColor ? custom.borderColor : valueOrDefault(dataset.borderColor, index, elementOpts.borderColor);
-            model.borderWidth = custom.borderWidth ? custom.borderWidth : valueOrDefault(dataset.borderWidth, index, elementOpts.borderWidth);
-          },
-
-          setHoverStyle: function (element) {
-            var dataset = this.chart.data.datasets[element._datasetIndex];
-            var index = element._index;
-            var custom = element.custom || {};
-            var valueOrDefault = helpers.valueAtIndexOrDefault;
-            var getHoverColor = helpers.getHoverColor;
-            var model = element._model;
-
-            model.backgroundColor = custom.hoverBackgroundColor ? custom.hoverBackgroundColor : valueOrDefault(dataset.hoverBackgroundColor, index, getHoverColor(model.backgroundColor));
-            model.borderColor = custom.hoverBorderColor ? custom.hoverBorderColor : valueOrDefault(dataset.hoverBorderColor, index, getHoverColor(model.borderColor));
-            model.borderWidth = custom.hoverBorderWidth ? custom.hoverBorderWidth : valueOrDefault(dataset.hoverBorderWidth, index, model.borderWidth);
-          },
-
           /**
               * @private
               */
@@ -2429,55 +2239,6 @@
       var color = require(3);
       var helpers = require(45);
 
-      function interpolate(start, view, model, ease) {
-        var keys = Object.keys(model);
-        var i, ilen, key, actual, origin, target, type, c0, c1;
-
-        for (i = 0, ilen = keys.length; i < ilen; ++i) {
-          key = keys[i];
-
-          target = model[key];
-
-          // if a value is added to the model after pivot() has been called, the view
-          // doesn't contain it, so let's initialize the view to the target value.
-          if (!view.hasOwnProperty(key)) {
-            view[key] = target;
-          }
-
-          actual = view[key];
-
-          if (actual === target || key[0] === '_') {
-            continue;
-          }
-
-          if (!start.hasOwnProperty(key)) {
-            start[key] = actual;
-          }
-
-          origin = start[key];
-
-          type = typeof target;
-
-          if (type === typeof origin) {
-            if (type === 'string') {
-              c0 = color(origin);
-              if (c0.valid) {
-                c1 = color(target);
-                if (c1.valid) {
-                  view[key] = c1.mix(c0, ease).rgbString();
-                  continue;
-                }
-              }
-            } else if (type === 'number' && isFinite(origin) && isFinite(target)) {
-              view[key] = origin + (target - origin) * ease;
-              continue;
-            }
-          }
-
-          view[key] = target;
-        }
-      }
-
       var Element = function (configuration) {
         helpers.extend(this, configuration);
         this.initialize.apply(this, arguments);
@@ -2502,13 +2263,6 @@
           var me = this;
           me._view = me._model;
           return me;
-        },
-
-        tooltipPosition: function () {
-          return {
-            x: this._model.x,
-            y: this._model.y };
-
         },
 
         hasValue: function () {
@@ -2542,9 +2296,6 @@
               if (key === 'scales') {
                 // scale config merging is complex. Add our own function here for that
                 target[key] = helpers.scaleMerge(tval, sval);
-              } else if (key === 'scale') {
-                // used in polar area & radar charts since there is only one scale
-                target[key] = helpers.merge(tval, [Chart.scaleService.getScaleDefaults(sval.type), sval]);
               } else {
                 helpers._merger(key, target, source, options);
               }
@@ -2587,33 +2338,6 @@
 
         };
 
-        helpers.where = function (collection, filterCallback) {
-          if (helpers.isArray(collection) && Array.prototype.filter) {
-            return collection.filter(filterCallback);
-          }
-          var filtered = [];
-
-          helpers.each(collection, function (item) {
-            if (filterCallback(item)) {
-              filtered.push(item);
-            }
-          });
-
-          return filtered;
-        };
-        helpers.findIndex = Array.prototype.findIndex ?
-        function (array, callback, scope) {
-          return array.findIndex(callback, scope);
-        } :
-        function (array, callback, scope) {
-          scope = scope === undefined ? array : scope;
-          for (var i = 0, ilen = array.length; i < ilen; ++i) {
-            if (callback.call(scope, array[i], i, array)) {
-              return i;
-            }
-          }
-          return -1;
-        };
         helpers.findNextWhere = function (arrayToSearch, filterCallback, startIndex) {
           // Default to start of the array
           if (helpers.isNullOrUndef(startIndex)) {
@@ -2654,30 +2378,8 @@
             return min;
           }, Number.POSITIVE_INFINITY);
         };
-        helpers.sign = Math.sign ?
-        function (x) {
-          return Math.sign(x);
-        } :
-        function (x) {
-          x = +x; // convert to a number
-          if (x === 0 || isNaN(x)) {
-            return x;
-          }
-          return x > 0 ? 1 : -1;
-        };
-        helpers.log10 = Math.log10 ?
-        function (x) {
-          return Math.log10(x);
-        } :
-        function (x) {
-          return Math.log(x) / Math.LN10;
-        };
-        helpers.toRadians = function (degrees) {
-          return degrees * (Math.PI / 180);
-        };
-        helpers.distanceBetweenPoints = function (pt1, pt2) {
-          return Math.sqrt(Math.pow(pt2.x - pt1.x, 2) + Math.pow(pt2.y - pt1.y, 2));
-        };
+        helpers.sign = Math.sign;
+        helpers.log10 = Math.log10;
         helpers.aliasPixel = function (pixelWidth) {
           return pixelWidth % 2 === 0 ? 0 : 0.5;
         };
@@ -2807,16 +2509,10 @@
             }
           }
         };
-        helpers.nextItem = function (collection, index, loop) {
-          if (loop) {
-            return index >= collection.length - 1 ? collection[0] : collection[index + 1];
-          }
+        helpers.nextItem = function (collection, index) {
           return index >= collection.length - 1 ? collection[collection.length - 1] : collection[index + 1];
         };
-        helpers.previousItem = function (collection, index, loop) {
-          if (loop) {
-            return index <= 0 ? collection[collection.length - 1] : collection[index - 1];
-          }
+        helpers.previousItem = function (collection, index) {
           return index <= 0 ? collection[0] : collection[index - 1];
         };
         // Implementation of the nice number algorithm used in determining where axis labels will go
@@ -2847,22 +2543,6 @@
 
           return niceFraction * Math.pow(10, exponent);
         };
-        // Request animation polyfill - http://www.paulirish.com/2011/requestanimationframe-for-smart-animating/
-        helpers.requestAnimFrame = function () {
-          if (typeof window === 'undefined') {
-            return function (callback) {
-              callback();
-            };
-          }
-          return window.requestAnimationFrame ||
-          window.webkitRequestAnimationFrame ||
-          window.mozRequestAnimationFrame ||
-          window.oRequestAnimationFrame ||
-          window.msRequestAnimationFrame ||
-          function (callback) {
-            return window.setTimeout(callback, 1000 / 60);
-          };
-        }();
         // -- DOM methods
         helpers.getRelativePosition = function (evt, chart) {
           var mouseX, mouseY;
@@ -2870,15 +2550,8 @@
           var canvas = evt.currentTarget || evt.srcElement;
           var boundingRect = canvas.getBoundingClientRect();
 
-          var touches = e.touches;
-          if (touches && touches.length > 0) {
-            mouseX = touches[0].clientX;
-            mouseY = touches[0].clientY;
-
-          } else {
-            mouseX = e.clientX;
-            mouseY = e.clientY;
-          }
+          mouseX = e.clientX;
+          mouseY = e.clientY;
 
           // Scale mouse coordinates into canvas coordinates
           // by following the pattern laid out by 'jerryj' in the comments of
@@ -3024,18 +2697,9 @@
           ctx.font = font;
           var longest = 0;
           helpers.each(arrayOfThings, function (thing) {
-            // Undefined strings and arrays should not be measured
-            if (thing !== undefined && thing !== null && helpers.isArray(thing) !== true) {
+            // Undefined strings should not be measured
+            if (thing !== undefined && thing !== null) {
               longest = helpers.measureText(ctx, data, gc, longest, thing);
-            } else if (helpers.isArray(thing)) {
-              // if it is an array lets measure each element
-              // to do maybe simplify this function a bit so we can do this more recursively?
-              helpers.each(thing, function (nestedThing) {
-                // Undefined strings and arrays should not be measured
-                if (nestedThing !== undefined && nestedThing !== null && !helpers.isArray(nestedThing)) {
-                  longest = helpers.measureText(ctx, data, gc, longest, nestedThing);
-                }
-              });
             }
           });
 
@@ -3059,24 +2723,7 @@
           }
           return longest;
         };
-        helpers.numberOfLabelLines = function (arrayOfThings) {
-          var numberOfLines = 1;
-          helpers.each(arrayOfThings, function (thing) {
-            if (helpers.isArray(thing)) {
-              if (thing.length > numberOfLines) {
-                numberOfLines = thing.length;
-              }
-            }
-          });
-          return numberOfLines;
-        };
-
-        helpers.color = !color ?
-        function (value) {
-          console.error('Color.js not found!');
-          return value;
-        } :
-        function (value) {
+        helpers.color = function (value) {
           /* global CanvasGradient */
           if (value instanceof CanvasGradient) {
             value = defaults.global.defaultColor;
@@ -3093,221 +2740,7 @@
         };
       };
 
-    }, { "25": 25, "3": 3, "45": 45 }], 28: [function (require, module, exports) {
-      'use strict';
-
-      var helpers = require(45);
-
-      /**
-                                  * Helper function to get relative position for an event
-                                  * @param {Event|IEvent} event - The event to get the position for
-                                  * @param {Chart} chart - The chart
-                                  * @returns {Point} the event position
-                                  */
-      function getRelativePosition(e, chart) {
-        if (e.native) {
-          return {
-            x: e.x,
-            y: e.y };
-
-        }
-
-        return helpers.getRelativePosition(e, chart);
-      }
-
-      /**
-         * Helper function to traverse all of the visible elements in the chart
-         * @param chart {chart} the chart
-         * @param handler {Function} the callback to execute for each visible item
-         */
-      function parseVisibleItems(chart, handler) {
-        var datasets = chart.data.datasets;
-        var meta, i, j, ilen, jlen;
-
-        for (i = 0, ilen = datasets.length; i < ilen; ++i) {
-          if (!chart.isDatasetVisible(i)) {
-            continue;
-          }
-
-          meta = chart.getDatasetMeta(i);
-          for (j = 0, jlen = meta.data.length; j < jlen; ++j) {
-            var element = meta.data[j];
-            // (hecVirtual: a curve-shaping point of the 'smart' line mode — not a value)
-            if (!element._view.skip && !element._view.hecVirtual) {
-              handler(element);
-            }
-          }
-        }
-      }
-
-      /**
-         * Helper function to get the items that intersect the event position
-         * @param items {ChartElement[]} elements to filter
-         * @param position {Point} the point to be nearest to
-         * @return {ChartElement[]} the nearest items
-         */
-      function getIntersectItems(chart, position) {
-        var elements = [];
-
-        parseVisibleItems(chart, function (element) {
-          if (element.inRange(position.x, position.y)) {
-            elements.push(element);
-          }
-        });
-
-        return elements;
-      }
-
-      /**
-         * Helper function to get the items nearest to the event position considering all visible items in teh chart
-         * @param chart {Chart} the chart to look at elements from
-         * @param position {Point} the point to be nearest to
-         * @param intersect {Boolean} if true, only consider items that intersect the position
-         * @param distanceMetric {Function} function to provide the distance between points
-         * @return {ChartElement[]} the nearest items
-         */
-      function getNearestItems(chart, position, intersect, distanceMetric) {
-        var minDistance = Number.POSITIVE_INFINITY;
-        var nearestItems = [];
-
-        parseVisibleItems(chart, function (element) {
-          if (intersect && !element.inRange(position.x, position.y)) {
-            return;
-          }
-
-          var center = element.getCenterPoint();
-          var distance = distanceMetric(position, center);
-
-          if (distance < minDistance) {
-            nearestItems = [element];
-            minDistance = distance;
-          } else if (distance === minDistance) {
-            // Can have multiple items at the same distance in which case we sort by size
-            nearestItems.push(element);
-          }
-        });
-
-        return nearestItems;
-      }
-
-      /**
-         * Get a distance metric function for two points based on the
-         * axis mode setting
-         * @param {String} axis the axis mode. x|y|xy
-         */
-      function getDistanceMetricForAxis(axis) {
-        var useX = axis.indexOf('x') !== -1;
-        var useY = axis.indexOf('y') !== -1;
-
-        return function (pt1, pt2) {
-          var deltaX = useX ? Math.abs(pt1.x - pt2.x) : 0;
-          var deltaY = useY ? Math.abs(pt1.y - pt2.y) : 0;
-          return Math.sqrt(Math.pow(deltaX, 2) + Math.pow(deltaY, 2));
-        };
-      }
-
-
-      /**
-         * @interface IInteractionOptions
-         */
-      /**
-             * If true, only consider items that intersect the point
-             * @name IInterfaceOptions#boolean
-             * @type Boolean
-             */
-
-      /**
-                 * Contains interaction related functions
-                 * @namespace Chart.Interaction
-                 */
-      module.exports = {
-        // Helper function for different modes
-        modes: {
-          single: function (chart, e) {
-            var position = getRelativePosition(e, chart);
-            var elements = [];
-
-            parseVisibleItems(chart, function (element) {
-              if (element.inRange(position.x, position.y)) {
-                elements.push(element);
-                return elements;
-              }
-            });
-
-            return elements.slice(0, 1);
-          },
-
-
-          /**
-              * nearest mode returns the element closest to the point
-              * @function Chart.Interaction.modes.intersect
-              * @param chart {chart} the chart we are returning items from
-              * @param e {Event} the event we are find things at
-              * @param options {IInteractionOptions} options to use
-              * @return {Chart.Element[]} Array of elements that are under the point. If none are found, an empty array is returned
-              */
-          // Mixed bar/line graph: a curve point close to the pointer wins (the curves are
-          // drawn over the bars), else the bar under the pointer, else the plain 'nearest'.
-          // Plain 'nearest' alone would always prefer the dense curve points, even with the
-          // pointer right on a bar.
-          hecMixed: function (chart, e, options) {
-            var position = getRelativePosition(e, chart);
-            var best = null, bestDist = 8;
-            parseVisibleItems(chart, function (element) {
-              if (chart.getDatasetMeta(element._datasetIndex).bar) return;
-              var cp = element.getCenterPoint();
-              var d = Math.sqrt(Math.pow(position.x - cp.x, 2) + Math.pow(position.y - cp.y, 2));
-              if (d < bestDist) { bestDist = d; best = element; }
-            });
-            if (best) return [best];
-            var onBar = getIntersectItems(chart, position).filter(function (element) {
-              return chart.getDatasetMeta(element._datasetIndex).bar;
-            });
-            if (onBar.length) return onBar.slice(0, 1);
-            return module.exports.modes.nearest(chart, e, { intersect: false, axis: options.axis });
-          },
-
-          nearest: function (chart, e, options) {
-            var position = getRelativePosition(e, chart);
-            options.axis = options.axis || 'xy';
-            var distanceMetric = getDistanceMetricForAxis(options.axis);
-            var nearestItems = getNearestItems(chart, position, options.intersect, distanceMetric);
-
-            // We have multiple items at the same distance from the event. Now sort by smallest
-            if (nearestItems.length > 1) {
-              nearestItems.sort(function (a, b) {
-                var sizeA = a.getArea();
-                var sizeB = b.getArea();
-                var ret = sizeA - sizeB;
-
-                if (ret === 0) {
-                  // if equal sort by dataset index
-                  ret = a._datasetIndex - b._datasetIndex;
-                }
-
-                return ret;
-              });
-            }
-
-            let e0 = nearestItems.slice(0, 1);
-
-            // Hide the elements if they're too far from the mouse pointer (Alex)
-            if( !options.intersect && e0.length > 0 ) {
-                const cp = e0[0].getCenterPoint();
-                const d = position.y - cp.y;
-                if( d > 20 || d < -5 ) e0 = [];     // 20 pixels below the curve and 5 pixels above
-            }
-
-            // Return only 1 item
-            return e0;
-          },
-
-
-        } };
-
-
-
-    }, { "45": 45 }], 29: [function (require, module, exports) {
+    }, { "25": 25, "3": 3, "45": 45 }], 29: [function (require, module, exports) {
       'use strict';
 
       var defaults = require(25);
@@ -3332,12 +2765,8 @@
         events: ['pointerdown', 'pointermove', 'pointerout', 'pointerup', 'pointercancel', 'wheel', 'contextmenu'],
         hover: {
           onHover: null,
-          mode: 'nearest',
-          intersect: true,
-          hoverEnabled: true,
-          animationDuration: 400 },
+          hoverEnabled: true },
 
-        onClick: null,
         defaultColor: 'rgba(0,0,0,0.1)',
         defaultFontColor: '#666',
         defaultFontFamily: "'Helvetica Neue', 'Helvetica', 'Arial', sans-serif",
@@ -3380,7 +2809,7 @@
       module.exports = function (Chart) {
 
         function filterByPosition(array, position) {
-          return helpers.where(array, function (v) {
+          return array.filter(function (v) {
             return v.position === position;
           });
         }
@@ -3445,18 +2874,6 @@
           },
 
           /**
-              * Remove a layoutItem from a chart
-              * @param {Chart} chart - the chart to remove the box from
-              * @param {Object} layoutItem - the item to remove from the layout
-              */
-          removeBox: function (chart, layoutItem) {
-            var index = chart.boxes ? chart.boxes.indexOf(layoutItem) : -1;
-            if (index !== -1) {
-              chart.boxes.splice(index, 1);
-            }
-          },
-
-          /**
               * Sets (or updates) options on the given `item`.
               * @param {Chart} chart - the chart in which the item lives (or will be added to)
               * @param {Object} item - the item to configure with the given options
@@ -3508,7 +2925,6 @@
             var rightBoxes = filterByPosition(chart.boxes, 'right');
             var topBoxes = filterByPosition(chart.boxes, 'top');
             var bottomBoxes = filterByPosition(chart.boxes, 'bottom');
-            var chartAreaBoxes = filterByPosition(chart.boxes, 'chartArea');
 
             // Sort boxes by weight. A higher weight is further away from the chart area
             sortByWeight(leftBoxes, true);
@@ -3808,15 +3224,6 @@
               bottom: totalTopBoxesHeight + maxChartAreaHeight };
 
 
-            // Step 9
-            helpers.each(chartAreaBoxes, function (box) {
-              box.left = chart.chartArea.left;
-              box.top = chart.chartArea.top;
-              box.right = chart.chartArea.right;
-              box.bottom = chart.chartArea.bottom;
-
-              box.update(maxChartAreaWidth, maxChartAreaHeight);
-            });
           } };
 
       };
@@ -3867,25 +3274,6 @@
             });
 
             this._cacheId++;
-          },
-
-
-          /**
-              * Remove all registered plugins.
-              * @since 2.1.5
-              */
-          clear: function () {
-            this._plugins = [];
-            this._cacheId++;
-          },
-
-          /**
-              * Returns the number of registered plugins?
-              * @returns {Number}
-              * @since 2.1.5
-              */
-          count: function () {
-            return this._plugins.length;
           },
 
 
@@ -4230,11 +3618,8 @@
         // label settings
         ticks: {
           beginAtZero: false,
-          minRotation: 0,
-          maxRotation: 50,
           mirror: false,
           padding: 0,
-          reverse: false,
           display: true,
           autoSkip: true,
           autoSkipPadding: 0,
@@ -4456,10 +3841,6 @@
 
             me._ticks = ticks;
 
-            // Tick Rotation
-            me.beforeCalculateTickRotation();
-            me.calculateTickRotation();
-            me.afterCalculateTickRotation();
             // Fit
             me.beforeFit();
             me.fit();
@@ -4538,55 +3919,6 @@
 
           //
 
-          beforeCalculateTickRotation: function () {
-            helpers.callback(this.options.beforeCalculateTickRotation, [this]);
-          },
-          calculateTickRotation: function () {
-            var me = this;
-            var context = me.ctx;
-            var tickOpts = me.options.ticks;
-            var labels = labelsFromTicks(me._ticks);
-
-            // Get the width of each grid by calculating the difference
-            // between x offsets between 0 and 1.
-            var tickFont = parseFontOptions(tickOpts);
-            context.font = tickFont.font;
-
-            var labelRotation = tickOpts.minRotation || 0;
-
-            if (labels.length && me.options.display && me.isHorizontal()) {
-              var originalLabelWidth = helpers.longestText(context, tickFont.font, labels, me.longestTextCache);
-              var labelWidth = originalLabelWidth;
-              var cosRotation, sinRotation;
-
-              // Allow 3 pixels x2 padding either side for label readability
-              var tickWidth = me.getPixelForTick(1) - me.getPixelForTick(0) - 6;
-
-              // Max label rotation can be set or default to 90 - also act as a loop counter
-              while (labelWidth > tickWidth && labelRotation < tickOpts.maxRotation) {
-                var angleRadians = helpers.toRadians(labelRotation);
-                cosRotation = Math.cos(angleRadians);
-                sinRotation = Math.sin(angleRadians);
-
-                if (sinRotation * originalLabelWidth > me.maxHeight) {
-                  // go back one step
-                  labelRotation--;
-                  break;
-                }
-
-                labelRotation++;
-                labelWidth = cosRotation * originalLabelWidth;
-              }
-            }
-
-            me.labelRotation = labelRotation;
-          },
-          afterCalculateTickRotation: function () {
-            helpers.callback(this.options.afterCalculateTickRotation, [this]);
-          },
-
-          //
-
           beforeFit: function () {
             helpers.callback(this.options.beforeFit, [this]);
           },
@@ -4641,23 +3973,12 @@
             // Don't bother fitting the ticks if we are not showing them
             if (tickOpts.display && display) {
               var largestTextWidth = helpers.longestText(me.ctx, tickFont.font, labels, me.longestTextCache);
-              var tallestLabelHeightInLines = helpers.numberOfLabelLines(labels);
               var lineSpace = tickFont.size * 0.5;
               var tickPadding = me.options.ticks.padding;
 
               if (isHorizontal) {
                 // A horizontal axis is more constrained by the height.
-                me.longestLabelWidth = largestTextWidth;
-
-                var angleRadians = helpers.toRadians(me.labelRotation);
-                var cosRotation = Math.cos(angleRadians);
-                var sinRotation = Math.sin(angleRadians);
-
-                // TODO - improve this calculation
-                var labelHeight = sinRotation * largestTextWidth +
-                tickFont.size * tallestLabelHeightInLines +
-                lineSpace * (tallestLabelHeightInLines - 1) +
-                lineSpace; // padding
+                var labelHeight = tickFont.size + lineSpace;
 
                 minSize.height = Math.min(me.maxHeight, minSize.height + labelHeight + tickPadding);
 
@@ -4769,31 +4090,6 @@
           getValueForPixel: helpers.noop,
 
           /**
-                                           * Returns the location of the tick at the given index
-                                           * The coordinate (0, 0) is at the upper-left corner of the canvas
-                                           */
-          getPixelForTick: function (index) {
-            var me = this;
-            var offset = me.options.offset;
-            if (me.isHorizontal()) {
-              var innerWidth = me.width - (me.paddingLeft + me.paddingRight);
-              var tickWidth = innerWidth / Math.max(me._ticks.length - (offset ? 0 : 1), 1);
-              var pixel = tickWidth * index + me.paddingLeft;
-
-              if (offset) {
-                pixel += tickWidth / 2;
-              }
-
-              var finalVal = me.left + Math.round(pixel);
-              finalVal += me.isFullWidth() ? me.margins.left : 0;
-              return finalVal;
-            }
-            var innerHeight = me.height - (me.paddingTop + me.paddingBottom);
-            return me.top + index * (innerHeight / (me._ticks.length - 1));
-          },
-
-
-          /**
               * Returns the pixel for the minimum chart value
               * The coordinate (0, 0) is at the upper-left corner of the canvas
               */
@@ -4829,7 +4125,6 @@
             var gridLines = options.gridLines;
             var scaleLabel = options.scaleLabel;
 
-            var isRotated = me.labelRotation !== 0;
             var isHorizontal = me.isHorizontal();
 
             var ticks = me.getTicks();
@@ -4844,7 +4139,6 @@
             var scaleLabelFontColor = helpers.valueOrDefault(scaleLabel.fontColor, globalDefaults.defaultFontColor);
             var scaleLabelFont = parseFontOptions(scaleLabel);
             var scaleLabelPadding = helpers.options.toPadding(scaleLabel.padding);
-            var labelRotationRadians = helpers.toRadians(me.labelRotation);
 
             // (fork) the rows' names above them (hecLabelsAbove)
             var _names = !isHorizontal && me.chart._hecRowNames ? me.chart._hecRowNames() : null;
@@ -4887,13 +4181,13 @@
 
                 if (options.position === 'bottom') {
                   // bottom
-                  textBaseline = !isRotated ? 'top' : 'middle';
-                  textAlign = !isRotated ? 'center' : 'right';
+                  textBaseline = 'top';
+                  textAlign = 'center';
                   labelY = me.top + labelYOffset;
                 } else {
                   // top
-                  textBaseline = !isRotated ? 'bottom' : 'middle';
-                  textAlign = !isRotated ? 'center' : 'left';
+                  textBaseline = 'bottom';
+                  textAlign = 'center';
                   labelY = me.bottom - labelYOffset;
                 }
 
@@ -4906,7 +4200,7 @@
                 labelX = me.getPixelForTick(index) + optionTicks.labelOffset; // x values for optionTicks (need to consider offsetLabel option)
                 // (fork) a label centred on its tick that would go past the chart's edge (3 px
                 // from it): not drawn — no room is kept at the ends for it (see fit)
-                if (!isRotated && textAlign === 'center' && label !== null && label !== undefined && label !== '') {
+                if (label !== '') {
                   context.font = ( tick.major ? majorTickFont : tickFont ).font;
                   var _w = computeTextSize(context, label, context.font);
                   if (labelX - _w / 2 < 3 || labelX + _w / 2 > me.chart.width - 3) label = '';
@@ -4964,7 +4258,6 @@
                 glColor: lineColor,
                 glBorderDash: borderDash,
                 glBorderDashOffset: borderDashOffset,
-                rotation: -1 * labelRotationRadians,
                 label: label,
                 major: tick.major,
                 textBaseline: textBaseline,
@@ -5015,7 +4308,6 @@
                 // has made them (_hecLabelsAlphaOf)
                 context.globalAlpha *= me.chart._hecLabelsAlphaOf(me);
                 context.translate(itemToDraw.labelX, itemToDraw.labelY);
-                context.rotate(itemToDraw.rotation);
                 context.font = itemToDraw.major ? majorTickFont.font : tickFont.font;
                 context.fillStyle = itemToDraw.major ? majorTickFontColor : tickFontColor;
                 context.textBaseline = itemToDraw.textBaseline;
@@ -5393,9 +4685,7 @@
         tooltips: {
           enabled: true,
           custom: null,
-          mode: 'nearest',
           position: 'average',
-          intersect: true,
           backgroundColor: 'rgba(0,0,0,0.8)',
           titleFontStyle: 'bold',
           titleSpacing: 2,
@@ -5422,24 +4712,6 @@
           callbacks: {
             // Args are: (tooltipItems, data)
             beforeTitle: helpers.noop,
-            title: function (tooltipItems, data) {
-              // Pick first xLabel for now
-              var title = '';
-              var labels = data.labels;
-              var labelCount = labels ? labels.length : 0;
-
-              if (tooltipItems.length > 0) {
-                var item = tooltipItems[0];
-
-                if (item.xLabel) {
-                  title = item.xLabel;
-                } else if (labelCount > 0 && item.index < labelCount) {
-                  title = labels[item.index];
-                }
-              }
-
-              return title;
-            },
             afterTitle: helpers.noop,
 
             // Args are: (tooltipItems, data)
@@ -5447,15 +4719,6 @@
 
             // Args are: (tooltipItem, data)
             beforeLabel: helpers.noop,
-            label: function (tooltipItem, data) {
-              var label = data.datasets[tooltipItem.datasetIndex].label || '';
-
-              if (label) {
-                label += ': ';
-              }
-              label += tooltipItem.yLabel;
-              return label;
-            },
             labelColor: function (tooltipItem, chart) {
               var meta = chart.getDatasetMeta(tooltipItem.datasetIndex);
               var activeElement = meta.data[tooltipItem.index];
@@ -5504,7 +4767,7 @@
         // @return : new tooltip item
         function createTooltipItem(element) {
           var xScale = element._xScale;
-          var yScale = element._yScale || element._scale; // handle radar || polarArea charts
+          var yScale = element._yScale;
           var index = element._index;
           var datasetIndex = element._datasetIndex;
 
@@ -5537,7 +4800,6 @@
             bodyFontColor: tooltipOpts.bodyFontColor,
             _bodyFontFamily: valueOrDefault(tooltipOpts.bodyFontFamily, globalDefaults.defaultFontFamily),
             _bodyFontStyle: valueOrDefault(tooltipOpts.bodyFontStyle, globalDefaults.defaultFontStyle),
-            _bodyAlign: tooltipOpts.bodyAlign,
             bodyFontSize: valueOrDefault(tooltipOpts.bodyFontSize, globalDefaults.defaultFontSize),
             bodySpacing: tooltipOpts.bodySpacing,
 
@@ -5546,7 +4808,6 @@
             _titleFontFamily: valueOrDefault(tooltipOpts.titleFontFamily, globalDefaults.defaultFontFamily),
             _titleFontStyle: valueOrDefault(tooltipOpts.titleFontStyle, globalDefaults.defaultFontStyle),
             titleFontSize: valueOrDefault(tooltipOpts.titleFontSize, globalDefaults.defaultFontSize),
-            _titleAlign: tooltipOpts.titleAlign,
             titleSpacing: tooltipOpts.titleSpacing,
             titleMarginBottom: tooltipOpts.titleMarginBottom,
 
@@ -5555,7 +4816,6 @@
             _footerFontFamily: valueOrDefault(tooltipOpts.footerFontFamily, globalDefaults.defaultFontFamily),
             _footerFontStyle: valueOrDefault(tooltipOpts.footerFontStyle, globalDefaults.defaultFontStyle),
             footerFontSize: valueOrDefault(tooltipOpts.footerFontSize, globalDefaults.defaultFontSize),
-            _footerAlign: tooltipOpts.footerAlign,
             footerSpacing: tooltipOpts.footerSpacing,
             footerMarginTop: tooltipOpts.footerMarginTop,
 
@@ -5786,7 +5046,6 @@
         Chart.Tooltip = Element.extend({
           initialize: function () {
             this._model = getBaseModel(this._options);
-            this._lastActive = [];
           },
 
           // (the HEC floating tooltip — _hecShowTooltip, _hecCloseTooltip,
@@ -5910,20 +5169,6 @@
                 tooltipItems.push(createTooltipItem(active[i]));
               }
 
-              // If the user provided a filter function, use it to modify the tooltip items
-              if (opts.filter) {
-                tooltipItems = tooltipItems.filter(function (a) {
-                  return opts.filter(a, data);
-                });
-              }
-
-              // If the user provided a sorting function, use it to modify the tooltip items
-              if (opts.itemSort) {
-                tooltipItems = tooltipItems.sort(function (a, b) {
-                  return opts.itemSort(a, b, data);
-                });
-              }
-
               // Determine colors for boxes
               helpers.each(tooltipItems, function (tooltipItem) {
                 labelColors.push(opts.callbacks.labelColor.call(me, tooltipItem, me._chart));
@@ -5946,7 +5191,6 @@
               model.labelTextColors = labelTextColors;
 
               // data points
-              model.dataPoints = tooltipItems;
 
               // We need to determine alignment of the tooltip
               tooltipSize = getTooltipSize(this, model);
@@ -6016,44 +5260,6 @@
               x: Math.round(x / count),
               y: Math.round(y / count) };
 
-          },
-
-          /**
-              * Gets the tooltip position nearest of the item nearest to the event position
-              * @function Chart.Tooltip.positioners.nearest
-              * @param elements {Chart.Element[]} the tooltip elements
-              * @param eventPosition {Point} the position of the event in canvas coordinates
-              * @returns {Point} the tooltip position
-              */
-          nearest: function (elements, eventPosition) {
-            var x = eventPosition.x;
-            var y = eventPosition.y;
-            var minDistance = Number.POSITIVE_INFINITY;
-            var i, len, nearestElement;
-
-            for (i = 0, len = elements.length; i < len; ++i) {
-              var el = elements[i];
-              if (el && el.hasValue()) {
-                var center = el.getCenterPoint();
-                var d = helpers.distanceBetweenPoints(eventPosition, center);
-
-                if (d < minDistance) {
-                  minDistance = d;
-                  nearestElement = el;
-                }
-              }
-            }
-
-            if (nearestElement) {
-              var tp = nearestElement.tooltipPosition();
-              x = tp.x;
-              y = tp.y;
-            }
-
-            return {
-              x: x,
-              y: y };
-
           } };
 
       };
@@ -6094,11 +5300,6 @@
           var globalOptionLineElements = globalDefaults.elements.line;
           var lastDrawnIndex = -1;
           var index, current, previous, currentVM;
-
-          // If we are looping, adding the first point again
-          if (me._loop && points.length) {
-            points.push(points[0]);
-          }
 
           ctx.save();
 
@@ -6192,7 +5393,6 @@
         elements: {
           point: {
             radius: 3,
-            pointStyle: 'circle',
             backgroundColor: defaultColor,
             borderColor: defaultColor,
             borderWidth: 1,
@@ -6205,23 +5405,6 @@
 
 
       module.exports = Element.extend({
-        inRange: function (mouseX, mouseY) {
-          var vm = this._view;
-          return vm ? Math.pow(mouseX - vm.x, 2) + Math.pow(mouseY - vm.y, 2) < Math.pow(vm.hitRadius + vm.radius, 2) : false;
-        },
-
-        getCenterPoint: function () {
-          var vm = this._view;
-          return {
-            x: vm.x,
-            y: vm.y };
-
-        },
-
-        getArea: function () {
-          return Math.PI * Math.pow(this._view.radius, 2);
-        },
-
         tooltipPosition: function () {
           var vm = this._view;
           return {
@@ -6235,7 +5418,6 @@
           var vm = this._view;
           var model = this._model;
           var ctx = this._chart.ctx;
-          var pointStyle = vm.pointStyle;
           var radius = vm.radius;
           var x = vm.x;
           var y = vm.y;
@@ -6269,7 +5451,7 @@
             ctx.fillStyle = color(ctx.fillStyle).alpha(ratio).rgbString();
           }
 
-          helpers.canvas.drawPoint(ctx, pointStyle, radius, x, y);
+          helpers.canvas.drawPoint(ctx, radius, x, y);
         } });
 
 
@@ -6291,44 +5473,6 @@
 
 
 
-      function isVertical(bar) {
-        return bar._view.width !== undefined;
-      }
-
-      /**
-         * Helper function to get the bounds of the bar regardless of the orientation
-         * @param bar {Chart.Element.Rectangle} the bar
-         * @return {Bounds} bounds of the bar
-         * @private
-         */
-      function getBarBounds(bar) {
-        var vm = bar._view;
-        var x1, x2, y1, y2;
-
-        if (isVertical(bar)) {
-          // vertical
-          var halfWidth = vm.width / 2;
-          x1 = vm.x - halfWidth;
-          x2 = vm.x + halfWidth;
-          y1 = Math.min(vm.y, vm.base);
-          y2 = Math.max(vm.y, vm.base);
-        } else {
-          // horizontal bar
-          var halfHeight = vm.height / 2;
-          x1 = Math.min(vm.x, vm.base);
-          x2 = Math.max(vm.x, vm.base);
-          y1 = vm.y - halfHeight;
-          y2 = vm.y + halfHeight;
-        }
-
-        return {
-          left: x1,
-          top: y1,
-          right: x2,
-          bottom: y2 };
-
-      }
-
       module.exports = Element.extend({
         draw: function () {
           var ctx = this._chart.ctx;
@@ -6336,25 +5480,13 @@
           var left, right, top, bottom, signX, signY, borderSkipped;
           var borderWidth = vm.borderWidth;
 
-          if (!vm.horizontal) {
-            // bar
-            left = vm.x - vm.width / 2;
-            right = vm.x + vm.width / 2;
-            top = vm.y;
-            bottom = vm.base;
-            signX = 1;
-            signY = bottom > top ? 1 : -1;
-            borderSkipped = vm.borderSkipped || 'bottom';
-          } else {
-            // horizontal bar
-            left = vm.base;
-            right = vm.x;
-            top = vm.y - vm.height / 2;
-            bottom = vm.y + vm.height / 2;
-            signX = right > left ? 1 : -1;
-            signY = 1;
-            borderSkipped = vm.borderSkipped || 'left';
-          }
+          left = vm.x - vm.width / 2;
+          right = vm.x + vm.width / 2;
+          top = vm.y;
+          bottom = vm.base;
+          signX = 1;
+          signY = bottom > top ? 1 : -1;
+          borderSkipped = vm.borderSkipped || 'bottom';
 
           // Canvas doesn't allow us to stroke inside the width so we can
           // adjust the sizes to fit if we're setting a stroke on the line
@@ -6422,41 +5554,6 @@
           }
         },
 
-        height: function () {
-          var vm = this._view;
-          return vm.base - vm.y;
-        },
-
-        inRange: function (mouseX, mouseY) {
-          var inRange = false;
-
-          if (this._view) {
-            var bounds = getBarBounds(this);
-            inRange = mouseX >= bounds.left && mouseX <= bounds.right && mouseY >= bounds.top && mouseY <= bounds.bottom;
-          }
-
-          return inRange;
-        },
-
-        getCenterPoint: function () {
-          var vm = this._view;
-          var x, y;
-          if (isVertical(this)) {
-            x = vm.x;
-            y = (vm.y + vm.base) / 2;
-          } else {
-            x = (vm.x + vm.base) / 2;
-            y = vm.y;
-          }
-
-          return { x: x, y: y };
-        },
-
-        getArea: function () {
-          var vm = this._view;
-          return vm.width * Math.abs(vm.y - vm.base);
-        },
-
         tooltipPosition: function () {
           var vm = this._view;
           return {
@@ -6491,141 +5588,16 @@
           chart.ctx.clearRect(0, 0, chart.width, chart.height);
         },
 
-        /**
-            * Creates a "path" for a rectangle with rounded corners at position (x, y) with a
-            * given size (width, height) and the same `radius` for all corners.
-            * @param {CanvasRenderingContext2D} ctx - The canvas 2D Context.
-            * @param {Number} x - The x axis of the coordinate for the rectangle starting point.
-            * @param {Number} y - The y axis of the coordinate for the rectangle starting point.
-            * @param {Number} width - The rectangle's width.
-            * @param {Number} height - The rectangle's height.
-            * @param {Number} radius - The rounded amount (in pixels) for the four corners.
-            * @todo handle `radius` as top-left, top-right, bottom-right, bottom-left array/object?
-            */
-        roundedRect: function (ctx, x, y, width, height, radius) {
-          if (radius) {
-            var rx = Math.min(radius, width / 2);
-            var ry = Math.min(radius, height / 2);
-
-            ctx.moveTo(x + rx, y);
-            ctx.lineTo(x + width - rx, y);
-            ctx.quadraticCurveTo(x + width, y, x + width, y + ry);
-            ctx.lineTo(x + width, y + height - ry);
-            ctx.quadraticCurveTo(x + width, y + height, x + width - rx, y + height);
-            ctx.lineTo(x + rx, y + height);
-            ctx.quadraticCurveTo(x, y + height, x, y + height - ry);
-            ctx.lineTo(x, y + ry);
-            ctx.quadraticCurveTo(x, y, x + rx, y);
-          } else {
-            ctx.rect(x, y, width, height);
-          }
-        },
-
-        drawPoint: function (ctx, style, radius, x, y) {
-          var type, edgeLength, xOffset, yOffset, height, size;
-
-          if (style && typeof style === 'object') {
-            type = style.toString();
-            if (type === '[object HTMLImageElement]' || type === '[object HTMLCanvasElement]') {
-              ctx.drawImage(style, x - style.width / 2, y - style.height / 2, style.width, style.height);
-              return;
-            }
-          }
-
+        // (fork) a dot: the only shape of a point
+        drawPoint: function (ctx, radius, x, y) {
           if (isNaN(radius) || radius <= 0) {
             return;
           }
 
-          switch (style) {
-            // Default includes circle
-            default:
-              ctx.beginPath();
-              ctx.arc(x, y, radius, 0, Math.PI * 2);
-              ctx.closePath();
-              ctx.fill();
-              break;
-            case 'triangle':
-              ctx.beginPath();
-              edgeLength = 3 * radius / Math.sqrt(3);
-              height = edgeLength * Math.sqrt(3) / 2;
-              ctx.moveTo(x - edgeLength / 2, y + height / 3);
-              ctx.lineTo(x + edgeLength / 2, y + height / 3);
-              ctx.lineTo(x, y - 2 * height / 3);
-              ctx.closePath();
-              ctx.fill();
-              break;
-            case 'rect':
-              size = 1 / Math.SQRT2 * radius;
-              ctx.beginPath();
-              ctx.fillRect(x - size, y - size, 2 * size, 2 * size);
-              ctx.strokeRect(x - size, y - size, 2 * size, 2 * size);
-              break;
-            case 'rectRounded':
-              var offset = radius / Math.SQRT2;
-              var leftX = x - offset;
-              var topY = y - offset;
-              var sideSize = Math.SQRT2 * radius;
-              ctx.beginPath();
-              this.roundedRect(ctx, leftX, topY, sideSize, sideSize, radius / 2);
-              ctx.closePath();
-              ctx.fill();
-              break;
-            case 'rectRot':
-              size = 1 / Math.SQRT2 * radius;
-              ctx.beginPath();
-              ctx.moveTo(x - size, y);
-              ctx.lineTo(x, y + size);
-              ctx.lineTo(x + size, y);
-              ctx.lineTo(x, y - size);
-              ctx.closePath();
-              ctx.fill();
-              break;
-            case 'cross':
-              ctx.beginPath();
-              ctx.moveTo(x, y + radius);
-              ctx.lineTo(x, y - radius);
-              ctx.moveTo(x - radius, y);
-              ctx.lineTo(x + radius, y);
-              ctx.closePath();
-              break;
-            case 'crossRot':
-              ctx.beginPath();
-              xOffset = Math.cos(Math.PI / 4) * radius;
-              yOffset = Math.sin(Math.PI / 4) * radius;
-              ctx.moveTo(x - xOffset, y - yOffset);
-              ctx.lineTo(x + xOffset, y + yOffset);
-              ctx.moveTo(x - xOffset, y + yOffset);
-              ctx.lineTo(x + xOffset, y - yOffset);
-              ctx.closePath();
-              break;
-            case 'star':
-              ctx.beginPath();
-              ctx.moveTo(x, y + radius);
-              ctx.lineTo(x, y - radius);
-              ctx.moveTo(x - radius, y);
-              ctx.lineTo(x + radius, y);
-              xOffset = Math.cos(Math.PI / 4) * radius;
-              yOffset = Math.sin(Math.PI / 4) * radius;
-              ctx.moveTo(x - xOffset, y - yOffset);
-              ctx.lineTo(x + xOffset, y + yOffset);
-              ctx.moveTo(x - xOffset, y + yOffset);
-              ctx.lineTo(x + xOffset, y - yOffset);
-              ctx.closePath();
-              break;
-            case 'line':
-              ctx.beginPath();
-              ctx.moveTo(x - radius, y);
-              ctx.lineTo(x + radius, y);
-              ctx.closePath();
-              break;
-            case 'dash':
-              ctx.beginPath();
-              ctx.moveTo(x, y);
-              ctx.lineTo(x + radius, y);
-              ctx.closePath();
-              break;}
-
-
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
         },
 
@@ -6727,9 +5699,7 @@
             * @returns {Boolean}
             * @function
             */
-        isArray: Array.isArray ? Array.isArray : function (value) {
-          return Object.prototype.toString.call(value) === '[object Array]';
-        },
+        isArray: Array.isArray,
 
         /**
             * Returns true if `value` is an object (excluding null), else returns false.
@@ -7057,35 +6027,6 @@
             height: t + b,
             width: l + r };
 
-        },
-
-        /**
-            * Evaluates the given `inputs` sequentially and returns the first defined value.
-            * @param {Array[]} inputs - An array of values, falling back to the last value.
-            * @param {Object} [context] - If defined and the current value is a function, the value
-            * is called with `context` as first argument and the result becomes the new input.
-            * @param {Number} [index] - If defined and the current value is an array, the value
-            * at `index` become the new input.
-            * @since 2.7.0
-            */
-        resolve: function (inputs, context, index) {
-          var i, ilen, value;
-
-          for (i = 0, ilen = inputs.length; i < ilen; ++i) {
-            value = inputs[i];
-            if (value === undefined) {
-              continue;
-            }
-            if (context !== undefined && typeof value === 'function') {
-              value = value(context);
-            }
-            if (index !== undefined && helpers.isArray(value)) {
-              value = value[index];
-            }
-            if (value !== undefined) {
-              return value;
-            }
-          }
         } };
 
 
@@ -7096,24 +6037,7 @@
       module.exports.canvas = require(41);
       module.exports.options = require(44);
 
-    }, { "41": 41, "42": 42, "44": 44 }], 46: [function (require, module, exports) {
-      /**
-                                                                                               * Platform fallback implementation (minimal).
-                                                                                               * @see https://github.com/chartjs/Chart.js/pull/4591#issuecomment-319575939
-                                                                                               */
-
-      module.exports = {
-        acquireContext: function (item) {
-          if (item && item.canvas) {
-            // Support for any object associated to a canvas (including a context2d)
-            item = item.canvas;
-          }
-
-          return item && item.getContext('2d') || null;
-        } };
-
-
-    }, {}], 47: [function (require, module, exports) {
+    }, { "41": 41, "42": 42, "44": 44 }], 47: [function (require, module, exports) {
       /**
                                                        * Chart.Platform implementation for targeting a web browser
                                                        */
@@ -7282,7 +6206,7 @@
 
           if (!ticking) {
             ticking = true;
-            helpers.requestAnimFrame.call(window, function () {
+            requestAnimationFrame(function () {
               ticking = false;
               fn.apply(thisArg, args);
             });
@@ -7442,7 +6366,6 @@
                           * Currently used by platform.js to select the proper implementation.
                           * @private
                           */
-        _enabled: typeof window !== 'undefined' && typeof document !== 'undefined',
 
         initialize: function () {
           var keyframes = 'from{opacity:0.99}to{opacity:1}';
@@ -7561,11 +6484,7 @@
       'use strict';
 
       var helpers = require(45);
-      var basic = require(46);
       var dom = require(47);
-
-      // @TODO Make possible to select another platform at build time.
-      var implementation = dom._enabled ? dom : basic;
 
       /**
                                                         * @namespace Chart.platform
@@ -7612,7 +6531,7 @@
                                            */
         removeEventListener: function () {} },
 
-      implementation);
+      dom);
 
       /**
                         * @interface IPlatform
@@ -7633,7 +6552,7 @@
                             * @prop {Number} y - The mouse y position, relative to the canvas (null for incompatible events)
                             */
 
-    }, { "45": 45, "46": 46, "47": 47 }], 49: [function (require, module, exports) {
+    }, { "45": 45, "47": 47 }], 49: [function (require, module, exports) {
       /**
                                                                                      * Plugin based on discussion from the following Chart.js issues:
                                                                                      * @see https://github.com/chartjs/Chart.js/issues/2380#issuecomment-279961569
@@ -7646,182 +6565,18 @@
       var elements = require(40);
       var helpers = require(45);
 
-      defaults._set('global', {
-        plugins: {
-          filler: {
-            propagate: true } } });
-
 
 
 
       module.exports = function () {
 
-        var mappers = {
-          dataset: function (source) {
-            var index = source.fill;
-            var chart = source.chart;
-            var meta = chart.getDatasetMeta(index);
-            var visible = meta && chart.isDatasetVisible(index);
-            var points = visible && meta.dataset._children || [];
-            var length = points.length || 0;
+        // (fork) a curve filled down to its axis' base, the only fill: where a point's fill ends
+        function createMapper(el) {
+          var y = el._scale.getBasePixel();
 
-            return !length ? null : function (point, i) {
-              return i < length && points[i]._view || null;
-            };
-          },
-
-          boundary: function (source) {
-            var boundary = source.boundary;
-            var x = boundary ? boundary.x : null;
-            var y = boundary ? boundary.y : null;
-
-            return function (point) {
-              return {
-                x: x === null ? point.x : x,
-                y: y === null ? point.y : y };
-
-            };
-          } };
-
-
-        // @todo if (fill[0] === '#')
-        function decodeFill(el, index, count) {
-          var model = el._model || {};
-          var fill = model.fill;
-          var target;
-
-          if (fill === undefined) {
-            fill = !!model.backgroundColor;
-          }
-
-          if (fill === false || fill === null) {
-            return false;
-          }
-
-          if (fill === true) {
-            return 'origin';
-          }
-
-          target = parseFloat(fill, 10);
-          if (isFinite(target) && Math.floor(target) === target) {
-            if (fill[0] === '-' || fill[0] === '+') {
-              target = index + target;
-            }
-
-            if (target === index || target < 0 || target >= count) {
-              return false;
-            }
-
-            return target;
-          }
-
-          switch (fill) {
-            // compatibility
-            case 'bottom':
-              return 'start';
-            case 'top':
-              return 'end';
-            case 'zero':
-              return 'origin';
-            // supported boundaries
-            case 'origin':
-            case 'start':
-            case 'end':
-              return fill;
-            // invalid fill values
-            default:
-              return false;}
-
-        }
-
-        function computeBoundary(source) {
-          var model = source.el._model || {};
-          var scale = source.el._scale || {};
-          var fill = source.fill;
-          var target = null;
-          var horizontal;
-
-          if (isFinite(fill)) {
-            return null;
-          }
-
-          // Backward compatibility: until v3, we still need to support boundary values set on
-          // the model (scaleTop, scaleBottom and scaleZero) because some external plugins and
-          // controllers might still use it (e.g. the Smith chart).
-
-          if (fill === 'start') {
-            target = model.scaleBottom === undefined ? scale.bottom : model.scaleBottom;
-          } else if (fill === 'end') {
-            target = model.scaleTop === undefined ? scale.top : model.scaleTop;
-          } else if (model.scaleZero !== undefined) {
-            target = model.scaleZero;
-          } else if (scale.getBasePosition) {
-            target = scale.getBasePosition();
-          } else if (scale.getBasePixel) {
-            target = scale.getBasePixel();
-          }
-
-          if (target !== undefined && target !== null) {
-            if (target.x !== undefined && target.y !== undefined) {
-              return target;
-            }
-
-            if (typeof target === 'number' && isFinite(target)) {
-              horizontal = scale.isHorizontal();
-              return {
-                x: horizontal ? target : null,
-                y: horizontal ? null : target };
-
-            }
-          }
-
-          return null;
-        }
-
-        function resolveTarget(sources, index, propagate) {
-          var source = sources[index];
-          var fill = source.fill;
-          var visited = [index];
-          var target;
-
-          if (!propagate) {
-            return fill;
-          }
-
-          while (fill !== false && visited.indexOf(fill) === -1) {
-            if (!isFinite(fill)) {
-              return fill;
-            }
-
-            target = sources[fill];
-            if (!target) {
-              return false;
-            }
-
-            if (target.visible) {
-              return fill;
-            }
-
-            visited.push(fill);
-            fill = target.fill;
-          }
-
-          return false;
-        }
-
-        function createMapper(source) {
-          var fill = source.fill;
-          var type = 'dataset';
-
-          if (fill === false) {
-            return null;
-          }
-
-          if (!isFinite(fill)) {
-            type = 'boundary';
-          }
-
-          return mappers[type](source);
+          return function (point) {
+            return { x: point.x, y: y };
+          };
         }
 
         function isDrawable(point) {
@@ -7853,21 +6608,20 @@
           helpers.canvas.hecLineEnd(ctx, curve1[0]);
         }
 
-        function doFill(ctx, points, mapper, view, color, loop) {
+        function doFill(ctx, points, mapper, view, color) {
           var count = points.length;
           var span = view.spanGaps;
           var curve0 = [];
           var curve1 = [];
           var len0 = 0;
           var len1 = 0;
-          var i, ilen, index, p0, p1, d0, d1;
+          var i, p0, p1, d0, d1;
 
           ctx.beginPath();
 
-          for (i = 0, ilen = count + !!loop; i < ilen; ++i) {
-            index = i % count;
-            p0 = points[index]._view;
-            p1 = mapper(p0, index, view);
+          for (i = 0; i < count; ++i) {
+            p0 = points[i]._view;
+            p1 = mapper(p0);
             d0 = isDrawable(p0);
             d1 = isDrawable(p1);
 
@@ -7901,40 +6655,12 @@
         return {
           id: 'filler',
 
-          afterDatasetsUpdate: function (chart, options) {
-            var count = (chart.data.datasets || []).length;
-            var propagate = options.propagate;
-            var sources = [];
-            var meta, i, el, source;
-
-            for (i = 0; i < count; ++i) {
-              meta = chart.getDatasetMeta(i);
-              el = meta.dataset;
-              source = null;
-
-              if (el && el._model && el instanceof elements.Line) {
-                source = {
-                  visible: chart.isDatasetVisible(i),
-                  fill: decodeFill(el, i, count),
-                  chart: chart,
-                  el: el };
-
-              }
-
-              meta.$filler = source;
-              sources.push(source);
-            }
-
-            for (i = 0; i < count; ++i) {
-              source = sources[i];
-              if (!source) {
-                continue;
-              }
-
-              source.fill = resolveTarget(sources, i, propagate);
-              source.boundary = computeBoundary(source);
-              source.mapper = createMapper(source);
-            }
+          afterDatasetsUpdate: function (chart) {
+            (chart.data.datasets || []).forEach(function (dataset, i) {
+              var meta = chart.getDatasetMeta(i);
+              var el = meta.dataset;
+              meta.$filler = el && el._model && el instanceof elements.Line ? { el: el, mapper: createMapper(el) } : null;
+            });
           },
 
           beforeDatasetDraw: function (chart, args) {
@@ -7952,7 +6678,7 @@
 
             if (mapper && color && points.length) {
               helpers.canvas.clipArea(ctx, chart.chartArea);
-              doFill(ctx, points, mapper, view, color, el._loop);
+              doFill(ctx, points, mapper, view, color);
               helpers.canvas.unclipArea(ctx);
             }
           } };
@@ -7971,11 +6697,9 @@
           display: true,
           position: 'top',
           fullWidth: true,
-          reverse: false,
           weight: 1000,
 
           labels: {
-            boxWidth: 40,
             padding: 10,
             // Generates labels shown in the legend
             // Valid properties to return:
@@ -7983,11 +6707,6 @@
             // fillStyle : fill of coloured box
             // strokeStyle: stroke of coloured box
             // hidden : if this legend item refers to a hidden item
-            // lineCap : cap style for line
-            // lineDash
-            // lineDashOffset :
-            // lineJoin :
-            // lineWidth :
             generateLabels: function (chart) {
               var data = chart.data;
               // HEC: colors given per element (an array): the swatch takes the last element's
@@ -8009,13 +6728,7 @@
                   hecHidden: !!dataset.hecLegendHidden,
                   fillStyle: last(dataset.backgroundColor),
                   hidden: !chart.isDatasetVisible(i),
-                  lineCap: dataset.borderCapStyle,
-                  lineDash: dataset.borderDash,
-                  lineDashOffset: dataset.borderDashOffset,
-                  lineJoin: dataset.borderJoinStyle,
-                  lineWidth: dataset.borderWidth,
                   strokeStyle: last(dataset.borderColor),
-                  pointStyle: dataset.pointStyle,
 
                   // Below is extra data used for toggling the datasets
                   datasetIndex: i };
@@ -8033,24 +6746,15 @@
         var layout = Chart.layoutService;
         var noop = helpers.noop;
 
-        /**
-                                  * Helper function to get the box width based on the usePointStyle option
-                                  * @param labelopts {Object} the label options on the legend
-                                  * @param fontSize {Number} the label font size
-                                  * @return {Number} width of the color box area
-                                  */
-        // (fork) a point style: a dot LEGEND_DOT × the font size across, ringed and filled (see
+        // (fork) a label's swatch: a dot LEGEND_DOT × the font size across, ringed and filled (see
         // drawLegendBox)
         var LEGEND_DOT = 0.9;
-        function getBoxWidth(labelOpts, fontSize) {
-          return labelOpts.usePointStyle ? fontSize * LEGEND_DOT : labelOpts.boxWidth;
-        }
-        // (fork) a label's Y axis side (legend item hecMark, a point style): its swatch an
+        // (fork) a label's Y axis side (legend item hecMark): its swatch an
         // equilateral triangle pointing to that side, its vertical side LEGEND_MARK.h × the font
         // size (LEGEND_MARK.w × it wide); the width its swatch takes
         var LEGEND_MARK = { h: 1, w: Math.sqrt(3) / 2 };
-        function getSwatchWidth(labelOpts, fontSize, legendItem) {
-          return labelOpts.usePointStyle && legendItem && legendItem.hecMark ? fontSize * LEGEND_MARK.w : getBoxWidth(labelOpts, fontSize);
+        function getSwatchWidth(fontSize, legendItem) {
+          return fontSize * (legendItem.hecMark ? LEGEND_MARK.w : LEGEND_DOT);
         }
 
         Chart.Legend = Element.extend({
@@ -8061,8 +6765,6 @@
             // Contains hit boxes for each dataset (in dataset order)
             this.legendHitBoxes = [];
 
-            // Are we in doughnut mode which has a different data type
-            this.doughnutMode = false;
           },
 
           // These methods are ordered by lifecycle. Utilities then follow.
@@ -8106,19 +6808,9 @@
           beforeSetDimensions: noop,
           setDimensions: function () {
             var me = this;
-            // Set the unconstrained dimension before label rotation
-            if (me.isHorizontal()) {
-              // Reset position before calculating rotation
-              me.width = me.maxWidth;
-              me.left = 0;
-              me.right = me.width;
-            } else {
-              me.height = me.maxHeight;
-
-              // Reset position before calculating rotation
-              me.top = 0;
-              me.bottom = me.height;
-            }
+            me.width = me.maxWidth;
+            me.left = 0;
+            me.right = me.width;
 
             // Reset padding
             me.paddingLeft = 0;
@@ -8139,18 +6831,8 @@
           beforeBuildLabels: noop,
           buildLabels: function () {
             var me = this;
-            var labelOpts = me.options.labels || {};
+            var labelOpts = me.options.labels;
             var legendItems = helpers.callback(labelOpts.generateLabels, [me.chart], me) || [];
-
-            if (labelOpts.filter) {
-              legendItems = legendItems.filter(function (item) {
-                return labelOpts.filter(item, me.chart.data);
-              });
-            }
-
-            if (me.options.reverse) {
-              legendItems.reverse();
-            }
 
             me.legendItems = legendItems;
           },
@@ -8173,7 +6855,6 @@
             var hitboxes = me.legendHitBoxes = [];
 
             var minSize = me.minSize;
-            var isHorizontal = me.isHorizontal();
 
             // (fork) the legend in a column left of the Y labels (hecPosition: 'left'): no room of
             // its own — drawn in the room the left Y axis' labels leave in its column
@@ -8186,162 +6867,113 @@
               return;
             }
 
-            if (isHorizontal) {
-              minSize.width = me.maxWidth; // fill all the width
-              minSize.height = display ? 10 : 0;
-            } else {
-              minSize.width = display ? 10 : 0;
-              minSize.height = me.maxHeight; // fill all the height
-            }
+            minSize.width = me.maxWidth; // fill all the width
+            minSize.height = display ? 10 : 0;
 
             // Increase sizes here
             if (display) {
               ctx.font = labelFont;
 
-              if (isHorizontal) {
-                // Labels
+              // Width of each line of legend boxes. Labels wrap onto multiple lines when there are too many to fit on one
+              // (options.legend.leftMargin / rightMargin: room kept free at both ends of
+              // the legend's lines, for what the card draws there)
+              // (fork) the floating icons at the legend's top (lock+handle, close button) beside
+              // its first line, the room they need kept there — or drawn over the labels, no
+              // room kept, in boxes as opaque as the Y labels' (hecControlsBackdrop, or the
+              // first label not fitting beside them: _hecIconsOverLegend, decided below)
+              var _ch = me.chart;
+              // (where it starts: the icons' places are the canvas', its margins its own)
+              me.left = helpers.options.toPadding((_ch.options.layout || {}).padding).left;
+              var _setMargins = function (over) {
+                _ch._hecIconsOverLegend = over;
+                // on the left, the room the lock+handle zone and the chain icon need (4 px apart)
+                me.leftMargin = over ? 4 : me.options.leftMargin !== undefined ? me.options.leftMargin :
+                  Math.max.apply(null, [0].concat([_ch._hecLockAndHandleRect(), _ch._hecLinkMarkerRect()]
+                    .filter(Boolean).map(function (r) { return r.x + r.width - me.left; }))) + 4;
+                // on the right, the close button's (closeButtonVisible), mirrored, and the top
+                // control's (hecTopControl) before it — at least options.rightMargin
+                var _cb = !over && _ch._hecCloseButtonRect();
+                var _tc = _ch._hecTopControlWidth();
+                me.rightMargin = Math.max(me.options.rightMargin || 0, ( _cb ? me.left + me.width - _cb.x + 4 : 4 ) + ( _tc ? _tc + 8 : 0 ));
+              };
+              // (the first line left to the top row — the icons, the top control between
+              // them —, the legend from the second one)
+              var _reserveFirstLine = function () {
+                _ch._hecIconsOverLegend = false;
+                _ch._hecTopRowReserved = true;
+                me.leftMargin = me.width;
+                me.rightMargin = 0;
+              };
+              _ch._hecTopRowReserved = false;
+              _setMargins(!!_ch.options.hecControlsBackdrop);
+              // (fork) the margins of a line: the first one's, for what is drawn at both ends
+              // of the legend's top (the controls, the card's buttons — no taller than it);
+              // below it, 4 px — the whole width for the labels
+              me._hecMarginsOf = function (line) {
+                return line > 0 ? { l: 4, r: 4 } : { l: me.leftMargin, r: me.rightMargin };
+              };
+              // (the lines kept room for while the values in the labels change, see
+              // Chart.hecLegendRoom: a change of names or of the room the lines have starts over)
+              var _baseKey = _ch.data.datasets.map(function(ds){ return ds.name || ds.label || ''; }).join('|') +
+                '|' + Math.round(me.width) + '|' + me.leftMargin + '|' + me.rightMargin;
 
-                // Width of each line of legend boxes. Labels wrap onto multiple lines when there are too many to fit on one
-                // (options.legend.leftMargin / rightMargin: room kept free at both ends of
-                // the legend's lines, for what the card draws there)
-                // (fork) the floating icons at the legend's top (lock+handle, close button) beside
-                // its first line, the room they need kept there — or drawn over the labels, no
-                // room kept, in boxes as opaque as the Y labels' (hecControlsBackdrop, or the
-                // first label not fitting beside them: _hecIconsOverLegend, decided below)
-                var _ch = me.chart;
-                // (where it starts: the icons' places are the canvas', its margins its own)
-                me.left = _ch ? helpers.options.toPadding((_ch.options.layout || {}).padding).left : 0;
-                var _setMargins = function (over) {
-                  if (_ch) _ch._hecIconsOverLegend = over;
-                  // on the left, the room the lock+handle zone and the chain icon need (4 px apart)
-                  me.leftMargin = over ? 4 : me.options.leftMargin !== undefined ? me.options.leftMargin :
-                    Math.max.apply(null, [0].concat([_ch && _ch._hecLockAndHandleRect && _ch._hecLockAndHandleRect(), _ch && _ch._hecLinkMarkerRect && _ch._hecLinkMarkerRect()]
-                      .filter(Boolean).map(function (r) { return r.x + r.width - me.left; }))) + 4;
-                  // on the right, the close button's (closeButtonVisible), mirrored, and the top
-                  // control's (hecTopControl) before it — at least options.rightMargin
-                  var _cb = !over && _ch && _ch._hecCloseButtonRect && _ch._hecCloseButtonRect();
-                  var _tc = _ch && _ch._hecTopControlWidth ? _ch._hecTopControlWidth() : 0;
-                  me.rightMargin = Math.max(me.options.rightMargin || 0, ( _cb ? me.left + me.width - _cb.x + 4 : 4 ) + ( _tc ? _tc + 8 : 0 ));
+              var totalHeight = me.legendItems.length ? fontSize + labelOpts.padding : 0;
+
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'top';
+
+              // (fork) a label wider than a whole line: shortened — labels.hecShortNames
+              // (Chart.hecFitLegendTexts)
+              if (typeof labelOpts.hecShortNames === 'function' && me.legendItems.length) {
+                var _shortNames = labelOpts.hecShortNames(me.chart.data.datasets) || [];
+                var _roomOf = function (line) {
+                  var _m = me._hecMarginsOf(line);
+                  return me.width - _m.l - _m.r - labelOpts.padding - getSwatchWidth(fontSize, me.legendItems[0]) - fontSize / 2 - 1;
                 };
-                // (the first line left to the top row — the icons, the top control between
-                // them —, the legend from the second one)
-                var _reserveFirstLine = function () {
-                  if (_ch) { _ch._hecIconsOverLegend = false; _ch._hecTopRowReserved = true; }
-                  me.leftMargin = me.width;
-                  me.rightMargin = 0;
-                };
-                if (_ch) _ch._hecTopRowReserved = false;
-                _setMargins(!!(_ch && _ch.options.hecControlsBackdrop));
-                // (fork) the margins of a line: the first one's, for what is drawn at both ends
-                // of the legend's top (the controls, the card's buttons — no taller than it);
-                // below it, 4 px — the whole width for the labels
-                me._hecMarginsOf = function (line) {
-                  return line > 0 ? { l: 4, r: 4 } : { l: me.leftMargin, r: me.rightMargin };
-                };
-                // (the lines kept room for while the values in the labels change, see
-                // Chart.hecLegendRoom: a change of names or of the room the lines have starts over)
-                var _baseKey = (me.chart ? me.chart.data.datasets.map(function(ds){ return ds.name || ds.label || ''; }).join('|') : '') +
-                  '|' + Math.round(me.width) + '|' + me.leftMargin + '|' + me.rightMargin;
-
-                var lineWidths = me.lineWidths = [0];
-                var totalHeight = me.legendItems.length ? fontSize + labelOpts.padding : 0;
-
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'top';
-
-                // (fork) a label wider than a whole line: shortened — labels.hecShortNames
-                // (Chart.hecFitLegendTexts)
-                if (typeof labelOpts.hecShortNames === 'function' && me.legendItems.length) {
-                  var _shortNames = labelOpts.hecShortNames(me.chart.data.datasets) || [];
-                  var _roomOf = function (line) {
-                    var _m = me._hecMarginsOf(line);
-                    return me.width - _m.l - _m.r - labelOpts.padding - getSwatchWidth(labelOpts, fontSize, me.legendItems[0]) - fontSize / 2 - 1;
-                  };
-                  var _items = me.legendItems.map(function (it) {
-                    return { name: it.text, tail: Chart.hecLegendTail(it), forms: _shortNames[it.datasetIndex] };
-                  });
-                  // (to a whole line below the first; the first label — its name and what follows
-                  // it, its value — not fitting the first line beside the icons: the icons over
-                  // the labels, no room kept for them — never a first line left empty; a label
-                  // wider than a whole line, shortened, else cut)
-                  // — or, with a top control (hecTopControl), which can't be under a label: the
-                  // first line left to the top row, the control centred between the icons)
-                  var _fitted = Chart.hecFitLegendTexts(ctx, _items, _roomOf(1));
-                  // (the first label shown: a hidden one takes no room — hecHidden)
-                  var _first = Math.max(0, me.legendItems.findIndex(function (it) { return !it.hecHidden; }));
-                  if (ctx.measureText(_fitted[_first] + _items[_first].tail).width > _roomOf(0)) {
-                    if (_ch && _ch._hecTopControlWidth && _ch._hecTopControlWidth()) _reserveFirstLine(); else _setMargins(true);
-                  }
-                  // (its name shortened, its full name kept: shown in place on a hover or a click
-                  // — _hecRevealAt)
-                  me.legendItems.forEach(function (it, k) { it.hecFullText = it.text; it.text = _fitted[k]; });
-                }
-                // (fork) each label shown: its width — its hit box's, placed in `draw`
-                var _shown = [];
-                helpers.each(me.legendItems, function (legendItem, i) {
-                  // (a label not shown: no room, its hit box out of reach)
-                  if (legendItem.hecHidden) { hitboxes[i] = { left: -1e6, top: -1e6, width: 0, height: 0 }; return; }
-                  var width = getSwatchWidth(labelOpts, fontSize, legendItem) + fontSize / 2 + ctx.measureText(legendItem.text + Chart.hecLegendTail(legendItem)).width;
-                  hitboxes[i] = { left: 0, top: 0, width: width, height: fontSize };
-                  _shown.push(i);
+                var _items = me.legendItems.map(function (it) {
+                  return { name: it.text, tail: Chart.hecLegendTail(it), forms: _shortNames[it.datasetIndex] };
                 });
-                // (fork) the labels on their lines: from the first one, each as full as it fits
-                // (Chart.hecLegendLines); the floating icons at the top (the lock+handle zone, the
-                // close button) over a label or its mark, and only then: the same number of lines
-                // filled from the last one, the first taking what is left, kept when the icons are
-                // then over none — never a line more, never room kept for them
-                var _lines = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, false);
-                if (_lines.length > 1 && Chart.hecLegendUnderIcons(me, _lines, hitboxes, labelOpts.padding, fontSize)) {
-                  var _alt = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, true);
-                  if (_alt && _alt.length === _lines.length && !Chart.hecLegendUnderIcons(me, _alt, hitboxes, labelOpts.padding, fontSize)) _lines = _alt;
+                // (to a whole line below the first; the first label — its name and what follows
+                // it, its value — not fitting the first line beside the icons: the icons over
+                // the labels, no room kept for them — never a first line left empty; a label
+                // wider than a whole line, shortened, else cut)
+                // — or, with a top control (hecTopControl), which can't be under a label: the
+                // first line left to the top row, the control centred between the icons)
+                var _fitted = Chart.hecFitLegendTexts(ctx, _items, _roomOf(1));
+                // (the first label shown: a hidden one takes no room — hecHidden)
+                var _first = Math.max(0, me.legendItems.findIndex(function (it) { return !it.hecHidden; }));
+                if (ctx.measureText(_fitted[_first] + _items[_first].tail).width > _roomOf(0)) {
+                  if (_ch._hecTopControlWidth()) _reserveFirstLine(); else _setMargins(true);
                 }
-                me._hecLines = _lines;
-                me._hecLineOf = {};
-                _lines.forEach(function (l, k) { l.items.forEach(function (i) { me._hecLineOf[i] = k; }); });
-                lineWidths = me.lineWidths = _lines.map(function (l) { return l.width; });
-                if (!lineWidths.length) lineWidths = me.lineWidths = [0];
-                totalHeight += (Chart.hecLegendRoom(me, _baseKey, Math.max(1, _lines.length)) - 1) * (fontSize + labelOpts.padding);
-
-                minSize.height += totalHeight;
-
-              } else {
-                var vPadding = labelOpts.padding;
-                var columnWidths = me.columnWidths = [];
-                var totalWidth = labelOpts.padding;
-                var currentColWidth = 0;
-                var currentColHeight = 0;
-                var itemHeight = fontSize + vPadding;
-
-                helpers.each(me.legendItems, function (legendItem, i) {
-                  var boxWidth = getBoxWidth(labelOpts, fontSize);
-                  var itemWidth = getSwatchWidth(labelOpts, fontSize, legendItem) + fontSize / 2 + ctx.measureText(legendItem.text + Chart.hecLegendTail(legendItem)).width;
-
-                  // If too tall, go to new column
-                  if (currentColHeight + itemHeight > minSize.height) {
-                    totalWidth += currentColWidth + labelOpts.padding;
-                    columnWidths.push(currentColWidth); // previous column width
-
-                    currentColWidth = 0;
-                    currentColHeight = 0;
-                  }
-
-                  // Get max width
-                  currentColWidth = Math.max(currentColWidth, itemWidth);
-                  currentColHeight += itemHeight;
-
-                  // Store the hitbox width and height here. Final position will be updated in `draw`
-                  hitboxes[i] = {
-                    left: 0,
-                    top: 0,
-                    width: itemWidth,
-                    height: fontSize };
-
-                });
-
-                totalWidth += currentColWidth;
-                columnWidths.push(currentColWidth);
-                minSize.width += totalWidth;
+                // (its name shortened, its full name kept: shown in place on a hover or a click
+                // — _hecRevealAt)
+                me.legendItems.forEach(function (it, k) { it.hecFullText = it.text; it.text = _fitted[k]; });
               }
+              // (fork) each label shown: its width — its hit box's, placed in `draw`
+              var _shown = [];
+              helpers.each(me.legendItems, function (legendItem, i) {
+                // (a label not shown: no room, its hit box out of reach)
+                if (legendItem.hecHidden) { hitboxes[i] = { left: -1e6, top: -1e6, width: 0, height: 0 }; return; }
+                var width = getSwatchWidth(fontSize, legendItem) + fontSize / 2 + ctx.measureText(legendItem.text + Chart.hecLegendTail(legendItem)).width;
+                hitboxes[i] = { left: 0, top: 0, width: width, height: fontSize };
+                _shown.push(i);
+              });
+              // (fork) the labels on their lines: from the first one, each as full as it fits
+              // (Chart.hecLegendLines); the floating icons at the top (the lock+handle zone, the
+              // close button) over a label or its mark, and only then: the same number of lines
+              // filled from the last one, the first taking what is left, kept when the icons are
+              // then over none — never a line more, never room kept for them
+              var _lines = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, false);
+              if (_lines.length > 1 && Chart.hecLegendUnderIcons(me, _lines, hitboxes, labelOpts.padding, fontSize)) {
+                var _alt = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, true);
+                if (_alt && _alt.length === _lines.length && !Chart.hecLegendUnderIcons(me, _alt, hitboxes, labelOpts.padding, fontSize)) _lines = _alt;
+              }
+              me._hecLineOf = {};
+              _lines.forEach(function (l, k) { l.items.forEach(function (i) { me._hecLineOf[i] = k; }); });
+              me.lineWidths = _lines.map(function (l) { return l.width; });
+              totalHeight += (Chart.hecLegendRoom(me, _baseKey, Math.max(1, _lines.length)) - 1) * (fontSize + labelOpts.padding);
+
+              minSize.height += totalHeight;
             }
 
             me.width = minSize.width;
@@ -8351,7 +6983,7 @@
 
           // Shared Methods
           isHorizontal: function () {
-            return this.options.position === 'top' || this.options.position === 'bottom';
+            return true;
           },
 
           // Actually draw the legend on the canvas
@@ -8360,16 +6992,12 @@
             var opts = me.options;
             var labelOpts = opts.labels;
             var globalDefault = defaults.global;
-            var lineDefault = globalDefault.elements.line;
-            var legendWidth = me.width;
-            var lineWidths = me.lineWidths;
 
             if (opts.display) {
               var ctx = me.ctx;
               var valueOrDefault = helpers.valueOrDefault;
               var fontColor = valueOrDefault(labelOpts.fontColor, globalDefault.defaultFontColor);
               var _font = helpers.hecFont(labelOpts), fontSize = _font.size, labelFont = _font.font;
-              var cursor;
 
               // Canvas setup
               ctx.textAlign = 'left';
@@ -8379,69 +7007,44 @@
               ctx.fillStyle = fontColor; // render in correct colour
               ctx.font = labelFont;
 
-              var boxWidth = getBoxWidth(labelOpts, fontSize);
+              var boxWidth = fontSize * LEGEND_DOT;
               var hitboxes = me.legendHitBoxes;
 
-              // current position
               var drawLegendBox = function (x, y, legendItem) {
-                if (isNaN(boxWidth) || boxWidth <= 0) {
-                  return;
-                }
-
                 // Set the ctx for the box
                 ctx.save();
 
-                ctx.fillStyle = valueOrDefault(legendItem.fillStyle, globalDefault.defaultColor);
-                ctx.lineCap = valueOrDefault(legendItem.lineCap, lineDefault.borderCapStyle);
-                ctx.lineDashOffset = valueOrDefault(legendItem.lineDashOffset, lineDefault.borderDashOffset);
-                ctx.lineJoin = valueOrDefault(legendItem.lineJoin, lineDefault.borderJoinStyle);
-                ctx.lineWidth = valueOrDefault(legendItem.lineWidth, lineDefault.borderWidth);
+                // (fork) a dot boxWidth across, centred on the capitals' middle (the text is
+                // drawn on its middle line, below which capitals reach less than above):
+                // ringed in the curve's color, 2 px (a curve's default width), filled as the
+                // curve is (Chart.hecLegendFill: its min/max band, or its fill; else nothing)
+                var radius = boxWidth / 2, _cap = ctx.measureText('H');
+                var _cy = y + fontSize / 2 + ((_cap.actualBoundingBoxDescent || 0) - (_cap.actualBoundingBoxAscent || 0)) / 2;
+                ctx.lineWidth = 2;
+                ctx.lineCap = ctx.lineJoin = 'round';
                 ctx.strokeStyle = valueOrDefault(legendItem.strokeStyle, globalDefault.defaultColor);
-                var isLineWidthZero = valueOrDefault(legendItem.lineWidth, lineDefault.borderWidth) === 0;
-
-                if (ctx.setLineDash) {
-                  // IE 9 and 10 do not support line dash
-                  ctx.setLineDash(valueOrDefault(legendItem.lineDash, lineDefault.borderDash));
-                }
-
-                if (opts.labels && opts.labels.usePointStyle) {
-                  // (fork) a dot boxWidth across, centred on the capitals' middle (the text is
-                  // drawn on its middle line, below which capitals reach less than above):
-                  // ringed in the curve's color, 2 px (a curve's default width), filled as the
-                  // curve is (Chart.hecLegendFill: its min/max band, or its fill; else nothing)
-                  var radius = boxWidth / 2, _cap = ctx.measureText('H');
-                  var _cy = y + fontSize / 2 + ((_cap.actualBoundingBoxDescent || 0) - (_cap.actualBoundingBoxAscent || 0)) / 2;
-                  ctx.setLineDash([]);
-                  ctx.lineWidth = 2;
-                  ctx.fillStyle = Chart.hecLegendFill(me.chart.data.datasets[legendItem.datasetIndex] || {}, legendItem.strokeStyle, legendItem.fillStyle) || 'rgba(0,0,0,0)';
-                  ctx.beginPath();
-                  if (legendItem.hecMark) {
-                    // (fork) with two Y axes: a triangle pointing to its axis' side instead of
-                    // the dot, drawn as it is (LEGEND_MARK; inside its line, as the dot)
-                    var _w = getSwatchWidth(labelOpts, fontSize, legendItem) - 2, _h = fontSize * LEGEND_MARK.h - 2;
-                    var _base = legendItem.hecMark === 'right' ? x + 1 : x + 1 + _w, _tip = legendItem.hecMark === 'right' ? x + 1 + _w : x + 1;
-                    ctx.moveTo(_base, _cy - _h / 2);
-                    ctx.lineTo(_tip, _cy);
-                    ctx.lineTo(_base, _cy + _h / 2);
-                    ctx.closePath();
-                  } else {
-                    ctx.arc(x + radius, _cy, radius - 1, 0, Math.PI * 2);
-                  }
-                  ctx.fill();
-                  ctx.stroke();
+                ctx.fillStyle = Chart.hecLegendFill(me.chart.data.datasets[legendItem.datasetIndex] || {}, legendItem.strokeStyle, legendItem.fillStyle) || 'rgba(0,0,0,0)';
+                ctx.beginPath();
+                if (legendItem.hecMark) {
+                  // (fork) with two Y axes: a triangle pointing to its axis' side instead of
+                  // the dot, drawn as it is (LEGEND_MARK; inside its line, as the dot)
+                  var _w = getSwatchWidth(fontSize, legendItem) - 2, _h = fontSize * LEGEND_MARK.h - 2;
+                  var _base = legendItem.hecMark === 'right' ? x + 1 : x + 1 + _w, _tip = legendItem.hecMark === 'right' ? x + 1 + _w : x + 1;
+                  ctx.moveTo(_base, _cy - _h / 2);
+                  ctx.lineTo(_tip, _cy);
+                  ctx.lineTo(_base, _cy + _h / 2);
+                  ctx.closePath();
                 } else {
-                  // Draw box as legend symbol
-                  if (!isLineWidthZero) {
-                    ctx.strokeRect(x, y, boxWidth, fontSize);
-                  }
-                  ctx.fillRect(x, y, boxWidth, fontSize);
+                  ctx.arc(x + radius, _cy, radius - 1, 0, Math.PI * 2);
                 }
+                ctx.fill();
+                ctx.stroke();
 
                 ctx.restore();
               };
-              var fillText = function (x, y, legendItem, textWidth) {
+              var fillText = function (x, y, legendItem) {
                 var halfFontSize = fontSize / 2;
-                var xLeft = getSwatchWidth(labelOpts, fontSize, legendItem) + halfFontSize + x;
+                var xLeft = getSwatchWidth(fontSize, legendItem) + halfFontSize + x;
                 var yMiddle = y + halfFontSize;
 
                 // (fork) its name, then its other parts (Chart.hecLegendTail)
@@ -8462,64 +7065,27 @@
 
               // (fork) in a column left of the Y labels: Chart.hecDrawLegendColumn
               if (me._hecColumn) {
-                Chart.hecDrawLegendColumn(me, ctx, { drawBox: drawLegendBox, swatchWidth: function (it) { return getSwatchWidth(labelOpts, fontSize, it); },
+                Chart.hecDrawLegendColumn(me, ctx, { drawBox: drawLegendBox, swatchWidth: function (it) { return getSwatchWidth(fontSize, it); },
                                                      fontSize: fontSize, fontColor: fontColor });
                 return;
               }
 
-              // Horizontal
-              var isHorizontal = me.isHorizontal();
-              if (isHorizontal) {
-                cursor = {
-                  x: me.left + me.leftMargin + (legendWidth - me.leftMargin - me.rightMargin - lineWidths[0]) / 2,
-                  y: me.top + labelOpts.padding,
-                  line: 0 };
-
-              } else {
-                cursor = {
-                  x: me.left + labelOpts.padding,
-                  y: me.top + labelOpts.padding,
-                  line: 0 };
-
-              }
-
-              var itemHeight = fontSize + labelOpts.padding;
+              // (fork) each label on the line fit gave it (_hecLineOf), the line centred between
+              // its margins
+              var itemHeight = fontSize + labelOpts.padding, line = -1, x;
               helpers.each(me.legendItems, function (legendItem, i) {
                 if (legendItem.hecHidden) return;
-                var textWidth = ctx.measureText(legendItem.text + Chart.hecLegendTail(legendItem)).width;
-                var width = getSwatchWidth(labelOpts, fontSize, legendItem) + fontSize / 2 + textWidth;
-                var x = cursor.x;
-                var y = cursor.y;
-
-                if (isHorizontal) {
-                  // (fork) on the line fit gave it (_hecLines), centred between its margins
-                  var _line = me._hecLineOf ? me._hecLineOf[i] : cursor.line;
-                  if (_line !== cursor.line) {
-                    cursor.line = _line;
-                    y = cursor.y = me.top + labelOpts.padding + _line * itemHeight;
-                    var _mNext = me._hecMarginsOf ? me._hecMarginsOf(_line) : { l: me.leftMargin, r: me.rightMargin };
-                    x = cursor.x = me.left + _mNext.l + (legendWidth - _mNext.l - _mNext.r - lineWidths[_line]) / 2;
-                  }
-                } else if (y + itemHeight > me.bottom) {
-                  x = cursor.x = x + me.columnWidths[cursor.line] + labelOpts.padding;
-                  y = cursor.y = me.top + labelOpts.padding;
-                  cursor.line++;
+                var box = hitboxes[i];
+                if (me._hecLineOf[i] !== line) {
+                  line = me._hecLineOf[i];
+                  var _m = me._hecMarginsOf(line);
+                  x = me.left + _m.l + (me.width - _m.l - _m.r - me.lineWidths[line]) / 2;
                 }
-
-                drawLegendBox(x, y, legendItem);
-
-                hitboxes[i].left = x;
-                hitboxes[i].top = y;
-
-                // Fill the actual label
-                fillText(x, y, legendItem, textWidth);
-
-                if (isHorizontal) {
-                  cursor.x += width + labelOpts.padding;
-                } else {
-                  cursor.y += itemHeight;
-                }
-
+                box.left = x;
+                box.top = me.top + labelOpts.padding + line * itemHeight;
+                drawLegendBox(x, box.top, legendItem);
+                fillText(x, box.top, legendItem);
+                x += box.width + labelOpts.padding;
               });
             }
           } });
@@ -8561,9 +7127,6 @@
               } else {
                 createNewLegendAndAttach(chart, legendOpts);
               }
-            } else if (legend) {
-              layout.removeBox(chart, legend);
-              delete chart.legend;
             }
           } };
 
@@ -8672,28 +7235,6 @@
           },
           getPixelForTick: function (index) {
             return this.getPixelForValue(this.ticks[index], index + this.minIndex, null);
-          },
-          getValueForPixel: function (pixel) {
-            var me = this;
-            var offset = me.options.offset;
-            var value;
-            var offsetAmt = Math.max(me._ticks.length - (offset ? 0 : 1), 1);
-            var horz = me.isHorizontal();
-            var valueDimension = (horz ? me.width : me.height) / offsetAmt;
-
-            pixel -= horz ? me.left : me.top;
-
-            if (offset) {
-              pixel -= valueDimension / 2;
-            }
-
-            if (pixel <= 0) {
-              value = 0;
-            } else {
-              value = Math.round(pixel / valueDimension);
-            }
-
-            return value + me.minIndex;
           },
           getBasePixel: function () {
             return this.bottom;
@@ -9035,15 +7576,8 @@
             me.max = helpers.max(ticks);
             me.min = helpers.min(ticks);
 
-            if (tickOpts.reverse) {
-              ticks.reverse();
-
-              me.start = me.max;
-              me.end = me.min;
-            } else {
-              me.start = me.min;
-              me.end = me.max;
-            }
+            me.start = me.min;
+            me.end = me.max;
           },
           convertTicksToLabels: function () {
             var me = this;
@@ -9246,15 +7780,8 @@
             me.max = helpers.max(ticks);
             me.min = helpers.min(ticks);
 
-            if (tickOpts.reverse) {
-              ticks.reverse();
-
-              me.start = me.max;
-              me.end = me.min;
-            } else {
-              me.start = me.min;
-              me.end = me.max;
-            }
+            me.start = me.min;
+            me.end = me.max;
           },
           convertTicksToLabels: function () {
             this.tickValues = this.ticks.slice();
@@ -9269,66 +7796,19 @@
           getPixelForTick: function (index) {
             return this.getPixelForValue(this.tickValues[index]);
           },
+          // (fork) one scale for both ways, a value's place and a place's value: its lowest power
+          // (from) — an axis starting at 0: its smallest value, a little above its bottom (foot)
+          _hecLog: function () {
+            var from = this.start || this.minNotZero, foot = this.start ? 0 : this.height * 0.02;
+            return { from: helpers.log10(from), range: helpers.log10(this.end) - helpers.log10(from), bottom: this.bottom - foot, height: this.height - foot };
+          },
           getPixelForValue: function (value) {
-            var me = this;
-            var start = me.start;
-            var newVal = +me.getRightValue(value);
-            var opts = me.options;
-            var tickOpts = opts.ticks;
-            var innerDimension, pixel, range;
-
-            if (me.isHorizontal()) {
-              range = helpers.log10(me.end) - helpers.log10(start); // todo: if start === 0
-              if (newVal === 0) {
-                pixel = me.left;
-              } else {
-                innerDimension = me.width;
-                pixel = me.left + innerDimension / range * (helpers.log10(newVal) - helpers.log10(start));
-              }
-            } else {
-              // Bottom - top since pixels increase downward on a screen
-              innerDimension = me.height;
-              if (start === 0 && !tickOpts.reverse) {
-                range = helpers.log10(me.end) - helpers.log10(me.minNotZero);
-                if (newVal === start) {
-                  pixel = me.bottom;
-                } else if (newVal === me.minNotZero) {
-                  pixel = me.bottom - innerDimension * 0.02;
-                } else {
-                  pixel = me.bottom - innerDimension * 0.02 - innerDimension * 0.98 / range * (helpers.log10(newVal) - helpers.log10(me.minNotZero));
-                }
-              } else if (me.end === 0 && tickOpts.reverse) {
-                range = helpers.log10(me.start) - helpers.log10(me.minNotZero);
-                if (newVal === me.end) {
-                  pixel = me.top;
-                } else if (newVal === me.minNotZero) {
-                  pixel = me.top + innerDimension * 0.02;
-                } else {
-                  pixel = me.top + innerDimension * 0.02 + innerDimension * 0.98 / range * (helpers.log10(newVal) - helpers.log10(me.minNotZero));
-                }
-              } else if (newVal === 0) {
-                pixel = tickOpts.reverse ? me.top : me.bottom;
-              } else {
-                range = helpers.log10(me.end) - helpers.log10(start);
-                innerDimension = me.height;
-                pixel = me.bottom - innerDimension / range * (helpers.log10(newVal) - helpers.log10(start));
-              }
-            }
-            return pixel;
+            var v = +this.getRightValue(value), l = this._hecLog();
+            return v === 0 ? this.bottom : l.bottom - l.height / l.range * (helpers.log10(v) - l.from);
           },
           getValueForPixel: function (pixel) {
-            var me = this;
-            var range = helpers.log10(me.end) - helpers.log10(me.start);
-            var value, innerDimension;
-
-            if (me.isHorizontal()) {
-              innerDimension = me.width;
-              value = me.start * Math.pow(10, (pixel - me.left) * range / innerDimension);
-            } else {// todo: if start === 0
-              innerDimension = me.height;
-              value = Math.pow(10, (me.bottom - pixel) * range / innerDimension) / me.start;
-            }
-            return value;
+            var l = this._hecLog();
+            return Math.pow(10, l.from + (l.bottom - pixel) * l.range / l.height);
           } });
 
         Chart.scaleService.registerScaleType('logarithmic', LogarithmicScale, defaultConfig);
@@ -9418,172 +7898,14 @@
         return out;
       }
 
-      /**
-         * Returns an array of {time, pos} objects used to interpolate a specific `time` or position
-         * (`pos`) on the scale, by searching entries before and after the requested value. `pos` is
-         * a decimal between 0 and 1: 0 being the start of the scale (left or top) and 1 the other
-         * extremity (left + width or top + height). Note that it would be more optimized to directly
-         * store pre-computed pixels, but the scale dimensions are not guaranteed at the time we need
-         * to create the lookup table. The table ALWAYS contains at least two items: min and max.
-         *
-         * @param {Number[]} timestamps - timestamps sorted from lowest to highest.
-         * @param {String} distribution - If 'linear', timestamps will be spread linearly along the min
-         * and max range, so basically, the table will contains only two items: {min, 0} and {max, 1}.
-         * If 'series', timestamps will be positioned at the same distance from each other. In this
-         * case, only timestamps that break the time linearity are registered, meaning that in the
-         * best case, all timestamps are linear, the table contains only min and max.
-         */
-      function buildLookupTable(timestamps, min, max, distribution) {
-        if (distribution === 'linear' || !timestamps.length) {
-          return [
-          { time: min, pos: 0 },
-          { time: max, pos: 1 }];
-
-        }
-
-        var table = [];
-        var items = [min];
-        var i, ilen, prev, curr, next;
-
-        for (i = 0, ilen = timestamps.length; i < ilen; ++i) {
-          curr = timestamps[i];
-          if (curr > min && curr < max) {
-            items.push(curr);
-          }
-        }
-
-        items.push(max);
-
-        for (i = 0, ilen = items.length; i < ilen; ++i) {
-          next = items[i + 1];
-          prev = items[i - 1];
-          curr = items[i];
-
-          // only add points that breaks the scale linearity
-          if (prev === undefined || next === undefined || Math.round((next + prev) / 2) !== curr) {
-            table.push({ time: curr, pos: i / (ilen - 1) });
-          }
-        }
-
-        return table;
-      }
-
-      // @see adapted from http://www.anujgakhar.com/2014/03/01/binary-search-in-javascript/
-      function lookup(table, key, value) {
-        var lo = 0;
-        var hi = table.length - 1;
-        var mid, i0, i1;
-
-        while (lo >= 0 && lo <= hi) {
-          mid = lo + hi >> 1;
-          i0 = table[mid - 1] || null;
-          i1 = table[mid];
-
-          if (!i0) {
-            // given value is outside table (before first item)
-            return { lo: null, hi: i1 };
-          } else if (i1[key] < value) {
-            lo = mid + 1;
-          } else if (i0[key] > value) {
-            hi = mid - 1;
-          } else {
-            return { lo: i0, hi: i1 };
-          }
-        }
-
-        // given value is outside table (after last item)
-        return { lo: i1, hi: null };
-      }
-
-      /**
-         * Linearly interpolates the given source `value` using the table items `skey` values and
-         * returns the associated `tkey` value. For example, interpolate(table, 'time', 42, 'pos')
-         * returns the position for a timestamp equal to 42. If value is out of bounds, values at
-         * index [0, 1] or [n - 1, n] are used for the interpolation.
-         */
-      function interpolate(table, skey, sval, tkey) {
-        var range = lookup(table, skey, sval);
-
-        // Note: the lookup table ALWAYS contains at least 2 items (min and max)
-        var prev = !range.lo ? table[0] : !range.hi ? table[table.length - 2] : range.lo;
-        var next = !range.lo ? table[1] : !range.hi ? table[table.length - 1] : range.hi;
-
-        var span = next[skey] - prev[skey];
-        var ratio = span ? (sval - prev[skey]) / span : 0;
-        var offset = (next[tkey] - prev[tkey]) * ratio;
-
-        return prev[tkey] + offset;
-      }
-
-        var _momentCache = new Map();
-
-        function momentCache(tc)
-        {
-            let r;
-            if( tc !== undefined ) {
-                if( !_momentCache.has(tc) ) {
-                    r = moment(tc);
-                    _momentCache.set(tc, r);
-                } else 
-                    r = _momentCache.get(tc);
-            }
-            return r;
-        }
-
-      /**
-         * Convert the given value to a moment object using the given time options.
-         * @see http://momentjs.com/docs/#/parsing/
-         */
-      function momentify(value, options) {
-        var parser = options.parser;
-        var format = options.parser || options.format;
-
-        if (typeof parser === 'function') {
-          return parser(value);
-        }
-
-        if (typeof value === 'string' && typeof format === 'string') {
-          return moment(value, format);
-        }
-
-        if (!(value instanceof moment)) {
-//          value = moment(value);
-            value = momentCache(value);
-        }
-
-        if (value.isValid()) {
-          return value;
-        }
-
-        // Labels are in an incompatible moment format and no `parser` has been provided.
-        // The user might still use the deprecated `format` option to convert his inputs.
-        if (typeof format === 'function') {
-          return format(value);
-        }
-
-        return value;
-      }
-
+      // (fork) A time in whole ms — a number, a date, a moment, or a text read by moment —; null for none.
+      // Nothing kept: a time read is never one more object in memory
       function parse(input, scale) {
-        if (helpers.isNullOrUndef(input)) {
-          return null;
-        }
-
-        var options = scale.options.time;
-        var value = momentify(scale.getRightValue(input), options);
-        if (!value.isValid()) {
-          return null;
-        }
-
-        if (options.round) {
-          value.startOf(options.round);
-        }
-
-        return value.valueOf();
+        var value = helpers.isNullOrUndef(input) ? input : scale.getRightValue(input);
+        if (helpers.isNullOrUndef(value)) return null;
+        var t = typeof value === 'string' ? +moment(value) : +value;
+        return isNaN(t) ? null : Math.trunc(t);
       }
-
-
-
 
       function determineMajorUnit(unit) {
         for (var i = UNITS.indexOf(unit) + 1, ilen = UNITS.length; i < ilen; ++i) {
@@ -9633,7 +7955,7 @@
         // not by their length: a day of 23 or 25 hours (a change of daylight saving time)
         // keeps every midnight ticked, its day labelled (an hour that doesn't exist that day
         // skipped). See "Chart Custom.js.md" §8
-        if (minor === 'hour' && major === 'day' && majorTicksEnabled && !weekday && !timeOpts.round) {
+        if (minor === 'hour' && major === 'day' && majorTicksEnabled && !weekday) {
           var _step = Math.max(1, +stepSize || 1), _day = moment(first).startOf('day'), _h, _t;
           for (;; _day.add(1, 'day')) {
             for (_h = 0; _h < 24; _h += _step) {
@@ -9647,7 +7969,7 @@
           }
         }
 
-        if (majorTicksEnabled && major && !weekday && !timeOpts.round) {
+        if (majorTicksEnabled && major && !weekday) {
           // Align the first tick on the previous `minor` unit aligned on the `major` unit:
           // we first aligned time on the previous `major` unit then add the number of full
           // stepSize there is between first and the previous major time.
@@ -9662,37 +7984,6 @@
         ticks.push(+time);
 
         return ticks;
-      }
-
-      /**
-         * Returns the right and left offsets from edges in the form of {left, right}.
-         * Offsets are added when the `offset` option is true.
-         */
-      function computeOffsets(table, ticks, min, max, options) {
-        var left = 0;
-        var right = 0;
-        var upper, lower;
-
-        if (options.offset && ticks.length) {
-          if (!options.time.min) {
-            upper = ticks.length > 1 ? ticks[1] : max;
-            lower = ticks[0];
-            left = (
-            interpolate(table, 'time', upper, 'pos') -
-            interpolate(table, 'time', lower, 'pos')) /
-            2;
-          }
-          if (!options.time.max) {
-            upper = ticks[ticks.length - 1];
-            lower = ticks.length > 1 ? ticks[ticks.length - 2] : min;
-            right = (
-            interpolate(table, 'time', upper, 'pos') -
-            interpolate(table, 'time', lower, 'pos')) /
-            2;
-          }
-        }
-
-        return { left: left, right: right };
       }
 
       function ticksFromTimestamps(values, majorUnit) {
@@ -9717,32 +8008,9 @@
         var defaultConfig = {
           position: 'bottom',
 
-          /**
-                               * Data distribution along the scale:
-                               * - 'linear': data are spread according to their time (distances can vary),
-                               * - 'series': data are spread at the same distance from each other.
-                               * @see https://github.com/chartjs/Chart.js/pull/4507
-                               * @since 2.7.0
-                               */
-          distribution: 'linear',
-
-          /**
-                                   * Scale boundary strategy (bypassed by min/max time options)
-                                   * - `data`: make sure data are fully visible, ticks outside are removed
-                                   * - `ticks`: make sure ticks are fully visible, data outside are truncated
-                                   * @see https://github.com/chartjs/Chart.js/pull/4556
-                                   * @since 2.7.0
-                                   */
-          bounds: 'data',
-
           time: {
-            parser: false, // false == a pattern string from http://momentjs.com/docs/#/parsing/string-format/ or a custom callback that converts its argument to a moment
-            format: false, // DEPRECATED false == date objects, moment object, callback or a pattern string from http://momentjs.com/docs/#/parsing/string-format/
             unit: false, // false == automatic or override with week, month, year, etc.
-            round: false, // none, or override with week, month, year, etc.
-            displayFormat: false, // DEPRECATED
             isoWeekday: false, // override week start day - see http://momentjs.com/docs/#/get-set/iso-weekday/
-            minUnit: 'millisecond',
 
             // defaults to unit's corresponding unitFormat below or override using pattern string from http://momentjs.com/docs/#/displaying/format/
             displayFormats: {
@@ -9760,16 +8028,6 @@
           ticks: {
             autoSkip: false,
 
-            /**
-                              * Ticks generation input values:
-                              * - 'auto': generates "optimal" ticks based on scale size and time options.
-                              * - 'data': generates ticks from data (including labels from data {t|x|y} objects).
-                              * - 'labels': generates ticks from user given `data.labels` values ONLY.
-                              * @see https://github.com/chartjs/Chart.js/pull/4507
-                              * @since 2.7.0
-                              */
-            source: 'auto',
-
             major: {
               enabled: false } } };
 
@@ -9778,25 +8036,9 @@
 
         var TimeScale = Chart.Scale.extend({
           initialize: function () {
-            if (!moment) {
-              throw new Error('Chart.js - Moment.js could not be found! You must include it before Chart.js to use the time scale. Download at https://momentjs.com');
-            }
-
             this.mergeTicksOptions();
 
             Chart.Scale.prototype.initialize.call(this);
-          },
-
-          update: function () {
-            var me = this;
-            var options = me.options;
-
-            // DEPRECATIONS: output a message only one time per update
-            if (options.time && options.time.format) {
-              console.warn('options.time.format is deprecated and replaced by options.time.parser.');
-            }
-
-            return Chart.Scale.prototype.update.apply(me, arguments);
           },
 
           /**
@@ -9868,17 +8110,12 @@
             min = min === MAX_INTEGER ? +moment().startOf('day') : min;
             max = max === MIN_INTEGER ? +moment().endOf('day') + 1 : max;
 
-            // Make sure that max is strictly higher than min (required by the lookup table)
+            // Make sure that max is strictly higher than min
             me.min = Math.min(min, max);
             me.max = Math.max(min + 1, max);
 
             // PRIVATE
-            me._horizontal = me.isHorizontal();
-            me._table = [];
-            me._timestamps = {
-              data: timestamps,
-              datasets: datasets,
-              labels: labels };
+            me._timestamps = { datasets: datasets };
 
           },
 
@@ -9888,33 +8125,15 @@
             var max = me.max;
             var options = me.options;
             var timeOpts = options.time;
-            var timestamps = [];
             var ticks = [];
             var i, ilen, timestamp;
 
-            me._hecTimeStep = undefined;
-            switch (options.ticks.source) {
-              case 'data':
-                timestamps = me._timestamps.data;
-                break;
-              case 'labels':
-                timestamps = me._timestamps.labels;
-                break;
-              case 'auto':
-              default:
-                // (fork) a unit and a step given (time.unit, time.stepSize): that step, unless
-                // its labels — measured — don't fit side by side, then the next longer one
-                // (Chart.hecTimeTicks, chart-hec.js); the step applied kept (_hecTimeStep)
-                var _fit = Chart.hecTimeTicks ? Chart.hecTimeTicks(me, min, max, generate, determineMajorUnit) : null;
-                me._hecTimeStep = _fit ? { unit: _fit.unit, stepSize: _fit.stepSize } : undefined;
-                timestamps = _fit ? _fit.timestamps : [];
-            }
-
-
-            if (options.bounds === 'ticks' && timestamps.length) {
-              min = timestamps[0];
-              max = timestamps[timestamps.length - 1];
-            }
+            // (fork) a unit and a step given (time.unit, time.stepSize): that step, unless
+            // its labels — measured — don't fit side by side, then the next longer one
+            // (Chart.hecTimeTicks, chart-hec.js); the step applied kept (_hecTimeStep)
+            var _fit = Chart.hecTimeTicks(me, min, max, generate, determineMajorUnit);
+            me._hecTimeStep = _fit ? { unit: _fit.unit, stepSize: _fit.stepSize } : undefined;
+            var timestamps = _fit ? _fit.timestamps : [];
 
             // Enforce limits with user min/max options
             min = parse(timeOpts.min, me) || min;
@@ -9934,8 +8153,6 @@
             // PRIVATE
             me._unit = me._hecTimeStep ? me._hecTimeStep.unit : timeOpts.unit;
             me._majorUnit = determineMajorUnit(me._unit);
-            me._table = buildLookupTable(me._timestamps.data, min, max, options.distribution);
-            me._offsets = computeOffsets(me._table, ticks, min, max, options);
 
             return ticksFromTimestamps(ticks, me._majorUnit);
           },
@@ -9951,7 +8168,7 @@
               label = me.getRightValue(value);
             }
             if (timeOpts.tooltipFormat) {
-              label = momentify(label, timeOpts).format(timeOpts.tooltipFormat);
+              label = moment(label).format(timeOpts.tooltipFormat);
             }
 
             return label;
@@ -9994,12 +8211,8 @@
               * @private
               */
           getPixelForOffset: function (time) {
-            var me = this;
-            var size = me._horizontal ? me.width : me.height;
-            var start = me._horizontal ? me.left : me.top;
-            var pos = interpolate(me._table, 'time', time, 'pos');
-
-            return start + size * (me._offsets.left + pos) / (me._offsets.left + 1 + me._offsets.right);
+            var span = this.max - this.min;
+            return this.left + (span ? this.width * (time - this.min) / span : 0);
           },
 
           getPixelForValue: function (value, index, datasetIndex) {
@@ -10027,13 +8240,7 @@
           },
 
           getValueForPixel: function (pixel) {
-            var me = this;
-            var size = me._horizontal ? me.width : me.height;
-            var start = me._horizontal ? me.left : me.top;
-            var pos = (size ? (pixel - start) / size : 0) * (me._offsets.left + 1 + me._offsets.left) - me._offsets.right;
-            var time = interpolate(me._table, 'pos', pos, 'time');
-
-            return moment(time);
+            return moment(this.min + (this.width ? (pixel - this.left) / this.width : 0) * (this.max - this.min));
           },
 
 

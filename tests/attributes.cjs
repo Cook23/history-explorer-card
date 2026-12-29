@@ -102,6 +102,34 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── A device's two entities: one opening its display types, the other its attributes ──
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }] }), { mock: { series: true, entities: { 'sensor.power2': { entity_id: 'sensor.power2', device_id: 'd_ecowitt' } } }, height: 1100 });
+    await t.wait(800);
+    await t.step('an entity\'s display types open, their title over them framed as it would be added; then the other entity, with attributes: its title, framed in its own symbol\'s color — the text\'s: not known yet —; its value: in blue, or orange', async () => {
+        await t.E(`STATES['sensor.power2'].attributes.raw_level = 57; STATES['sensor.power2'].attributes.raw_state = 57; el.hass = mkHass()`); await t.wait(300);
+        const band = () => t.E(`[...el.querySelectorAll('[id$="_band"]')].filter(b => b.style.display !== 'none' && b.offsetWidth).map(b => b.textContent + ' ' + ( /--(\\w+)-color|currentcolor/i.exec(b.style.outline)?.[0] ?? b.style.outline )).join()`);
+        await t.page.click('#b7_0'); await t.wait(300); await t.openDevice(0, 'sensor.power');
+        const open = async id => { await t.E(`el.querySelector('#es_0_series_more a[data-series="${id}"]').click()`); await t.wait(200); return band(); };
+        const inner = async id => { await t.E(`el.querySelector('#es_0_series_more_more a[data-series="${id}"]').click()`); await t.wait(200); return band(); };
+        const r = [await open('sensor.power'), await open('sensor.power2'), await inner('sensor.power2.raw_level'), await inner('sensor.power2'), await open('sensor.power2'), await open('sensor.power')].map(x => x.toLowerCase());
+        const want = ['sensor.power --warning-color', 'sensor.power2 currentcolor', 'sensor.power2.raw_level --primary-color', 'sensor.power2 --primary-color', 'sensor.power2 currentcolor', 'sensor.power --warning-color'];
+        // (the symbol of the line, the title's frame, the tooltip's: one color)
+        const icon = s => t.E(`(()=>{ const x = [...el.querySelectorAll('${s} svg [color], ${s} svg [stroke]')].map(q => q.getAttribute('color') ?? q.getAttribute('stroke')); return x.find(q => /--/.test(q)) ?? 'currentColor'; })()`);
+        const tip = async s => { await t.page.hover(s); await t.wait(400); return t.E(`(()=>{ const m = el.getRootNode()._hecMessageEl ?? document._hecMessageEl; return m?.isConnected ? m.style.border : ''; })()`); };
+        const a1 = '#es_0_series_more a[data-series="sensor.power"]', a2 = '#es_0_series_more_more a[data-series="sensor.power2"]', colors = [];
+        for( const [s, id] of [[a1, 'sensor.power'], [a2, 'sensor.power2']] ) {
+            if( s === a2 ) await open('sensor.power2');
+            const c = [await icon(s), await tip(s)]; await t.E(`el.querySelector('${s}').click()`); await t.wait(200);
+            c.push(await t.E(`addBand().style.outline`)); colors.push(c.map(x => /--\w+-color/.exec(x)?.[0]).join());
+        }
+        return JSON.stringify(r) === JSON.stringify(want) && colors.join(' ') === '--warning-color,--warning-color,--warning-color --primary-color,--primary-color,--primary-color' ? true : JSON.stringify({ r, colors });
+    });
+    await t.step('raw_state, the entity\'s own state again (LocalTuya): not offered among its attributes', async () => {
+        const r = await t.E(`JSON.stringify(el.instance._seriesLines('sensor.power2', null).map(x => x.key))`);
+        return r === '[null,"raw_level"]' ? true : r;
+    });
+    done(await t.close());
+
     // ── From the entity selector ──
     t = await openCard(card({ graphs: [] }), { mock: { series: true }, height: 1100 });
     await t.wait(800);
@@ -116,7 +144,8 @@ module.exports = async function()
     await t.step('in a device\'s submenu, every entity is marked ▸, as every menu line opening a submenu: one with attributes, its attributes; one without, its display types — its source before it (recorded or not) in the color of how it would be added; a value\'s and an attribute\'s line, its symbol', async () => {
         const list = async id => { await t.openDevice(0, id);
             return t.E(`[...el.querySelectorAll('#es_0_series_more a')].map(a=>a.dataset.series+'='+a.textContent.endsWith(' ▸')+' '+_lead(a))`); };
-        await t.E(`window._lead = a => [...a.querySelectorAll('svg path')].map(p => ( p.getAttribute('fill') !== 'none' ? 'database' : /20H21/.test(p.getAttribute('d')) ? 'curve' : 'symbol' ) + ( /--(\\w+)-color/.exec(p.parentNode.getAttribute('color') ?? p.getAttribute('stroke'))?.[1] ?? '' )).join('+')`);
+        // (the curve on its axes: three strokes, told by its curve's)
+        await t.E(`window._lead = a => [...a.querySelectorAll('svg path')].filter(p => !/^M(4,2|2.33)/.test(p.getAttribute('d'))).map(p => ( p.getAttribute('fill') !== 'none' ? 'database' : /13.5,6.8/.test(p.getAttribute('d')) ? 'curve' : 'symbol' ) + ( /--(\\w+)-color/.exec(p.parentNode.getAttribute('color') ?? p.getAttribute('stroke'))?.[1] ?? '' )).join('+')`);
         await search('salon'); const r = await list('climate.salon'); await closeAll();
         await search('power'); r.push(...await list('sensor.power')); await closeAll();
         await t.E(`el.instance._recorded.delete('sensor.power')`);

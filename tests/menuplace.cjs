@@ -186,7 +186,7 @@ module.exports = async function() {
     await fonts('toolbar', bar);
     await tw.page.click('#b7_0'); await tw.wait(300); await fonts('list', menus); for( let i = 0; i < 3; i++ ) await tw.page.keyboard.press('Escape');
     await tw.wait(200); await tw.page.click('#bo_0'); await tw.wait(300); await tw.E(`el.querySelector('#eo_0_all').click()`); await tw.wait(300); await fonts('options', menus);
-    await tw.E(`(el.instance.closeOptionsMenus(), Object.assign(document.body.style, { fontFamily: '', fontSize: '' }), 0)`); await tw.wait(200);
+    await tw.E(`([0, 1].forEach(i => el.instance.openButtonMenu('options', i, false)), Object.assign(document.body.style, { fontFamily: '', fontSize: '' }), 0)`); await tw.wait(200);
     return bad.length ? bad.slice(0, 5).join(' | ') : true;
   });
   done(await tw.close());

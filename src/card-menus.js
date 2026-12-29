@@ -7,13 +7,13 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, FILL_VALUES, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, SI_HARMONIZE_VALUES, TIME_RANGES, BAR_INTERVALS, CURVE_TOOLTIP_FIELDS, GRAPH_BLOCK_FIELDS, isRowType } from "./history-options.js";
+import { typesCompatible, INTERPOLATIONS, INTERPOLATION_LABELS, ZOOM_BOX_MODES, STATS_EXPORT_PERIODS, DASH_MODES, TOOLTIP_BEHAVIORS, MIN_MAX_VALUES, minMaxValue, POINTS_VALUES, allPointsShown, LINE_WIDTHS, Y_AXIS_SIDES, LINE_MODES, LINE_MODE_LABELS, ALIGNMENTS, SI_HARMONIZE_VALUES, TIME_RANGES, BAR_INTERVALS, CURVE_TOOLTIP_FIELDS, GRAPH_BLOCK_FIELDS, isRowType, sameValue, TOOLBARS } from "./history-options.js";
 import { CARD_TESTS, openCardTest } from "./card-tests.js";
 import { GESTURE_SETTINGS } from "./gesture-settings.js";
 import { localGestures, infoPanelEnabled } from "./card-storage.js";
 import { keyOf, PLACEMENT_FIELDS } from "./history-entity-store.js";
 import { seriesOfGraphs, seriesOf, seriesId } from "./history-series.js";
-import { isColorSeries, colorSpec, hasRules, isBlendable, TRANSPARENT } from "./history-default-colors.js";
+import { isColorSeries, colorSpec, hasRules, isBlendable, TRANSPARENT, FILL_VALUES } from "./history-default-colors.js";
 import { maxOf, entryOf, sharedOf } from "./history-arrays.js";
 import { MENU_SELECTOR } from "./card-selector.js";
 import { isNumber, numberOf } from "./history-units.js";
@@ -41,7 +41,7 @@ export const LINE_PAD_EM = 0.3125;
 const _LINE_BOX = `padding:0.25em ${LINE_PAD_EM}em;line-height:1.25`;
 // The size of el's text (px): what an em is there
 export const emOf = el => parseFloat(getComputedStyle(el).fontSize);
-export const MENU_LINE_STYLE = `display:block;${_LINE_BOX};text-decoration:none;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`;
+const MENU_LINE_STYLE = `display:block;${_LINE_BOX};text-decoration:none;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`;
 
 // The sections of the menus acting on curves — an entity's curve menu, a graph's, the card's
 // options menu (every graph of the card) —, each a line opening its submenu over the menu,
@@ -52,16 +52,13 @@ export const MENU_LINE_STYLE = `display:block;${_LINE_BOX};text-decoration:none;
 // (_scopeOf)
 const _SECTIONS = { rep: 'ui.menu.type_representation', appearance: 'ui.menu.type_appearance', interp: 'ui.menu.type_interpolation',
                     behavior: 'ui.menu.type_behavior' };
-// The curve menu's lines: the sections, its exports (its curve's, its graph's), and a graph's
-// resets (its group's — see _RESET_ACTIONS)
-const _CURVE_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', reset: 'ui.menu.options_reset' };
-// The behavior submenu's lines (<prefix>_<key>): the tooltip (▸: its modes, in a submenu over
-// it), the Y axis (▸: its sides, its lock), and the curves' place in the card —
-// for an entity: separate, merge back, cut, delete; for a graph: merge back, cut, delete it
-const _BEHAVIOR_ENTRIES = { tooltip: 'ui.menu.tooltip', cursor: 'ui.menu.cursor', yaxis: 'ui.menu.yaxis', splitlinked: 'ui.menu.entity_split_linked',
-                            split: 'ui.menu.entity_split', merge: 'ui.menu.entity_merge', link: 'ui.menu.graph_link', unlink: 'ui.menu.graph_unlink',
-                            extract: 'ui.menu.graph_extract', cut: 'ui.menu.entity_cut',
-                            delete: 'ui.menu.entity_delete', gdelete: 'ui.menu.graph_delete' };
+// The menus' other lines opening a submenu: what a curve, a graph or the card exports; what is
+// reset — a graph's group, the card (see _RESET_ACTIONS) —; the options menu's only: what concerns
+// every card of the page and every device (the info panel — a switch, ei_N —, the gesture
+// thresholds — entered in the submenu itself, kept within their bounds) — last, for its submenu to
+// be as wide as it —, then, set apart, the tests a user can run to report what their browser or app
+// gives the card (card-tests.js; the card's menu only, not the info panel's)
+const _SUBMENUS = { export: 'ui.menu.options_export', reset: 'ui.menu.options_reset', all: 'ui.menu.options_all', tests: 'ui.menu.options_tests' };
 // The tooltip's behaviors, as the curves show it (see tooltipBehaviorOf): the curves selected (a click
 // on one), the one nearest the pointer, both, every one
 const _TOOLTIP_BEHAVIORS = TOOLTIP_BEHAVIORS.map(v => [v, 'ui.menu.tooltip_' + v]);
@@ -101,14 +98,6 @@ const _APPEARANCE = {
 const _INDIRECT_LOOK = ['color', 'fill', 'length'];
 // (a part of a line's id made of an entity_id or an attribute's name: a CSS identifier)
 
-// The options menu's lines (the card's toolbar), each opening its submenu: the sections, for
-// every curve of the card; what the card exports, what concerns this card (the entities
-// added from it), and what concerns every card of the page and every device (the info
-// panel — a switch, ei_N —, the gesture thresholds — entered in the submenu itself, kept
-// within their bounds) — last, for its submenu to be as wide as it —, then, set apart, the
-// tests a user can run to report what their browser or app gives the card (card-tests.js; the
-// card's menu only, not the info panel's)
-const _OPTIONS_SUBMENUS = { ..._SECTIONS, export: 'ui.menu.options_export', reset: 'ui.menu.options_reset', all: 'ui.menu.options_all', tests: 'ui.menu.options_tests' };
 // The Reset submenu's actions — the options menu's on the whole card, a graph's on its group —,
 // each confirmed first in a submenu over it (Confirm / Cancel — Cancel marked, so that Enter
 // changes nothing), then shown, kept only if the user says so (askKeepShown): what's the YAML's
@@ -141,29 +130,32 @@ export const LINE_TEXT_GAP_EM = 0.5;
 // The room a symbol (lead) takes before a line's name (em)
 export const LEAD_EM = _LEAD_SIZE + _LEAD_GAP;
 const _LEAD = drawn => `<svg viewBox="0 0 24 24" aria-hidden="true" style="width:${_LEAD_SIZE}em;height:${_LEAD_SIZE}em;vertical-align:middle;margin:-0.25em ${_LEAD_GAP}em -0.25em 0">${drawn}</svg>`;
-const _STROKE = (d, color = 'currentColor') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+const _STROKE = (d, color = 'currentColor', width = 2) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const _FILE_ICON = _LEAD(_STROKE('M4 3h13l4 4v14H4z M8 3v5h8V3 M7 21v-7h10v7'));
 const _CLIPBOARD_ICON = _LEAD(_STROKE('M9 4H6v18h12V4h-3 M9 2h6v4H9z'));
 // An entity's source: a database, Home Assistant records it; a curve on its axes, it doesn't — an
 // entity's in the selector's list, and which ones it lists (the button before its field)
 const _SOURCE = recorded => recorded
     ? '<path fill="currentColor" d="M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z"/>'
-    : _STROKE('M4,3V20H21M8,15C10.5,15 10.5,7 13.5,7C16.5,7 16.5,12 20,12');
+    // (the curve, its axes thinner, their graduations thinner still)
+    : _STROKE('M7.3,15H8.3C10.8,15 10.7,6.8 13.5,6.8C16.5,6.8 16.5,12 20,12') + _STROKE('M4,2.67V21.33M2.67,20H21.33', undefined, 1.33)
+        + _STROKE('M2.33,3.67H4M2.33,7.67H4M2.33,11.67H4M2.33,15.67H4M8.33,20V21.67M12.33,20V21.67M16.33,20V21.67M20.33,20V21.67', undefined, 0.67);
 export const sourceSvg = recorded => `<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;">${_SOURCE(recorded)}</svg>`;
 // The info panel's button opening the curve menu: a cog
 export const COG_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="currentColor" d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></svg>';
 // The symbols before a series an Add menu offers (addStatus): added as a new curve (a plus in a
 // circle), as a second curve of one shown (an equals sign in a circle), refused here — the
-// graph shows it already, or can't (that equals sign struck out) — each in its color, its frame's too
+// graph shows it already, or can't (that equals sign struck out) —, how it is said (Chart.hecUi.frameLook) and
+// by which word (its translation; refused: why, see seriesLook). Read by seriesLook only
 const _ADD_LOOKS = {
-    add:     { d: 'M12 3a9 9 0 1 0 0.01 0z M12 8v8 M8 12h8', color: 'var(--primary-color,#03a9f4)' },
-    second:  { d: 'M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8', color: 'var(--warning-color,#ffa600)' },
-    refused: { d: 'M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6', color: 'var(--error-color,#f44336)' },
+    add:     { d: 'M12 3a9 9 0 1 0 0.01 0z M12 8v8 M8 12h8', how: true, text: 'ui.label.add' },
+    second:  { d: 'M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8', how: 'notice', text: 'ui.label.duplicate' },
+    refused: { d: 'M12 3a9 9 0 1 0 0.01 0z M8 10h8 M8 14h8 M6 18L18 6', how: false },
 };
 // The widths a cascade of menus needs, flattened (set by the user — the same for every menu,
 // the entity selector's too): each path through it, its boxes one after the other — in each box
 // it opens a submenu from, its widest line (all of them show beside the submenu), then the box
-// it ends in, whole — its title shown as a band over the cascade's first submenu (_showBand):
+// it ends in, whole — its title shown as a band over the cascade's first submenu (_placeBands):
 // that submenu, holding the boxes opened over it, at least as wide — node: a box, { own: its width as a path's end (null: none
 // ends there), band: its title's width (none: no band), lines: [{ w: its widest line, sub: the
 // submenu a line of it opens }] }
@@ -186,10 +178,6 @@ export function flatWidths(node)
     _paths.sort((a, b) => a - b);
     return { most: _paths[Math.min(_paths.length - 1, Math.ceil(0.9 * _paths.length) - 1)], all: _paths[_paths.length - 1] };
 }
-
-// The frame of an Add menu's display submenu's title (its band — _showBand): a new curve, a
-// second one — drawn inside it (an outline within its padding: its size and its text untouched)
-const _ADD_FRAME = status => `outline:2px solid ${_ADD_LOOKS[status].color};outline-offset:-2px`;
 
 // Wide enough for the curve menu's names with a submenu open beside them, over the menu
 const _CURVE_MENU_MIN_WIDTH = 260;
@@ -219,13 +207,11 @@ const _UNFOLD_MS = 120;
 // A menu's title line
 const _TITLE_STYLE = `${_LINE_BOX};margin:0.0625em;padding:0.1875em 0.25em;font-weight:600;background-color:var(--secondary-background-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
 
-// A menu box (id), empty — filled when it opens (fillMenuItems) — and its submenus' boxes
-// (`${id}_${key}_sub`, its siblings: the same positioned parent), each a line wide at least;
-// attrs: the menu box's own attributes
-function menuBoxesHtml(id, keys, minWidth, z, attrs = '')
+// A menu's box (id), empty — filled when it opens (fillMenuItems), its submenus' made beside it
+// (cascadeBox); attrs: its own attributes
+export function menuBoxHtml(id, minWidth = 0, z = 2, attrs = '')
 {
-    const box = (bid, width, zi, a = '') => `<div id="${bid}"${a} tabindex="0" style="${MENU_BOX_STYLE};min-width:${width}px;z-index:${MENU_Z + zi}"></div>`;
-    return box(id, minWidth, z, attrs) + keys.map(k => box(`${id}_${k}_sub`, 110, z + 1)).join('');
+    return `<div id="${id}"${attrs} tabindex="0" style="${MENU_BOX_STYLE};min-width:${minWidth}px;z-index:${MENU_Z + z}"></div>`;
 }
 
 // Where Home Assistant's header ends, from the top of the page (CSS): its height, and the room
@@ -233,17 +219,12 @@ function menuBoxesHtml(id, keys, minWidth, z, attrs = '')
 // Assistant places its views below it (hui-root.ts: --header-height + --safe-area-inset-top)
 export const HEADER_BOTTOM = 'calc(var(--header-height, 0px) + var(--safe-area-inset-top, 0px))';
 
-// The curve menu et_N and its submenus — the card's (full: marked so, data-card — what only
-// the card's offers: Info, the curves' place) and the info panel's
-export function curveMenuHtml(i, full)
+// The menus of a graph and its curves: the curve menu et_N — the card's (full: marked so,
+// data-card — what only the card's offers: Info, the curves' place) or the info panel's —, and
+// a bar graph's intervals' eb_N, under the graph's interval button (bd-<graph id>)
+export function graphMenusHtml(i, full)
 {
-    return menuBoxesHtml(`et_${i}`, Object.keys(_CURVE_SUBMENUS), _CURVE_MENU_MIN_WIDTH, 2, full ? ' data-card' : '');
-}
-
-// The options menu eo_N and its submenus
-export function optionsMenuHtml(i)
-{
-    return menuBoxesHtml(`eo_${i}`, Object.keys(_OPTIONS_SUBMENUS), 150, 1);
+    return menuBoxHtml(`et_${i}`, _CURVE_MENU_MIN_WIDTH, 2, full ? ' data-card' : '') + menuBoxHtml(`eb_${i}`);
 }
 
 // The symbol of each magnifier's mode (ZOOM_BOX_MODES) in its glass: the time (↔), the Y axes
@@ -327,30 +308,11 @@ export function watchDensity(changed)
 
 // Real time's mark (under the toolbar's '>', see card-toolbar.js timeButtonsHtml): three
 // quarters of the magnifier's ring — its size at size px, its stroke, its color —, turning
-export function realTimeSvg(size = 24)
+export function realTimeSvg(size)
 {
     const r = 7.5, _arc = 0.75 * 2 * Math.PI * r;
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="display:block">` +
         `<circle cx="12" cy="12" r="${r}" fill="none" stroke="${_GLASS}" stroke-width="2" stroke-dasharray="${_arc} ${2 * Math.PI * r}" /></svg>`;
-}
-
-// The magnifier's menu ez_N: its modes
-export function zoomMenuHtml(i)
-{
-    return menuBoxesHtml(`ez_${i}`, [], 0, 2);
-}
-
-// The menu of the ranges, under the range's button (by_N)
-export function rangeMenuHtml(i)
-{
-    return menuBoxesHtml(`ey_${i}`, [], 0, 2);
-}
-
-// The menu of a bar graph's intervals (eb_N), under the graph's interval button (bd-<graph id>)
-// — beside the curve menu, as the graph menu
-export function intervalMenuHtml(i)
-{
-    return menuBoxesHtml(`eb_${i}`, [], 0, 2);
 }
 
 // A menu line with a switch — a choice on or off: its name, then the switch on its right, in
@@ -368,7 +330,7 @@ function setSwitch(line, on)
 {
     line.setAttribute('aria-checked', on ? 'true' : 'false');
     const [_track, _knob] = line.querySelector('[data-switch]').children;
-    const _c = on ? 'var(--success-color, #4caf50)' : 'var(--error-color, #db4437)';
+    const _c = on ? 'var(--success-color, #4caf50)' : 'var(--error-color, #f44336)';
     _track.style.background = _c;
     _knob.style.background = _c;
     _knob.style.left = on ? '1em' : '-0.125em';
@@ -387,6 +349,14 @@ const SUBMENU_MEMORY_MS = 10000;
 
 // The curves of a list by graph ([{ g, curves }]), one by one: [{ g, e }]
 const curvesOf = byGraph => byGraph.flatMap(({ g, curves }) => curves.map(e => ({ g, e })));
+
+// The element html writes
+export function elementOf(html)
+{
+    const _t = document.createElement('template');
+    _t.innerHTML = html;
+    return _t.content.firstChild;
+}
 
 export class CardMenus
 {
@@ -501,7 +471,7 @@ export class CardMenus
     {
         const _el = m.el();
         if( !_el ) return;
-        if( this.byId(`es_${MENU_SELECTOR + m.index}`) ) { this.hideSeriesMenu(MENU_SELECTOR + m.index); this.hideSelectorList(MENU_SELECTOR + m.index); }
+        this.closeSelector(MENU_SELECTOR + m.index);
         this._cancelMenuClose(m.prefix);
         this._menuClosed(m.kind());
         this.closeCascade(_el);
@@ -545,10 +515,6 @@ export class CardMenus
         // (its entity selector's lists — Entity ▸ — are its own too)
         _el._whenLeft = this.whenFocusLeaves(() => [...( _el._cascade ?? [_el] ), ...this._menuSelectorBoxes(m.index)], () => m.close());
         _el.addEventListener('focusout', _el._whenLeft);
-        for( const k of m.keys ) {
-            const _box = this.byId(`${m.prefix}_${k}_sub`);
-            if( _box ) this.listenCascadeBox(_el, _box);
-        }
     }
 
     // --------------------------------------------------------------------------------------
@@ -568,14 +534,16 @@ export class CardMenus
 
     // Submenu box opened over parent — a menu, or a submenu of the same cascade — level with
     // its line: the submenus open after parent closed first; the line in bold while box is
-    // open; box given the keyboard
-    openInCascade(parent, line, box)
+    // open; box given the keyboard; look (seriesLook): line's, a series' with its symbol, else given —
+    // its title over the cascade (_placeBands)
+    openInCascade(parent, line, box, look = line._look)
     {
         const _root = parent._root ?? parent;
         _root._cascade ??= [_root];
         this.closeCascade(_root, _root._cascade.indexOf(parent) + 1);
         box._root = _root;
         box._line = line;
+        box._look = look;
         _root._cascade.push(box);
         this._markOpener(line, true);
         this.openSubmenu(box, line);
@@ -585,6 +553,7 @@ export class CardMenus
         this.fitCascade(box);
         // (where it stands from its line: kept so, its menu scrolled — see followAnchor)
         box._fromLine = box.getBoundingClientRect().top - line.getBoundingClientRect().top;
+        this._placeBands(_root);
         box.focus();
         this._throughOneChoice(box);
     }
@@ -663,6 +632,17 @@ export class CardMenus
         input.style.paddingLeft = Math.max(0, _textAt - input.getBoundingClientRect().left - ( parseFloat(getComputedStyle(input).borderLeftWidth) || 0 )) + 'px';
     }
 
+    // The widest of texts() (px) written as in element el — measured once per font and what they
+    // are (what), the texts made only then; nothing kept while it can't be measured (not laid out)
+    widestText(el, what, texts)
+    {
+        const _key = this.fontKey(el) + '\n' + what, _known = this._widestByKey ??= new Map();
+        if( _known.has(_key) ) return _known.get(_key);
+        const _w = maxOf(this.textWidths(texts(), el));
+        if( _w > 0 ) _known.set(_key, _w);
+        return _w;
+    }
+
     // The key of a text's width measured in element el: its font (_FONT_PROPS) and the fonts
     // loaded
     fontKey(el)
@@ -674,7 +654,7 @@ export class CardMenus
     // A box's lines' text, its widest — what it shows of them beside a box over it
     _readableWidth(box)
     {
-        return this._measuredOnce(box, '_readable', () => Math.max(0, maxOf(this._stripLines(box).map(a => this._lineTextWidth(a)))));
+        return this._measuredOnce(box, '_readable', () => Math.max(0, maxOf(this.shownLines(box, true).map(a => this._lineTextWidth(a)))));
     }
 
     // fn() — a measure of box's lines — worked out once for what box shows (its lines, their
@@ -734,7 +714,7 @@ export class CardMenus
                 _box.style.clipPath = _cutTop || _cutBottom ? `inset(${_cutTop}px 0 ${_cutBottom}px 0)` : '';
                 _box._maskBelow = Chart.hecUi.shownRect().bottom - _page.bottom;
             });
-            this._placeBands(_open);
+            this._placeBands(menuEl);
             menuEl._followRaf = requestAnimationFrame(_watch);
         };
         menuEl._followRaf = requestAnimationFrame(_watch);
@@ -802,7 +782,6 @@ export class CardMenus
         const _focused = _closed.some(b => b.contains(b.getRootNode().activeElement));
         for( const _box of _closed ) {
             _box.style.display = 'none';
-            if( _box._band ) _box._band.style.display = 'none';
             if( _box._line ) this._markOpener(_box._line, false);
         }
         if( _focused ) ( root._cascade?.[root._cascade.length - 1] ?? root ).focus({ preventScroll: true });
@@ -810,36 +789,26 @@ export class CardMenus
         if( _closed.some(b => b._line?.dataset.lazy) ) this._refitMenu(root);
         // (the boxes left back to the width they take without them)
         if( _closed.length ) this.fitCascade(root);
+        this._placeBands(root);
     }
 
-    // Box's title shown as a band over the first submenu of its cascade — set by the user: a
-    // display submenu's (the series added), its width that submenu's, never added at the
-    // cascade's end —, in a menu title's look, framed (frame: its border); closed with box
-    // (closeCascade), kept on its submenu (_placeBands)
-    _showBand(box, title, frame)
+    // The title of root's cascade — the line selected in it last that has one (openInCascade): the
+    // series it stands for, framed in its symbol's color —, a band over its first submenu — set by the
+    // user: its edges that submenu's, never at the cascade's end —, in a menu title's look (it fits
+    // where a title stands, over a section's first line), its frame inside it; none: hidden
+    _placeBands(root)
     {
-        const _root = box._root ?? box, _first = _root._cascade?.[1] ?? box;
-        const _band = this.byId(`${_first.id}_band`) ?? _first.parentNode.appendChild(this.menuTitle('', `${_first.id}_band`));
-        _band.textContent = title;
-        // (a section title's look and height — set by the user: it fits where a title stands, over
-        // a section's first line —, its frame inside it)
-        _band.style.cssText = `${_TITLE_STYLE};position:absolute;margin:0;${frame};z-index:${_first.style.zIndex}`;
-        box._band = _band;
-        this._placeBands(_root._cascade ?? [box]);
-    }
-
-    // The bands of boxes (_showBand) on the first submenu of their cascade: its edges theirs, just
-    // over it
-    _placeBands(boxes)
-    {
-        const _first = boxes[1] ?? boxes[0];
-        for( const b of boxes ) {
-            if( !b._band || b.style.display === 'none' ) continue;
-            // (its edges on the submenu's: no width of its own)
-            const _r = _first.getBoundingClientRect(), _p = this._placedIn(b._band);
-            Object.assign(b._band.style, { display: 'block', left: ( _r.left - _p.left ) + 'px', right: ( _p.right - _r.right ) + 'px' });
-            b._band.style.top = ( _r.top - _p.top - b._band.offsetHeight ) + 'px';
+        const _boxes = root._cascade ?? [root], _first = _boxes[1], _look = [..._boxes].reverse().find(b => b._look)?._look;
+        if( !_first || !_look ) { if( root._band ) root._band.style.display = 'none'; return; }
+        const _band = root._band ??= _first.parentNode.appendChild(this.menuTitle('', `${_first.id}_band`));
+        if( _band._look !== _look ) {
+            _band._look = _look;
+            _band.textContent = _look.name;
+            _band.style.cssText = `${_TITLE_STYLE};position:absolute;margin:0;outline:2px ${Chart.hecUi.frameLook(_look.how)};outline-offset:-2px;z-index:${_first.style.zIndex}`;
         }
+        const _r = _first.getBoundingClientRect(), _p = this._placedIn(_band);
+        Object.assign(_band.style, { display: 'block', left: ( _r.left - _p.left ) + 'px', right: ( _p.right - _r.right ) + 'px' });
+        _band.style.top = ( _r.top - _p.top - _band.offsetHeight ) + 'px';
     }
 
     // Menu root's width worked out again (_fitMenuToSubmenus), a lazy line's submenu opened or
@@ -867,9 +836,7 @@ export class CardMenus
     // (its style; id: the card's name for it), empty
     cascadeBox(after, id)
     {
-        const _t = document.createElement('template');
-        _t.innerHTML = `<div id="${id}" tabindex="0"></div>`;
-        const _box = _t.content.firstChild;
+        const _box = elementOf(`<div id="${id}" tabindex="0"></div>`);
         _box.style.cssText = after.style.cssText;
         // (its look as after's, never its widths — after's fitted to its own lines: its own
         // taken from what it shows, see openInCascade)
@@ -985,9 +952,7 @@ export class CardMenus
     // picked — every menu's (fillMenuItems: a title); its dataset.title set
     menuTitle(label, id)
     {
-        const _tpl = document.createElement('template');
-        _tpl.innerHTML = `<div${id ? ` id="${id}"` : ''}></div>`;
-        const _t = _tpl.content.firstChild;
+        const _t = elementOf(`<div${id ? ` id="${id}"` : ''}></div>`);
         _t.style.cssText = _TITLE_STYLE;
         _t.dataset.title = '';
         _t.textContent = label;
@@ -1012,13 +977,10 @@ export class CardMenus
         const _lines = items.map(it => {
             // (its id — the card's own name for it — and an input's name's)
             const _id = it.id ? ` id="${it.id}"` : '';
-            const _t = document.createElement('template');
-            _t.innerHTML = it.title ? ''
-                : it.input ? `<label${it.lineId ? ` id="${it.lineId}"` : ''} style="display:flex;align-items:center;justify-content:space-between;gap:0.5em;${_LINE_BOX};white-space:nowrap"><span${it.labelId ? ` id="${it.labelId}"` : ''} style="overflow:hidden;text-overflow:ellipsis;min-width:0"></span>` +
+            const _line = it.title ? this.menuTitle(it.label, it.id) : elementOf(it.input ? `<label${it.lineId ? ` id="${it.lineId}"` : ''} style="display:flex;align-items:center;justify-content:space-between;gap:0.5em;${_LINE_BOX};white-space:nowrap"><span${it.labelId ? ` id="${it.labelId}"` : ''} style="overflow:hidden;text-overflow:ellipsis;min-width:0"></span>` +
                              `<input${_id} type="${it.input.text ? 'text' : 'number'}" style="${it.input.text ? 'flex:1 1 10em;width:10em' : 'flex:0 1 auto;width:5em'};min-width:3em;font-size:0.83em;line-height:normal;color:inherit;background:transparent;border:1px solid #888"></label>`
                 : it.on !== undefined ? SWITCH_LINE_HTML.replace('<a ', `<a${_id} `)
-                : `<a${_id} href="#" style="${MENU_LINE_STYLE}"></a>`;
-            const _line = it.title ? this.menuTitle(it.label, it.id) : _t.content.firstChild;
+                : `<a${_id} href="#" style="${MENU_LINE_STYLE}"></a>`);
             if( it.title ) {
                 _line.style.cssText += it.style ?? '';
             } else if( it.input ) {
@@ -1052,6 +1014,8 @@ export class CardMenus
                 // (a long press — or a right click — on the line: longPress, its click then nothing)
                 if( it.longPress ) Chart.hecUi.longPress(_line, () => it.longPress(_line));
                 _line.addEventListener('click', (e) => {
+                    // (never a link's navigation: Home Assistant takes a click on a link for one, and
+                    // closes its open dialogs first — its card editor's)
                     e.preventDefault();
                     if( it.disabled ) return;
                     // (a click on a line closes the submenus its menu's other lines opened —
@@ -1081,7 +1045,6 @@ export class CardMenus
     {
         return this._menuOf(`et_${i}`, {
             index: i,
-            keys: Object.keys(_CURVE_SUBMENUS),
             kind: () => this._curveMenuKind(i),
             lines: () => this._typeLines(i),
             sub: path => this._typeSubmenuLines(i, path),
@@ -1120,29 +1083,25 @@ export class CardMenus
         return { kind: this._curveMenuKind(m.index), pairs: g ? [{ g, curves: entities }] : [] };
     }
 
-    // Is entity e of graph g shown as the curve menu's entry def? (its own type — a bar
-    // graph can also hold line entities)
-    _isShownAs(e, g, def)
+    // Is entity e shown as the curve menu's entry def? (its own type — a bar graph can also
+    // hold line entities)
+    _isShownAs(e, def)
     {
-        return ( e.type ?? g.type ) === def.type && ( def.lineMode === null || this.lineModeOf(e) === def.lineMode );
+        return e.type === def.type && ( def.lineMode === null || this.lineModeOf(e) === def.lineMode );
     }
 
     // The curve menu for an entity shown in graph — from a long-press on its label ('label',
-    // at clientX, clientY), from the info panel's Type ('panel', under it, align). Opens with
+    // at clientX, clientY), from the info panel's cog ('panel', under its middle). Opens with
     // its representation submenu. (An entity being added: an Add menu's display submenu —
     // openAddDisplay)
-    showEntityCurveMenu(input_idx, entity_id, graph, { from, clientX = null, clientY = null, align = 'left' })
+    showEntityCurveMenu(input_idx, entity_id, graph, { from, clientX, clientY })
     {
         if( !this.byId(`et_${input_idx}`) ) return;
-        // Where it opens: at the point pressed on the label, else from the field it belongs to (align)
-        const _input = this.ui.inputField[input_idx];
-        const _r = from === 'label' ? null : _input?.getBoundingClientRect();
-        const _x = _r ? ( align === 'center' ? _r.left + _r.width / 2 : align === 'right' ? _r.right : _r.left + 30 ) : clientX;
+        const _cog = from === 'panel' ? this.ui.inputField[input_idx] : null, _r = _cog?.getBoundingClientRect();
         this._openCurveMenu(input_idx, {
-            entityId: entity_id, graphId: graph ? graph.id : null,
-            key: graph ? keyOf(graph.entities.find(e => e.entity === entity_id) ?? entity_id) : null,
+            entityId: entity_id, graphId: graph.id, key: keyOf(graph.entities.find(e => e.entity === entity_id)),
             forGraph: false, from, anchor: { clientX, clientY },
-        }, _x, align, from === 'label' ? graph?.canvas?.parentNode : _input, from === 'label' ? clientY : null, 'rep');
+        }, _cog ? _r.left + _r.width / 2 : clientX, _cog ? 'center' : 'left', _cog ?? graph.canvas.parentNode, _cog ? null : clientY, 'rep');
     }
 
     // The same menu for a graph — from a long-press (or a right click) on its lock+handle
@@ -1157,7 +1116,7 @@ export class CardMenus
         this._openCurveMenu(input_idx, {
             entityId: null, graphId: graph.id, key: keyOf(graph.entities[0]),
             forGraph: true, from: 'graph', anchor: { clientX, clientY },
-        }, clientX, 'left', graph.canvas?.parentNode, clientY,
+        }, clientX, 'left', graph.canvas.parentNode, clientY,
            graph.entities.every(e => this.isNumericEntity(e.entity)) ? 'rep' : 'behavior');
     }
 
@@ -1173,10 +1132,10 @@ export class CardMenus
         _menu._menuFrom     = ctx.from;
         _menu._menuAnchor   = ctx.anchor;
         this._openMenuAt(this._curveMenu(input_idx), x, align, from, y);
-        this._openRememberedSubmenu(input_idx, sub);
+        this._openRememberedSubmenu(this._curveMenu(input_idx), sub);
     }
 
-    // Is the curve menu id the card's — not the info panel's (curveMenuHtml full: data-card)?
+    // Is the curve menu id the card's — not the info panel's (graphMenusHtml full: data-card)?
     _cardsCurveMenu(id)
     {
         return !!this.byId(id)?.hasAttribute('data-card');
@@ -1199,11 +1158,11 @@ export class CardMenus
         // (Info: its entity's dialog — Info ▸, the entities the curve stands for: infoTargets)
         if( _full && _label )
             _lines.push(this.infoTargets(_e.entity) ? this._submenuLine(m, `et_${i}_info`, i18n('ui.menu.entity_info'), ['info'])
-                : { id: `et_${i}_info`, label: i18n('ui.menu.entity_info'), choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(_e, g); } });
+                : { id: `et_${i}_info`, label: i18n('ui.menu.entity_info'), choose: () => { m.close(); this.openEntityInfo(_e); } });
         // (its exports: its curve's, its graph's — as the options menu's, every curve's)
-        if( entities.length ) _lines.push(this._submenuLine(m, `et_${i}_export`, i18n(_CURVE_SUBMENUS.export), ['export']));
+        if( entities.length ) _lines.push(this._submenuLine(m, `et_${i}_export`, i18n(_SUBMENUS.export), ['export']));
         // (a graph's, in the card: Reset ▸ last — its group's)
-        if( _full && _menu._menuForGraph && g ) _lines.push(this._submenuLine(m, `et_${i}_reset`, i18n(_CURVE_SUBMENUS.reset), ['reset']));
+        if( _full && _menu._menuForGraph && g ) _lines.push(this._submenuLine(m, `et_${i}_reset`, i18n(_SUBMENUS.reset), ['reset']));
         return _lines;
     }
 
@@ -1219,21 +1178,22 @@ export class CardMenus
     // A type submenu's lines (path: see _menuOf): a section's, Info's (infoTargets), or the graph's exports
     _typeSubmenuLines(i, path)
     {
-        if( path[0] === 'add' ) return this._graphAddItems(this._curveMenu(i));
+        const m = this._curveMenu(i);
+        if( path[0] === 'add' ) return this._graphAddItems(m);
         if( path[0] === 'info' ) {
             // (each entity's dialog — the curve's own marked, shown as it looks here; another, its
             // own look: it isn't this curve)
             const { g, entities } = this._menuTargets(i), _e = entities[0];
             return ( this.infoTargets(_e?.entity) ?? [] ).map(x => ({ id: `et_${i}_info_${x.key}`, label: i18n(`ui.menu.entity_info_${x.key}`), marked: x.current,
-                choose: () => { this.hideEntityCurveMenu(i); this.openEntityInfo(x.current ? _e : { entity: x.entity }, x.current ? g : null); } }));
+                choose: () => { m.close(); this.openEntityInfo(x.current ? _e : { entity: x.entity }); } }));
         }
-        if( path[0] === 'reset' ) return this._resetLines(this._curveMenu(i), path[1] ?? null, this._menuTargets(i).g?.groupId, () => this.hideEntityCurveMenu(i));
+        if( path[0] === 'reset' ) return this._resetLines(m, path[1] ?? null, this._menuTargets(i).g?.groupId);
         if( path[0] === 'export' ) {
             const { g, entities } = this._menuTargets(i);
             const _scope = this.byId(`et_${i}`)._menuForGraph ? { kind: 'graph', g } : { kind: 'curve', g, e: entities[0] };
-            return this._exportLines(this._curveMenu(i), path[1] ?? null, entities.map(e => e.entity), _scope);
+            return this._exportLines(m, path[1] ?? null, entities.map(e => e.entity), _scope);
         }
-        return this._sectionItems(this._curveMenu(i), path);
+        return this._sectionItems(m, path);
     }
 
     // --------------------------------------------------------------------------------------
@@ -1253,7 +1213,7 @@ export class CardMenus
         const _shows = {
             rep: kind === 'entity' || ( _all.length > 0 && _all.every(({ e }) => this.isNumericEntity(e.entity)) ),
             appearance: this._appearanceLines(m).length > 0,
-            interp: _all.some(({ g, e }) => this.isInterpolated(e, g)),
+            interp: _all.some(({ e }) => this.isInterpolated(e)),
             behavior: kind === 'graph' || ( kind === 'card' && _all.length > 0 ) || ( kind === 'entity' && _all.length > 0 && ['label', 'panel'].includes(_menu._menuFrom) ),
         };
         return Object.keys(_SECTIONS).filter(k => _shows[k]).map(k => this._submenuLine(m, `${m.prefix}_${k}`, i18n(_SECTIONS[k]), [k]));
@@ -1273,12 +1233,12 @@ export class CardMenus
     {
         const _menu = m.el();
         const { kind, pairs } = this._scopeOf(m);
-        const _e = pairs[0]?.curves[0], _g = pairs[0]?.g;
+        const _e = pairs[0]?.curves[0];
         const _choose = (type, lineMode) => this._typeChosen(m, type, lineMode);
         if( kind === 'graph' || kind === 'card' )
             return this._displayTypeLines(m.prefix, { numeric: pairs.every(({ g }) => g.entities.every(e => this.isNumericEntity(e.entity))),
-                active: d => pairs.length > 0 && pairs.every(({ g }) => g.entities.every(e => this._isShownAs(e, g, d))) }, _choose);
-        return this._displayTypeLines(m.prefix, { numeric: this.isNumericEntity(_menu._menuEntityId), active: d => !!_e && this._isShownAs(_e, _g, d) }, _choose);
+                active: d => pairs.length > 0 && pairs.every(({ g }) => g.entities.every(e => this._isShownAs(e, d))) }, _choose);
+        return this._displayTypeLines(m.prefix, { numeric: this.isNumericEntity(_menu._menuEntityId), active: d => !!_e && this._isShownAs(_e, d) }, _choose);
     }
 
     // The display types of series ids being added — to graph into (null: a new graph), only the
@@ -1292,10 +1252,8 @@ export class CardMenus
             return this._displayTypeLines(prefix, { numeric: _numeric, withDefault: _numeric, active: d => !_numeric && d.type === 'timeline', into }, choose);
         }
         const _numeric = this.isNumericEntity(ids[0]);
-        let _detected = _numeric ? this.detectDefaultType(ids[0]) : { type: 'timeline', lineMode: null };
-        if( into ) _detected = this.shownIn(ids[0], _detected.type, _detected.lineMode, into) ?? _detected;
-        return this._displayTypeLines(prefix, { numeric: _numeric, into,
-            active: d => d.type === _detected.type && ( d.lineMode === null || d.lineMode === _detected.lineMode ) }, choose);
+        const _to = this.typeAdded(ids[0], 'default', null, into);
+        return this._displayTypeLines(prefix, { numeric: _numeric, into, active: d => !!_to && this._isShownAs(_to, d) }, choose);
     }
 
     // The display types offered — only Timeline when none is numeric, only those graph into
@@ -1317,66 +1275,65 @@ export class CardMenus
     _interpolationLines(m)
     {
         const { pairs } = this._scopeOf(m);
-        const _cur = sharedOf(curvesOf(pairs).filter(({ g, e }) => this.isInterpolated(e, g)).map(({ e }) => this.resolveInterpolation(e)));
+        const _cur = sharedOf(curvesOf(pairs).filter(({ e }) => this.isInterpolated(e)).map(({ e }) => this.resolveOption(e, 'interpolation')));
         return INTERPOLATIONS.map(k => ({ id: `${m.prefix}_algo_${k}`, label: INTERPOLATION_LABELS[k], marked: k === _cur, final: true,
                                          choose: () => this._interpolationChosen(m, k) }));
     }
 
-    // The behavior submenu (list null): the tooltip (▸, for curves), the cursor (▸, for a graph
-    // or the card: its choices, _CURSOR_CHOICES — the one all their graphs have in bold), the Y axis (▸: for curves,
-    // left, right — the one they all are on in bold —; when a graph has a lock — an entity's:
-    // its graph's —, the lock, a switch on when all are locked), and in the card's menu (not the info panel's) the curves' place — for an entity from
-    // its label: separate, merge back, cut, delete; for a graph: merge back, cut, delete (one
-    // added from the card) — or the tooltip's behaviors, the one all the curves have in bold
+    // The behavior submenu of menu m (list null): the tooltip, the cursor, the Y axis (▸: its
+    // sides, its lock), and the curves' place in the card — in the card's own menus, for a curve
+    // opened from its label: separated (as a double-click on its label), cut, deleted; for a
+    // graph: its links (as on the chain icon), cut, deleted (one added from the card) —, the menu
+    // closed at once; or a list's choices, the one they all have in bold, the menu showing the
+    // choice a moment
     _behaviorItems(m, list)
     {
         const { kind, pairs } = this._scopeOf(m);
         const _curves = this._menuCurves(m);
+        const _choice = (id, label, marked, set) => ({ id: `${m.prefix}_${id}`, label: i18n(label), marked, final: true, choose: () => { set(); this._menuChosen(m); } });
         if( list === 'tooltip' ) {
             const _cur = sharedOf(_curves.map(({ e }) => this.tooltipBehaviorOf(e)));
-            return _TOOLTIP_BEHAVIORS.map(([v, label]) => ({ id: `${m.prefix}_tooltip_${v}`, label: i18n(label), marked: v === _cur, final: true,
-                                                         choose: () => this._behaviorChosen(m, 'tooltip', v) }));
+            return _TOOLTIP_BEHAVIORS.map(([v, label]) => _choice('tooltip_' + v, label, v === _cur, () => this.setCurvesTooltip(this._curvesByGraph(m), v)));
         }
         if( list === 'cursor' ) {
             const _cur = sharedOf(pairs.map(({ g }) => this._cursorChoiceOf(g)));
-            return Object.keys(_CURSOR_CHOICES).map(v => ({ id: `${m.prefix}_cursor_${v}`, label: i18n('ui.menu.cursor_' + v), marked: v === _cur, final: true,
-                                                           choose: () => this._behaviorChosen(m, 'cursor', v) }));
+            return Object.entries(_CURSOR_CHOICES).map(([v, o]) => _choice('cursor_' + v, 'ui.menu.cursor_' + v, v === _cur,
+                () => this.setGraphsCursor(this._scopeOf(m).pairs.map(p => p.g), { ...o, cursorTypes: v === 'hide' ? undefined : ['all'] })));
         }
+        const _locks = this._yLocks(m);
         if( list === 'yaxis' ) {
             const _cur = sharedOf(_curves.map(({ g, e }) => this.yAxisSideOf(g, e)));
-            const _locks = this._yLocks(m);
-            return [
-                ...( _curves.length ? Y_AXIS_SIDES.map(v => ({ id: `${m.prefix}_yaxis_${v}`, label: i18n('ui.menu.yaxis_' + v), marked: v === _cur, final: true,
-                                                               choose: () => this._behaviorChosen(m, 'yaxis', v) })) : [] ),
-                ...( _locks.length ? [{ id: `${m.prefix}_ylock`, label: i18n('ui.menu.ylocked'), on: _locks.every(l => l), final: true,
-                                        choose: () => this._behaviorChosen(m, 'ylock') }] : [] ),
-            ];
+            // (the lock, a switch: as a click on the padlock — all the graphs locked, unless they all are)
+            return [...( _curves.length ? Y_AXIS_SIDES.map(v => _choice('yaxis_' + v, 'ui.menu.yaxis_' + v, v === _cur, () => this.setCurvesLook(this._curvesByGraph(m), 'yAxis', v))) : [] ),
+                    ...( _locks.length ? [{ ..._choice('ylock', 'ui.menu.ylocked', false, () => {
+                        const _lock = !this._yLocks(m).every(l => l);
+                        for( const { g } of this._scopeOf(m).pairs ) g.chart.hecSetYAxisLocked(_lock);
+                    }), on: _locks.every(l => l) }] : [] )];
         }
-        const _menu = m.el();
-        const _full = m.prefix.startsWith('eo_') || this._cardsCurveMenu(m.prefix);
-        // (a graph's menu, a curve's opened from its label: those moving it, cutting it…)
-        const _ofGraph = _full && kind === 'graph', _ofLabel = _full && kind === 'entity' && _menu._menuFrom === 'label';
-        const _g = pairs[0]?.g;
-        const _locks = this._yLocks(m);
-        const _shown = {
-            tooltip: _curves.length > 0,
-            cursor: ( kind === 'graph' || kind === 'card' ) && pairs.length > 0,
-            yaxis: _curves.length > 0 || _locks.length > 0,
-            splitlinked: _ofLabel && this.canSplitCurve(_g),
-            split: _ofLabel && this.canSplitCurve(_g),
-            merge: ( _ofGraph || _ofLabel ) && this.canMergeGraphUp(_g),
-            link: _ofGraph && this.canLinkGraphUp(_g),
-            unlink: _ofGraph && this.canUnlinkGraphUp(_g),
-            extract: _ofGraph && this.canExtractGraph(_g),
-            cut: _ofGraph || _ofLabel,
-            delete: _ofLabel,
-            gdelete: _ofGraph && !_g.isStatic,
-        };
-        return Object.keys(_BEHAVIOR_ENTRIES).filter(k => _shown[k]).map(k => {
-            const _label = i18n(_BEHAVIOR_ENTRIES[k]);
-            if( k === 'tooltip' || k === 'cursor' || k === 'yaxis' ) return this._submenuLine(m, `${m.prefix}_behavior_${k}`, _label, ['behavior', k]);
-            return { id: `${m.prefix}_${k}`, label: _label, choose: () => this._behaviorChosen(m, k) };
-        });
+        const _list = k => this._submenuLine(m, `${m.prefix}_behavior_${k}`, i18n('ui.menu.' + k), ['behavior', k]);
+        const _lines = [_curves.length > 0 && _list('tooltip'), kind !== 'entity' && pairs.length > 0 && _list('cursor'), ( _curves.length > 0 || _locks.length > 0 ) && _list('yaxis')];
+        const g = pairs[0]?.g, _own = this._cardsCurveMenu(m.prefix);
+        const _act = (k, label, act) => ({ id: `${m.prefix}_${k}`, label: i18n('ui.menu.' + label), choose: () => {
+            const _anchor = m.el()._menuAnchor, { g, curves } = this._scopeOf(m).pairs[0] ?? {};
+            m.close();
+            const i = g ? g.entities.indexOf(curves[0]) : -1;
+            if( i >= 0 ) act(g, i, _anchor);
+        } });
+        const _merge = !!g && this.canMergeGraphUp(g) && _act('merge', 'entity_merge', (g, i, anchor) => this.sayRefused(this.mergeGraphUp(g), anchor, g));
+        if( _own && g && kind === 'entity' && m.el()._menuFrom === 'label' ) _lines.push(
+            this.canSplitCurve(g) && _act('splitlinked', 'entity_split_linked', (g, i) => this.splitCurve(g, i)),
+            this.canSplitCurve(g) && _act('split', 'entity_split', (g, i) => this.splitCurve(g, i, false)),
+            _merge,
+            _act('cut', 'entity_cut', (g, i) => this.startCut(g, i)),
+            _act('delete', 'entity_delete', (g, i) => this.deleteCurve(g, i)));
+        if( _own && g && kind === 'graph' ) _lines.push(
+            _merge,
+            this.canLinkGraphUp(g) && _act('link', 'graph_link', g => this.linkGraphUp(g)),
+            this.canUnlinkGraphUp(g) && _act('unlink', 'graph_unlink', g => this.unlinkGraphUp(g)),
+            this.canExtractGraph(g) && _act('extract', 'graph_extract', g => this.extractGraph(g)),
+            _act('cut', 'entity_cut', g => this.startCut(g, null)),
+            !g.isStatic && _act('gdelete', 'graph_delete', g => this.removeGraph(g)));
+        return _lines.filter(Boolean);
     }
 
     // Graph g's choice of the cursor submenu (_CURSOR_CHOICES), as its options draw it now
@@ -1423,15 +1380,12 @@ export class CardMenus
         if( _m && !_m.closedAt ) _m.closedAt = performance.now();
     }
 
-    // Opens the curve menu's remembered submenu — else def — once the menu is open (a
-    // remembered submenu this menu doesn't show: def)
-    _openRememberedSubmenu(input_idx, def)
+    // Menu m, just opened: its remembered submenu opened — else def, one it doesn't show too
+    _openRememberedSubmenu(m, def = null)
     {
-        // (no room for the menu and a submenu beside its lines: the menu alone, read first —
-        // with the keyboard, so that Escape, or the focus leaving it, closes it)
-        const _menu = this.byId(`et_${input_idx}`);
-        if( _menu?.dataset.cramped ) { _menu.focus(); return; }
-        if( !this.showCurveSubmenu(input_idx, this._submenuToOpen(this._curveMenuKind(input_idx), def)) ) this.showCurveSubmenu(input_idx, def);
+        // (no room for the menu and a submenu beside its lines: the menu alone, read first)
+        const _key = this._submenuToOpen(m.kind(), def);
+        if( _key && !m.el().dataset.cramped && !this._openFirstSubmenu(m, _key) && def ) this._openFirstSubmenu(m, def);
     }
 
     // A graph's name at the top of its menu: its title, else the start of its curves' names
@@ -1477,11 +1431,16 @@ export class CardMenus
     // and style of the menu's curves (see _APPEARANCE)
     // --------------------------------------------------------------------------------------
 
+    // Each graph of menu m with those of the entities it acts on there that test takes — (g, e) → bool
+    _pairsOf(m, test)
+    {
+        return this._scopeOf(m).pairs.map(({ g, curves }) => ({ g, curves: curves.filter(e => test(g, e)) })).filter(({ curves }) => curves.length);
+    }
+
     // Each graph of menu m with the curves it acts on there: its entities drawn as curves
     _curvesByGraph(m)
     {
-        return this._scopeOf(m).pairs.map(({ g, curves }) => ({ g, curves: this.curvesAmong(g, curves) }))
-            .filter(({ curves }) => curves.length);
+        return this._pairsOf(m, (g, e) => this.isCurve(g, g.entities.indexOf(e)));
     }
 
     // What the appearance list key acts on, graph by graph: its color and its fill, all but a
@@ -1490,10 +1449,8 @@ export class CardMenus
     // others, the curves
     _lookByGraph(m, key)
     {
-        const _takes = (g, e) => key === 'fill' || key === 'alignment' ? true : key === 'color' ? g.type !== 'timeline' : key === 'length' ? g.type === 'arrowline'
-            : key === 'minmax' && g.type === 'arrowline' ? true : this.isCurve(g, g.entities.indexOf(e));
-        return this._scopeOf(m).pairs.map(({ g, curves }) => ({ g, curves: curves.filter(e => _takes(g, e)) }))
-            .filter(({ curves }) => curves.length);
+        return this._pairsOf(m, (g, e) => key === 'fill' || key === 'alignment' ? true : key === 'color' ? g.type !== 'timeline' : key === 'length' ? g.type === 'arrowline'
+            : key === 'minmax' && g.type === 'arrowline' ? true : this.isCurve(g, g.entities.indexOf(e)));
     }
 
     // The same curves one by one, each with its graph
@@ -1556,7 +1513,7 @@ export class CardMenus
         // (the color: Automatic — the configuration's, else the class's: in bold when the curves
         // have it —, the browser's picker; the others, their list's values)
         const _lines = level === 'color' ? [
-                { id: `${m.prefix}_appearance_color_auto`, label: i18n('ui.menu.look_auto'), final: true, marked: _curves.length > 0 && _curves.every(({ e }) => { const c = this.configuredColor(e); return c !== undefined ? JSON.stringify(c) === JSON.stringify(e.color) : !e.colorSet; }),
+                { id: `${m.prefix}_appearance_color_auto`, label: i18n('ui.menu.look_auto'), final: true, marked: _curves.length > 0 && _curves.every(({ e }) => { const c = this.configuredColor(e); return c !== undefined ? sameValue(c, e.color) : !e.colorSet; }),
                   choose: () => { this.setCurvesAutoColor(_byGraph); _chosen(); } },
                 { id: `${m.prefix}_appearance_color_pick`, label: i18n('ui.menu.look_pick'), choose: () => this._pickCurveColor(m.index) }]
             : ( _d.values ?? [] ).map(([v, label]) => ({ label: label.startsWith('ui.') ? i18n(label) : label, marked: v === _cur, final: true,
@@ -1590,7 +1547,7 @@ export class CardMenus
         };
         const _all = curves.map(({ e }) => _of(e));
         const _first = _all[0];
-        return _first && _all.every(x => x && x.sid === _first.sid && x.how === _first.how && JSON.stringify(x.spec) === JSON.stringify(_first.spec)) ? _first : null;
+        return _first && _all.every(x => x && x.sid === _first.sid && x.how === _first.how && sameValue(x.spec, _first.spec)) ? _first : null;
     }
 
     // Entity ▸'s lines of list key (path: what is chosen after it — the entity, its series, …)
@@ -1627,7 +1584,7 @@ export class CardMenus
 
     // --------------------------------------------------------------------------------------
     // An Add menu — the card's entity selector, a graph's Add ▸: each series it offers marked
-    // by how it would be added (addStatus, its symbol: selectorLead), its display types in a
+    // by how it would be added (addStatus, its symbol: seriesLook), its display types in a
     // submenu over it (openAddDisplay); a graph's Add ▸ takes it as a curve dragged onto it
     // (shownIn): refused when it shows it already or can't show it
     // --------------------------------------------------------------------------------------
@@ -1682,23 +1639,28 @@ export class CardMenus
         return g ? this.seriesRefusal(id, 'timeline', null, g) : null;
     }
 
-    // How series id would be added from selector idx: 'add' (a new curve), 'second' (a second
-    // curve of one shown), 'refused' (addRefusal)
+    // How series id would be added from selector idx → { status: 'add' (a new curve), 'second' (a
+    // second curve of one shown), 'refused'; why: its refusal (addRefusal) }
     addStatus(idx, id)
     {
-        if( this.addRefusal(idx, id) ) return 'refused';
-        return this.store.curvesOf(id).length ? 'second' : 'add';
+        const why = this.addRefusal(idx, id);
+        return { status: why ? 'refused' : this.store.curvesOf(id).length ? 'second' : 'add', why };
     }
 
-    // The symbol before a line of the entity selector, in the color of how the series would be added
-    // (status: its addStatus; none where nothing is added: the text's color) — an entity's: its source
-    // (recorded), struck out in red when it is refused, as grey as its line; an attribute's or a
-    // value's (recorded: undefined): _ADD_LOOKS'
-    selectorLead(recorded, status)
+    // How a series line of the entity selector shows — the one code of its symbol, its title over the
+    // cascade (_placeBands: every line with a symbol) and its tooltip (card-selector.js _sayAdding: those
+    // of a color), refusals included. name: the series; status, why: its addStatus (none: nothing
+    // added, or not known yet — the text's color); recorded: an entity's, its source its symbol,
+    // struck out in red when refused, as grey as its line — an attribute's or a value's: undefined,
+    // _ADD_LOOKS' symbol, none without a status → { name, lead, how (Chart.hecUi.frameLook), said: its
+    // tooltip }, null: no symbol
+    seriesLook(name, { recorded, status, why })
     {
-        const { d, color } = _ADD_LOOKS[status] ?? {};
-        return _LEAD(recorded === undefined ? _STROKE(d, color) : status === 'refused' ? _SOURCE(recorded) + _STROKE('M3 21L21 3', color)
-            : `<g color="${color ?? 'currentColor'}">${_SOURCE(recorded)}</g>`);
+        if( recorded === undefined && !status ) return null;
+        const { d, how, text } = _ADD_LOOKS[status] ?? {}, color = Chart.hecUi.frameColor(how);
+        const lead = _LEAD(recorded === undefined ? _STROKE(d, color) : status === 'refused' ? _SOURCE(recorded) + _STROKE('M3 21L21 3', color)
+            : `<g color="${color}">${_SOURCE(recorded)}</g>`);
+        return { name, lead, how, said: status && `${why ?? i18n(text)}: ${name}` };
     }
 
     // The names of the display types a series being added may take (numeric: all of them, else
@@ -1708,16 +1670,14 @@ export class CardMenus
         return _CURVE_MENU_DEFS.filter(d => numeric || d.type === 'timeline').map(d => i18n(d.label));
     }
 
-    // The display types of series ids being added from selector idx (status: their addStatus),
-    // in box, opened over parent from line, its title — title, framed as status says — a band
-    // (_showBand); the types (those its graph takes, from a graph's Add ▸); one chosen: added so, the
+    // The display types of series ids being added from selector idx in box, opened over parent
+    // from line (look: theirs, when line has none — openInCascade); the types (those its graph takes, from a graph's Add ▸); one chosen: added so, the
     // menu closed, their names shown a moment in the card's field (showAdded)
-    openAddDisplay(idx, parent, line, box, ids, title, status)
+    openAddDisplay(idx, parent, line, box, ids, look = undefined)
     {
         const g = this._addingGraph(idx);
         this.fillMenuItems(box, this._addTypeLines(box.id, ids, g, (type, lineMode) => this._addChosen(idx, ids, type, lineMode)));
-        this.openInCascade(parent, line, box);
-        this._showBand(box, title, _ADD_FRAME(status));
+        this.openInCascade(parent, line, box, look);
     }
 
     // Series ids added from selector idx as type (lineMode): to its graph (a graph's Add ▸, its
@@ -1728,7 +1688,7 @@ export class CardMenus
         if( g ) {
             const { m } = this._menuSource;
             m.close();
-            return this.showAdded(m.index, this.addCurvesTo(g, ids, type, lineMode));
+            return this.showAdded(m.index, this.addCurves(ids, type, lineMode, g));
         }
         this.closeSelector(idx);
         this.showAdded(idx, this.addCurves(ids, type, lineMode));
@@ -1925,51 +1885,6 @@ export class CardMenus
         this._menuChosen(m);
     }
 
-    // Behavior: the tooltip's behavior of the curves (value), the graphs' cursor (a choice of
-    // _CURSOR_CHOICES), or the Y axes locked or released
-    // (a switch, as a click on the padlock: all the graphs locked, unless they all are) — the
-    // menu showing it a moment —; the entity taken out into its own graph (as a double-click
-    // on its label), its linked graph merged back into the one above (as a double-click on
-    // the chain icon), the entity — or the graph — cut to be put elsewhere (as a drag, see
-    // startCut), the entity or the graph deleted — the menu closed at once
-    _behaviorChosen(m, action, value)
-    {
-        const _menu = m.el();
-        if( !_menu ) return;
-        const { kind, pairs } = this._scopeOf(m);
-        if( action === 'tooltip' ) {
-            this.setCurvesTooltip(this._curvesByGraph(m), value);
-            return this._menuChosen(m);
-        }
-        if( action === 'cursor' ) {
-            this.setGraphsCursor(pairs.map(p => p.g), { ..._CURSOR_CHOICES[value], cursorTypes: value === 'hide' ? undefined : ['all'] });
-            return this._menuChosen(m);
-        }
-        if( action === 'yaxis' ) {
-            this.setCurvesLook(this._curvesByGraph(m), 'yAxis', value);
-            return this._menuChosen(m);
-        }
-        if( action === 'ylock' ) {
-            const _lock = !this._yLocks(m).every(l => l);
-            for( const { g } of pairs ) g.chart.hecSetYAxisLocked(_lock);
-            return this._menuChosen(m);
-        }
-        const _g = pairs[0]?.g, _e = pairs[0]?.curves[0];
-        const _idx = _g && _e ? _g.entities.indexOf(_e) : -1;
-        const _anchor = _menu._menuAnchor;
-        m.close();
-        if( !_g || ( kind !== 'graph' && _idx < 0 ) ) return;
-        if( action === 'merge' ) this.sayRefused(this.mergeGraphUp(_g), _anchor, _g);
-        else if( action === 'cut' ) this.startCut(_g, kind === 'graph' ? null : _idx);
-        else if( action === 'gdelete' ) this.removeGraph(_g);
-        else if( action === 'splitlinked' ) this.splitCurve(_g, _idx);
-        else if( action === 'split' ) this.splitCurve(_g, _idx, false);
-        else if( action === 'link' ) this.linkGraphUp(_g);
-        else if( action === 'unlink' ) this.unlinkGraphUp(_g);
-        else if( action === 'extract' ) this.extractGraph(_g);
-        else this.deleteCurve(_g, _idx);
-    }
-
     // A display type chosen: menu m's entity — or its graph's, the card's — shown so, the
     // menu showing it a moment
     _typeChosen(m, type, lineMode)
@@ -1989,15 +1904,14 @@ export class CardMenus
     {
         return this._menuOf(`eo_${i}`, {
             index: i,
-            keys: Object.keys(_OPTIONS_SUBMENUS),
             kind: () => 'options',
             lines: () => {
                 const m = this._optionsMenu(i);
-                return [...this._sectionLines(m), ...['export', 'reset', 'all'].map(k => this._submenuLine(m, `eo_${i}_${k}`, i18n(_OPTIONS_SUBMENUS[k]), [k])),
-                        ...( this.infoPanel ? [] : [this._submenuLine(m, `eo_${i}_tests`, i18n(_OPTIONS_SUBMENUS.tests), ['tests'], ';box-shadow:inset 0 1px #444')] )];
+                return [...this._sectionLines(m), ...['export', 'reset', 'all'].map(k => this._submenuLine(m, `eo_${i}_${k}`, i18n(_SUBMENUS[k]), [k])),
+                        ...( this.infoPanel ? [] : [this._submenuLine(m, `eo_${i}_tests`, i18n(_SUBMENUS.tests), ['tests'], ';box-shadow:inset 0 1px #444')] )];
             },
             sub: path => this._optionsSubmenuLines(i, path),
-            close: () => this.menuSetVisibility(i, false),
+            close: () => this.openButtonMenu('options', i, false),
         });
     }
 
@@ -2012,8 +1926,8 @@ export class CardMenus
         if( _SECTIONS[key] ) return this._sectionItems(m, path);
         if( key === 'export' ) return this._exportLines(m, level, seriesOfGraphs(this.graphs), { kind: 'card' });
         if( key === 'tests' ) return Object.keys(CARD_TESTS).map(k => ({ id: `eo_${i}_test_${k}`, label: i18n(CARD_TESTS[k].label),
-                                                                         choose: () => { this.menuSetVisibility(i, false); openCardTest(k, this); } }));
-        if( key === 'reset' ) return this._resetLines(m, level, undefined, () => this.menuSetVisibility(i, false));
+                                                                         choose: () => { m.close(); openCardTest(k, this); } }));
+        if( key === 'reset' ) return this._resetLines(m, level);
         const _v = localGestures();
         return [{ id: `ei_${i}`, label: i18n('ui.menu.native_history'), on: infoPanelEnabled, final: true,
                   choose: () => { this.toggleInfoPanel(); this._menuChosen(m); } },
@@ -2023,14 +1937,14 @@ export class CardMenus
 
     // The Reset submenu of menu m — the options menu's (groupId undefined: the whole card), a
     // graph's (its group's): level null, its actions (▸); an action's level, its confirmation
-    // (Confirm, Cancel marked). Confirmed: menu m closed (close), the card's YAML saved to a file
+    // (Confirm, Cancel marked). Confirmed: menu m closed, the card's YAML saved to a file
     // (backupYaml), the action shown, the user asked whether it's kept (askKeepShown)
-    _resetLines(m, level, groupId, close)
+    _resetLines(m, level, groupId)
     {
         const p = m.prefix;
         if( level === null )
             return Object.keys(_RESET_ACTIONS).map(k => this._submenuLine(m, `${p}_${k}`, i18n(_RESET_ACTIONS[k].label), ['reset', k]));
-        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { close(); this.backupYaml(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepShown(); } },
+        return [{ id: `${p}_${level}_ok`, label: i18n('ui.menu.confirm_ok'), choose: () => { m.close(); this.backupYaml(); this[_RESET_ACTIONS[level].run](groupId); this.askKeepShown(); } },
                 { id: `${p}_${level}_cancel`, label: i18n('ui.menu.confirm_cancel'), marked: true, choose: line => this._backInCascade(line.parentNode) }];
     }
 
@@ -2042,14 +1956,12 @@ export class CardMenus
     askKeepShown()
     {
         this.byId('hec_keep_shown')?.remove();
-        const _wrap = document.createElement('div');
-        _wrap.innerHTML = `<div id="hec_keep_shown" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
+        const _box = elementOf(`<div id="hec_keep_shown" style="position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.4)">
             <div role="dialog" aria-modal="true" tabindex="-1" style="${MENU_BOX_STYLE.replace('display:none;position:absolute;', '')};padding:16px 20px;border-radius:8px;max-width:calc(100vw - 32px)">
             <div style="margin-bottom:14px;font-weight:600;text-align:center"></div>
             <div style="display:flex;gap:12px;justify-content:center">
                 <button type="button"></button><button type="button"></button>
-            </div></div></div>`;
-        const _box = _wrap.firstElementChild;
+            </div></div></div>`);
         const [_ok, _cancel] = _box.querySelectorAll('button');
         _box.querySelector('[role=dialog] > div').textContent = i18n('ui.menu.keep_configuration');
         _ok.textContent = i18n('ui.menu.confirm_ok');
@@ -2078,7 +1990,7 @@ export class CardMenus
         const _at = line => { const r = line.getBoundingClientRect(); m.close(); return { clientX: r.left, clientY: r.top + r.height / 2 }; };
         if( level === 'stats' )
             return STATS_EXPORT_PERIODS.map(p => ({ id: `${m.prefix}_stats_${p.period}`, label: _n(i18n(`ui.interval.${p.label}`), a.periods[p.period]),
-                                                    marked: p.period === this.exportStatsPeriod(), markedItalic: true, strong: a.cached[p.period], disabled: !a.periods[p.period],
+                                                    marked: p.period === this.state.exportStatsPeriod, markedItalic: true, strong: a.cached[p.period], disabled: !a.periods[p.period],
                                                     choose: line => this.exportStatistics(p.period, ids, _at(line)) }));
         if( level === 'yaml' )
             return [['simple', false], ['full', true]].map(([k, full]) => ({ id: `${m.prefix}_yaml_${k}`, label: i18n(`ui.menu.export_yaml_${k}`),
@@ -2100,7 +2012,7 @@ export class CardMenus
     // The options menus open, as they are now (the info panel switched on another device)
     refreshOptionsMenus()
     {
-        for( const i of [0, 1] ) {
+        for( const i of TOOLBARS ) {
             const _el = this.byId(`eo_${i}`);
             if( _el && _el.style.display !== 'none' ) this._fillMenu(this._optionsMenu(i));
         }
@@ -2124,7 +2036,6 @@ export class CardMenus
     {
         const m = this._menuOf(id, {
             index: i,
-            keys: [],
             kind: () => kind,
             lines: () => choices().map(({ key, choose, ...c }) => ({ id: `${id}_${key}`, ...c, final: true, choose: () => { choose(); this._menuChosen(m); } })),
             sub: () => [],
@@ -2161,36 +2072,6 @@ export class CardMenus
         }, _of);
     }
 
-    // The options menus of both toolbars closed
-    closeOptionsMenus()
-    {
-        for( const i of [0, 1] ) this.menuSetVisibility(i, false);
-    }
-
-    menuSetVisibility(idx, show)
-    {
-        const dropdown = this.byId(`eo_${idx}`);
-        if( !dropdown ) return;
-        // (under its button, from a little left of it — _showButtonMenu, as the others)
-        if( !this._showButtonMenu(this._optionsMenu(idx), this.byId(`bo_${idx}`), show, r => ({ x: r.left - 30, y: r.bottom }), 'left') ) return;
-        // (reopened soon after it was closed: with the submenu it had open)
-        // (no room for the menu and a submenu beside its lines: the menu alone, read first)
-        const _key = this._submenuToOpen('options', null);
-        if( _key && !dropdown.dataset.cramped ) this.showOptionsSubmenu(idx, _key);
-    }
-
-    // Menu m of button opened under it — at: where, from the button's box (its middle, by
-    // default), align: how — or closed, a chevron turned over while it's open (_turnChevron):
-    // every menu a button opens (listenMenuButton) → whether it's open
-    _showButtonMenu(m, button, show, at = r => ({ x: r.left + r.width / 2, y: r.bottom }), align = 'center')
-    {
-        if( !m.el() || !button ) return false;
-        this._turnChevron(button, show);
-        if( !show ) { this._closeMenu(m); return false; }
-        this._openMenuAt(m, at(button.getBoundingClientRect()).x, align, button);
-        return true;
-    }
-
     // Is menu m open?
     menuOpen(m)
     {
@@ -2200,26 +2081,31 @@ export class CardMenus
 
     // The menu of toolbar i a button opens — kind: 'options', 'range', 'zoom' (the magnifier's),
     // 'interval' (i: a bar graph's id — one menu for every graph, in toolbar 0's place) → { m: the
-    // menu, button: its button, isOpen(): is it open for that button }
+    // menu, button: its button, isOpen(): is it open for that button, at: where it's opened, from
+    // the button's box (its middle, by default), align: how }
     _buttonMenu(kind, i)
     {
-        const _of = (m, button) => ({ m, button: this.byId(button), isOpen: () => this.menuOpen(m) });
+        const _of = (m, button) => ({ m, button: this.byId(button), isOpen: () => this.menuOpen(m), at: r => r.left + r.width / 2, align: 'center' });
         switch( kind ) {
-            case 'options': return _of(this._optionsMenu(i), `bo_${i}`);
+            case 'options': return { ..._of(this._optionsMenu(i), `bo_${i}`), at: r => r.left - 30, align: 'left' };
             case 'range':   return _of(this._rangeMenu(i), `by_${i}`);
             case 'zoom':    return _of(this._zoomMenu(i), `bz_${i}`);
             case 'interval': { const m = this._intervalMenu(0); return { ..._of(m, `bd-${i}`), isOpen: () => this.menuOpen(m) && m.el()._graphId === i }; }
         }
     }
 
-    // The menu of kind of toolbar i (_buttonMenu) opened, or closed: under its button
-    // (_showButtonMenu)
+    // The menu of kind of toolbar i (_buttonMenu) opened under its button — reopened soon after it
+    // was closed: with the submenu it had open —, or closed, its button's chevron turned over
+    // while it's open (_turnChevron)
     openButtonMenu(kind, i, show = true)
     {
-        if( kind === 'options' ) return this.menuSetVisibility(i, show);
-        const { m, button } = this._buttonMenu(kind, i);
-        if( kind === 'interval' && m.el() && show ) m.el()._graphId = i;
-        this._showButtonMenu(m, button, show);
+        const { m, button, at, align } = this._buttonMenu(kind, i);
+        if( !m.el() || !button ) return;
+        this._turnChevron(button, show);
+        if( !show ) return this._closeMenu(m);
+        if( kind === 'interval' ) m.el()._graphId = i;
+        this._openMenuAt(m, at(button.getBoundingClientRect()), align, button);
+        this._openRememberedSubmenu(m);
     }
 
     // Listeners of the menus of toolbar i's buttons and their submenus
@@ -2281,7 +2167,7 @@ export class CardMenus
     //                   highlighted — only the entity selector currently uses it, to preview
     //                   what an ambiguous friendly name actually resolves to before the user
     //                   commits, but nothing here is specific to that use.
-    menuKeyDown(event, menuEl, { onClose, onEnter, onHighlight } = {}) {
+    menuKeyDown(event, menuEl, { onClose, onEnter, onHighlight }) {
         if( !['ArrowDown', 'ArrowUp', 'ArrowRight', 'Enter', 'Escape'].includes(event.key) ) return;
         if( !menuEl || menuEl.style.display === 'none' ) return;
 
@@ -2291,10 +2177,7 @@ export class CardMenus
             // marker) — never fontWeight, which is menu-specific business state (e.g. the
             // entity curve menu's "bold = currently active type") set by the caller, not by
             // this generic navigation logic, and must survive closing/reopening the menu.
-            for( let _a of menuEl.getElementsByTagName('a') ) {
-                _a.style.background = '';
-                delete _a.dataset.selected;
-            }
+            this.clearHighlight(menuEl);
             menuEl.style.display = 'none';
             onClose?.();
             return;
@@ -2543,7 +2426,7 @@ export class CardMenus
     _fitMenuToSubmenus(menuEl)
     {
         // (a menu without submenus, not one itself: as built)
-        const _hasSubs = this._menuLines(menuEl).some(a => this._submenuOf(a));
+        const _hasSubs = this.shownLines(menuEl).some(a => this._submenuOf(a));
         if( !_hasSubs && !menuEl.dataset.room ) return;
         menuEl.dataset.minWidth ??= parseFloat(menuEl.style.minWidth) || 0;
         // (its widths with its border: never wider than the room, border included)
@@ -2577,7 +2460,7 @@ export class CardMenus
     _cascadeNode(menuEl)
     {
         return this._laidOut(menuEl, () => {
-            const _lines = this._menuLines(menuEl);
+            const _lines = this.shownLines(menuEl);
             const _subs = _lines.filter(a => this._submenuOf(a) && ( !a.dataset.lazy || this._submenuOf(a).style.display !== 'none' ));
             const _widest = maxOf(_lines.map(a => this._lineTextWidth(a)));
             // (a path ends here: a line opening nothing — or none opening anything, a box of a
@@ -2594,7 +2477,7 @@ export class CardMenus
     // lines: nothing)
     _menuStrip(menuEl)
     {
-        return this._measuredOnce(menuEl, '_strip', () => Math.max(0, maxOf(this._stripLines(menuEl).map(a => this._lineStart(a) + this._wideChars(a, 2)))));
+        return this._measuredOnce(menuEl, '_strip', () => Math.max(0, maxOf(this.shownLines(menuEl, true).map(a => this._lineStart(a) + this._wideChars(a)))));
     }
 
     // Where a line's text starts, from the line's left edge: after its left padding and a
@@ -2611,17 +2494,10 @@ export class CardMenus
         return _range.getBoundingClientRect().left - line.getBoundingClientRect().left;
     }
 
-    // The width of n wide characters ('M') in line's font — its input's for a field —, measured
-    // once per font, fonts loaded (a menu's lines share theirs: measured for each, line after line, the page
-    // laid out again each time — seconds for a list of thousands)
-    _wideChars(line, n)
+    // The width of two wide characters ('M') in line's font — its input's for a field
+    _wideChars(line)
     {
-        const _el = line.querySelector('input') ?? line, _key = `${n}|${this.fontKey(_el)}`;
-        const _known = ( this._wideCharsByFont ??= new Map() ).get(_key);
-        if( _known !== undefined ) return _known;
-        const _w = this.textWidths(['M'.repeat(n)], _el)[0];
-        this._wideCharsByFont.set(_key, _w);
-        return _w;
+        return this.widestText(line.querySelector('input') ?? line, 'MM', () => ['MM']);
     }
 
     // The widths of texts (px), written as in element of (its font, its letter spacing; none: the
@@ -2646,39 +2522,27 @@ export class CardMenus
         return _w;
     }
 
-    // A menu's lines shown, and the submenu a line opens
-    _menuLines(menuEl)
-    {
-        return [...menuEl.children].filter(a => a.tagName === 'A' && a.style.display !== 'none');
-    }
-    // (and its fields' lines: what a box over it leaves of each, see _menuStrip)
-    _stripLines(menuEl)
-    {
-        return [...menuEl.children].filter(a => ( a.tagName === 'A' || a.tagName === 'LABEL' ) && a.style.display !== 'none');
-    }
     _submenuOf(line)
     {
         return line.id ? line.parentNode?.parentNode?.querySelector(`#${line.id}_sub`) : null;
     }
 
-    // A line's width up to its text's end (its first n characters) — what's before the text
-    // with it: its left padding, a symbol (lead) —, and a gap after its whole text
-    _lineTextWidth(line, n = Infinity)
+    // A line's width up to its text's end — what's before the text with it: its left padding, a
+    // symbol (lead) —, and a gap after it
+    _lineTextWidth(line)
     {
-        // (a field's line: its strip, whatever n — a box over it covers what's typed but its start)
-        if( line.querySelector('input') ) return this._lineStart(line) + this._wideChars(line, 2);
+        // (a field's line: its strip — a box over it covers what's typed but its start)
+        if( line.querySelector('input') ) return this._lineStart(line) + this._wideChars(line);
         const _text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode();
         if( !_text ) return 0;
-        // (its whole text, a line opening a submenu: as it shows while it's open — in bold, wider;
-        // see openInCascade)
-        const _weight = line.style.fontWeight, _bold = n === Infinity && !!this._submenuOf(line);
+        // (a line opening a submenu: as it shows while it's open — in bold, wider; see openInCascade)
+        const _weight = line.style.fontWeight, _bold = !!this._submenuOf(line);
         if( _bold ) line.style.fontWeight = 'bold';
         try {
             const _range = document.createRange();
             _range.setStart(_text, 0);
-            _range.setEnd(_text, Math.min(n, _text.length));
-            // (its first characters: no more — a box over it starts right after; its whole text: a gap)
-            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + ( n === Infinity ? LINE_TEXT_GAP_EM * emOf(line) : 0 );
+            _range.setEnd(_text, _text.length);
+            return _range.getBoundingClientRect().right - line.getBoundingClientRect().left + LINE_TEXT_GAP_EM * emOf(line);
         } finally { if( _bold ) line.style.fontWeight = _weight; }
     }
 
@@ -2721,10 +2585,16 @@ export class CardMenus
         this.openMenu(subEl, _menu.getBoundingClientRect().right, 'right', undefined, itemEl);
     }
 
-    // The lines shown in menu box menuEl, its lists' included
-    shownLines(menuEl)
+    // The lines of a menu, shown or not
+    linesOf(menuEl)
     {
-        return Array.from(menuEl.getElementsByTagName('a')).filter(a => a.style.display !== 'none');
+        return [...menuEl.children].filter(a => a.tagName === 'A');
+    }
+
+    // Its lines shown — fields: those of a field to fill in (a label) too
+    shownLines(menuEl, fields = false)
+    {
+        return [...menuEl.children].filter(a => ( a.tagName === 'A' || fields && a.tagName === 'LABEL' ) && a.style.display !== 'none');
     }
 
     // The one line of menu box menuEl that can be chosen — shown, not greyed —, else null (none,
@@ -2733,6 +2603,12 @@ export class CardMenus
     {
         const _lines = this.shownLines(menuEl).filter(a => a.getAttribute('aria-disabled') !== 'true');
         return _lines.length === 1 ? _lines[0] : null;
+    }
+
+    // The line of menu box menuEl highlighted with the keyboard, not any more
+    clearHighlight(menuEl)
+    {
+        for( const a of menuEl.querySelectorAll('a[data-selected]') ) { a.style.background = ''; delete a.dataset.selected; }
     }
 
     _navigateMenuArrowKey(visible, key)

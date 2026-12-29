@@ -60,6 +60,24 @@ export function keyOf(e)
     return e.copy ? e.entity + '#' + e.copy : e.entity;
 }
 
+// An entry put in a list at its place, told by the keys that came before it, in their order: in
+// its group, right after the nearest of them there, else first of its group; else (its group
+// empty) after the whole group of the nearest of them in the list, else first → where
+function putAfter(list, entry, preceding)
+{
+    const inGroup = e => e.groupId === entry.groupId;
+    const at = preceding.map(k => list.findIndex(e => keyOf(e) === k)).filter(i => i >= 0);
+    const near = at.findLast(i => inGroup(list[i]));
+    let i = near !== undefined ? near + 1 : list.findIndex(inGroup);
+    if( i < 0 ) {
+        i = ( at.pop() ?? -1 ) + 1;
+        const g = list[i - 1]?.groupId;
+        while( i > 0 && isGroup(g) && list[i]?.groupId === g ) i++;
+    }
+    list.splice(i, 0, entry);
+    return i;
+}
+
 export class EntityStore
 {
     // owner: the object whose .entities is the persisted list (the card's pconfig) — read
@@ -92,9 +110,6 @@ export class EntityStore
         return n;
     }
 
-    // A curve's entry (by its key) within one group
-    inGroup(key, groupId) { return this.list.find(e => keyOf(e) === key && e.groupId === groupId); }
-
     statics() { return this.list.filter(e => e.isStatic); }
 
     // A new dynamic group id
@@ -109,27 +124,15 @@ export class EntityStore
     }
 
     // The list as it is saved: an entry moved where its placement isn't saved (its
-    // unsavedFrom: the placementOf it had before) is saved at that placement — right after
-    // the nearest entry before it still in its group, else first of its group, else right
-    // after the nearest entry before it still in the list, else first
+    // unsavedFrom: the placementOf it had before) is saved at that placement
+    // (putAfter)
     savedList()
     {
         const out = this.list.filter(e => !e.unsavedFrom);
         for( const e of this.list.filter(e => e.unsavedFrom) ) {
             const { unsavedFrom: u, ...saved } = e;
             for( const k of PLACEMENT_FIELDS ) takeField(saved, u, k);
-            const inGroup = k => out[k].groupId === u.groupId;
-            const after = test => {
-                for( let j = u.preceding.length - 1; j >= 0; j-- ) {
-                    const k = out.findIndex(x => keyOf(x) === u.preceding[j]);
-                    if( k >= 0 && test(k) ) return k + 1;
-                }
-                return -1;
-            };
-            let i = after(inGroup);
-            if( i < 0 ) i = out.findIndex((x, k) => inGroup(k));
-            if( i < 0 ) i = after(() => true);
-            out.splice(Math.max(i, 0), 0, saved);
+            putAfter(out, saved, u.preceding);
         }
         return out;
     }
@@ -191,7 +194,7 @@ export class EntityStore
 
     // Removes the entities added from the UI — those of group groupId only (undefined: every
     // one) —, keeps the YAML ones
-    removeDynamic(groupId = undefined)
+    removeDynamic(groupId)
     {
         this.list = this.list.filter(e => e.isStatic || ( groupId !== undefined && e.groupId !== groupId ));
     }
@@ -203,32 +206,14 @@ export class EntityStore
     }
 
     // Entries (the YAML's, as it declares them — yaml: all of them, in its order) put back at
-    // their YAML places, each replacing the curve of its key wherever it is: in its group,
-    // right after the nearest curve before it in the YAML still in that group, else first of
-    // its group, else (its group empty) right after the group of the nearest curve before it
-    // in the YAML still in the list, else first
+    // their YAML places (putAfter), each replacing the curve of its key wherever it is
     backToYaml(entries, yaml)
     {
         const keys = new Set(entries.map(keyOf));
         this.list = this.list.filter(e => !keys.has(keyOf(e)));
         const order = e => yaml.findIndex(y => keyOf(y) === keyOf(e));
         for( const entry of [...entries].sort((a, b) => order(a) - order(b)) ) {
-            const before = yaml.slice(0, Math.max(0, order(entry))).map(keyOf).reverse();
-            const after = test => {
-                for( const k of before ) { const i = this.list.findIndex(e => keyOf(e) === k); if( i >= 0 && test(this.list[i]) ) return i; }
-                return -1;
-            };
-            const inGroup = e => e.groupId === entry.groupId;
-            let i = after(inGroup);
-            if( i >= 0 ) i++;
-            else i = this.list.findIndex(inGroup);
-            if( i < 0 ) {
-                const k = after(() => true);
-                i = k < 0 ? 0 : k + 1;
-                const g = this.list[k]?.groupId;
-                while( k >= 0 && g !== undefined && i < this.list.length && this.list[i].groupId === g ) i++;
-            }
-            this.list.splice(i, 0, entry);
+            const i = putAfter(this.list, entry, yaml.slice(0, Math.max(0, order(entry))).map(keyOf));
             // (in the graph of its group the YAML puts it in, at that graph's place — graphIndex —
             // as the curves already there have it: the one before it, else the one after it)
             const same = e => e !== entry && e.groupId === entry.groupId && e.graphId === entry.graphId;
@@ -237,7 +222,8 @@ export class EntityStore
         }
     }
 
-    // Makes every group contiguous again, groups in order of first appearance
+    // Makes every group contiguous again, groups in order of first appearance → the
+    // groups, each a list of its entries
     regroup()
     {
         const groups = new Map();
@@ -246,6 +232,7 @@ export class EntityStore
             entryOf(groups, key).push(e);
         }
         this.list = [...groups.values()].flat();
+        return [...groups.values()];
     }
 
     // Moves an entry into group groupId, at the end of that group's block (at the end of the
@@ -261,19 +248,14 @@ export class EntityStore
         if( last >= 0 ) this.list.splice(last + 1, 0, entry); else this.list.push(entry);
     }
 
-    // The entities of one graph of group groupId, in a new order (entities: objects with
-    // .entity, .copy, .color, .fill — the graph's, in their new order). Only those entries
-    // move, at the place of the first of them: a group can hold several graphs (a type
-    // change keeps the group, to allow combining again later).
-    setGraphOrder(groupId, entities)
+    // The entries of one graph in a new order (entries: them all, so ordered). Only they move,
+    // at the place of the first of them: their group can hold several graphs (a type change
+    // keeps the group, to allow combining again later).
+    setGraphOrder(entries)
     {
-        const keys = new Set(entities.map(keyOf));
-        const mine = e => e.groupId === groupId && keys.has(keyOf(e));
-        const entries = this.list.filter(mine);
-        const first = this.list.findIndex(mine);
-        const rest = this.list.filter(e => !mine(e));
-        const ordered = entities.map(en => entries.find(e => keyOf(e) === keyOf(en)) || { entity: en.entity, copy: en.copy, groupId, color: en.color, fill: en.fill });
-        insertAll(rest, first < 0 ? rest.length : first, ordered);
+        const first = this.list.findIndex(e => entries.includes(e));
+        const rest = this.list.filter(e => !entries.includes(e));
+        insertAll(rest, first, entries);
         this.list = rest;
     }
 
@@ -289,7 +271,7 @@ export class EntityStore
         const rank = e => { const i = shownKeys.indexOf(keyOf(e)); return i < 0 ? Infinity : i; };
         const entries = this.list.filter(mine).sort((a, b) => rank(a) - rank(b));
         const rest = this.list.filter(e => !mine(e));
-        rest.splice(Math.min(first, rest.length), 0, ...entries);
+        insertAll(rest, first, entries);
         this.list = rest;
     }
 

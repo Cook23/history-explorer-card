@@ -3,11 +3,9 @@
 // HistoryCardState (added to it in history-explorer-card.js).
 
 import { i18n } from "./languages.js";
-import { BAR_INTERVALS } from "./history-options.js";
-import { MENU_BOX_STYLE, MENU_Z, curveMenuHtml, intervalMenuHtml, optionsMenuHtml, zoomMenuHtml, rangeMenuHtml, magnifierSvg, realTimeSvg, sourceSvg, HEADER_BOTTOM } from "./card-menus.js";
+import { BAR_INTERVALS, TOOLBARS } from "./history-options.js";
+import { MENU_BOX_STYLE, MENU_Z, menuBoxHtml, graphMenusHtml, magnifierSvg, realTimeSvg, sourceSvg, HEADER_BOTTOM } from "./card-menus.js";
 import { perf } from "./card-perf.js";
-import { seriesOfGraphs } from "./history-series.js";
-import { maxOf } from "./history-arrays.js";
 import { saveFile, fileTime } from "./history-csv-exporter.js";
 import { copyToClipboard } from "./clipboard.js";
 import { fromYaml } from "./history-yaml.js";
@@ -24,7 +22,7 @@ const FORM_ROOM_PX = 10, FORM_BACK_ROOM_PX = 20;
 // on each side of the three between the date and the range — none on a line of their own
 const FIELD_GAP_PX = 1, FIELD_PAD_PX = 10;
 // The chevron of a button opening a menu (the options', the range's): turned over while its
-// menu is open (_showButtonMenu)
+// menu is open (openButtonMenu)
 const CHEVRON_SVG = '<svg class="hec-chevron" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;"><path fill="var(--primary-text-color)" d="M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z" /></svg>';
 
 // How far under a button what it does is said (px — showMessage puts a text 16 px over its point)
@@ -58,13 +56,23 @@ export function rangeControlsHtml(i, invertZoom)
     // finger while it presses —, drawn over its neighbours, the layout unchanged, so as to see
     // what is clicked: hec-big, see wireToolbar)
     return `<style>.hec-mag svg{position:relative;z-index:2;transition:transform .12s}.hec-mag.hec-big svg{transform:scale(2)}</style>` +
-        `<button id="bz_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:4px;height:30px;padding:0;vertical-align:top">${magnifierSvg('xy', undefined, 20)}</button>${zoomMenuHtml(i)}` +
+        `<button id="bz_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:4px;height:30px;padding:0;vertical-align:top">${magnifierSvg('xy', undefined, 20)}</button>${menuBoxHtml(`ez_${i}`)}` +
         `<button id="b${invertZoom ? 5 : 4}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:2px;height:30px;padding:0;vertical-align:top">${magnifierSvg('out', undefined, 20)}</button>` +
         // (the range: a button showing it, its chevron after it, opening and closing the menu of
         // the ranges — ey_N, a menu as the card's others, the chevron as the options': a click
         // confirmed single; a double-click, the default range)
-        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:${RANGE_WIDTH.whole};overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${rangeMenuHtml(i)}` +
+        `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:${RANGE_WIDTH.whole};overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${menuBoxHtml(`ey_${i}`)}` +
         `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
+}
+
+// Toolbar i (#tb_N), the card's or the info panel's: a CSS grid of its time buttons and range
+// controls (tools), center between them — the card's entity selector, the panel's cog —, laid out
+// by resizeSelector (layouts A/B/C/D)
+export function toolbarHtml(i, { tools, center, bgcol, invertZoom, style = '' })
+{
+    const _side = (id, justify, controls) => tools ? `<div id="${id}_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:${id};white-space:nowrap;justify-self:${justify};">${controls}</div>` : '';
+    return `<div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;${style}">` +
+        _side('dl', 'start', timeButtonsHtml(i)) + center + _side('dr', 'end', rangeControlsHtml(i, invertZoom)) + `</div>`;
 }
 
 export class CardToolbar
@@ -82,72 +90,50 @@ export class CardToolbar
     // HTML generation
     // --------------------------------------------------------------------------------------
 
-    // TOOLBAR LAYOUT — CSS Grid, layouts A/B/C/D (its parts shared with the info panel:
-    // timeButtonsHtml, rangeControlsHtml)
     // The menus of an entity, of a graph and of a bar graph's intervals on a card without an
     // entity selector in its top toolbar, where they otherwise are: their gestures (a
     // long-press on a label, on the ⠿ zone…) open them the same — #hm_0 is their positioned
     // parent, as #tb_0 is with the selector
     menusOnlyHtml()
     {
-        return `<div id="hm_0" style="position:relative;height:0;line-height:normal">${curveMenuHtml(0, true)}${intervalMenuHtml(0)}</div>`;
+        return `<div id="hm_0" style="position:relative;height:0;line-height:normal">${graphMenusHtml(0, true)}</div>`;
     }
 
+    // Toolbar i's place in the card, top (0) or bottom (1): the toolbar (tools: its buttons;
+    // selector: the entity selector), sticky or not, and #rf_N under it
     addUIHtml(tools, selector, bgcol, inputStyle, invertZoom, i)
     {
-        let html = '';
+        const _rf = `<div id='rf_${i}' style="margin-left:0px;margin-top:10px;margin-bottom:0px;width:100%;text-align:center;display:none;line-height:normal;"></div>`;
+        if( !tools && !selector ) return _rf;
 
-        if( (tools || selector) && (this.ui.stickyTools & (1<<i)) ) {
-            // (the top one under Home Assistant's header: HEADER_BOTTOM; the bottom one above the
-            // room the device keeps at the bottom — a phone's navigation bar, the page under it)
-            const threshold = i ? 'bottom:var(--safe-area-inset-bottom, 0px)' : `top:${HEADER_BOTTOM}`;
-            html = `<div data-sticky="${i ? 'bottom' : 'top'}" style="position:sticky;${threshold};padding-top:${this.ui.hideHeader ? 0 : 15}px;padding-bottom:10px;margin:-${this.ui.hideHeader ? 0 : 15}px var(--hec-edge) 0;z-index:1;background-color:var(--card-background-color);line-height:0px;">`;
-        } else if( tools || selector ) {
-            // Always wrap in a div, sticky or not — _footerAnchor()'s walk-up-to-gl's-
-            // direct-child loop already targets this wrapper automatically (same mechanism
-            // as the sticky case). The spacing margin lives on the wrapper itself (not a
-            // <br> sibling), so it's structurally inseparable from the toolbar — a graph
-            // being inserted before this whole block can never end up between them.
-            // Bottom toolbar: margin-top (space above it); top toolbar: margin-bottom
-            // (space below it). 0 when sticky — the wrapper's own padding already covers it.
-            html = `<div style="margin:${i ? 8 : 0}px var(--hec-edge) ${i ? 0 : 8}px;">`;
-        }
-
-        if( tools || selector ) html += `<div id="tb_${i}" style="position:relative;margin-left:0px;width:100%;min-height:30px;display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:'dl sl dr';align-items:center;line-height:normal;">`;
-
-        if( tools ) html += `
-            <div id="dl_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dl;white-space:nowrap;justify-self:start;">${timeButtonsHtml(i)}
-            </div>`;
-
-        if( selector ) html += `
+        const center = selector ? `
             <div id='sl_${i}' style="display:none;text-align:center;grid-area:sl;justify-self:center;min-width:0;overflow:hidden;">
                 <button id="bd_${i}" style="${BUTTON_STYLE};flex:none;height:30px"></button>
                 <input id="b7_${i}" ${inputStyle} autoComplete="off"/>
                 <div id="es_${i}" tabindex="0" style="${MENU_BOX_STYLE};box-sizing:border-box;z-index:${MENU_Z + 1}"></div>
                 <div id="es_${i}_series" tabindex="0" style="${MENU_BOX_STYLE};min-width:180px;z-index:${MENU_Z + 2}"></div>
-                ${curveMenuHtml(i, true)}${intervalMenuHtml(i)}
+                ${graphMenusHtml(i, true)}
                 <button id="bo_${i}" style="${BUTTON_STYLE};flex:none;height:30px">${CHEVRON_SVG}</button>
-                ${optionsMenuHtml(i)}
-            </div>`;
+                ${menuBoxHtml(`eo_${i}`, 150, 1)}
+            </div>` : '';
 
-        if( tools ) html += `
-            <div id="dr_${i}" style="background-color:${bgcol};padding-left:5px;padding-right:5px;grid-area:dr;white-space:nowrap;justify-self:end;">${rangeControlsHtml(i, invertZoom)}
-            </div>`;
-
-        if( tools || selector ) html += `</div>`;
-
-        html += `<div id='rf_${i}' style="margin-left:0px;margin-top:10px;margin-bottom:0px;width:100%;text-align:center;display:none;line-height:normal;"></div>`;
-
-        if( tools || selector ) html += `</div>`;
-
-        return html;
+        const _top = this.ui.hideHeader ? 0 : 15;
+        // Sticky: the top one under Home Assistant's header (HEADER_BOTTOM), the bottom one above the
+        // room the device keeps at the bottom — a phone's navigation bar, the page under it.
+        // Always in a div, sticky or not: _footerAnchor()'s walk-up-to-gl's-direct-child loop
+        // targets it, its margin inseparable from the toolbar — a graph inserted before this whole
+        // block can never end up between them. Its space on the graphs' side (a sticky one's: its padding)
+        const _open = this.ui.stickyTools & (1<<i)
+            ? `<div data-sticky="${i ? 'bottom' : 'top'}" style="position:sticky;${i ? 'bottom:var(--safe-area-inset-bottom, 0px)' : `top:${HEADER_BOTTOM}`};padding-top:${_top}px;padding-bottom:10px;margin:-${_top}px var(--hec-edge) 0;z-index:1;background-color:var(--card-background-color);line-height:0px;">`
+            : `<div style="margin:${i ? 8 : 0}px var(--hec-edge) ${i ? 0 : 8}px;">`;
+        return _open + toolbarHtml(i, { tools, center, bgcol, invertZoom }) + _rf + `</div>`;
     }
 
     // The toolbars' '>': greyed and inactive when there's nothing after the window (a
     // graduation past the present, see _settleWindow); its mark turning under it in real time
     showRealTime()
     {
-        for( let i = 0; i < 2; i++ ) {
+        for( const i of TOOLBARS ) {
             const _b = this.byId(`b2_${i}`);
             if( !_b ) continue;
             const _end = !!this.state.nothingAfter;
@@ -173,7 +159,7 @@ export class CardToolbar
         const _date = this.byId(`bx_${i}`);
         if( _date ) {
             _date.addEventListener('click', (e) => e.preventDefault(), false);
-            Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.todayNoReset());
+            Chart.hecUi.clicks(_date, () => this.openCalendar(i), () => this.today());
         }
         // (the range: a single click opens or closes the menu of the ranges, a double-click goes
         // back to the default range — Chart.hecUi.clicks, as the magnifier)
@@ -236,8 +222,7 @@ export class CardToolbar
 
     insertUIHtmlText(i)
     {
-        const _in = this.byId(`b7_${i}`);
-        if( _in ) _in.placeholder = this.listFieldText();
+        this.showFieldText(i);
         const by = this.byId(`by_${i}`);
         if( by ) this.showRangeText(by);
     }
@@ -245,7 +230,7 @@ export class CardToolbar
     // The buttons before the entity selectors' fields (#bd_N): what they list (sourceSvg)
     paintListedButtons()
     {
-        for( let i = 0; i < 2; ++i ) {
+        for( const i of TOOLBARS ) {
             const b = this.byId(`bd_${i}`);
             if( b ) b.innerHTML = sourceSvg(this.state.recordedOnly);
         }
@@ -268,12 +253,7 @@ export class CardToolbar
     // (fontKey: the fonts loaded too), the texts made only then. Not laid out (the card hidden): its text's width meanwhile
     _keepWidest(el, what, texts)
     {
-        const _cs = getComputedStyle(el), _key = this.fontKey(el) + '\n' + what, _known = ( this._widestByKey ??= new Map() );
-        let _w = _known.get(_key);
-        if( _w === undefined ) {
-            _w = maxOf(this.textWidths(texts(), el));
-            if( _w > 0 ) _known.set(_key, _w);
-        }
+        const _cs = getComputedStyle(el), _w = this.widestText(el, what, texts);
         if( !( _w > 0 ) ) return;
         el.style.width = `${Math.ceil(_w + parseFloat(_cs.paddingLeft) + parseFloat(_cs.paddingRight))}px`;
     }
@@ -381,7 +361,7 @@ export class CardToolbar
         this.byId('graphlist')?.style.setProperty('--hec-edge', this.edgeRoom() + 'px');
         const w = this.cardWidth();
 
-        for( let i = 0; i < 2; ++i ) {
+        for( const i of TOOLBARS ) {
             const tb = this.byId(`tb_${i}`);
             const dl = this.byId(`dl_${i}`);
             const dr = this.byId(`dr_${i}`);
@@ -473,10 +453,8 @@ export class CardToolbar
 
     // The history of series ids exported — a curve's, a graph's, every graph's (by default) —,
     // a message at `at` ({ clientX, clientY }) when there's no file (history-csv-exporter.js)
-    exportFile(ids = seriesOfGraphs(this.graphs), at)
+    exportFile(ids, at)
     {
-        this.closeOptionsMenus();
-
         this.csvExporter.exportFile(this, ids, at);
     }
 
@@ -484,8 +462,6 @@ export class CardToolbar
     // file (entityRows)
     exportEntities(ids)
     {
-        this.closeOptionsMenus();
-
         this.entitiesExporter.exportFile(this, ids);
     }
 
@@ -494,8 +470,6 @@ export class CardToolbar
     // through a selection —, a message at `at` ({ clientX, clientY }) saying whether it is
     exportYaml(scope, full, at)
     {
-        this.closeOptionsMenus();
-
         const _text = this.yamlText(scope, full);
         this._saveYaml(_text, full);
         const _say = ok => this.showMessage(i18n(ok ? 'ui.menu.yaml_copied' : 'ui.menu.yaml_refused'), at?.clientX, at?.clientY);
@@ -522,8 +496,6 @@ export class CardToolbar
     // can't read, a message at `at` ({ clientX, clientY }) saying why
     importYaml(at)
     {
-        this.closeOptionsMenus();
-
         const _input = Object.assign(document.createElement('input'), { type: 'file', accept: '.yaml,.yml,text/yaml' });
         _input.addEventListener('change', async () => {
             const _file = _input.files?.[0];
@@ -540,22 +512,12 @@ export class CardToolbar
         _input.click();
     }
 
-    // The statistics of series ids — a curve's, a graph's, every graph's (by default) —
-    // exported for period (STATS_EXPORT_PERIODS — the menu's by default), the period kept as
-    // the menu's (setExportStatsPeriod); at: see exportFile
-    exportStatistics(period = this.exportStatsPeriod(), ids = seriesOfGraphs(this.graphs), at)
+    // The statistics of series ids — a curve's, a graph's, every graph's — exported for period
+    // (STATS_EXPORT_PERIODS), the period kept as the menu's (setExportStatsPeriod); at: see exportFile
+    exportStatistics(period, ids, at)
     {
-        this.closeOptionsMenus();
-
         this.setExportStatsPeriod(period);
         this.statsExporter.exportFile(this, ids, at, period);
-    }
-
-    // The statistics export menu's period: the one chosen there, else the YAML's
-    // (csv.statisticsPeriod)
-    exportStatsPeriod()
-    {
-        return this.state.exportStatsPeriod ?? this.pconfig.exportStatsPeriod;
     }
 
     // --------------------------------------------------------------------------------------

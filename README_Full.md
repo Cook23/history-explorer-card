@@ -37,6 +37,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
   - [Running as a panel in the sidebar](#running-as-a-panel-in-the-sidebar)
 - [Usage](#usage)
   - [Adding entities](#adding-entities)
+    - [Entities not recorded](#entities-not-recorded)
   - [Choosing an entity's display type](#choosing-an-entitys-display-type)
   - [Interactive navigation](#interactive-navigation)
   - [Tooltip](#tooltip)
@@ -135,7 +136,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
 1. *Settings › Marketplace*; the first time, accept its warning
 2. **Add from link** (top right): `https://github.com/Cook23/history-explorer-card`. The first time, Home Assistant asks to connect GitHub
 3. Select *history-explorer-card* in the list, then **Install**
-4. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*
+4. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app ›* *Troubleshooting › Reset frontend cache* (Android) or *Debugging › Clear web view cache* (iOS)
 5. Edit a dashboard, **+ Add card**, search *History Explorer Card*
 
 The card's dashboard resource is added by itself (resources managed in YAML: the install dialog shows the one to add), and its new versions are shown as updates.
@@ -146,7 +147,7 @@ Before Home Assistant 2026.11, the Marketplace is HACS: *HACS › ⋮ › Custom
 
 1. Copy `history-explorer-card.js` (from the [releases](https://github.com/Cook23/history-explorer-card/releases)) into the `config/www` folder
 2. *Settings › Dashboards › ⋮ › Resources › Add resource*: **URL** `/local/history-explorer-card.js`, **Resource type** *JavaScript module*, then **Create** (see Home Assistant's [Registering resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources))
-3. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app › Debugging › Reset frontend cache*
+3. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app ›* *Troubleshooting › Reset frontend cache* (Android) or *Debugging › Clear web view cache* (iOS)
 4. Edit a dashboard, **+ Add card**, search *History Explorer Card*
 
 ---
@@ -414,21 +415,21 @@ Switching the info panel on or off applies the next time an entity's popup shows
 
 #### On every page of Home Assistant
 
-The card's file is a dashboard resource: Home Assistant only loads it once a dashboard is shown. A page opened directly in a new tab — *Settings › Entities*, *History*, *Logbook*… — shows Home Assistant's own history in an entity's popup until a dashboard has been opened. To have the info panel on every page, load the card's file as soon as Home Assistant starts, in `configuration.yaml`:
+The card's file is a dashboard resource: Home Assistant only loads it once a dashboard is shown. A page opened directly in a new tab — *Settings › Entities*, *History*, *Logbook*… — shows Home Assistant's own history in an entity's popup until a dashboard has been opened. To have the info panel on every page, and the [entities not recorded](#entities-not-recorded) listened to whatever the page, load the card's file as soon as Home Assistant opens, in `configuration.yaml`:
 
 ```yaml
 frontend:
   extra_module_url:
-    - /hacsfiles/history-explorer-card/history-explorer-card.js?hacstag=...
+    - /local/community/history-explorer-card/history-explorer-card.js
 ```
 
-Restart Home Assistant, then reload the page.
+Restart Home Assistant, then reload the page. The card installed by hand: its own URL, `/local/history-explorer-card.js`.
 
-**About `?hacstag=…`** — it isn't required: `/hacsfiles/history-explorer-card/history-explorer-card.js` alone works. It's a tag HACS adds to the URL of the card's dashboard resource, and changes at each update, so that browsers fetch the new version. Using **exactly** that URL (*Settings → Dashboards → ⋮ → Resources*), tag included, is still the better choice:
-- the browser runs a file only once per URL: with the same URL as the resource, the card's file is loaded once; with another one, it's loaded twice — harmless (the card is made for it), only heavier;
-- with the tag, the browser fetches the new version after an update; without it, it may keep using a copy from its cache for the info panel until the page is fully reloaded.
+**At each update of the card** — nothing to change: each time Home Assistant is opened, the card checks its file; a new version is there the next time it's opened.
 
-After each card update, copy the resource's URL into `extra_module_url` again.
+**The card's dashboard resource** — no longer needed: this line alone loads the card everywhere, dashboards included, and the Marketplace no longer adds nor updates the resource. Delete the one already there (*Settings › Dashboards › ⋮ › Resources*): loaded for nothing.
+
+Before Home Assistant 2026.11 (HACS): `/hacsfiles/history-explorer-card/history-explorer-card.js`, a path that still works with the Marketplace.
 
 #### What the info panel supports
 
@@ -439,7 +440,8 @@ The info panel shows one interactive line, bar, timeline or arrowline graph of t
 - **Y axis** — its padlock, and a drag on the left label area to pan it (the pointer turns to `↕`);
 - **Touch screen** — two fingers: a vertical pinch zooms the Y axis, a horizontal one the time, both moving together pan;
 - **Tooltip** — on a click or a tap, then following the pointer;
-- **Curve menu** — its *Display*, *Appearance* and *Interpolation* submenus, through the cog between the dates and the range (when the entity's state is a number); what is chosen there isn't saved;
+- **Curve menu** — its *Display*, *Appearance*, *Interpolation* (for smooth curves), *Behavior* and *Export* submenus, through the cog between the dates and the range (when the entity's state is a number); what is chosen there isn't saved;
+- **Its own defaults** — straight lines (`lineMode: lines`), 1 px wide, a state's duration in the tooltip, no cursor line: changed under `infoPanel:`;
 - **Long term statistics** — the graph goes on past the history's retention;
 - **Entity source** — before Home Assistant's icon: a database, the entity is recorded; a curve on its axes, it isn't — see [Adding entities](#adding-entities). In the toolbar for an entity shown without that icon (a light, a cover…).
 
@@ -479,7 +481,7 @@ type: custom:history-explorer-card
 graphs:
 ```
 
-By default the entity list offers every entity Home Assistant knows. One that isn't recorded has no history: its curve starts when the card opens, from the states received then, and is lost when the page is reloaded.
+By default the entity list offers every entity Home Assistant knows. One that isn't recorded has no history: its curve is made of the states heard while Home Assistant is open — see [Entities not recorded](#entities-not-recorded).
 
 **Entity source** — the button on the left of the field shows which entities it lists: a database, the recorded ones only; a curve on its axes, all of them. A click changes it, kept as the time range is. It filters that list only: a curve is drawn from the best source there is for it (see [Long term statistics](#long-term-statistics)). Its default, in the YAML:
 
@@ -504,7 +506,7 @@ recorder:
 ```
 
 - **Recorded** — a history, its attributes' too, as far back as `purge_keep_days`; statistics for an entity with a state class;
-- **Not recorded** — neither history nor statistics: with this example, every other entity;
+- **Not recorded** — neither history nor statistics (see [Entities not recorded](#entities-not-recorded)): with this example, every other entity;
 - **Taken out of the recorder** — shown as recorded as long as the database holds some of its history.
 
 The entity selector lists the types of data — by what an entity is, never by its state — in titled sections: *Types used* (the card's curves'), *Other measures* (a number's device class, else its unit's; *Number* without a unit), *Other binaries* (an on / off entity's device class, else its domain), *Miscellaneous* (another entity's domain, then *Other (%)*…: a unit of no device class, or of several). Home Assistant names them, in its language; two named alike are one, unless one holds binary sensors only: *(Binary sensor)* after its name. Each type opens its devices ▸, each device its entities ▸, each entity its attributes ▸. The entities without a device are grouped by integration (*Other* when unknown); automations, scripts, zones, cameras, notifications, timers and updates are never offered. The filter searches names and ids (case, accents, ligatures and exponents ignored); a device shows only the entities found. The id is shown in a tooltip, at the pointer, framed blue (added as a new curve), orange (already shown) or red (refused, with why). With the keyboard:
@@ -532,14 +534,15 @@ The attributes offered hold a number, a text or a yes/no — or a dictionary, or
 - a reference to something else: an entity (`source: sensor.x`) or a web address (`release_url: https://…`);
 - a version or an update (`installed_version`, `latest_version`, `auto_update`);
 - a setting, a limit or a description of the entity (`display_precision`, `min_temp` / `max_temp`, `min` / `max` / `step`, `manufacturer`, `model`, `serial_number`, `code_format`…);
+- the entity's own state again (`raw_state`, LocalTuya's);
 - a date, with or without its time (`last_triggered`, `next_rising`, `last_seen`…);
 - an icon's name (`mdi:water`) or a free text of 40 characters or more (a description, a message).
 
-Each entity shows its source before its name: a database when Home Assistant records it, a curve on its axes when it doesn't.
+Each entity shows its source before its name: a database when Home Assistant records it, a curve on its axes when it doesn't. The line selected gives the cascade its title — the entity's id in a band over the first submenu, framed in its icon's color.
 
 An entity without attributes (the color of its source), or an entity's *Value* and each of its attributes (a symbol), show before their name how they would be added, and open (▸) the display types they can take, the most fitting one in bold; nothing is added before a type is chosen:
-- **Blue, ⊕** — a new curve; the entity's id in a band over the first submenu, framed in blue;
-- **Orange, ⊜** — a second curve of one already shown; the band and the graphs showing it framed in orange;
+- **Blue, ⊕** — a new curve;
+- **Orange, ⊜** — a second curve of one already shown; the graphs showing it framed in orange;
 - **Struck out in red** — refused (a graph's *Add ▸*: the graph shows it already, or can't show it), greyed, not offered;
 - **Always opened** — even for an entity whose state isn't a number (on/off, text…): it then only offers *Timeline*, to check before adding.
 
@@ -572,6 +575,34 @@ excludeFilterEntities:
 ```
 
 The entities added from the card are removed one by one with the `×` button at the top right of their graph — a first click turns it red for one second, a second click then removes the graph — or all together with *Reset ▸ Initial configuration* in the [options menu](#the-options-menu).
+
+#### Entities not recorded
+
+An entity Home Assistant doesn't record (a curve on its axes before its name) can be shown all the same: the card listens to it and keeps its values on this device.
+
+**What for** — seeing real values for a while without changing the recorder nor filling its database. For example, every sensor goes through [Lowpass DT](https://github.com/Cook23/lowpass_dt) and only its filtered values are recorded; when the raw ones are needed, the raw sensor is added beside the filtered one, and removed afterwards:
+
+```yaml
+# configuration.yaml: the raw sensor not recorded
+recorder:
+  exclude:
+    entities:
+      - sensor.heating_power_raw
+```
+
+```yaml
+type: custom:history-explorer-card
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.heating_power       # filtered, recorded
+      - entity: sensor.heating_power_raw   # raw, not recorded
+```
+
+- **Which ones** — the entities not recorded of every card already shown on this device, added from the card or in its YAML; one removed from its cards is no longer listened to;
+- **When** — as long as Home Assistant is open in the browser or the app, on any of its pages: *Settings*, another dashboard… Nothing while it's closed, nor while the phone holds the app asleep: the curve joins the values before and after;
+- **From which page on** — once a dashboard was shown; as soon as Home Assistant opens, whatever its page, with the card loaded by [`frontend: extra_module_url`](#on-every-page-of-home-assistant);
+- **Kept** — on this device, in the browser's storage, the page loaded again or not: 10 days, 10 000 values by entity at most. Each device has its own.
 
 ### Choosing an entity's display type
 
@@ -638,7 +669,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 The card opens on the last 24 hours (see [Default view and time ranges](#default-view-and-time-ranges)).
 
 - **Pan** — drag a graph left or right; with a finger or a pen, a swipe left or right, or a tap then a press and a drag, which never scrolls the page (the gesture to use where the browser takes the swipe); for twice the long-press duration after it (a second by default), a drag pans without the tap. The card loads what comes into view (see [Long term statistics](#long-term-statistics)): on a slow database, parts of the window may stay empty for a moment. Released, the Y axes readjust, and every graph shows the same time.
-- **Zoom** — the time range selector (top right, up to 10 years; a click opens or closes its menu, a double click brings `defaultTimeRange` back, in real time), the magnifiers − and + beside it (each a step: an hour, 1 to 6 days, a week, a month, 1 to 10 years), or the mouse wheel with Ctrl. Under the pointer — a mouse, a pen above the screen, a pressing finger —, a magnifier is shown twice as large.
+- **Zoom** — the time range selector (top right, up to 10 years; a click opens or closes its menu, a double click brings `defaultTimeRange` back, in real time), the magnifiers − and + beside it (each a step: 1, 2, 6 or 12 hours, 1 to 6 days, 1 to 3 weeks, 1, 3 or 6 months, 1 to 10 years), or the mouse wheel with Ctrl. Under the pointer — a mouse, a pen above the screen, a pressing finger —, a magnifier is shown twice as large.
 - **Elastic box** — with a mouse, a drag mostly up or down on a graph draws a box (a drag mostly sideways pans; a finger's or a pen's vertical move scrolls the page); the magnifying glass turns green while it's drawn, Escape cancels it:
   - released, the time zooms to it — the round duration that covers it, centred on it — and every Y axis of the graph to its values, the padlock closed;
   - a box narrower or lower than the pointer's precision, or covering 90 % or more of the curves' area that way, leaves that axis as it is — a box the whole height zooms the time only.
@@ -908,7 +939,7 @@ A click on the padlock — or the *Behavior ▸ Y axis ▸ Locked* switch in the
 
 **With Shift** — a drag on a graph moves it both ways, the time and the Y axis together; the wheel zooms the Y axis. Moving the Y axis locks it; a click on the padlock brings back its default scale.
 
-**On the labels** — with a mouse, a drag on the Y axis' label area (the left 65 px of the graph) pans the axis; the pointer turns to `↕` over it.
+**On the labels** — with a mouse, a drag on the Y axis' label area, beside the plot, pans the axis; the pointer turns to `↕` over it.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/drag-yaxis.png" alt="The Y axis dragged: the curves move up" width="910">
 
@@ -1007,7 +1038,7 @@ The only limits:
 
 The hourly statistics over `D` are asked as the card opens (72 rows by sensor and side for an hour shown, at 50). Without statistics (no `state_class`, or turned off), only what is loaded counts: the window alone at first, its sides once they're loaded (see [Long term statistics](#long-term-statistics)). Bars, stacked curves and angles: only what is shown.
 
-A side fixed (`ymin`, `ymax`), set by hand (the padlock, a drag, a pinch) or locked (`ylock`) stays as it is; soft bounds and `yrange` are reached as usual (see [Bounds](#bounds)). A `state_map`'s axis keeps its states' places.
+A side fixed (`ymin`, `ymax`), set by hand (the padlock, a drag, a pinch) or locked (`ylock`) stays as it is; soft bounds and `yrange` are reached as usual (see [Bounds](#bounds)). A `stateMap`'s axis keeps its states' places.
 
 #### Bounds
 
@@ -1411,7 +1442,7 @@ In `curves` and `smart` modes, the curve between two recorded values is rebuilt 
 | `monotone` (default) | Chart.js' own monotone cubic (Fritsch–Carlson). Never overshoots, but the slope is set to zero at every value where the curve changes direction or repeats a value, and doesn't take the spacing of the values into account: small breaks in the slope, especially with rounded or noisy sensors |
 | `steffen` | Monotone too (M. Steffen, 1990): never overshoots, flat only at the real peaks and troughs, slopes weighted by the irregular spacing of the values |
 | `makima` | Modified Akima: follows the local trend, stays flat over flat stretches, no break at each small peak; hardly any overshoot |
-| `catmullrom` | The slope of the chord through both neighbours: the smoothest, but may overshoot a little around sharp changes |
+| `catmullrom` | The slope of the chord through both neighbours: the smoothest through the values, but may overshoot a little around sharp changes |
 | `bspline` | [mini-graph-card](https://github.com/kalkih/mini-graph-card)'s smoothing (a quadratic B-spline): from the middle of each segment to the middle of the next, each value its control point. Never overshoots, the smoothest of all, but passes through the middles, not through the values — a peak is drawn lower than it was; its dot and its tooltip keep the value measured. `look: mini`'s default |
 
 ```yaml
@@ -1846,7 +1877,7 @@ Also read as the card's own:
   - `show.legend` — shown only for several curves under `look: mini` (see [Legend / entity labels](#legend--entity-labels));
   - `value_factor`, `state_map` — see [Text states as a curve](#text-states-as-a-curve);
   - `line_color`, `color_thresholds_transition` — see [Colors of curves and bars](#colors-of-curves-and-bars);
-  - an entity's `show_line`, `show_legend`, `fixed_value` — see [Line stroke style](#line-stroke-style);
+  - an entity's `show_line`, `fixed_value` — see [Line modes](#line-modes) —, `show_legend` — see [Legend / entity labels](#legend--entity-labels);
   - `bar_spacing` — see [Bar graphs for total increasing entities](#bar-graphs-for-total-increasing-entities);
   - `hour24` — see [The clock](#the-clock);
 - **The header and the values over the graph** (see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look)):
@@ -2456,7 +2487,7 @@ There are two exceptions to that default, because they'd otherwise behave in a w
 
 Everything else (the time range and graph order on a card that *does* have static entities, and every field of every static entity) defaults to `none`, i.e. always YAML.
 
-Three options change any of these defaults explicitly, at the card level (`enablePersistence`/`enableMultidevicePersistence` cover `range`, `entities`, and `order`) or per entity (individual fields only — see below):
+Two options change any of these defaults explicitly, at the card level (`enablePersistence`/`enableMultidevicePersistence` cover `range`, `entities`, and `order`) or per entity (individual fields only — see below):
 
 ```yaml
 type: custom:history-explorer-card
@@ -2694,7 +2725,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`entityOptions`** | **Default** not set<br>Options given once for the entities they target — by entity id, device class or domain (as a key), or by pattern (a list of entries with `match:`) —, for the YAML entities and the ones added from the card — see [Pattern-based entity options](#pattern-based-entity-options) — *the card's only* |
 | **`filterEntities`** | **Default** every entity listed<br>The entities the entity selector lists: a pattern (`sensor.*energy*`, `*` as a wildcard) or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
 | **`excludeFilterEntities`** | **Default** none<br>The entities left out of `filterEntities`' result: a pattern or a list of them — see [Adding entities](#adding-entities) — *the card's only* |
-| **`recordedEntitiesOnly`** | **Default** `false`<br>`true`: the entity selector lists only the entities recorded in Home Assistant's database — the others have no history, only the states received while the card is open. It only filters that list, never what a curve is drawn from. The button on the left of its field changes it — see [Adding entities](#adding-entities) — *the card's only* |
+| **`recordedEntitiesOnly`** | **Default** `false`<br>`true`: the entity selector lists only the entities recorded in Home Assistant's database — the others have no history, only the states heard on this device (see [Entities not recorded](#entities-not-recorded)). It only filters that list, never what a curve is drawn from. The button on the left of its field changes it — see [Adding entities](#adding-entities) — *the card's only* |
 | **`combineSameUnits`** | **Default** `false`<br>`true`: an entity added from the card goes into an existing graph of compatible units (W and kW), instead of a new graph — see [Grouping multiple entities into a single graph](#grouping-multiple-entities-into-a-single-graph) — *the card's only* |
 
 #### Curve and graph options
@@ -2703,19 +2734,19 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 |---|---|
 | **`type`**<br>*`graph`* | **Default** the one that fits the entity — a timeline for a state that isn't a number, bars for a quantity that adds up, arrows for an angle, else a line<br>The graph type the entity is drawn as: `line` (a curve), `bar` (bars by interval, for a total that adds up), `timeline` (a row of colored states) or `arrowline` (compass arrows, for an angle). Without it, the type that fits the entity's state class and unit — see [Choosing an entity's display type](#choosing-an-entitys-display-type) — *an entity and `entityOptions` only* |
 | **`lineMode`**<br>*`smoothing`* | **Default** `curves` in the YAML, `smart` added from the card<br>How the line joins the values: `curves`, a smooth curve (see `interpolation`); `lines`, straight segments; `stepped`, a step at each new value; `smart`, a curve, with a flat dashed line over a sensor's silences. `true` is `curves`, `false` is `lines` — see [Line modes](#line-modes) |
-| **`interpolation`** | **Default** `monotone`<br>The algorithm drawing a smooth curve, in the `curves` and `smart` modes: `monotone` (never overshoots), `steffen` (flat only at real peaks), `makima` (follows the local trend), `catmullrom` (the smoothest) or `bspline` (mini-graph-card's). `akima` is `makima` — see [Curve interpolation](#curve-interpolation) |
+| **`interpolation`** | **Default** `monotone`<br>The algorithm drawing a smooth curve, in the `curves` and `smart` modes: `monotone` (never overshoots), `steffen` (flat only at real peaks), `makima` (follows the local trend), `catmullrom` (the smoothest through the values) or `bspline` (mini-graph-card's). `akima` is `makima` — see [Curve interpolation](#curve-interpolation) |
 | **`lineWidth`**<br>*`width`, `line_width`* | **Default** `2`<br>The width of the line, in px. Also set from the curve menu, *Appearance ▸ Width* — see [Line appearance](#line-appearance) |
 | **`dashMode`**<br>*`line_style`* | **Default** `solid`<br>The line's style: `solid`, `points`, `shortlines`, `longlines`, `pointline`, or a pattern of dashes and gaps in px — a list (`[10, 4]`) or a string as CSS writes it (`'10,4'`) — see [Line stroke style](#line-stroke-style) |
 | **`showPoints`**<br>*`showSamples`, `show_points`* | **Default** `hover`<br>Dots on the measured values: `hover`, only the one under the pointer; `true`, all of them; `false`, none; a number, all of them with that radius in px. A long press near the curve shows or hides them — see [Displaying individual samples](#displaying-individual-samples) |
 | **`sizePoints`** | **Default** the line width + 2 px<br>The diameter of the dots on the values, in px; without it, the line's width + 2 — see [Displaying individual samples](#displaying-individual-samples) |
-| **`showLine`**<br>*`show_line`* | **Default** `true`<br>`false`: the curve's points only, without the line between them — with `showPoints: true` to see them — see [Displaying individual samples](#displaying-individual-samples) |
+| **`showLine`**<br>*`show_line`* | **Default** `true`<br>`false`: the curve's points only, without the line between them (shown, unless `showPoints: false`) — see [Line modes](#line-modes) |
 | **`showMinMax`** | **Default** `false`<br>A band between the minimum and the maximum around the curve, where several values fall in one point: `all` (or `true`), everywhere; `max` / `min`, only its half above / below the curve; `statistics` / `history`, only where the curve comes from them; `false`, none — see [Showing the min/max statistical range](#showing-the-minmax-statistical-range). An arrowline's: a light sector of a disc each side of its arrows (`max` clockwise, `min` anticlockwise) — see [Compass arrow graphs](#compass-arrow-graphs) |
 | **`hidden`** | **Default** `false`<br>`true`: the curve hidden when the card opens; its legend label is struck through, and a click on it shows the curve — see [Legend / entity labels](#legend--entity-labels) |
 | **`legendVisible`**<br>*`show_legend`* | **Default** `true`<br>`false`: no legend label for the curves it's set for — set on every one, the graph has no legend. `auto`, on an item or the card: a graph's legend only when it has several labels — see [Legend / entity labels](#legend--entity-labels) |
 | **`legendPosition`** | **Default** `top`<br>`left`: the legend in a column left of the left Y axis' labels, in the room they leave — see [Legend / entity labels](#legend--entity-labels) |
 | **`showCurrentValues`**<br>*`show_legend_state`* | **Default** `true`<br>`false`: the legend label shows the curve's name only, without its current value — see [Showing current sensor values](#showing-current-sensor-values) |
 | **`showGraph`**<br>*`show_graph`* | **Default** `true`<br>`false`: the curve is neither drawn nor in the legend, but its value is still shown over the graph. A graph none of whose curves is drawn shows only its header and its values — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
-| **`fixedValue`**<br>*`fixed_value`* | **Default** `false`<br>`true`: the curve drawn as a flat line over the whole window, at its last value in the window — see [Values over a graph, a compact look](#values-over-a-graph-a-compact-look) |
+| **`fixedValue`**<br>*`fixed_value`* | **Default** `false`<br>`true`: the curve drawn as a flat line over the whole window, at its last value in the window — see [Line modes](#line-modes) |
 | **`tapAction`**<br>*`tap_action`* | **Default** `more-info`<br>What a click on the curve's value does (in the legend, over the graph), with Home Assistant's actions: `more-info` (its dialog, with the info panel when it's on), `navigate` (`navigation_path`), `url` (`url_path`), `perform-action` (`perform_action`, `data`, `target`), `call-service` (`service`, `service_data`), or `none` |
 | **`stateMap`**<br>*`state_map`* | **Default** not set<br>A text state drawn as a curve: a list of states (`off`, or `{ value: off, label: Off }`), each at its place in the list — 0, 1, 2… —, its label shown in the legend, the tooltip and on the Y axis — see [Text states as a curve](#text-states-as-a-curve) |
 | **`showUnavailable`** | **Default** `false`<br>`true`: gaps in the curves where the entity was unavailable — else the curve goes over them — see [Line graphs and unavailable data](#line-graphs-and-unavailable-data) — *the card's only* |
@@ -2731,7 +2762,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`height`** | **Default** `lineGraphHeight` (250), `barGraphHeight` (150)<br>The graph's height, in px. On the card: the height of every line and bar graph — `lineGraphHeight` and `barGraphHeight` win over it — see [Graph sizes](#graph-sizes) |
 | **`showGrid`** | **Default** `true`<br>`false`: no grid lines in the graph's plot |
 | **`showTimeLabels`** | **Default** `true`<br>`false`: no time labels under the graph — the plot takes their room, below and on its sides |
-| **`labelsVisible`** | **Default** `true`<br>`false`: no entity names left of the timelines' and arrowlines' rows — the plot takes their room, unless it's lined up with a graph that has a Y axis there (`alignment`) — see [Timeline graphs](#timeline-graphs) — *the card's only* |
+| **`labelsVisible`** | **Default** `true`<br>`false`: no entity names above the timelines' and arrowlines' rows (left of them with `yLabels: outside`) — see [Timeline graphs](#timeline-graphs) — *the card's only* |
 
 #### Color options
 

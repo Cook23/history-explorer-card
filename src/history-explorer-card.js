@@ -22,15 +22,15 @@ import { CardDatasets } from "./card-datasets.js";
 import { seriesOf, seriesOfGraphs, msOf } from "./history-series.js";
 import { CardGestures } from "./card-gestures.js";
 import { CardMenus, watchDensity, repaintMagnifierStrokes, MENU_MAX_HEIGHT_VH } from "./card-menus.js";
-import { CardStorage } from "./card-storage.js";
+import { CardStorage, localGestures, versionIsNew, unrecordedEntities } from "./card-storage.js";
 import { CardValues } from "./card-values.js";
 import { CardYaml } from "./card-yaml.js";
-import { withLook, OPTION_DEFAULTS, PERSISTENCE_CATEGORIES, UI_PLACES, CARD_SETTINGS } from "./history-options.js";
+import { withLook, OPTION_DEFAULTS, PERSISTENCE_CATEGORIES, UI_PLACES, CARD_SETTINGS, TOOLBARS } from "./history-options.js";
 import { GESTURE_SETTINGS, clampGesture, applyGestures } from "./gesture-settings.js";
-import { localGestures, versionIsNew } from "./card-storage.js";
 import "./history-info-panel.js"
 import { Version } from "./version.js";
 import { perf } from "./card-perf.js";
+import { listenStates } from "./live-states.js";
 
 // --------------------------------------------------------------------------------------
 // Internal card representation and instance state
@@ -98,9 +98,8 @@ export class HistoryCardState {
         this.state.zoomBox       = OPTION_DEFAULTS.defaultMagnifierMode;
         // (the entities the selector lists: those Home Assistant records only, or all — see setRecordedOnly)
         this.state.recordedOnly  = OPTION_DEFAULTS.recordedEntitiesOnly;
-        // (the statistics export's period chosen in its menu — null: the YAML's; see
-        // exportStatsPeriod)
-        this.state.exportStatsPeriod = null;
+        // (the statistics export menu's period)
+        this.state.exportStatsPeriod = OPTION_DEFAULTS.csv.statisticsPeriod;
         this.state.autoScroll    = false;
         // (see card-timerange.js _settleWindow: nothing after the window — '>' greyed —; the time
         // shown after the present, kept in real time)
@@ -123,9 +122,6 @@ export class HistoryCardState {
         this.graphs = [];
 
         this.g_id = 0;
-
-        this.startTime;
-        this.endTime;
 
         this.cacheSize = 365 + 1;
         this.cache = null;
@@ -200,10 +196,6 @@ export class HistoryCardState {
     }
 
     // --------------------------------------------------------------------------------------
-    // Device class or domain specific state localization
-    // --------------------------------------------------------------------------------------
-
-    // --------------------------------------------------------------------------------------
     // Card content
     // --------------------------------------------------------------------------------------
 
@@ -219,7 +211,7 @@ export class HistoryCardState {
             const _step = step => { const n = performance.now(); perf.add('card', n - _t, { step, card: this.cid }); _t = n; };
             _step('width');
 
-            for( let i = 0; i < 2; i++ )
+            for( const i of TOOLBARS )
                 this.insertUIHtmlText(i);
 
             this.applyTheme(this._darkBackground());
@@ -234,7 +226,7 @@ export class HistoryCardState {
 
             this.resizeSelector();
 
-            for( let i = 0; i < 2; i++ ) this.wireToolbar(i);
+            for( const i of TOOLBARS ) this.wireToolbar(i);
 
             _step('toolbar');
             await this.readLocalState();
@@ -248,15 +240,14 @@ export class HistoryCardState {
             this.setEndWindow();
 
             // Every graph (static and dynamic) built from the entity list
-            if( this.store.list ) this.buildGraphsFromStore();
-            else this.store.reset([]);
+            this.buildGraphsFromStore();
             _step('graphs built');
 
             // (the entity selector's list built once the card is drawn: until then its field
             // reads "Loading…", sized as the list needed the last time — savedSelectorWidths)
             requestAnimationFrame(() => setTimeout(() => this.requestEntityCollection(), 0));
 
-            this.today(false);
+            this.today();
             _step('drawn');
 
             // (laid out again with its size, the window's and its text's — the content's own: the one of
@@ -627,11 +618,13 @@ class HistoryExplorerCard extends HTMLElement
 
     InitWithConfig(hass)
     {
-        const config = this.config;
+        const config = this.config, _id = config.cardName ?? 'default';
+        // (what the card is: its name and its YAML — its cache on the page, see card-history.js initCache)
+        const _pageKey = _id + ' ' + JSON.stringify(config);
 
         // (a card made again — Home Assistant drawing the dashboard again —: the one it
         // replaces taken back, if it was drawn)
-        if( !this.instance && this._takeBack(( config.cardName ?? 'default' ) + ' ' + JSON.stringify(config)) ) return;
+        if( !this.instance && this._takeBack(_pageKey) ) return;
 
         if( !this.instance )
             this.instance = new HistoryCardState();
@@ -650,7 +643,7 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.applyConfig(config);
         // (the card's own: what's saved and how, the info panel)
         this.instance.pconfig.yamlDefaultTimeRange =   config.defaultTimeRange;
-        this.instance.pconfig.yamlSettings = Object.fromEntries(Object.values(CARD_SETTINGS).map(({ option }) => [option, config[option]]));
+        this.instance.pconfig.yamlSettings = Object.fromEntries(Object.values(CARD_SETTINGS).map(({ option, yaml }) => [option, yaml ? yaml(config) : config[option]]));
         this.instance.pconfig.enableMultidevicePersistence = this.instance.normalizePersistenceCategories(config.enableMultidevicePersistence, PERSISTENCE_CATEGORIES, 'enableMultidevicePersistence');
         this.instance.pconfig.enablePersistence = this.instance.normalizePersistenceCategories(config.enablePersistence, PERSISTENCE_CATEGORIES, 'enablePersistence');
 
@@ -662,9 +655,8 @@ class HistoryExplorerCard extends HTMLElement
         this.instance.pconfig.gestures = Object.fromEntries(Object.keys(GESTURE_SETTINGS)
             .map(k => [k, clampGesture(k, config.gestures?.[k])]).filter(([k, v]) => v !== undefined));
 
-        this.instance.id = config.cardName ?? "default";
-        // (what the card is: its name and its YAML — its cache on the page, see card-history.js initCache)
-        this.instance.pageKey = this.instance.id + ' ' + JSON.stringify(config);
+        this.instance.id = _id;
+        this.instance.pageKey = _pageKey;
         this.instance.cid = gcid++;
         this.instance._madeAt = performance.now();
         perf.add('card', 0, { step: 'made', card: this.instance.cid });
@@ -727,6 +719,23 @@ class HistoryExplorerCard extends HTMLElement
 
 }
 
+// This file, told by its URL (the page's resources), asked again as a check (no-cache: not sent when it
+// is the same): Home Assistant lets a browser keep it a month — a new version is then there the next
+// time the page is loaded, its URL the same (frontend: extra_module_url)
+function checkOwnFile()
+{
+    for( const url of new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => /\/history-explorer-card\.js(\?|$)/.test(u))) )
+        fetch(url, { cache: 'no-cache' }).catch(() => {});
+}
+
+// Home Assistant's connection, given by its frontend on window (core.ts) — or not yet, its core and
+// this file loaded side by side: then told to hassConnectionReady, its app's own (home-assistant.ts),
+// told first → a promise of { conn }
+const haConnection = () => window.hassConnection ?? new Promise(res => {
+    const _app = window.hassConnectionReady;
+    window.hassConnectionReady = c => { _app?.(c); res(c); };
+});
+
 // The gesture settings of this device given to Chart.js, before any chart exists
 applyGestures(localGestures());
 
@@ -734,8 +743,12 @@ console.info(`%c HISTORY-EXPLORER-CARD %c Version ${Version}`, "color:white;back
 
 // (this file may run twice — as a dashboard resource and through frontend: extra_module_url,
 // from two URLs: the element is defined once)
-if( !customElements.get('history-explorer-card') )
+if( !customElements.get('history-explorer-card') ) {
     customElements.define('history-explorer-card', HistoryExplorerCard);
+    // (the cards' entities not recorded listened to at once, on any page)
+    haConnection().then(({ conn }) => listenStates(conn, unrecordedEntities()), () => {});
+    checkOwnFile();
+}
 
 window.customCards = window.customCards || [];
 if( !window.customCards.some(c => c.type === 'history-explorer-card') )

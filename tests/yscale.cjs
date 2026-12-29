@@ -17,11 +17,11 @@ const card = (range, more = {}, graph = {}) => ({ type: 'custom:history-explorer
 // bounds and what is shown in the window
 const draw = f => `(()=>{
     const I = el.instance, id = 'sensor.power', now = Date.now(), M = window.HXLocal_moment;
-    for( const l of ['hist', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
+    for( const l of ['history', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
     const H = (t, v) => ({ last_changed: t, state: String(v) });
     const rows = (${f})(now, H), a = M().subtract(2, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf();
-    I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
-    I._cacheVersion = I.cacheVersion() + 1; I._noteHours([id], 'hist', a, b);   // (as an answer does)
+    I._mergeLayer('history', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
+    I._cacheVersion = I.cacheVersion() + 1; I._noteHours([id], 'history', a, b);   // (as an answer does)
     I.generateGraphDataFromCache();
     return axis();
 })()`;
@@ -46,7 +46,7 @@ module.exports = async function()
         for( const end = Date.now() + maxMs; Date.now() < end; ) {
             await t.wait(1000);
             if( cond ) { if( await t.E(cond) ) return; continue; }
-            const r = await t.E(`({ rows: el.instance.cacheRows(), flying: [...( el.instance._flying?.values() ?? [] )].some(l => l.length) })`);
+            const r = await t.E(`({ rows: el.instance.cacheRows(), flying: el.instance._requests.length > 0 })`);
             if( r.rows === _rows && !r.flying ) return;
             _rows = r.rows;
         }
@@ -256,9 +256,9 @@ module.exports = async function()
             const r = await t.E(`(()=>{
                 const I = el.instance, id = 'sensor.power', now = Date.now(), M = window.HXLocal_moment, a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf(), bad = [];
                 for( const [lo, hi] of [[-3, 42.4], [0, 2900], [0.02, 0.031], [-1500, -1450], [1e6, 1e6 + 3], [-0.004, 0.0021], [17, 17], [-7e9, 3e10]] ) {
-                    for( const l of ['hist', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
+                    for( const l of ['history', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
                     const rows = []; for( let t = now - 47 * 3600e3, k = 0; t < now; t += 300e3, k++ ) rows.push({ last_changed: t, state: String([lo, hi, ( lo + hi ) / 2][k % 3]) });
-                    I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
+                    I._mergeLayer('history', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
                     I.generateGraphDataFromCache('the test', null, true);
                     for( const g of I.graphs ) {
                         const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lines = window.HXLocal_Chart.hecTickLinesMax(sc, Object.assign(tk.slice(), { step: sc._hecStep })),
@@ -353,9 +353,9 @@ module.exports = async function()
             const r = await t.E(`(()=>{
                 const I = el.instance, id = 'sensor.power', now = Date.now(), M = window.HXLocal_moment, a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf(), bad = [], ignored = new Set();
                 for( const [lo, hi] of [[-3, 42.4], [0, 12], [0, 2900], [-3, 42.4]] ) {
-                    for( const l of ['hist', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
+                    for( const l of ['history', 'fine', 'stats', 'day'] ) I.cache.layers[l].delete(id);
                     const rows = []; for( let t = now - 47 * 3600e3, k = 0; t < now; t += 300e3, k++ ) rows.push({ last_changed: t, state: String([lo, hi][k % 2]) });
-                    I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
+                    I._mergeLayer('history', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now);
                     I.generateGraphDataFromCache('the test', null, true);
                     for( const g of I.graphs ) {
                         const sc = g.chart.scales['y-axis-0'], tk = sc.ticksAsNumbers.slice().sort((x, y) => x - y), lim = Math.max(2, Math.min(11, Math.ceil(sc.height / 24)));
@@ -541,7 +541,7 @@ module.exports = async function()
         if( !fine ) await t.step('a value every 10 min: its 5-minute statistics in the cache never drawn — a zoom out and back, the probe not asked again', async () => {
             const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power', a = window.HXLocal_moment(Math.min(Date.parse(I.endTime), Date.now()) - 1).startOf('day').valueOf();
                 I._mergeLayer('fine', id, Array.from({ length: 12 }, (_, k) => ({ last_changed: a + k * 300e3, state: 999, statistics: { end: a + ( k + 1 ) * 300e3, min: 999, mean: 999, max: 999 } })), a, a + 3600e3, Date.now());
-                I.cache.layers.hist.delete(id);
+                I.cache.layers.history.delete(id);
                 I.generateGraphDataFromCache();
                 return { drawn999: I.graphs[0].chart.data.datasets[0].data.some(p => p.y === 999), probes: __ws.filter(w => w.type === 'history/history_during_period' && ( Date.parse(w.end ?? 0) - Date.parse(w.start) ) < 3 * 3600e3 && w.start === __ws.find(x => x.type === 'history/history_during_period').start).length }; })()`);
             return !r.drawn999 ? true : JSON.stringify(r);
@@ -579,7 +579,7 @@ module.exports = async function()
         await t.step('a sensor fast when it speaks, silent most of the time, the page opened in a silence, 7 days: drawn from its history, its 5-minute statistics never asked — still exported', async () => {
             const r = await t.E(`(async()=>{ const I = el.instance, id = 'sensor.ev', t0 = Date.parse(I.startTime), x = p => +new Date(p.x), d = graphAt(0).chart.data.datasets[0].data.filter(p => p.y !== null && x(p) >= t0);
                 const asked = __ws.filter(w => w.period === '5minute' && Date.parse(w.end ?? w.end_time) - Date.parse(w.start ?? w.start_time) > 86400e3).length;
-                const drawn = d.filter(p => p.statisticsPeriod === 300e3).length, history = I.cache.layers.hist.get(id).rows.filter(r => +r.last_changed >= t0).length;
+                const drawn = d.filter(p => p.statisticsPeriod === 300e3).length, history = I.cache.layers.history.get(id).rows.filter(r => +r.last_changed >= t0).length;
                 const fine = (await I.exportRows('5minute', [id]))[id]?.length ?? 0;
                 return { used: I._relevant(id, 300e3), asked, drawn, history, fine }; })()`);
             return !r.used && !r.asked && r.drawn === 0 && r.fine > r.history && r.history > 400 ? true : JSON.stringify(r);
@@ -666,7 +666,7 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('six hours of hourly statistics all at the same value, min = mean = max (the sensor silent): one value held over them — a plateau to their end in smart mode, no point in it', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power', a = Math.floor(( Date.now() - 20 * 3600e3 ) / 3600e3) * 3600e3;
-            for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+            for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
             const st = (k, v, lo = v, hi = v) => ({ last_changed: a + k * 3600e3, state: v, statistics: { end: a + ( k + 1 ) * 3600e3, min: lo, mean: v, max: hi, raw: { mean: v, min: lo, max: hi } } });
             const rows = [st(0, 300, 200, 400), st(1, 350, 300, 420)];
             for( let k = 2; k < 8; k++ ) rows.push(st(k, 380));
@@ -718,7 +718,7 @@ module.exports = async function()
         // (the last 5 months emptied from the cache — a time it has nothing of —, the year before
         // them loaded; then the window shown again, Home Assistant slow to answer)
         await t.E(`(async()=>{ const I = el.instance, from = window.HXLocal_moment(Date.now() - 150 * 864e5).startOf('day').valueOf();
-            for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) for( const tr of I.cache.layers[l].values() ) {
+            for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) for( const tr of I.cache.layers[l].values() ) {
                 tr.rows = tr.rows.filter(x => +new Date(x.last_changed) < from); tr.spans = tr.spans.map(s => ({ ...s, b: Math.min(s.b, from) })).filter(s => s.b > s.a); }
             I._cacheVersion = I.cacheVersion() + 1; window.MOCK.historyDelay = 4000; I.updateHistory(); })()`);
         await t.wait(800);
@@ -770,7 +770,7 @@ module.exports = async function()
     await t.wait(5000);
     await t.step('6 months (a column of some 5 hours), the history of a week ago in the cache too: the hourly statistics drawn there — not the history, worked out again for nothing —; the last minutes, not compiled yet, from the history', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power', M = window.HXLocal_moment, a = M().subtract(7, 'day').startOf('day').valueOf(), b = M().subtract(6, 'day').startOf('day').valueOf();
-            I._mergeLayer('hist', id, Array.from({ length: 1440 }, (_, m) => ({ last_changed: a + m * 60e3, state: '999' })), a, b, Date.now());
+            I._mergeLayer('history', id, Array.from({ length: 1440 }, (_, m) => ({ last_changed: a + m * 60e3, state: '999' })), a, b, Date.now());
             I.generateGraphDataFromCache();
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x), d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null);
             const day = d.filter(p => x(p) >= a && x(p) < b), last = d.filter(p => x(p) > Date.now() - 20 * 60e3 && !p.hecVirtual);
@@ -784,7 +784,7 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('statistics coarser than the window\'s own sources (a month\'s, loaded for another window): never drawn — no curve over the window from them, the window\'s own not there yet', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power', a = window.HXLocal_moment(I.startTime).startOf('day').subtract(1, 'day').valueOf();
-            for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+            for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
             I._mergeLayer('month', id, [{ last_changed: a, state: 555, statistics: { end: a + 86400e3, min: 555, mean: 555, max: 555 } }], a, a + 86400e3, Date.now());
             I.generateGraphDataFromCache();
             return { drawn: I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null).map(p => p.y) }; })()`);
@@ -897,10 +897,10 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('an angle, a column of pixels holding 0°, 170°, 340° and 350° a quarter of it each: its point Home Assistant\'s circular mean — the direction of the sum of the unit vectors, 350° (lowpass_dt\'s former rule, by the shortest-way differences: 305°)', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.wind', now = Date.now(), M = window.HXLocal_moment;
-            for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+            for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
             const w = ( Date.parse(I.endTime) - Date.parse(I.startTime) ) / I.graphs[0].chart.hecPlotWidth(), g = Math.floor(( now - 6 * 3600e3 ) / w) * w;
             const rows = [[g - 2 * 3600e3, 0], [g, 0], [g + w / 4, 170], [g + w / 2, 340], [g + 3 * w / 4, 350], [g + w, 350]].map(([t, v]) => ({ last_changed: t, state: String(v) }));
-            { const a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf(); I._mergeLayer('hist', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now); }
+            { const a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().add(1, 'day').startOf('day').valueOf(); I._mergeLayer('history', id, rows.filter(r => r.last_changed >= a && r.last_changed < b), a, b, now); }
             I.generateGraphDataFromCache();
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x), p = I.graphs[0].chart.data.datasets[0].data.find(q => q.y !== null && x(q) > g && x(q) < g + w);
             return p ? { y: ( ( p.y % 360 ) + 360 ) % 360, lo: p.yMin ?? null } : null; })()`);
@@ -913,8 +913,8 @@ module.exports = async function()
     await t.wait(1500);
     await t.step('a day with its history (6 values) and its 5-minute statistics (288): the history drawn — the reality, however sparse', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power', M = window.HXLocal_moment, a = M().subtract(1, 'day').startOf('day').valueOf(), b = M().startOf('day').valueOf();
-            for( const l of ['hist', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
-            I._mergeLayer('hist', id, Array.from({ length: 6 }, (_, k) => ({ last_changed: a + k * 4 * 3600e3, state: String(100 + k) })), a, b, Date.now());
+            for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+            I._mergeLayer('history', id, Array.from({ length: 6 }, (_, k) => ({ last_changed: a + k * 4 * 3600e3, state: String(100 + k) })), a, b, Date.now());
             I._mergeLayer('fine', id, Array.from({ length: 288 }, (_, k) => ({ last_changed: a + k * 300e3, state: 999, statistics: { end: a + ( k + 1 ) * 300e3, min: 999, mean: 999, max: 999 } })), a, b, Date.now());
             I.generateGraphDataFromCache();
             const d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null && p.x >= a && p.x < b);
@@ -1091,22 +1091,22 @@ module.exports = async function()
             // (the rows within the window, in those layers)
             const t0 = Date.parse(I.startTime), t1 = Date.parse(I.endTime), _win = layers => { let n = 0;
                 for( const l of layers ) for( const tr of I.cache.layers[l].values() ) n += tr.rows.filter(x => +new Date(x.last_changed) >= t0 && +new Date(x.last_changed) <= t1).length; return n; };
-            const win = _win(['hist', 'fine', 'stats', 'day']);
+            const win = _win(['history', 'fine', 'stats', 'day']);
             // (40 days before the window's: 26 000 rows of history each, 288 of 5-minute statistics, 24 hourly)
             for( let d = 3; d < 43; d++ ) { const a = day(d), b = day(d - 1);
-                I._mergeLayer('hist', id, rows(26000, a), a, b, Date.now()); I._mergeLayer('fine', id, rows(288, a), a, b, Date.now()); I._mergeLayer('stats', id, rows(24, a), a, b, Date.now()); }
+                I._mergeLayer('history', id, rows(26000, a), a, b, Date.now()); I._mergeLayer('fine', id, rows(288, a), a, b, Date.now()); I._mergeLayer('stats', id, rows(24, a), a, b, Date.now()); }
             const before = I.cacheRows(); I._purge(); const after = I.cacheRows();
             const _has = (l, d) => ( I.cache.layers[l].get(id)?.rows ?? [] ).some(x => +new Date(x.last_changed) >= day(d) && +new Date(x.last_changed) < day(d - 1));
-            const kept = d => ['hist', 'fine', 'stats'].map(l => _has(l, d) ? 1 : 0).join('');
-            return { before, after, win: _win(['hist', 'fine', 'stats', 'day']) === win, near: kept(3), far: kept(42), hourlyFar: _has('stats', 42) }; })()`);
+            const kept = d => ['history', 'fine', 'stats'].map(l => _has(l, d) ? 1 : 0).join('');
+            return { before, after, win: _win(['history', 'fine', 'stats', 'day']) === win, near: kept(3), far: kept(42), hourlyFar: _has('stats', 42) }; })()`);
         return r.before > 1e6 && r.after <= 800000 && r.win && r.near === '111' && r.far[0] === '0' && r.hourlyFar ? true : JSON.stringify(r);
     });
     await t.step('a window of 60 days: its sides kept a month each — the zone phase 1 asks —, never a width each: past 1 000 000 rows, history 45 days before the window purged, 20 days before it kept', async () => {
         const r = await t.E(`(()=>{ const I = el.instance, id = 'sensor.power'; I.setRange(60 * 1440, true); const M = window.HXLocal_moment, day = d => M(I.startTime).startOf('day').subtract(d, 'day').valueOf();
             const rows = (n, t) => Array.from({ length: n }, (_, k) => ({ last_changed: t + k, state: '1' }));
-            for( const [d, n] of [[20, 800000], [45, 300000]] ) I._mergeLayer('hist', id, rows(n, day(d)), day(d), day(d - 1), Date.now());
+            for( const [d, n] of [[20, 800000], [45, 300000]] ) I._mergeLayer('history', id, rows(n, day(d)), day(d), day(d - 1), Date.now());
             // (a day's rows — the state in force where the purge stops, kept: see _purge — not counted)
-            const _has = d => ( I.cache.layers.hist.get(id)?.rows ?? [] ).some(x => !x.b && +new Date(x.last_changed) >= day(d) && +new Date(x.last_changed) < day(d - 1));
+            const _has = d => ( I.cache.layers.history.get(id)?.rows ?? [] ).some(x => !x.b && +new Date(x.last_changed) >= day(d) && +new Date(x.last_changed) < day(d - 1));
             I._purge(); return { d20: _has(20), d45: _has(45) }; })()`);
         return r.d20 && !r.d45 ? true : JSON.stringify(r);
     });

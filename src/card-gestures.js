@@ -41,7 +41,7 @@ export class CardGestures
     // customEvent: one method per gesture
     onGesture(info)
     {
-        const g = this.graphs?.find(g => g.chart === info.chart);
+        const g = this.graphOfChart(info.chart);
         if( !g ) return;
         // (during a cut: a click on a graph's button pastes; about halfway between two
         // buttons, nothing happens — aimed at one of them, the cut goes on; any other action
@@ -71,7 +71,9 @@ export class CardGestures
             case 'dragmove':      return this._onDragMove(info, g);
             case 'dragovergraph': return this._onDragOver(info, g);
             case 'dragend':       return this._onDragEnd(info, g);
-            case 'zoombox':       return this._onZoomBox(info, g);
+            // (the elastic box starts — a drag mostly vertical, or any with the magnifier on —: the
+            // magnifier lit up while it's drawn)
+            case 'zoombox':       return this.startZoomMode();
         }
     }
 
@@ -81,7 +83,7 @@ export class CardGestures
     _onGraphClick(info, g)
     {
         if( info.zone === 'closeButton' ) return this._onCloseButton(g);
-        if( info.zone === 'value' ) this._onValueClick(g.entities[info.curveIndex], g);
+        if( info.zone === 'value' ) this._onValueClick(g.entities[info.curveIndex]);
     }
 
     // A true single click (no double-click — singleclick), where a double-click means
@@ -92,15 +94,15 @@ export class CardGestures
     {
         if( info.zone === 'linkMarker' ) return this.sayRefused(this.mergeGraphUp(g), info, g);
         if( info.legendIndex < 0 ) return;
-        if( info.legendPart === 'value' ) this._onValueClick(g.entities[info.legendIndex], g);
+        if( info.legendPart === 'value' ) this._onValueClick(g.entities[info.legendIndex]);
         else this.toggleCurveHidden(g, info.legendIndex);
     }
 
-    // A click on the value of entity e of graph g (in the legend, over the graph): its
-    // tapAction (see tapActionOf) — more-info, the default: its dialog (openEntityInfo)
-    _onValueClick(e, g)
+    // A click on the value of entity e (in the legend, over the graph): its
+    // tapAction — Home Assistant's actions: more-info, the default: its dialog (openEntityInfo)
+    _onValueClick(e)
     {
-        const a = this.tapActionOf(e);
+        const a = this.resolveOption(e, 'tapAction');
         switch( a.action ) {
             case 'none':
                 return;
@@ -119,7 +121,7 @@ export class CardGestures
                 return;
             }
             default:
-                this.openEntityInfo(e, g);
+                this.openEntityInfo(e);
         }
     }
 
@@ -128,12 +130,11 @@ export class CardGestures
     // its value (its tapAction, by default) or its menu's Info. An attribute's curve: its
     // entity's dialog, as the entity looks there (the dialog can't show an attribute, nor the
     // info panel in it — see card-config.js infoTargets)
-    openEntityInfo(e, g)
+    openEntityInfo(e)
     {
         if( !e?.entity ) return;
         const { entity, attribute } = seriesOf(e.entity);
-        if( !attribute ) keepInfoLook(entity, { type: e.type ?? g?.type, lineMode: e.lineMode, interpolation: e.interpolation, color: e.color,
-                                                fill: e.fill, width: e.width, dashMode: e.dashMode, showPoints: e.showPoints, showMinMax: e.showMinMax });
+        if( !attribute ) keepInfoLook(entity, e);
         const _ev = new Event('hass-more-info', { bubbles: true, composed: true });
         _ev.detail = { entityId: entity };
         this._entityInfoOpen = true;
@@ -222,7 +223,7 @@ export class CardGestures
     }
 
     // The drag moves (on its source graph g): the auto-scroll follows the pointer, and a
-    // curve's source legend stays frozen (_freezeChart) while the pointer is over it — over
+    // curve's source legend stays frozen (_frozenChart) while the pointer is over it — over
     // another graph, _onDragOver takes care of that graph's. (The drag's cursor and
     // insertion marker are Chart.js's, from the dropAllowed/insertionPlace set there.)
     _onDragMove(info, g)
@@ -232,9 +233,9 @@ export class CardGestures
         this._autoScrollY = info.clientY;
         if( d.kind === 'graph' || (info.overChart && info.overChart !== g.chart) ) return;
         if( info.overChart === g.chart && d.kind === 'curve' && info.zone === 'legend' )
-            this._freezeChart(g);
+            this._frozenChart = g;
         else
-            this._unfreezeChart();
+            this._frozenChart = null;
     }
 
     // The drag is over another graph g of this card: is a drop allowed there?
@@ -249,18 +250,11 @@ export class CardGestures
         const _compatible = this.curveMoveRefusal(d.g, d.idx, g) === null;
         g.chart.options.dropAllowed = _compatible;
         if( d.kind === 'curve' ) {
-            if( info.zone !== 'legend' ) { this._unfreezeChart(); return; }
+            if( info.zone !== 'legend' ) { this._frozenChart = null; return; }
         } else {
-            if( !_compatible || info.yAxisIndex < 0 || info.zone !== 'yAxis' ) { this._unfreezeChart(); return; }
+            if( !_compatible || info.yAxisIndex < 0 || info.zone !== 'yAxis' ) { this._frozenChart = null; return; }
         }
-        this._freezeChart(g);
-    }
-
-    // The elastic box starts (Chart.js's, a drag mostly vertical or any drag with the
-    // magnifier on): the magnifier lit up while it's drawn (its tooltip: Chart.js' own)
-    _onZoomBox(info, g)
-    {
-        this.startZoomMode();
+        this._frozenChart = g;
     }
 
     // The drag ends: the drop (info.drop, resolved by Chart.js) or the elastic box — its
@@ -276,9 +270,9 @@ export class CardGestures
         }
         this._drag = null;
         this._stopAutoScroll();
-        this._unfreezeChart();
+        this._frozenChart = null;
         const _drop = info.drop ?? { chart: null, index: -1, insertBefore: true };
-        const _tgt = _drop.chart ? this.graphs.find(t => t.chart === _drop.chart) : undefined;
+        const _tgt = _drop.chart ? this.graphOfChart(_drop.chart) : null;
         if( !_tgt ) return;
         if( d.kind === 'graph' ) {
             const _place = this.graphDropPlace(d.g, _tgt, _drop.dropFactor);
@@ -297,7 +291,7 @@ export class CardGestures
     onTimePan(info)
     {
         if( info.phase === 'start' ) {
-            const g = this.graphs.find(g => g.chart === info.chart);
+            const g = this.graphOfChart(info.chart);
             this.state.drag = true;
             this.state.updateCanvas = g?.canvas ?? null;
             this._panRestMs = 0;
@@ -314,7 +308,7 @@ export class CardGestures
             this.state.drag = false;
             this.state.updateCanvas = null;
             if( info.source === 'pinch' && this._pinchLive && this._keepsEnd(info) ) {
-                this.today(false, this.state.realTimeGap);
+                this.today(this.state.realTimeGap);
             } else {
                 this.updateHistory();
             }
@@ -359,14 +353,6 @@ export class CardGestures
         return drop.index >= 0 ? ( drop.insertBefore ? drop.index : drop.index + 1 ) : -1;
     }
 
-    _freezeChart(g) {
-        this._frozenChart = g;
-    }
-
-    _unfreezeChart() {
-        this._frozenChart = null;
-    }
-
     // Scrolls the page while a drag is near its top or bottom edge (_autoScrollY: the
     // pointer's clientY, kept up to date by the drag)
     _startAutoScroll(clientY) {
@@ -401,7 +387,7 @@ export class CardGestures
     // (_cutButtons): a curve is pasted into a graph (📋), a graph inserted below (↓) or
     // above (↑) another one; the place it was cut from shows ✂. A click anywhere else, or
     // Escape, cancels.
-    startCut(g, idx = null)
+    startCut(g, idx)
     {
         this._endCut();
         this._cut = { g, idx };

@@ -225,7 +225,7 @@ module.exports = async function()
     // (a pinch of n steps from the graph's point at frac, from the default window, the Y axis
     // released: the window and the Y range after it)
     const pinchFrom = async (li, d1, d2, n, frac = 0.6) => {
-        await E('el.instance.today(true)'); await unlockY(li); await t.wait(800);
+        await E('(el.instance.setTimeRangeFromString(el.instance.pconfig.defaultTimeRange), el.instance.today())'); await unlockY(li); await t.wait(800);
         await t.pinch(await E(`graphPtAt(${li},${frac})`), d1, d2, n);
         return { t: (await E('timeRange()')).map(Date.parse), y: await E(`yRange(${li})`), locked: !!(await E(`graphAt(${li}).chart._hecYAxisLock`)) };
     };
@@ -243,7 +243,7 @@ module.exports = async function()
     await step('pinch vertical near the top: zoomed around the fingers — the value under them stays under them (issue #142)', async () => {
         const li = await lineGraph();
         const at = () => E(`(()=>{ const g=graphAt(${li}), c=g.chart, r=g.canvas.getBoundingClientRect(), p=graphPtAt(${li},0.3); return c.scales['y-axis-0'].getValueForPixel(p.y-r.top); })()`);
-        await E('el.instance.today(true)'); await unlockY(li); await t.wait(800);
+        await E('(el.instance.setTimeRangeFromString(el.instance.pconfig.defaultTimeRange), el.instance.today())'); await unlockY(li); await t.wait(800);
         const v0 = await at(), r0 = await E(`yRange(${li})`);
         await t.pinch(await E(`graphPtAt(${li},0.3)`), { x: 0, y: -6 }, { x: 0, y: 6 }, 10);
         const v1 = await at(), r1 = await E(`yRange(${li})`);

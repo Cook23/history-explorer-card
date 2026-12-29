@@ -255,6 +255,13 @@ module.exports = async function()
             const s=c.scales[c.options.scales.yAxes[0].id]; return { r0, r1, max: s.max, was: Math.pow(10, r0[1]) }; })()`);
         return a.type === 'logarithmic' && Math.abs(r.r1[0] - r.r0[0] - 1) < 1e-9 && Math.abs(r.max / r.was - 10) < 1e-6 ? true : JSON.stringify({ a, r });
     });
+    await t.step('logarithmic: the elastic box from 200 to 500: the axis from 200 to 500; every height gives back the value drawn there, an axis starting at 0 too', async () => {
+        const r = await t.E(`(()=>{ const c=el.instance.graphsInDisplayOrder()[0].chart, scale=()=>c.scales[c.options.scales.yAxes[0].id]; c._hecReleaseYAxes(); c.update();
+            const s=scale(), back=f=>[0.1, 0.4, 0.8].every(k => { const y=s.top+k*s.height; return Math.abs(s.getPixelForValue(s.getValueForPixel(y))-y)<1e-6; });
+            const ends=[s.bottom-s.getPixelForValue(s.start), s.getPixelForValue(s.end)-s.top], b=back(), was=s.start; s.start=0; const b0=back() && s.getPixelForValue(0)===s.bottom; s.start=was;
+            c._hecZoomYTo(s.getPixelForValue(500), s.getPixelForValue(200)); const z=scale(); return { ends, b, b0, z: [z.start, z.end] }; })()`);
+        return r.b && r.b0 && r.ends.every(e => Math.abs(e) < 1e-6) && Math.abs(r.z[0] - 200) < 1e-6 && Math.abs(r.z[1] - 500) < 1e-6 ? true : JSON.stringify(r);
+    });
     done(await t.close());
 
     // ── Values: value_factor, state_map ──

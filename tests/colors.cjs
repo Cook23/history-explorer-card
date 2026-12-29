@@ -148,8 +148,8 @@ module.exports = async function()
     // ── line_color for the curves added from the card too, by their place ──
     t = await openCard(card({ lineColor: ['#123456', '#654321'], combineSameUnits: true }), { mock: { series: true }, height: 900 });
     await t.wait(800);
-    await t.E(`el.instance.addGraph('sensor.power', {})`); await t.wait(300);
-    await t.E(`el.instance.addGraph('sensor.power2', {})`); await t.wait(800);
+    await t.E(`el.instance.addCurves(['sensor.power'], 'default')`); await t.wait(300);
+    await t.E(`el.instance.addCurves(['sensor.power2'], 'default')`); await t.wait(800);
     await t.step('line_color: the curves added from the card take the color at their place in their graph', async () => {
         const v = await t.E(`el.instance.graphs.map(g=>g.entities.map(e=>e.color).join(',')).join(' | ')`);
         return v === '#123456,#654321' ? true : v;

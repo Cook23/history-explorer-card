@@ -16,7 +16,7 @@ const moment = window.HXLocal_moment;
 // angle's — P its period —, Home Assistant's circular mean, in [0, P)) and maximum over [t0, t1]
 // (ms) — values: heldValues', the first one possibly before t0 (the value in effect at t0) —,
 // meanOf's; null when there's none
-function curveStats(values, t0, t1, P = 0)
+function curveStats(values, t0, t1, P)
 {
     // (each value over the part of [t0, t1] it lasted: from the one in effect at t0 on)
     const _parts = values.map(v => ({ v, a: Math.max(v.t, t0), b: v.open ? Math.max(v.t, t1) : Math.min(v.end, t1) }))
@@ -27,15 +27,6 @@ function curveStats(values, t0, t1, P = 0)
 
 export class CardValues
 {
-    // Entity e's showState / showStats (resolveOption) — resolved when shown, never copied onto the entity: an exception agreed by
-    // the user to the rule that a curve's options are its own (CLAUDE.md, STANDARD) — what's
-    // shown over a graph is a property of the graph, not of the curve (showStateFor: first
-    // names the graph's first curve): a curve moved to another graph takes that graph's
-    _resolveShow(e, key)
-    {
-        return this.resolveOption(e, key);
-    }
-
     // The values of entity j of graph g (heldValues'), kept for those shown over it
     keepValueSamples(g, j, values)
     {
@@ -55,17 +46,20 @@ export class CardValues
             .filter(x => x.d && ( !x.d.hidden || x.d.notDrawn ));
         // (showStateFor, showStatsFor: first — the graph's or the card's showState, showStats
         // only for its first curve; the others' own (on the entity, in entityOptions) — as
-        // mini-graph-card shows its first entity's)
+        // mini-graph-card shows its first entity's; resolved when shown, never copied onto the entity:
+        // an exception agreed by the user to the rule that a curve's options are its own (CLAUDE.md,
+        // STANDARD) — what's shown over a graph is a property of the graph: a curve moved to another
+        // one takes that graph's)
         const o = k => this.graphOption(g, k);
         const _show = (x, key, forKey) => ( o(forKey) === 'first' && x !== _entities[0] )
-            ? x.e?.[key] ?? this.getEntityOptions(x.e?.entity)?.[key] : this._resolveShow(x.e, key);
+            ? x.e?.[key] ?? this.getEntityOptions(x.e?.entity)?.[key] : this.resolveOption(x.e, key);
         const _states = _entities.filter(x => _show(x, 'showState', 'showStateFor'));
         const _stats = _entities.map(x => ({ ...x, which: _show(x, 'showStats', 'showStatsFor') ?? [] })).filter(x => x.which.length);
         if( !_states.length && !_stats.length ) { g.chart.hecSetValues(null); return; }
         // (its curve's color — or with stateAdaptiveColor: false, the text's)
         const _curveColor = x => typeof x.d.borderColor === 'string' ? x.d.borderColor : this.entityColor(x.e);
         const _color = x => this.resolveOption(x.e, 'stateAdaptiveColor') ? _curveColor(x) : 'var(--primary-text-color)';
-        const [t0, _end] = this.windowTimes(), t1 = Math.min(_end, this.askNow());
+        const [t0] = this.windowTimes(), t1 = this.shownUntil();
         // (a time as the time axis writes it — the card's clock: hour24, else Home Assistant's)
         const _time = t => moment(t).format(t1 - t0 <= DAY_MS ? this.i18n.styleTimeTicks : this.i18n.styleDateTicks + ', ' + this.i18n.styleTimeTicks);
         const states = _states.map(x => {
@@ -134,7 +128,7 @@ export class CardValues
             return { text: texts[0], texts, unit };
         }
         const r = choose && prefix && d?.entity_id ? this.internalRange(d.entity_id, d.toInternal ?? Number) : null;
-        const h = humanValues(_list, unit, _digits, r ? Math.max(Math.abs(r.lo), Math.abs(r.hi)) : undefined, nl);
+        const h = humanValues(_list, unit, _digits, this.usualMost([r]), nl);
         return { text: h.texts[0], texts: h.texts, unit: h.unit };
     }
 }

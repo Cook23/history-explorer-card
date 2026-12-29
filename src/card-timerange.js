@@ -78,13 +78,10 @@ export class CardTimeRange
     // The window back to the end (setEndWindow) — gap: the time kept after it, the real
     // time's (state.realTimeGap: following the end, see updateHistoryAutoRefresh); follow: the
     // window following the present, not one the user sets (see windowSets)
-    today(resetRange = false, gap = 0, follow = false)
+    today(gap = 0, follow = false)
     {
-        if( resetRange )
-            this.setTimeRangeFromString(this.pconfig.defaultTimeRange);
-
         this.setEndWindow(gap, follow);
-        this.updateHistory(!resetRange);
+        this.updateHistory(true);
     }
 
     // The end — where the window ends in real time; not the present, now, the time the new
@@ -123,6 +120,12 @@ export class CardTimeRange
         this._settleWindow();
     }
 
+    // Until when the window has something to show (ms): its end, or now when that's before it
+    shownUntil()
+    {
+        return Math.min(this.windowTimes()[1], this.askNow());
+    }
+
     // How many windows have been set since the card was made — a range, a zoom, a drag, a day,
     // the present…: every window but the one following the present in real time
     windowSets()
@@ -159,18 +162,13 @@ export class CardTimeRange
         return moment.duration(n, unit).asMilliseconds() || 0;
     }
 
-    todayNoReset()
-    {
-        this.today(false);
-    }
-
     // The window starting at the start of day (YYYY-MM-DD, the calendar — openCalendar), as
     // the toolbar's date shows it, the range kept; reaching the end, real time
     showDay(day)
     {
         if( !day ) return;
         const t0 = moment(day).startOf('day');
-        if( moment(t0).add(this.rangeMs(), 'ms') >= this.realTimeEnd() ) return this.todayNoReset();
+        if( moment(t0).add(this.rangeMs(), 'ms') >= this.realTimeEnd() ) return this.today();
         this.moveTimeWindow(t0);
         this.applyTimeAxes();
     }
@@ -306,11 +304,17 @@ export class CardTimeRange
         this.writeLocalState();
     }
 
+    // The range shown, in hours; one under an hour: 0
+    rangeHours()
+    {
+        return this.activeRange.minutes < 60 ? 0 : this.activeRange.minutes / 60;
+    }
+
     // The range shown, as its button writes it, ▾ after it: a range of the list (TIME_RANGES)
     // by its name — one under an hour, as 0 —, another by its hours
     rangeText()
     {
-        const _h = this.activeRange.minutes < 60 ? 0 : this.activeRange.minutes / 60;
+        const _h = this.rangeHours();
         return this.rangeLabel(TIME_RANGES.find(x => x.hours === _h) ?? { label: 'n_hours', n: _h });
     }
 
@@ -384,7 +388,7 @@ export class CardTimeRange
     // The time axis' step asked for the range now set — the step Chart.js drew the one before
     // with let go (timeTickStep: this one's until it draws it, its graduation the window's
     // limit, see _settleWindow)
-    setStepSize(update = false)
+    setStepSize(update)
     {
         this.timeTicksAsked();
         const width = this.cardWidth();
@@ -538,9 +542,9 @@ export class CardTimeRange
 
     // The time range `range` in its one form (see normalizeOptions): a number and its unit
     // — m, h, d, w, o (months), y
-    setTimeRangeFromString(range, update = false, t_center = null)
+    setTimeRangeFromString(range, update = false)
     {
-        this.setRange(this.rangeFromString(range), update, t_center);
+        this.setRange(this.rangeFromString(range), update);
     }
 
     // The time range `range` in its one form (see setTimeRangeFromString) → its minutes: whole

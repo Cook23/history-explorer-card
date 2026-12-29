@@ -54,6 +54,9 @@ shell doesn't load it).
 - A failed test is never silenced: the state that made it fail, why it exists, which rule is wrong —
   then the fix, and the similar cases searched for.
 - A default, a list, a color, a unit: written once. A size: worked out, not written.
+- The built card's size is not a goal, but an overall sign the user watches to catch useless code piled
+  up (`tests/size.cjs`). It grows, or doesn't shrink after code was merged: look for what is left over,
+  and say it — never write tighter code only to gain bytes.
 - During changes, the suites concerned only: `node tests/run.cjs <suites>`.
 
 ## Branches and versions

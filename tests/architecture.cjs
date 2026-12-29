@@ -152,10 +152,10 @@ const RULES = [
     { id: 'no-spread-push', why: "an array is never spread into a call — push, unshift, splice, Math.min, Math.max: a browser takes a limited number of arguments (some 100 000 in Chrome) — past it, 'Maximum call stack size exceeded'; one way, whatever the list's size: history-arrays.js appendAll, insertAll, minOf, maxOf",
       files: [...CARD, 'deps/chart-hec.js'], re: /\.(?:push|unshift)\(\s*\.\.\.|\.splice\([^()]*,\s*\.\.\.|Math\.(?:min|max)\([^()]*?\.\.\./g },
     { id: 'pure-data', why: 'these parts are data only: no DOM, no style, no event',
-      files: ['src/history-arrays.js', 'src/history-entity-store.js', 'src/legend-names.js', 'src/history-units.js', 'src/history-options.js', 'src/history-series.js', 'src/history-stats.js', 'src/card-values.js', 'src/ha-requests.js'],
+      files: ['src/history-arrays.js', 'src/history-entity-store.js', 'src/legend-names.js', 'src/history-units.js', 'src/history-options.js', 'src/history-series.js', 'src/history-stats.js', 'src/card-values.js', 'src/ha-requests.js', 'src/live-states.js'],
       re: /\bdocument\b|getComputedStyle|querySelector|addEventListener|\.style\b|innerHTML|getBoundingClientRect|\bChart\b/g },
     { id: 'persistence', why: 'what is kept between sessions is read and written by card-storage.js only',
-      files: CARD.filter(f => f !== 'src/card-storage.js'), re: /localStorage|frontend\/(set|get)_user_data/g },
+      files: CARD.filter(f => f !== 'src/card-storage.js'), re: /localStorage|indexedDB|frontend\/(set|get)_user_data/g },
     { id: 'stored-keys', why: "what is kept on this device is a user's choice (KEPT_KEYS: never let go) or what the card worked out to spare working it out again (DERIVED_KEYS: let go when the card's version changes — card-storage.js versionIsNew): every key a constant, in one of the two lists — never a key written where it's used",
       files: ['src/card-storage.js'],
       check: s => {

@@ -27,8 +27,7 @@ module.exports = async function()
     step('lookups', () => {
         const st = mk('a@1', 'b@1', 'c@2');
         st.list.push({ entity: 'd' });
-        return st.indexOf('c') === 2 && st.has('d') && !st.has('x') && st.find('b').groupId === 1 &&
-            st.inGroup('a', 1)?.entity === 'a' && st.inGroup('a', 2) === undefined ? true : 'wrong lookup';
+        return st.indexOf('c') === 2 && st.has('d') && !st.has('x') && st.find('b').groupId === 1 ? true : 'wrong lookup';
     });
     step('add registers an entry once', () => {
         const st = mk('a@1'); const e = { entity: 'b' };
@@ -87,7 +86,7 @@ module.exports = async function()
     });
     step('setGraphOrder reorders only that graph\'s entries, in place', () => {
         const st = mk('x@0', 'a@1', 'b@1', 'c@1', 'y@2');
-        st.setGraphOrder(1, [{ entity: 'c' }, { entity: 'a' }]);
+        st.setGraphOrder([st.find('c'), st.find('a')]);
         return expect(show(st), 'x@0 c@1 a@1 b@1 y@2');
     });
     step('syncGroupOrder follows the display order, unknown ones last', () => {

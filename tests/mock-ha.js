@@ -39,6 +39,7 @@
 //               written by the recorder commitInterval later)
 //   absent      entities missing from the states (an entity outside Home Assistant's registry,
 //               its integration not loaded yet: no state at all)
+//   starting    Home Assistant still starting (config.state): its recorder has written nothing yet
 //   notRecorded entities Home Assistant's recorder doesn't keep: no history at all
 //   system      Home Assistant tells what it runs on (system health, hardware), as to an
 //               administrator: a Raspberry Pi 5, Home Assistant OS, MariaDB — else nothing
@@ -93,8 +94,8 @@ Object.assign(STATES['weather.villeveyrac'].attributes, { temperature: 21.7, app
     // (sub-attributes: a list of dictionaries)
     forecast: [{ datetime: '2026-10-20T12:00:00+00:00', condition: 'sunny', temperature: 23.5, templow: 14 }, { datetime: '2026-10-21T12:00:00+00:00', condition: 'rainy', temperature: 18, templow: 12 }] });
 for(let k=1;k<=(MOCK.clones||0);k++) STATES['sensor.s'+k]=ent('sensor.s'+k,'sensor '+k,'W',String(100+k),'measurement');
-// (MOCK.states: more entities, { id: { state, unit, state_class } } — a data set's, see dataset.cjs)
-for(const [id,a] of Object.entries(MOCK.states||{})) STATES[id]=ent(id,id,a.unit||null,String(a.state),a.state_class);
+// (MOCK.states: more entities, { id: { state, unit, state_class, attributes } } — a data set's, see dataset.cjs)
+for(const [id,a] of Object.entries(MOCK.states||{})) { STATES[id]=ent(id,id,a.unit||null,String(a.state),a.state_class); Object.assign(STATES[id].attributes, a.attributes); }
 STATES['sensor.clim_mode'].attributes.values=['hot','cold','off'];
 STATES['input_text.curve_color'].attributes.values=['red','#0000ff'];
 STATES['input_text.curve_thresholds'].attributes.values=[STATES['input_text.curve_thresholds'].state];
@@ -110,9 +111,12 @@ window.__ws=[];
 // last_changed (last_updated alone for attributes alone), new hass object; the history from its
 // time on (SET: each state set, its attributes — the first one, those before it too)
 const SET={};
+// (the subscriptions to entities' states, subscribe_entities — window.__entitySubs: the entities of each —: told each change)
+const entitySubs=new Set(); window.__entitySubs=[];
 window.setState=(id,v,attributes,at=Date.now())=>{ const t=new Date(at).toISOString(), was=inSeries(id) ? seriesState(id) : STATES[id], lu=Date.parse(t)/1000;
   STATES[id]={...was,state:String(v),last_changed:String(v)===was.state ? was.last_changed : t,last_updated:t,attributes:{...was.attributes,...(attributes||{})}};
   (SET[id]??=[]).push({s:String(v),lu,a:STATES[id].attributes,wasA:was.attributes,was:was.state});
+  entitySubs.forEach(f=>f(id, was));
   (window.hassTargets||[]).forEach(x=>{ x.hass=mkHass(); }); };
 // (each entity's state as Home Assistant has it: in its history from its last_changed on — with
 // rows, its last one, at its time; a series's: its value now, see seriesState)
@@ -177,7 +181,7 @@ function historyOf(d){
   // (d.compiling: the statistics compiled when the history was still there — no retention)
   const kept=MOCK.historyDays && !d.compiling ? Date.now()/1000-MOCK.historyDays*86400 : -Infinity;
   for(const e of d.entity_ids){
-    if(!STATES[e] || (MOCK.notRecorded||[]).includes(e)) continue;
+    if(!STATES[e] || MOCK.starting || (MOCK.notRecorded||[]).includes(e)) continue;
     let pts=[];
     if(MOCK.rows?.[e]){ const now=Date.now()/1000, all=MOCK.rows[e].map(([ago,s])=>({s,lu:now-ago})).sort((a,b)=>a.lu-b.lu);
       const before=all.filter(p=>p.lu<t0).pop(); pts=all.filter(p=>p.lu>=t0 && p.lu<t1); if(before) pts.unshift({s:before.s,lu:t0}); }
@@ -246,6 +250,16 @@ let mockBusyUntil=[], mockStarts=[];
 // (MOCK.system: what Home Assistant tells of the hardware it runs on — its system health, its
 // hardware integration —, as to an administrator)
 const mockConnection={ subscribeMessage:(cb,msg)=>{
+  // (as Home Assistant's websocket_api sends them: every one asked at first (a), then what
+  // changed (c) — the attributes changed or gone, lc when the state changed, else lu)
+  if(msg.type==='subscribe_entities'){
+    const T=t=>Date.parse(t)/1000, ids=msg.entity_ids, one=(id,was)=>{ if(!ids.includes(id)) return; const n=STATES[id], x={};
+      if(n.state!==was.state){ x.s=n.state; x.lc=T(n.last_changed); } else x.lu=T(n.last_updated);
+      const a=Object.fromEntries(Object.entries(n.attributes).filter(([k,v])=>JSON.stringify(was.attributes[k])!==JSON.stringify(v))), gone=Object.keys(was.attributes).filter(k=>!(k in n.attributes));
+      if(Object.keys(a).length) x.a=a; cb({c:{[id]:{'+':x, ...(gone.length?{'-':{a:gone}}:{})}}}); };
+    entitySubs.add(one); window.__entitySubs.push(ids);
+    setTimeout(()=>cb({a:Object.fromEntries(ids.filter(id=>STATES[id]).map(id=>{ const s=STATES[id], lc=T(s.last_changed), lu=T(s.last_updated); return [id,{s:s.state,a:s.attributes,c:'x',lc,...(lu!==lc?{lu}:{})}]; }))}), 0);
+    return Promise.resolve(()=>{ entitySubs.delete(one); window.__entitySubs.splice(window.__entitySubs.indexOf(ids),1); }); }
   if(MOCK.system && msg.type==='system_health/info') setTimeout(()=>{ cb({type:'initial', data:{ homeassistant:{info:{installation_type:'Home Assistant OS', arch:'aarch64', os_name:'Linux', os_version:'6.12'}},
     hassio:{info:{host_os:'Home Assistant OS 16.3', board:'rpi5-64', disk_total:'228.5', disk_used:'21.0'}}, recorder:{info:{database_engine:'mysql', database_version:'11.4.5', estimated_db_size:{type:'pending'}}} }});
     cb({type:'update', domain:'recorder', key:'estimated_db_size', success:true, data:'3412.50 MiB'}); cb({type:'finish'}); }, 10);
@@ -253,7 +267,7 @@ const mockConnection={ subscribeMessage:(cb,msg)=>{
   return Promise.resolve(()=>{}); } };
 function mkHass(){ return {
   connection: mockConnection,
-  states:{...Object.fromEntries(Object.keys(STATES).filter(id=>!(MOCK.absent||[]).includes(id)).map(id=>[id, inSeries(id) ? seriesState(id) : STATES[id]])), ...(MOCK.extraStates||{})}, config:{version:'2026.11.0', unit_system:{temperature:'°C', length:'km'}, ...(MOCK.timeZone ? { time_zone:MOCK.timeZone } : {})}, language:MOCK.language||'en', locale:{language:MOCK.language||'en'},
+  states:{...Object.fromEntries(Object.keys(STATES).filter(id=>!(MOCK.absent||[]).includes(id)).map(id=>[id, inSeries(id) ? seriesState(id) : STATES[id]])), ...(MOCK.extraStates||{})}, config:{version:'2026.11.0', state:MOCK.starting ? 'STARTING' : 'RUNNING', unit_system:{temperature:'°C', length:'km'}, ...(MOCK.timeZone ? { time_zone:MOCK.timeZone } : {})}, language:MOCK.language||'en', locale:{language:MOCK.language||'en'},
   themes:{darkMode:!!MOCK.dark}, selectedTheme:null,
   // (no translation: an empty string, as Home Assistant gives for a key it doesn't know)
   user:{id:'u1',name:'u'}, localize:()=>'',

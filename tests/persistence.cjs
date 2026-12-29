@@ -544,6 +544,19 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── A curve hidden by a level of the YAML, shown by a click: the click has spoken last ──
+    t = await openCard(YAML({ enable_persistence: 'entities', entityOptions: { 'sensor.power': { hidden: true } } }), { mock: { series: true }, height: 1200 });
+    await t.wait(1000);
+    await t.step('a curve hidden by entityOptions, shown by a click: still shown once its graph is built again, and after a reload', async () => {
+        const hidden = () => t.E(`(()=>{ const g = el.instance.graphs.find(g => g.entities.some(e => e.entity === 'sensor.power')), i = g.entities.findIndex(e => e.entity === 'sensor.power'); return !!g.chart.data.datasets[i].hidden; })()`);
+        const r = [await hidden()];
+        await t.E(`(()=>{ const I = el.instance, g = I.graphs.find(g => g.entities.some(e => e.entity === 'sensor.power')); I.toggleCurveHidden(g, g.entities.findIndex(e => e.entity === 'sensor.power')); })()`);
+        r.push(await hidden()); await t.E('el.instance.rebuildGraphs([...el.instance.graphs])'); r.push(await hidden());
+        await reload(); r.push(await hidden());
+        return r.join() === 'true,false,false,false' ? true : r.join();
+    });
+    done(await t.close());
+
     // ── The probe judged from its own answer: Home Assistant's settings, changed on another
     // device, coming while it's under way — the card shown again, its history loaded again,
     // the cache emptied — change nothing to its verdict ──

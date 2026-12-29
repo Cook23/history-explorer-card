@@ -52,6 +52,38 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── Linked graphs changed: each in its place, lined up with the others ──
+    const _linked = card({ graphs: [{ group: [
+        { type: 'line', entities: [{ entity: 'sensor.watering_cycle' }] },
+        { type: 'line', entities: [{ entity: 'sensor.rain', yAxis: 'right' }, { entity: 'sensor.power' }] },
+        { type: 'line', entities: [{ entity: 'sensor.tank' }] },
+    ] }] });
+    // (the graphs in the order of the card, checked against the page's; their plot's right edge)
+    const shown = () => t.E(`(()=>{ const I=el.instance, l=I.graphsInDisplayOrder(), top=g=>g.canvas.getBoundingClientRect().top;
+        return { ids: l.map(g=>g.entities.map(e=>e.entity.slice(7)).join('+')).join(), group: l.map(g=>g.groupId===l[0].groupId?1:0).join(''), right: l.map(g=>Math.round(g.chart.chartArea.right)), ordered: l.every((g,i)=>!i||top(g)>top(l[i-1])) }; })()`);
+    const middle = 'el.instance.graphsInDisplayOrder()[1]';
+    for( const [name, act, ids, group, aligned] of [
+        ['a curve deleted', `el.instance.deleteCurve(${middle}, 0)`, 'watering_cycle,power,tank', '111', r => r[0] === r[1] && r[1] === r[2]],
+        ['a curve split off, linked', `el.instance.splitCurve(${middle}, 0)`, 'watering_cycle,power,rain,tank', '1111', r => r.every(x => x === r[0])],
+        ['a curve split off, unlinked — the first of its graph', `el.instance.splitCurve(${middle}, 0, false)`, 'watering_cycle,power,tank,rain', '1110', r => r[0] === r[1] && r[1] === r[2] && r[0] > r[3] + 20],
+        ['a graph taken out', `el.instance.extractGraph(${middle})`, 'watering_cycle,tank,rain+power', '110', r => r[0] === r[1] && r[0] > r[2] + 20],
+        ['a curve given another type', `el.instance.setCurveType(${middle}, 0, 'arrowline', null)`, 'watering_cycle,power,rain,tank', '1111', r => r.every(x => x === r[0])],
+    ] ) {
+        t = await openCard(_linked, { height: 1200, mock: { series: true } });
+        await t.step(`linked graphs, ${name} from the middle one: every graph in its place, its time aligned with its group's, no room kept for a right axis gone`, async () => {
+            await t.E(act); await t.wait(700);
+            const r = await shown();
+            return r.ids === ids && r.group === group && r.ordered && aligned(r.right) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+    t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.wind_rad', circular: 6.28 }, { entity: 'sensor.wind_rad', circular: 6.28 }] }] }), { height: 800, mock: { series: true } });
+    await t.step('logarithmic: an axis of angles only isn\'t — how high a curve would be on the second axis, the same with it or without', async () => {
+        const r = await t.E(`(()=>{ const I=el.instance, g=graphAt(0); if( g.entities.length < 2 ) return I.graphs.length; const f=log=>{ g.graphConfig.logarithmic=log; return I._axisGain(g, 1, 0); }; return [f(false), f(true)]; })()`);
+        return Array.isArray(r) && r[0] > 0 && r[0] === r[1] ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
     // ── From entityOptions too ──
     t = await openCard(card({ entityOptions: [{ match: 'sensor.power2', yAxis: 'right' }],
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power2' }] }] }), { height: 800, mock: { series: true } });

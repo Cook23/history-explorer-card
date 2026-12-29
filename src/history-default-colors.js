@@ -435,18 +435,19 @@ function _colorLeaf(v)
     return _isColor(c) ? c : undefined;
 }
 
+// A curve's fills the Fill submenu offers (fill), by the name it gives each: none, its color
+// light, fading out downwards
+export const FILL_VALUES = { none: false, fade: 'fade', light: 'light', solid: 'solid' };
+
 // A fill value itself: light (the curve's color, light — true its alias), solid (its color
 // itself), false (none), fade, or a color — written as text too (an entity's state: 'true',
 // 'Fade') —, or undefined
 function fillLeaf(v)
 {
-    if( v === true ) return 'light';
-    if( v === false ) return false;
-    const t = typeof v === 'string' ? v.trim().toLowerCase() : '';
-    if( t === 'true' || t === 'light' ) return 'light';
-    if( t === 'false' ) return false;
-    if( t === 'fade' || t === 'solid' ) return t;
-    return _colorLeaf(v);
+    const t = typeof v === 'string' ? v.trim().toLowerCase() : v;
+    if( t === true || t === 'true' ) return FILL_VALUES.light;
+    if( t === 'false' ) return FILL_VALUES.none;
+    return Object.values(FILL_VALUES).includes(t) ? t : _colorLeaf(v);
 }
 
 // A fill (fill — its leaves: see fillLeaf) in its one form, the same forms as a color's (see
@@ -457,17 +458,17 @@ export function normalizeFill(v)
 }
 
 // An option read directly or indirectly (see normalizeIndirect) as the YAML writes it: a
-// value by leafOut, a series as it is, thresholds by their keys in a Map (its order kept) —
-// entity, attribute, each threshold (a number), each state, default —, each value by leafOut
-export function indirectYaml(v, leafOut = x => x)
+// value or a series as it is, thresholds by their keys in a Map (its order kept) — entity,
+// attribute, each threshold (a number), each state, default
+export function indirectYaml(v)
 {
-    if( !v || typeof v !== 'object' || !Array.isArray(v.thresholds) ) return typeof v === 'string' && isColorSeries(v) ? v : leafOut(v);
+    if( !v || typeof v !== 'object' || !Array.isArray(v.thresholds) ) return v;
     const o = new Map();
     if( v.entity !== undefined ) o.set('entity', v.entity);
     if( v.attribute !== undefined ) o.set('attribute', v.attribute);
-    for( const [t, c] of v.thresholds ) o.set(t, leafOut(c));
-    for( const [s, c] of Object.entries(v.states ?? {}) ) o.set(s, leafOut(c));
-    if( v.default !== undefined ) o.set('default', leafOut(v.default));
+    for( const [t, c] of v.thresholds ) o.set(t, c);
+    for( const [s, c] of Object.entries(v.states ?? {}) ) o.set(s, c);
+    if( v.default !== undefined ) o.set('default', v.default);
     return o;
 }
 
@@ -527,6 +528,13 @@ const LIGHT_FILL_OPACITY = 0.15;
 // The color that draws nothing: a fill that fills nothing, a grid not shown
 export const TRANSPARENT = 'rgba(0,0,0,0)';
 
+// The fill of a curve of type `type` none sets: a bar's and a timeline's solid; a curve's light in an
+// automatic color, none in one that's set (colored)
+export function defaultFill(type, colored)
+{
+    return type === 'bar' || type === 'timeline' ? 'solid' : colored ? false : 'light';
+}
+
 // A fill as a curve keeps it: light (true its alias), none (false: TRANSPARENT), any other as it is
 export function fillKept(fill)
 {
@@ -545,9 +553,7 @@ export function fillValue(fill, color)
 // A color (in its one form) at an opacity; black at it for one that can't be read
 export function translucent(color, opacity)
 {
-    const c = colorSpec(color)?.color;
-    const _c = c ? window.HXLocal_Chart?.helpers?.color(c) : null;
-    return _c?.valid ? _c.alpha(opacity).rgbString() : `rgba(0,0,0,${opacity})`;
+    return window.HXLocal_Chart.helpers.hecAlpha(colorSpec(color)?.color, opacity);
 }
 
 // Whether thresholds can be blended from one to the next (colorTransition: smooth): number

@@ -18,18 +18,18 @@ module.exports = async function()
 
     await run('smart mode, silences at random, any window at any time: each one its dashed plateau, whole, at the last value; the points in order, no extreme lost', [POWER], 'UTC',
         `(()=>{ const I=el.instance, g=I.graphs[0], e=g.entities[0]; let sd=1*7919; const R=()=>{ sd=(sd*1103515245+12345)%2147483648; return sd/2147483648; };
- const H=36e5, T0=Date.UTC(2026,11,25), mm=window.HXLocal_moment, bad={}, ex={}; let cnt=0; const fail=(k,x)=>{ bad[k]=(bad[k]||0)+1; (ex[k]??=[]).length<2&&ex[k].push(x); };
+ const H=36e5, T0=Date.UTC(2026,11,25), bad={}, ex={}; let cnt=0; const fail=(k,x)=>{ bad[k]=(bad[k]||0)+1; (ex[k]??=[]).length<2&&ex[k].push(x); };
  for(let n=0;n<400;n++){
   const step=[10e3,60e3,5*60e3,H][Math.floor(R()*4)], days=[0.25,1,7,30,180][Math.floor(R()*5)], cols=[100,300,925][Math.floor(R()*3)];
   const range=days*24*H; if(range/step>60000) continue;
-  const now=T0+Math.floor(R()*24*H), start=now-range, w={now:mm(now),start:mm(start),end:mm(now)}, W=range/cols;
+  const now=T0+Math.floor(R()*24*H), start=now-range, w={start,end:now,until:now,column:range/cols}, W=range/cols;
   // series, silences
   let x=start-40*step-R()*step; const raw=[], sil=[]; let next=60+Math.floor(R()*200), i=0;
   while(x<now){ const y=Math.round((100+50*Math.sin(i/9)+R()*20)*10)/10; raw.push({t:Math.round(x),y}); i++; let d=step*(0.9+0.2*R()); if(i>=next){ d=Math.max(12*step, step*(12+R()*200), R()<0.6?W*(3+20*R()):0); next=i+60+Math.floor(R()*300); if(x+d<now) sil.push([raw.length-1]); } x+=d; }
   if(raw.length<80) continue;
   const rows=raw.map(p=>({last_changed:p.t,state:String(p.y)}));
   I.knownHistory=()=>raw.map(p=>({t:p.t,state:String(p.y)}));
-  const held=I._heldValues(I.internalRows(e,rows,true),now), s=I._lineSamples(e,held,w,cols);
+  const held=I._heldValues(I.internalRows(e,rows,true),now), s=I._lineSamples(e,held,w);
   const id={n,step:step/60e3,days,cols,now:new Date(now).toISOString()};
   const X=p=>+p.x;
   for(let k=1;k<s.length;k++) if(X(s[k])<X(s[k-1])) { fail('order',{...id,k}); break; }
@@ -50,7 +50,7 @@ module.exports = async function()
         await run(`${tz}: every interval holds its times, the nights the clocks change too; bars, meters, columns, timelines, arrows: as a reference worked out apart`,
             [POWER, { type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar' }] }, { type: 'timeline', entities: [{ entity: 'sensor.clim_mode' }] }, { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }], tz,
             `(()=>{ const I=el.instance; let sd=${k + 1}*104729; const R=()=>{ sd=(sd*1103515245+12345)%2147483648; return sd/2147483648; }; const pick=l=>l[Math.floor(R()*l.length)];
- const H=36e5, mm=window.HXLocal_moment, bad={}, ex={}, cnt={}; const ok=(k,c,x)=>{ cnt[k]=(cnt[k]||0)+1; if(!c){ bad[k]=(bad[k]||0)+1; (ex[k]??=[]).length<2&&ex[k].push(x()); } }; const iso=x=>mm(x).format();
+ const H=36e5, bad={}, ex={}, cnt={}; const ok=(k,c,x)=>{ cnt[k]=(cnt[k]||0)+1; if(!c){ bad[k]=(bad[k]||0)+1; (ex[k]??=[]).length<2&&ex[k].push(x()); } }; const iso=x=>mm(x).format();
  const dst=[Date.UTC(2026,9,25,1),Date.UTC(2026,2,29,1),Date.UTC(2026,10,1,6),Date.UTC(2026,2,8,7),Date.UTC(2026,11,31,23)];
  const T=()=>Math.floor(R()<0.5? pick(dst)+(R()-0.5)*60*H : Date.UTC(2026,0,1)+R()*365*24*H);
  const bars=[0,6,1,2,5,3], Gs=[...bars.map(c=>['bar'+c,I._barGroups({interval:c})]), ...[['date',{groupBy:'date'}],['hour',{groupBy:'hour'}],...[0.25,0.5,1,2,4,12].map(p=>['pph'+p,{pointsPerHour:p}])].map(([n,a])=>[n,I._groupsOf(a,1000)])];
@@ -64,29 +64,29 @@ module.exports = async function()
  const pieces=(rows,until,gaps)=>{ const out=[]; let cur=null; rows.forEach((r,i)=>{ const v=Number(r.state), n=rows[i+1]?.last_changed??until; if(!isNaN(v)) cur=v; else if(gaps) cur=null; if(cur!==null) out.push({a:r.last_changed,b:n,y:cur,own:!isNaN(v)}); }); return out; };
  const ref=(P,a,b,until)=>{ let s=0,w=0,lo=Infinity,hi=-Infinity; for(const p of P){ const x=Math.max(a,p.a), z=Math.min(b,p.b,until); if(z>x){ s+=p.y*(z-x); w+=z-x; lo=Math.min(lo,p.y); hi=Math.max(hi,p.y); } } return w?{avg:s/w,lo,hi}:null; };
  for(let n=0;n<250;n++){ const gaps=R()<0.5; I.pconfig.showUnavailable=gaps; const code=pick(bars), days={0:0.5,6:1,1:2,2:20,5:90,3:300}[code], range=days*24*H, end=T(), start=end-Math.floor(range), step=range/pick([60,300,1500]); const now=R()<0.7?end:end-Math.floor(R()*range*0.3);
-  const rows=series(start,Math.min(now,end),step,gaps); if(rows.length<5) continue; const w={now:mm(now),start:mm(start),end:mm(end)}, U=Math.min(now,end);
+  const rows=series(start,Math.min(now,end),step,gaps); if(rows.length<5) continue; const U=Math.min(now,end), w={start,end,until:U,column:1};
   const func=pick(['avg','min','max']); eb.aggregateFunc=func; gb.interval=code; const held=I._heldValues(I.internalRows(eb,rows,true),U); const s=I._barSamples(gb,eb,held.values,w), P=pieces(rows,U,gaps);
   for(const p of s){ const f=ref(P,p.columnFrom,p.columnTo,U); if(!f) continue; const want=func==='avg'?f.avg:func==='min'?f.lo:f.hi; ok('bar '+func,Math.abs(p.y-want)<1e-6*Math.max(1,Math.abs(want)),()=>({n,code,gaps,from:iso(p.columnFrom),to:iso(p.columnTo),got:p.y,want})); }
   delete eb.aggregateFunc; const s2=I._barSamples(gb,eb,held.values,w); const xs=s2.map(p=>p.columnFrom); ok('bars in order',xs.every((x,i)=>!i||x===s2[i-1].columnTo),()=>({n,code,i:xs.findIndex((x,i)=>i&&x!==s2[i-1].columnTo)}));
   // a meter: all its rises, once
   const vals=rows.map(r=>[r.last_changed,Number(r.state)]).filter(v=>!isNaN(v[1])); let want=0; const f0=s2[0]?.columnFrom, f1=s2.at(-1)?.columnTo; vals.forEach(([x,y],i)=>{ if(i&&x>=f0&&x<f1&&y>vals[i-1][1]) want+=y-vals[i-1][1]; }); const got=s2.reduce((a,p)=>a+(p.y||0),0); ok('meter total',Math.abs(got-want)<1e-6*Math.max(1,want),()=>({n,code,gaps,got,want}));
   // a curve
-  const cols=pick([100,300,925]); el0.lineMode='curves'; const c=I._lineSamples(el0,held,w,cols); ok('curve order',c.every((p,i)=>!i||+p.x>=+c[i-1].x),()=>({n}));
+  const cols=pick([100,300,925]); w.column=(end-start)/cols; el0.lineMode='curves'; const c=I._lineSamples(el0,held,w); ok('curve order',c.every((p,i)=>!i||+p.x>=+c[i-1].x),()=>({n}));
   for(const p of c) if(p.columnFrom!=null&&p.y!==null&&!p.hecVirtual){ const f=ref(P,p.columnFrom,p.columnTo,U); if(f) { ok('column mean',Math.abs(p.y-f.avg)<1e-6*Math.max(1,Math.abs(f.avg)),()=>({n,gaps,cols,from:iso(p.columnFrom),to:iso(p.columnTo),got:p.y,want:f.avg})); ok('column extremes',p.columnMin<=f.lo+1e-9&&p.columnMax>=f.hi-1e-9,()=>({n,got:[p.columnMin,p.columnMax],want:[f.lo,f.hi]})); } }
   if(gaps){ const nulls=c.filter(p=>p.y===null).length, u=rows.filter((r,i)=>r.state==='unavailable'&&r.last_changed>=start&&!(rows[i-1]?.state==='unavailable')&&i).length; ok('curve gaps',nulls>=u,()=>({n,nulls,u})); }
   // a timeline
-  const g3=I.graphs[2], e3=g3.entities[0]; const TR=rows.map(r=>({...r,state:r.state==='unavailable'?r.state:'s'+(Number(r.state)%4)})); const hv=[]; TR.forEach((r,i)=>{ hv.push({t:r.last_changed,end:TR[i+1]?.last_changed??U,y:r.state}); }); const b=I._timelineRows(g3,hv,w);
+  const TR=rows.map(r=>({...r,state:r.state==='unavailable'?r.state:'s'+(Number(r.state)%4)})); const hv=[]; TR.forEach((r,i)=>{ hv.push({t:r.last_changed,end:TR[i+1]?.last_changed??U,y:r.state}); }); const b=I._timelineRows(hv,w);
   const at=x=>{ let y; for(const v of hv) if(v.t<=x) y=v.y; else break; return y; }; ok('timeline joined',b.every((q,i)=>!i||+q[0]===+b[i-1][1]),()=>({n})); for(let k=0;k<20;k++){ const x=start+R()*(U-start), q=b.find(q=>q[0]<=x&&x<q[1]), y=at(x); if(y===undefined) continue; ok('timeline state',!!q&&(q[2]===y||q[2]==='multiple'),()=>({n,x:iso(x),got:q?.[2],want:y})); }
   // arrows: a circular mean by unit vectors
-  const g4=I.graphs[3], e4=g4.entities[0]; const AR=rows.map(r=>r.state==='unavailable'?r:({...r,state:String((Number(r.state)*7)%360)})), ha=I._heldValues(I.internalRows(e4,AR,true),U), ar=I._arrowColumns(e4,ha.values,w,cols), PA=pieces(AR,U,gaps);
+  const g4=I.graphs[3], e4=g4.entities[0]; const AR=rows.map(r=>r.state==='unavailable'?r:({...r,state:String((Number(r.state)*7)%360)})), ha=I._heldValues(I.internalRows(e4,AR,true),U), ar=I._arrowColumns(e4,ha.values,w), PA=pieces(AR,U,gaps);
   for(const q of ar){ let sx=0,sy=0; for(const p of PA){ const x=Math.max(q[0],p.a), z=Math.min(q[1],p.b,U); if(z>x){ sx+=(z-x)*Math.cos(p.y*Math.PI/180); sy+=(z-x)*Math.sin(p.y*Math.PI/180); } } if(Math.hypot(sx,sy)<1e-3*(q[1]-q[0])) continue; const wn=(Math.atan2(sy,sx)*180/Math.PI+360)%360, d=Math.abs(((q[2]-wn+540)%360)-180); ok('arrow mean',d<1e-3,()=>({n,got:q[2],want:wn,from:iso(q[0]),to:iso(q[1])})); }
  }
   return JSON.stringify({ cnt, bad, ex }); })()`);
     await run('statistics at random, their runs held and their holes, then the history: the points in order, in their extremes, nothing lost, a run held one plateau', [POWER], 'Europe/Paris',
         `(()=>{ const I=el.instance; let sd=1*15485863%2147483648; const R=()=>{ sd=(sd*1103515245+12345)%2147483648; return sd/2147483648; }; const pick=l=>l[Math.floor(R()*l.length)];
- const H=36e5, mm=window.HXLocal_moment, bad={}, ex={}, cnt={}; const ok=(k,c,x)=>{ cnt[k]=(cnt[k]||0)+1; if(!c){ bad[k]=(bad[k]||0)+1; (ex[k]??=[]).length<3&&ex[k].push(x()); } };
+ const H=36e5, bad={}, ex={}, cnt={}; const ok=(k,c,x)=>{ cnt[k]=(cnt[k]||0)+1; if(!c){ bad[k]=(bad[k]||0)+1; (ex[k]??=[]).length<3&&ex[k].push(x()); } };
  const e=I.graphs[0].entities[0], DST=[Date.UTC(2026,9,25,12),Date.UTC(2026,2,29,12)];
- for(let n=0;n<900;n++){ const per=pick([H/12,H,24*H]), days=per===H/12?pick([1,3]):per===H?pick([7,30,90,365]):pick([365,3650]), cols=pick([100,300,925]), range=days*24*H, W=range/cols, end=Math.floor(pick(DST)+(R()-0.5)*20*24*H), start=end-range, now=end, w={now:mm(now),start:mm(start),end:mm(end)};
+ for(let n=0;n<900;n++){ const per=pick([H/12,H,24*H]), days=per===H/12?pick([1,3]):per===H?pick([7,30,90,365]):pick([365,3650]), cols=pick([100,300,925]), range=days*24*H, W=range/cols, end=Math.floor(pick(DST)+(R()-0.5)*20*24*H), start=end-range, now=end, w={start,end,until:now,column:W};
   // statistics up to S (runs held, holes), history after
   const S=Math.floor((end-pick([0,1,3,20])*24*H*R())/per)*per, rows=[], held=[], P=[]; let x=Math.floor(start/per)*per-3*per, y=100;
   while(x<S&&rows.length<20000){ if(R()<0.004){ const L=Math.floor(3+R()*pick([5,60,300])), z=Math.min(S,x+L*per); if(z>x+2*per){ const v=Math.round(y); rows.push({last_changed:x,state:String(v),statistics:{end:z,min:v,mean:v,max:v,period:per,held:true}}); held.push({a:x,b:z,y:v}); P.push([v,v]); x=z; continue; } }
@@ -94,7 +94,7 @@ module.exports = async function()
   const hist=[]; let u=S+R()*6e5; while(u<now&&hist.length<4000){ const v=100+R()*40; hist.push({last_changed:Math.round(u),state:String(v)}); u+=Math.max(6e4,(now-S)/1500)*(0.5+R())*(R()<0.01?60:1); } rows.push(...hist); if(rows.length<10) continue;
   I.knownHistory=()=>hist.map((r,i)=>({t:r.last_changed,state:r.state,afterGap:i===0}));
   e.lineMode=pick(['smart','curves','stepped']); e.showMinMax=pick([undefined,'all','statistics','history']); const sm=e.lineMode==='smart';
-  const hv=I._heldValues(I.internalRows(e,rows,true),now), s=I._lineSamples(e,hv,w,cols), id=()=>({n,per:per/H,days,cols,mode:e.lineMode,S:(end-S)/H}), X=p=>+p.x;
+  const hv=I._heldValues(I.internalRows(e,rows,true),now), s=I._lineSamples(e,hv,w), id=()=>({n,per:per/H,days,cols,mode:e.lineMode,S:(end-S)/H}), X=p=>+p.x;
   ok('order',s.every((p,i)=>!i||X(p)>=X(s[i-1])),()=>({...id(),i:s.findIndex((p,i)=>i&&X(p)<X(s[i-1])),v:s.slice(Math.max(0,s.findIndex((p,i)=>i&&X(p)<X(s[i-1]))-2)).slice(0,4).map(p=>[(X(p)-start)/W,p.y,p.hecVirtual,p.hecPlateauEnd,p.columnFrom&&(p.columnFrom-start)/W,p.columnTo&&(p.columnTo-start)/W])}));
   ok('numbers',s.every(p=>p.y!==undefined&&!Number.isNaN(p.y)),id);
   ok('mean within extremes',s.every(p=>p.columnMin===undefined||(p.y>=p.columnMin-1e-9&&p.y<=p.columnMax+1e-9)),id);

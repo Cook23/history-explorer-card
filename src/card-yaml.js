@@ -12,11 +12,11 @@
 //               curve alone, none —, each with its own; no entityOptions: each curve says
 //               what they give it; each curve its name, as it's shown
 
-import { isBlock, OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
+import { isBlock, sameValue, OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
          CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
 import { LOCAL_ONLY_FIELDS } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
-import { TRANSPARENT, indirectYaml } from "./history-default-colors.js";
+import { TRANSPARENT, indirectYaml, defaultFill } from "./history-default-colors.js";
 import { toYaml } from "./history-yaml.js";
 
 const _LOCAL = new Set(LOCAL_ONLY_FIELDS);
@@ -28,9 +28,6 @@ const GRAPH_KEYS = [...GRAPH_STORED_KEYS.filter(k => !_LOCAL.has(k)), 'interval'
 // its graphs) or made into graphs (entities)
 const CARD_APART = new Set(['type', 'look', 'graphs', 'entities', 'entityOptions']);
 
-// (two values the same — whatever their keys' order, a key undefined as one absent)
-const _canon = v => JSON.stringify(v ?? null, (k, x) => isBlock(x) ? Object.fromEntries(Object.keys(x).sort().filter(n => x[n] !== undefined).map(n => [n, x[n]])) : x);
-const _same = (a, b) => _canon(a) === _canon(b);
 // (what v says that base doesn't — a block (an object) key by key —, undefined: nothing)
 function _diff(v, base)
 {
@@ -39,10 +36,10 @@ function _diff(v, base)
         for( const k in v ) { const d = _diff(v[k], base[k]); if( d !== undefined ) o[k] = d; }
         return Object.keys(o).length ? o : undefined;
     }
-    return v === undefined || _same(v, base) ? undefined : v;
+    return v === undefined || sameValue(v, base) ? undefined : v;
 }
 // (a bar interval's YAML name)
-const _intervalName = code => BAR_INTERVALS.find(i => i.code === code)?.yaml ?? undefined;
+const _intervalName = code => BAR_INTERVALS.find(i => i.code === code)?.yaml;
 // (a fill's value as the YAML writes it: light for true)
 // (option k's value v as the YAML writes it: a bar interval by its name, a soft bound with its
 // '~', a value read indirectly — thresholds, a series — as written: see indirectYaml)
@@ -99,16 +96,15 @@ export class CardYaml
         // (linked graphs — one group, several graphs —: a group:, its options beside it, each
         // graph its own)
         const _gs = this.graphsInDisplayOrder();
-        const _blockOf = g => { const b = _gs.filter(h => this.sameGroup(h, g)); return b.length > 1 ? b : null; };
-        const _groups = new Map(_gs.map(g => _blockOf(g)).filter(b => b && b[0]).map(b => [b[0], this._groupValues(x, b)]));
-        const _ys = this._graphsYaml(x, _gs, g => { const b = _blockOf(g); return b ? _groups.get(b[0]) : null; });
+        const _groups = new Map(_gs.map(g => this.linkedBlock(g)).filter(b => b.length > 1).map(b => [b[0], this._groupValues(x, b)]));
+        const _ys = this._graphsYaml(x, _gs, g => _groups.get(this.linkedBlock(g)[0]) ?? null);
         o.graphs = [];
         _gs.forEach((g, i) => {
-            const _linked = _blockOf(g);
-            if( !_linked ) o.graphs.push(_ys[i]);
+            const _linked = this.linkedBlock(g);
+            if( _linked.length === 1 ) o.graphs.push(_ys[i]);
             else if( _linked[0] === g ) {
                 const _o = {};
-                for( const [k, v] of Object.entries(_groups.get(g)) ) if( !_same(v, this._cardValue(x, k)) ) _o[k] = _yamlValue(k, v);
+                for( const [k, v] of Object.entries(_groups.get(g)) ) if( !sameValue(v, this._cardValue(x, k)) ) _o[k] = _yamlValue(k, v);
                 _inBlocks(_o);
                 o.graphs.push({ ..._o, group: _linked.map(h => _ys[_gs.indexOf(h)]) });
             }
@@ -182,7 +178,7 @@ export class CardYaml
     // the options of the group: g is written in, else null
     _graphsYaml(x, gs, groupOf = () => null)
     {
-        const _written = g => GRAPH_KEYS.filter(k => ( k !== 'interval' || g.type === 'bar' ) && !_same(this._graphValue(x, g, k, groupOf(g)), this._graphBase(x, k, groupOf(g))));
+        const _written = g => GRAPH_KEYS.filter(k => ( k !== 'interval' || g.type === 'bar' ) && !sameValue(this._graphValue(x, g, k, groupOf(g)), this._graphBase(x, k, groupOf(g))));
         const _keys = x.full ? new Set([...gs.flatMap(_written), ...GRAPH_KEYS.filter(k => k in x.look)]) : null;
         return gs.map(g => {
             const o = { type: this._itemType(g) };
@@ -244,8 +240,7 @@ export class CardYaml
         }
         if( k === 'type' ) return this.baseTypeOf(e.entity);
         if( k === 'lineMode' ) return this.defaultLineModeOf(e.type);
-        // (the default fill: a bar's and a timeline's solid; light, none with a color defined)
-        if( k === 'fill' ) return e.type === 'bar' || e.type === 'timeline' ? 'solid' : e.colorSet ? false : 'light';
+        if( k === 'fill' ) return defaultFill(e.type, e.colorSet);
         if( k === 'interval' ) return OPTION_DEFAULTS.interval;
         return OPTION_DEFAULTS[k];
     }
@@ -257,7 +252,7 @@ export class CardYaml
     _curvesYaml(x, g, es)
     {
         const _exported = x.root === 'card' ? this.graphs.flatMap(h => h.entities.map(e => [h, e])) : es.map(e => [g, e]);
-        const _written = (h, e) => this._curveKeys(x, e).filter(k => { const v = this._curveOwn(x, e, k); return v !== undefined && !_same(v, this._curveBase(x, h, e, k)); });
+        const _written = (h, e) => this._curveKeys(x, e).filter(k => { const v = this._curveOwn(x, e, k); return v !== undefined && !sameValue(v, this._curveBase(x, h, e, k)); });
         // (complete: its name too, each curve's as it's shown)
         const _keys = x.full ? new Set([..._exported.flatMap(([h, e]) => _written(h, e)), ..._exported.flatMap(([, e]) => this._curveKeys(x, e)).filter(k => k in x.look), 'name']) : null;
         // (what curve e shows of option k: its own, its color and fill as drawn, its name as
