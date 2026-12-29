@@ -24,6 +24,7 @@ A highly interactive way to view the history of the entities in Home Assistant: 
 - [Install](#install)
   - [Marketplace (recommended)](#marketplace-recommended)
   - [Manual install](#manual-install)
+  - [Load at startup](#load-at-startup)
 - [Quick configuration](#quick-configuration)
   - [YAML configuration for preconfigured graphs](#yaml-configuration-for-preconfigured-graphs)
     - [Attributes](#attributes)
@@ -31,13 +32,11 @@ A highly interactive way to view the history of the entities in Home Assistant: 
   - [Multiple cards](#multiple-cards)
   - [Info panel — replacing the HA more info popup](#info-panel--replacing-the-ha-more-info-popup)
     - [Enabling the info panel](#enabling-the-info-panel)
-    - [On every page of Home Assistant](#on-every-page-of-home-assistant)
     - [What the info panel supports](#what-the-info-panel-supports)
     - [Info panel limitations](#info-panel-limitations)
   - [Running as a panel in the sidebar](#running-as-a-panel-in-the-sidebar)
 - [Usage](#usage)
   - [Adding entities](#adding-entities)
-    - [Entities not recorded](#entities-not-recorded)
   - [Choosing an entity's display type](#choosing-an-entitys-display-type)
   - [Interactive navigation](#interactive-navigation)
   - [Tooltip](#tooltip)
@@ -83,7 +82,9 @@ A highly interactive way to view the history of the entities in Home Assistant: 
   - [mini-graph-card compatibility](#mini-graph-card-compatibility)
     - [Replacing mini-graph-card](#replacing-mini-graph-card)
   - [Default view and time ranges](#default-view-and-time-ranges)
-  - [Long term statistics](#long-term-statistics)
+  - [Data sources](#data-sources)
+    - [Long term statistics](#long-term-statistics)
+    - [Entities not recorded](#entities-not-recorded)
   - [Data decimation and aggregation](#data-decimation-and-aggregation)
     - [Data decimation](#data-decimation)
     - [Aggregation](#aggregation)
@@ -149,6 +150,30 @@ Before Home Assistant 2026.11, the Marketplace is HACS: *HACS › ⋮ › Custom
 2. *Settings › Dashboards › ⋮ › Resources › Add resource*: **URL** `/local/history-explorer-card.js`, **Resource type** *JavaScript module*, then **Create** (see Home Assistant's [Registering resources](https://developers.home-assistant.io/docs/frontend/custom-ui/registering-resources))
 3. Reload the page in the browser; in the Home Assistant app: *Settings › Companion app ›* *Troubleshooting › Reset frontend cache* (Android) or *Debugging › Clear web view cache* (iOS)
 4. Edit a dashboard, **+ Add card**, search *History Explorer Card*
+
+### Load at startup
+
+The card's file is a dashboard resource: Home Assistant only loads it once a dashboard is opened. To load it as soon as Home Assistant opens, whatever the page:
+
+```yaml
+# configuration.yaml
+frontend:
+  extra_module_url:
+    - /local/community/history-explorer-card/history-explorer-card.js
+```
+
+What it brings:
+
+- the [info panel](#info-panel--replacing-the-ha-more-info-popup) on every page: without this line, a page opened directly in a new tab — *Settings › Entities*, *History*, *Logbook*… — shows Home Assistant's own history in an entity's popup until a dashboard is opened;
+- the [entities not recorded](#entities-not-recorded) listened to at once.
+
+Restart Home Assistant, then reload the page. The card installed by hand: its own URL, `/local/history-explorer-card.js`.
+
+**At each update of the card** — nothing to change: each time Home Assistant is opened, the card checks its file; a new version is there the next time it's opened.
+
+**No dashboard resource needed** — this line loads the card on the dashboards too, and the Marketplace adds none. If the card was installed before the line, its resource may still be there (*Settings › Dashboards › ⋮ › Resources*): harmless, it can be deleted.
+
+Before Home Assistant 2026.11 (HACS): `/hacsfiles/history-explorer-card/history-explorer-card.js`, a path that still works with the Marketplace.
 
 ---
 
@@ -413,23 +438,7 @@ Once on, a click on any entity anywhere on a dashboard opens the more info popup
 
 Switching the info panel on or off applies the next time an entity's popup shows its history, without reloading the page. The choice is saved for the Home Assistant user: a browser or a device where no card was shown yet uses it too.
 
-#### On every page of Home Assistant
-
-The card's file is a dashboard resource: Home Assistant only loads it once a dashboard is shown. A page opened directly in a new tab — *Settings › Entities*, *History*, *Logbook*… — shows Home Assistant's own history in an entity's popup until a dashboard has been opened. To have the info panel on every page, and the [entities not recorded](#entities-not-recorded) listened to whatever the page, load the card's file as soon as Home Assistant opens, in `configuration.yaml`:
-
-```yaml
-frontend:
-  extra_module_url:
-    - /local/community/history-explorer-card/history-explorer-card.js
-```
-
-Restart Home Assistant, then reload the page. The card installed by hand: its own URL, `/local/history-explorer-card.js`.
-
-**At each update of the card** — nothing to change: each time Home Assistant is opened, the card checks its file; a new version is there the next time it's opened.
-
-**The card's dashboard resource** — no longer needed: this line alone loads the card everywhere, dashboards included, and the Marketplace no longer adds nor updates the resource. Delete the one already there (*Settings › Dashboards › ⋮ › Resources*): loaded for nothing.
-
-Before Home Assistant 2026.11 (HACS): `/hacsfiles/history-explorer-card/history-explorer-card.js`, a path that still works with the Marketplace.
+The panel works once a dashboard was opened; from any page, with the card loaded [at startup](#load-at-startup).
 
 #### What the info panel supports
 
@@ -575,34 +584,6 @@ excludeFilterEntities:
 ```
 
 The entities added from the card are removed one by one with the `×` button at the top right of their graph — a first click turns it red for one second, a second click then removes the graph — or all together with *Reset ▸ Initial configuration* in the [options menu](#the-options-menu).
-
-#### Entities not recorded
-
-An entity Home Assistant doesn't record (a curve on its axes before its name) can be shown all the same: the card listens to it and keeps its values on this device.
-
-**What for** — seeing real values for a while without changing the recorder nor filling its database. For example, every sensor goes through [Lowpass DT](https://github.com/Cook23/lowpass_dt) and only its filtered values are recorded; when the raw ones are needed, the raw sensor is added beside the filtered one, and removed afterwards:
-
-```yaml
-# configuration.yaml: the raw sensor not recorded
-recorder:
-  exclude:
-    entities:
-      - sensor.heating_power_raw
-```
-
-```yaml
-type: custom:history-explorer-card
-graphs:
-  - type: line
-    entities:
-      - entity: sensor.heating_power       # filtered, recorded
-      - entity: sensor.heating_power_raw   # raw, not recorded
-```
-
-- **Which ones** — the entities not recorded of every card already shown on this device, added from the card or in its YAML; one removed from its cards is no longer listened to;
-- **When** — as long as Home Assistant is open in the browser or the app, on any of its pages: *Settings*, another dashboard… Nothing while it's closed, nor while the phone holds the app asleep: the curve joins the values before and after;
-- **From which page on** — once a dashboard was shown; as soon as Home Assistant opens, whatever its page, with the card loaded by [`frontend: extra_module_url`](#on-every-page-of-home-assistant);
-- **Kept** — on this device, in the browser's storage, the page loaded again or not: 10 days, 10 000 values by entity at most. Each device has its own.
 
 ### Choosing an entity's display type
 
@@ -1920,7 +1901,9 @@ realTimeStep: 1h            # an hour of empty space after now, filled, then a s
                             # or: 1O — the entire current month, starting at the 1st
 ```
 
-### Long term statistics
+### Data sources
+
+#### Long term statistics
 
 The card loads what the screen can show, and no more. A graph can't draw anything narrower than a column of pixels: what it loads depends on how long a column lasts — the window's duration divided by the width of the plot area, in CSS pixels (the widest graph's). Both sources are combined on the fly: scrolling and zooming go on as usual.
 
@@ -1995,6 +1978,34 @@ statistics:
 ```
 
 `mode` and `retention` are accepted, without effect: a curve is drawn through the mean, the minimum and maximum shown by the band (`showMinMax`) and in the tooltip; the statistics cover the whole window, whatever the history's retention. A `total_increasing` sensor (energy…) is drawn from its state.
+
+#### Entities not recorded
+
+An entity Home Assistant doesn't record (a curve on its axes before its name) can be shown all the same: the card listens to it and keeps its values on this device.
+
+**What for** — seeing real values for a while without changing the recorder nor filling its database. For example, every sensor goes through [Lowpass DT](https://github.com/Cook23/lowpass_dt) and only its filtered values are recorded; when the raw ones are needed, the raw sensor is added beside the filtered one, and removed afterwards:
+
+```yaml
+# configuration.yaml: the raw sensor not recorded
+recorder:
+  exclude:
+    entities:
+      - sensor.heating_power_raw
+```
+
+```yaml
+type: custom:history-explorer-card
+graphs:
+  - type: line
+    entities:
+      - entity: sensor.heating_power       # filtered, recorded
+      - entity: sensor.heating_power_raw   # raw, not recorded
+```
+
+- **Which ones** — the entities not recorded of every card already shown on this device, added from the card or in its YAML; one removed from its cards is no longer listened to;
+- **When** — as long as Home Assistant is open in the browser or the app, on any of its pages: *Settings*, another dashboard… Nothing while it's closed, nor while the phone holds the app asleep: the curve joins the values before and after;
+- **From which page on** — once a dashboard was shown; as soon as Home Assistant opens, whatever its page, with the card loaded [at startup](#load-at-startup);
+- **Kept** — on this device, in the browser's storage, the page loaded again or not: 10 days, 10 000 values by entity at most. Each device has its own.
 
 ### Data decimation and aggregation
 

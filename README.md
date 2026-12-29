@@ -44,6 +44,7 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 - [Install](#install)
   - [Marketplace (recommended)](#marketplace-recommended)
   - [Manual install](#manual-install)
+  - [Load at startup](#load-at-startup)
 - [Quick configuration](#quick-configuration)
   - [YAML graphs](#yaml-graphs)
   - [YAML export](#yaml-export)
@@ -51,7 +52,6 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
   - [Running as a sidebar panel](#running-as-a-sidebar-panel)
 - [Usage](#usage)
   - [Adding entities](#adding-entities)
-    - [Entities not recorded](#entities-not-recorded)
   - [Navigation](#navigation)
   - [Tooltip](#tooltip)
   - [Managing graphs](#managing-graphs)
@@ -68,7 +68,9 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
   - [Colors](#colors)
   - [Values over a graph, look: mini](#values-over-a-graph-look-mini)
   - [Time range](#time-range)
-  - [Long term statistics](#long-term-statistics)
+  - [Data sources](#data-sources)
+    - [Long term statistics](#long-term-statistics)
+    - [Entities not recorded](#entities-not-recorded)
   - [UI configuration](#ui-configuration)
   - [Persistence](#persistence)
 - [Options](#options)
@@ -102,6 +104,19 @@ Before Home Assistant 2026.11, the Marketplace is HACS: *HACS › ⋮ › Custom
 1. Copy `history-explorer-card.js` (from the [releases](https://github.com/Cook23/history-explorer-card/releases)) into the `config/www` folder
 2. *Settings › Dashboards › ⋮ › Resources › Add resource*: **URL** `/local/history-explorer-card.js`, **Resource type** *JavaScript module*, then **Create**
 3. Reload the page and add the card, as above (steps 4 and 5)
+
+### Load at startup
+
+Installed as above, the card is only loaded once a dashboard is opened. This line loads it as soon as Home Assistant opens: the [info panel](#info-panel) and the curves of the [entities not recorded](#entities-not-recorded) then work from any page.
+
+```yaml
+# configuration.yaml
+frontend:
+  extra_module_url:
+    - /local/community/history-explorer-card/history-explorer-card.js
+```
+
+Then restart Home Assistant. Nothing to change at each update: the new version is there the second time Home Assistant is opened.
 
 📖 [Install](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#install)
 
@@ -167,14 +182,7 @@ An attribute that is a number is shown as a curve, in the unit Home Assistant sh
 
 ### Info panel
 
-The card can replace the history graph of Home Assistant's more info popup: the switch *Global ▸ Enhanced native history* of the options menu, or `defaultInfoPanel: true`. To have it on every page, not only after a dashboard was opened (the same line starts the curves of the [entities not recorded](#entities-not-recorded)):
-
-```yaml
-# configuration.yaml
-frontend:
-  extra_module_url:
-    - /local/community/history-explorer-card/history-explorer-card.js
-```
+The card can replace the history graph of Home Assistant's more info popup: the switch *Global ▸ Enhanced native history* of the options menu, or `defaultInfoPanel: true`. It works once a dashboard was opened; from any page, with the card loaded [at startup](#load-at-startup).
 
 Its cog opens the curve menu; an icon says whether Home Assistant records the entity (a database) or not (a curve on its axes).
 
@@ -206,7 +214,7 @@ https://github.com/user-attachments/assets/ccc401af-be63-4838-b540-0079e92ca915
 - **2** — choose its type of data, its device, then the entity (Enter opens the line highlighted); for an entity with attributes, its value or one of its attributes — in blue a new curve, in orange a second one.
 - **3** — its display types open, the best one in bold: pick one to add the curve.
 
-Before each entity, its source: a database, Home Assistant records it (its `recorder:` option decides); a curve on its axes, it doesn't (see below). The button on the left of the field lists the recorded ones only, or all.
+Before each entity, its source: a database, Home Assistant records it (its `recorder:` option decides); a curve on its axes, it doesn't (see [Entities not recorded](#entities-not-recorded)). The button on the left of the field lists the recorded ones only, or all.
 
 ```yaml
 recordedEntitiesOnly: true          # only the entities recorded in the database
@@ -214,23 +222,6 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 ```
 
 📖 [Adding entities](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#adding-entities)
-
-#### Entities not recorded
-
-An entity Home Assistant doesn't record has no history, but the card draws it live: once it's on a card, its values are kept on this device, for 10 days, as long as Home Assistant is open in the browser or the app — on any of its pages, a card shown or not.
-
-**What for** — see raw values for a while without touching the recorder nor filling its database: for example, record only what [Lowpass DT](https://github.com/Cook23/lowpass_dt) filtered, and show the raw sensor beside it when needed.
-
-With this line, it starts as soon as Home Assistant opens, whatever the page; without it, once a dashboard was shown:
-
-```yaml
-# configuration.yaml
-frontend:
-  extra_module_url:
-    - /local/community/history-explorer-card/history-explorer-card.js
-```
-
-📖 [Entities not recorded](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#entities-not-recorded)
 
 ### Navigation
 
@@ -458,7 +449,9 @@ defaultMagnifierMode: x  # what the magnifying glass's box zooms: x the time, y 
 
 📖 [Default view and time ranges](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#default-view-and-time-ranges)
 
-### Long term statistics
+### Data sources
+
+#### Long term statistics
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/long-term-stats.png" alt="Statistics where the history is gone, the history where it is kept" width="1012">
 
@@ -473,6 +466,16 @@ statistics:
 **Aggregation** — a point an hour, a day or as chosen, instead of one per column of pixels (`groupBy`, `pointsPerHour`): its mean, median, minimum, maximum, sum… (`aggregateFunc`).
 
 📖 [Long term statistics](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#long-term-statistics) · [Aggregation](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#aggregation)
+
+#### Entities not recorded
+
+An entity Home Assistant doesn't record has no history, but the card draws it live: once it's on a card, its values are kept on this device, for 10 days, as long as Home Assistant is open in the browser or the app — on any of its pages, a card shown or not.
+
+**What for** — see raw values for a while without touching the recorder nor filling its database: for example, record only what [Lowpass DT](https://github.com/Cook23/lowpass_dt) filtered, and show the raw sensor beside it when needed.
+
+It starts once a dashboard was opened; as soon as Home Assistant opens, with the card loaded [at startup](#load-at-startup).
+
+📖 [Entities not recorded](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#entities-not-recorded)
 
 ### UI configuration
 
