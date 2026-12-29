@@ -40,6 +40,10 @@
 //   absent      entities missing from the states (an entity outside Home Assistant's registry,
 //               its integration not loaded yet: no state at all)
 //   starting    Home Assistant still starting (config.state): its recorder has written nothing yet
+//   notGiven    what hass doesn't hold yet (null), its keys: Home Assistant fills it as its answers come
+//   unnamed     hass.formatEntityName fails: its registries just came, not made again from them yet
+//   lost        a type of request never answered, nor refused (null: answered from then on)
+//   late        { type, ms }: the first requests of a type answered that late
 //   notRecorded entities Home Assistant's recorder doesn't keep: no history at all
 //   system      Home Assistant tells what it runs on (system health, hardware), as to an
 //               administrator: a Raspberry Pi 5, Home Assistant OS, MariaDB — else nothing
@@ -250,6 +254,8 @@ let mockBusyUntil=[], mockStarts=[];
 // (MOCK.system: what Home Assistant tells of the hardware it runs on — its system health, its
 // hardware integration —, as to an administrator)
 const mockConnection={ subscribeMessage:(cb,msg)=>{
+  if((MOCK.fail||[]).includes(msg.type)) return Promise.reject(new Error('mock failure: '+msg.type));
+  if(MOCK.lost===msg.type) return new Promise(()=>{});
   // (as Home Assistant's websocket_api sends them: every one asked at first (a), then what
   // changed (c) — the attributes changed or gone, lc when the state changed, else lu)
   if(msg.type==='subscribe_entities'){
@@ -287,6 +293,8 @@ function mkHass(){ return {
   callWS:(d)=>{
     __ws.push({at:Date.now(), type:d.type, start:d.start_time, end:d.end_time, ids:d.entity_ids||d.statistic_ids, period:d.period, attributes:d.no_attributes===false, allChanges:d.significant_changes_only===false});
     if((MOCK.fail||[]).includes(d.type)) return Promise.reject(new Error('mock failure: '+d.type));
+    if(MOCK.lost===d.type) return new Promise(()=>{});
+    if(MOCK.late?.type===d.type){ const {ms}=MOCK.late; return new Promise(r=>setTimeout(r, ms)).then(()=>{ MOCK.late=null; return mkHass().callWS(d); }); }
     // (MOCK.historyDelay, MOCK.userDataDelay: ms Home Assistant takes to answer — a real one isn't instant)
     const later=(ms, f)=> ms ? new Promise(r=>setTimeout(r, ms)).then(f) : f();
     const wire=v=> MOCK.json ? JSON.parse(JSON.stringify(v)) : v;
@@ -308,4 +316,6 @@ function mkHass(){ return {
     if(d.type==='hardware/info') return MOCK.system ? Promise.resolve({hardware:[{name:'Raspberry Pi 5', board:{hassio_board_id:'rpi5-64', model:'5'}}]}) : Promise.reject(new Error('unknown command'));
     if(d.type==='frontend/get_user_data') return later(MOCK.userDataDelay, ()=>window.__getUD(d.key).then(v=>({value:v})));
     if(d.type==='frontend/set_user_data'){ return window.__setUD(d.key, d.value===null?null:JSON.parse(JSON.stringify(d.value))).then(()=>({})); }
-    return Promise.resolve({}); } }; }
+    return Promise.resolve({}); },
+  ...Object.fromEntries((MOCK.notGiven||[]).map(k=>[k,null])),
+  ...(MOCK.unnamed ? { formatEntityName(){ throw new TypeError('mock: names not given yet'); } } : {}) }; }

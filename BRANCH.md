@@ -146,7 +146,11 @@ retention, the entity created later) — an attribute, told by its entity's hist
     shown now after — one asked for a window before, bringing some of this one, keeps its
     place (the window moved: arrows, a drag, a zoom);
   - the window shown loading as long as a request bringing some of it is under way;
-  - no delay between requests, never a request sent again (no time-out, no retry);
+  - no delay between requests, never the same request sent twice while its answer may come: one
+    that doesn't come within a minute (an export's: 2 min) is a failure as another (`inTime`), what
+    failed asked again 10 s later (`readAgainLater`; an export never, the user told); a type of
+    request failing, one of them at a time after a pause — 2 s, doubled at each failure, a minute at
+    most (`askHa`), none once the user asks again, is back, or the connection is —: never all at once;
   - 4 in flight at most (Home Assistant's workers): a fixed count, nothing measured — requests
     of sizes that different tell nothing of its load by their time.
 - **Background,** once phase 2 is over, with the anti-flood pacing (one request at a time, only

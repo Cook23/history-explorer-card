@@ -14,6 +14,7 @@
 
 import { keptStates, keepState, dropStates } from "./card-storage.js";
 import { DAY_MS } from "./history-series.js";
+import { inTime, TRY_AGAIN_MS } from "./ha-requests.js";
 import { entryOf } from "./history-arrays.js";
 
 // The states kept by entity, the oldest let go: how many — a sensor speaking every 10 s, more than
@@ -80,13 +81,14 @@ export function listenStates(connection, ids)
     listened = _key;
     if( !_ids.length ) return;
     // (after those kept on this device: each entity's in order)
-    read ??= keptStates().then(l => {
+    read ??= inTime(keptStates()).catch(() => []).then(l => {
         l.forEach(_add);
         const _now = l.map(st => st.last_updated).sort().at(-1);
         for( const x of STATES.values() ) _letGo(x, _now);
     });
-    // (refused: asked again with the next list)
-    const _sub = read.then(() => connection.subscribeMessage(_message, { type: 'subscribe_entities', entity_ids: _ids })).catch(() => { if( listened === _key ) listened = ''; });
+    const _sub = read.then(() => connection.subscribeMessage(_message, { type: 'subscribe_entities', entity_ids: _ids }));
+    // (failed, or no answer: asked again later, unless others were asked meanwhile)
+    inTime(_sub).catch(() => setTimeout(() => { if( listened === _key ) { listened = ''; listenStates(connection, ids); } }, TRY_AGAIN_MS));
     stop = () => _sub.then(end => end?.()).catch(() => {});
 }
 

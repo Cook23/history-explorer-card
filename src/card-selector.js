@@ -12,6 +12,7 @@ import { maxOf, naturalOrder } from "./history-arrays.js";
 import { LEAD_EM, LINE_TEXT_GAP_EM, LINE_PAD_EM, emOf, flatWidths, MENU_Z, elementOf } from "./card-menus.js";
 import { unrecordedEntities } from "./card-storage.js";
 import { listenStates } from "./live-states.js";
+import { askHa, askWithoutPause } from "./ha-requests.js";
 
 // The names of entities just added, shown in bold in the selector's field that long (ms): a
 // visual confirmation the add was taken — nothing to read, they were shown before
@@ -201,7 +202,7 @@ export class CardSelector
     entitySelectorFocus(idx)
     {
         // (the list couldn't be got, or be made again: asked again — set by the user)
-        if( ['outdated', 'unavailable'].includes(this._listState) ) this._collectEntities();
+        if( ['outdated', 'unavailable'].includes(this._listState) ) { askWithoutPause(); this._collectEntities(); }
         // (opened once: a click in a field without the focus gives its focus, then its click —
         // the click there to open a list closed while its field has the focus: after Escape, an add)
         this.hideSelectorList(idx ^ 1);
@@ -1006,7 +1007,7 @@ export class CardSelector
     _askShownRecorded()
     {
         const _ids = this.shownEntities();
-        if( this._recordedOf !== _ids.join() ) this.askRecorded(_ids).then(ids => this._keepRecorded(ids), () => {});
+        if( this._recordedOf !== _ids.join() ) this.askRecorded(_ids).then(ids => this._keepRecorded(ids), () => this.readAgainLater());
     }
 
     // The selectors list other entities (card-operations.js setRecordedOnly): their button says it,
@@ -1026,7 +1027,7 @@ export class CardSelector
     {
         const _started = ( this._hass.config?.state ?? 'RUNNING' ) === 'RUNNING';
         if( !_started ) this.readAgainLater();
-        return this._hass.callWS(this.historyRequest(ids, moment(this.askNow()).subtract(1, 'hour'))).then(r => {
+        return askHa(this._hass, this.historyRequest(ids, moment(this.askNow()).subtract(1, 'hour'))).then(r => {
             this._recordedOf = _started ? ids.join() : null;
             return Object.keys(r);
         });

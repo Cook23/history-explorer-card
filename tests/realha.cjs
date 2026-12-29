@@ -2,9 +2,10 @@
 // run.cjs: it needs Home Assistant installed. usage: node tests/realha.cjs <its hass program> [<lowpass_dt's custom_components>]
 // (python 3.14: uv venv; uv pip install homeassistant home-assistant-frontend). A configuration of
 // its own, made in a temporary folder, its user made by the onboarding, its states given by REST.
-// - the card loaded by frontend: extra_module_url (README_Full.md, On every page of Home Assistant)
+// - the card loaded by frontend: extra_module_url (README_Full.md, Load at startup)
 // - the info panel in an entity's dialog, on a page without any dashboard opened
 // - the entities not recorded listened to, whatever the page, and after the page is loaded again
+// - its registries given after the dashboard is shown
 // - with lowpass_dt (github.com/Cook23/lowpass_dt): a raw sensor, not recorded, beside its filtered one
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
@@ -85,6 +86,11 @@ async function call(url, body, token, form = false)
         const tok = await call('/auth/token', { client_id, grant_type: 'authorization_code', code: auth_code }, null, true), A = tok.access_token;
         for( const [s, b] of [['core_config', {}], ['analytics', {}], ['integration', { client_id, redirect_uri: client_id }]] ) await call('/api/onboarding/' + s, b, A).catch(() => {});
         const set = ( id, v ) => call('/api/states/' + id, { state: String(v), attributes: { friendly_name: id.slice(7), unit_of_measurement: 'W', state_class: 'measurement', level: v * 10 } }, A);
+        // The answers to these requests of page p held that long (ms): a slow device's
+        const slow = (p, types, ms) => p.routeWebSocket(/api\/websocket/, ws => { const srv = ws.connectToServer(), held = new Set();
+            ws.onMessage(m => { for( const x of [].concat(JSON.parse(m)) ) if( types.includes(x.type) ) held.add(x.id); srv.send(m); });
+            srv.onMessage(m => { const l = [].concat(JSON.parse(m)), late = l.filter(x => held.has(x.id)), now = l.filter(x => !held.has(x.id));
+                if( !late.length ) return ws.send(m); if( now.length ) ws.send(JSON.stringify(now)); setTimeout(() => ws.send(JSON.stringify(late)), ms); }); });
         const speak = async values => { for( const v of values ) { await set('sensor.free', v); await set('sensor.kept', v); await wait(1100); } };
         // (its recorder writes once it's started)
         while( ( await call('/api/config', null, A) ).state !== 'RUNNING' ) await wait(500);
@@ -162,6 +168,20 @@ async function call(url, body, token, form = false)
             await open(q, '/config/entities'); const r = { sent: q.sent, dialog: await dialog(q, 'sensor.kept'), errors: q.errors }; await q.context().close();
             return r.sent.join('|') === 'sensor.free' && r.dialog.canvas && !r.errors.length || r;
         });
+        for( const [name, type] of [['entity', 'config/entity_registry/list_for_display'], ['device', 'config/device_registry/list']] )
+            await step(`the ${name} registry given after the dashboard is shown: the card drawn once it's there; the info panel, its dialog opened meanwhile, too`, async () => {
+                const r = {};
+                for( const url of ['/hec-test/card', '/config/entities?more-info-entity-id=sensor.kept'] ) {
+                    const q = await device(), said = []; q.on('console', m => { if( m.type() === 'error' && /history-explorer/.test(m.text()) ) said.push(m.text().slice(0, 300)); });
+                    // (the panel's switch, known to this device)
+                    await open(q, '/hec-test/card'); q.errors.length = 0;
+                    await slow(q, [type], 6000); await q.goto(BASE + url); await q.waitForFunction(`!!document.querySelector('home-assistant')?.hass?.states`, null, { timeout: 40000 }); await wait(2500);
+                    const I = `( ${FIND}('ha-more-info-history')?.hec_instance ?? ${FIND}('history-explorer-card')?.instance )`, of = () => q.evaluate(`${I}?.graphs.map(g => g.chart?.chartArea?.right > 0 && g.chart.data.datasets[0].data.length > 0).join() ?? 'none'`);
+                    const before = await of(); await wait(9000);
+                    r[url] = { before, after: await of(), said, errors: [...q.errors] }; await q.context().close();
+                }
+                return Object.values(r).every(x => /^true(,true)*$/.test(x.after) && !x.said.length) || r;
+            });
         await step('the card updated, its URL the same: the new version there the second time Home Assistant is opened, without anything to change', async () => {
             const q = await device(), v = []; q.on('console', m => { const x = /HISTORY-EXPLORER-CARD.*Version (\S+)/.exec(m.text()); if( x ) v.push(x[1]); });
             // (its service worker there first, as on a device already used)

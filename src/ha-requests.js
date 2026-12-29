@@ -14,13 +14,65 @@
 // - A request bringing nothing to the window shown now (o.stale(): asked for another window,
 //   its time outside this one — or in the background) is sent only once none bringing some of
 //   it waits; one asked for another window but bringing some of this one keeps its place.
-// - Never a request sent again: an answer always comes (Home Assistant's websocket, or its
-//   error when the connection is lost).
+// - An answer awaited no longer than ANSWER_MAX_MS (inTime): lost, it's a failure as another — its
+//   place in flight free again, what failed asked again later (card-history.js readAgainLater).
 // Data only: no DOM, no event.
 // --------------------------------------------------------------------------------------
 
+import { entryOf } from "./history-arrays.js";
+
 // (Home Assistant's recorder: its database's workers — 4 with MariaDB)
 export const HA_WORKERS = 4;
+
+// What failed — a request, a card made, its entities listened to — tried again that long after (ms)
+export const TRY_AGAIN_MS = 10000;
+
+// The pause (ms) after n failures one after the other: first after the first one, doubled at each, a
+// minute at most — Home Assistant away for days, back within a minute
+export const pauseAfter = (n, first) => Math.min(first * 2 ** ( n - 1 ), 60000);
+
+// How long Home Assistant's answer is awaited (ms), at most: under a second as a rule, but a slow one
+// must have the time to answer — given up too soon, the same would be asked for good. An export's,
+// longer: a lot asked at once, the card saying it works on it
+const ANSWER_MAX_MS = 60000;
+export const EXPORT_ANSWER_MAX_MS = 2 * 60e3;
+
+// The answer p (a promise), or an error once awaited max ms
+export function inTime(p, max = ANSWER_MAX_MS)
+{
+    return new Promise((resolve, reject) => {
+        const _tid = setTimeout(() => reject(new Error('no answer')), max);
+        p.then(resolve, reject).finally(() => clearTimeout(_tid));
+    });
+}
+
+// What fails, by type of request: how many times one after the other (n) — an error, or no answer; those
+// asked together, once. While it fails, it's asked one at a time (last: the one before), after a pause
+// (pauseAfter, FAILING_PAUSE_MS first; wake: ends it) — never everything that failed at once —, the other
+// types as usual: Home Assistant may fail one and answer the others
+const FAILING_PAUSE_MS = 2000, FAILING = new Map();
+
+// Home Assistant asked (message m): every request of the card, of every card of the page; max: how
+// long its answer is awaited — given for an export: asked at once, the user waiting for it
+export function askHa(hass, m, max)
+{
+    const f = entryOf(FAILING, m.type, () => ({ n: 0, last: Promise.resolve(), wake: null }));
+    const _send = () => {
+        const _n = f.n;
+        return inTime(hass.callWS(m), max).then(r => { f.n = 0; return r; }, e => { f.n = _n + 1; throw e; });
+    };
+    if( !f.n || max ) return _send();
+    const p = f.last.then(() => f.n ? new Promise(r => { f.wake = r; setTimeout(r, pauseAfter(f.n, FAILING_PAUSE_MS)); }) : null).then(_send);
+    f.last = p.catch(() => {});
+    return p;
+}
+
+// No pause any more: what waits asked now — the user asks again, or is back, or Home Assistant's
+// connection is
+export function askWithoutPause()
+{
+    for( const f of FAILING.values() ) { f.n = 0; f.wake?.(); }
+}
 
 class Regulator
 {

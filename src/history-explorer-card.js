@@ -10,7 +10,7 @@ import { HistoryCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "
 import { stateColors, stateColorsDark, parseColor, buttonsColor, UI_COLOR_DEFAULTS, TRANSPARENT } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import { EntityStore } from "./history-entity-store.js";
-import { CardConfig } from "./card-config.js";
+import { CardConfig, namesGiven } from "./card-config.js";
 import { CardTimeRange } from "./card-timerange.js";
 import { CardHistory } from "./card-history.js";
 import { CardGraphs } from "./card-graphs.js";
@@ -31,6 +31,7 @@ import "./history-info-panel.js"
 import { Version } from "./version.js";
 import { perf } from "./card-perf.js";
 import { listenStates } from "./live-states.js";
+import { TRY_AGAIN_MS, pauseAfter, askWithoutPause } from "./ha-requests.js";
 
 // --------------------------------------------------------------------------------------
 // Internal card representation and instance state
@@ -276,6 +277,8 @@ export class HistoryCardState {
     letGo()
     {
         clearInterval(this.iid); this.iid = null;
+        clearTimeout(this._buildAgainTid);
+        clearTimeout(this._readAgainTid);
         clearInterval(this._refreshTimer); this._refreshTimer = null;
         this._densityWatch?.(); this._densityWatch = null;
         this._layoutWatch?.(); this._layoutWatch = null;
@@ -289,9 +292,16 @@ export class HistoryCardState {
     {
         if( !this.contentValid ) {
             let width = this.cardWidth();
-            if( width > 0 ) {
+            if( width > 0 && namesGiven(this._hass) ) {
                 clearInterval(this.iid);
-                this.createContent().catch(e => console.error('history-explorer-card createContent error:', e));
+                // (an error: made again later, never left half made — see buildAgain)
+                const _card = this._this;
+                this.createContent().then(() => { _card.failures = 0; }, e => {
+                    console.error('history-explorer-card createContent error:', e);
+                    if( !this.contentValid ) return;
+                    _card.failures++;
+                    this._buildAgainTid = setTimeout(() => _card.buildAgain(), pauseAfter(_card.failures, TRY_AGAIN_MS));
+                });
                 this.iid = null;
             }
         }
@@ -478,11 +488,11 @@ class HistoryExplorerCard extends HTMLElement
         this.style.minWidth = '0';
         clearTimeout(this._letGoTid);
         // (made off the page: built now — or the card it replaces, off the page by now, taken back)
-        if( this._pendingHass ) { const h = this._pendingHass; this._pendingHass = null; this.hass = h; }
+        this._buildPending();
         perf.add('card', 0, { step: 'on the page', card: this.instance?.cid });
         this.instance?.backOnPage();
         // (the page back in front — the app back from the background —: the card shown again)
-        this._onVisible ??= () => { if( document.visibilityState === 'visible' ) this.instance?.shownAgain(); };
+        this._onVisible ??= () => { if( document.visibilityState === 'visible' ) { askWithoutPause(); this.instance?.shownAgain(); } };
         document.addEventListener('visibilitychange', this._onVisible);
         // (Home Assistant's entity dialog closed — its frontend's ha-more-info-dialog tells it on
         // window, dialog-closed —: back from it, the card shown again if it opened it, see
@@ -502,13 +512,34 @@ class HistoryExplorerCard extends HTMLElement
     }
 
     // The card off the page for good (PAGE_CARD_KEPT_MS): its content let go — nothing of it left
-    // running (letGo) —, made again from its YAML should it come back on the page
+    // running (letGo) —, made again from its YAML should it come back on the page, at once, with the
+    // last states it was given (_pendingHass): Home Assistant may give no other for long, its
+    // connection lost while the device was asleep
     _letGo()
     {
         this._leavePageCards();
+        this._pendingHass = this.instance?._hass ?? this._pendingHass;
         this.instance?.letGo();
         this.instance = null;
         if( this.config ) this.configSet = true;
+    }
+
+    // How many times its content failed to be made, one after the other
+    failures = 0;
+
+    // The card made again from its YAML, at once
+    buildAgain()
+    {
+        this._letGo();
+        this._buildPending();
+    }
+
+    // The card built with the states it was given before (_pendingHass), if any
+    _buildPending()
+    {
+        const _hass = this._pendingHass;
+        this._pendingHass = null;
+        if( _hass ) this.hass = _hass;
     }
 
     // A card of the same name and YAML (key) off the page, drawn (see disconnectedCallback):
@@ -584,6 +615,8 @@ class HistoryExplorerCard extends HTMLElement
         const _theme = `${hass.selectedTheme?.dark}|${hass.themes?.darkMode}`;
         if( this._theme !== undefined && _theme !== this._theme ) requestAnimationFrame(() => this.instance?.contentValid && this.instance.followTheme(this.instance._darkBackground()));
         this._theme = _theme;
+        // (Home Assistant's connection back)
+        if( hass.connected && this.instance._hass.connected === false ) askWithoutPause();
         this.instance._hass = hass;
         // (Home Assistant's clock: see card-history.js noteHaClock)
         this.instance.noteHaClock(hass);

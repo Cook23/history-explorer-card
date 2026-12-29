@@ -4,6 +4,18 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.7] - 2026-12-29
+
+### Fixed
+- The card, or the info panel, shown before Home Assistant gave its registries of entities and devices: stopped for good, its graphs empty and its entity selector on "Loading…"
+- An error while the card is made: made again 10 s later, then less and less often, no longer left empty until the page is loaded again
+- An answer of Home Assistant that never came was awaited for good: given up after a minute (an export: failed after 2 min, its message shown), asked again — one request at a time while Home Assistant fails, less and less often, every minute at least
+- What failed asked again by itself everywhere: the history, the saved state, the entities not recorded listened to, the recorded entities of a card without the entity selector, the info panel's switch
+- An export waiting for a request under way that failed: *nothing to export*, or a file without all the values — it fails, and says it
+- Back from sleep, the card off the page for over 10 min: its graphs empty until Home Assistant gave a new state, long with its connection lost
+- The device falling asleep while the graphs were drawn: they could stay hours without being refreshed
+- The saved state failing to be read on a device keeping nothing: the YAML's was written over it in Home Assistant, the curves added from the card lost on every device
+
 ## [v1.3.6] - 2026-12-29
 
 ### Added

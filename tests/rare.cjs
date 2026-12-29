@@ -70,10 +70,10 @@ module.exports = async function()
     });
     done(await t.close());
     t = await openCard(card({ recordedEntitiesOnly: true, graphs: [] }), { mock: { series: true, fail: ['history/history_during_period'] } });
-    await t.step('the list refused, nothing clicked: asked again by the card itself, 30 s later — a card without curves too', async () => {
+    await t.step('the list refused, nothing clicked: asked again by the card itself, some 10 s later — a card without curves too', async () => {
         const field = () => t.E(`el.querySelector('#b7_0').placeholder`), was = await field();
         await t.E(`(()=>{ const h = el.instance._hass, ws = h.callWS; h.callWS = d => /^history/.test(d.type) ? Promise.resolve({ 'sensor.power': [] }) : ws.call(h, d); })()`);
-        await t.wait(20000); const before = await field();
+        await t.wait(4000); const before = await field();
         for( let i = 0; i < 15 && await field() === before; i++ ) await t.wait(1000);
         const after = await field();
         return was === 'Entities unavailable' && before === was && after === 'Add an entity' ? true : JSON.stringify({ was, before, after });

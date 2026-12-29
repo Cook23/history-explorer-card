@@ -156,6 +156,8 @@ const RULES = [
       re: /\bdocument\b|getComputedStyle|querySelector|addEventListener|\.style\b|innerHTML|getBoundingClientRect|\bChart\b/g },
     { id: 'persistence', why: 'what is kept between sessions is read and written by card-storage.js only',
       files: CARD.filter(f => f !== 'src/card-storage.js'), re: /localStorage|indexedDB|frontend\/(set|get)_user_data/g },
+    { id: 'one-way-to-ask', why: "Home Assistant is asked only through askHa (ha-requests.js): an answer awaited a time at most, one thing at a time while it fails — never one awaited for good",
+      files: CARD.filter(f => !['src/ha-requests.js', 'src/card-tests.js'].includes(f)), re: /\bcallWS\(|sendMessagePromise|\bcallApi\(/g },
     { id: 'stored-keys', why: "what is kept on this device is a user's choice (KEPT_KEYS: never let go) or what the card worked out to spare working it out again (DERIVED_KEYS: let go when the card's version changes — card-storage.js versionIsNew): every key a constant, in one of the two lists — never a key written where it's used",
       files: ['src/card-storage.js'],
       check: s => {

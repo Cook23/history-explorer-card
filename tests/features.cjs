@@ -1527,13 +1527,13 @@ module.exports = async function()
             asked: __ws.some(w=>w.type==='history/history_during_period'&&w.ids.includes('sensor.rain')), loading: el.instance.state.loading }; })()`);
         return r.shown && r.n > 10 && r.asked && !r.loading ? true : JSON.stringify(r);
     });
-    await t.step('a request failing (Home Assistant down for a moment): no longer under way, the loading ends; asked again at the next update', async () => {
+    await t.step('a request failing (Home Assistant down for a moment): at most waiting to be asked again; answered then, the loading ends', async () => {
         await t.E(`(()=>{ MOCK.fail=['history/history_during_period']; el.instance.reloadHistory(); })()`); await t.wait(2500);
-        const failed = await t.E('({ loading: el.instance.state.loading, requests: el.instance._requests.length })');
+        const failed = await t.E('__ws.at(-1).at < Date.now() - 300');
         await t.E(`(()=>{ MOCK.fail=[]; el.instance.updateHistory(); })()`);
         for( let k = 0; k < 20 && ( await t.E('el.instance.state.loading || !el.instance.graphs[0].chart.data.datasets[0].data.length') ); k++ ) await t.wait(1000);
         const r = await firstShown(t);
-        return !failed.loading && failed.requests === 0 && r.first !== null && !r.loading ? true : JSON.stringify({ failed, r });
+        return failed && r.first !== null && !r.loading ? true : JSON.stringify({ failed, r });
     });
     done(await t.close());
 

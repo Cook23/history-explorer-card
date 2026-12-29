@@ -7,6 +7,7 @@ import { i18n } from "./languages.js";
 import { keyOf, inYamlGroup, takeField, PLACEMENT_FIELDS, copiesOf } from "./history-entity-store.js";
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
 import { DAY_MS } from "./history-series.js";
+import { askHa, TRY_AGAIN_MS } from "./ha-requests.js";
 import { PERSISTENCE_CATEGORIES, CARD_SETTINGS, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField, sameValue } from "./history-options.js";
 import { Version } from "./version.js";
 
@@ -35,8 +36,8 @@ const _readLocal = key => { try { return JSON.parse(window.localStorage.getItem(
 const _writeLocal = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch(e) {} };
 // A value of the user's data in Home Assistant, read, and written
 const _removeLocal = key => { try { window.localStorage.removeItem(key); } catch(e) {} };
-const _readHa = (hass, key) => hass.callWS({ type: 'frontend/get_user_data', key }).then(r => r?.value);
-const _writeHa = (hass, key, value) => hass.callWS({ type: 'frontend/set_user_data', key, value });
+const _readHa = (hass, key) => askHa(hass, { type: 'frontend/get_user_data', key }).then(r => r?.value);
+const _writeHa = (hass, key, value) => askHa(hass, { type: 'frontend/set_user_data', key, value });
 
 // --------------------------------------------------------------------------------------
 // What the card keeps on this device is of two kinds — every key of it in one of the two
@@ -137,7 +138,7 @@ export function fetchInfoPanelData(hass, onKept)
         if( !v || _readLocal(INFO_PANEL_KEY) ) return;
         _writeLocal(INFO_PANEL_KEY, v);
         onKept?.();
-    }, () => {});
+    }, () => { window.__hxInfoPanelFetched = false; });
 }
 
 // Is the info panel on (on this device)?
@@ -528,11 +529,16 @@ export class CardStorage
     }
 
     // What Home Assistant's user data holds (may come from another device): the card's, the
-    // info panel's switch, the gesture thresholds — read together
+    // info panel's switch, the gesture thresholds — read together. Failed: asked again until it's
+    // read — taken as nothing saved, this device's state would be written over it. The card let go
+    // meanwhile (letGo): never given, nothing more is made of it — the one made again reads its own
     async _readHaSaved()
     {
-        const _get = key => _readHa(this._hass, key).catch(() => undefined);
-        const [_card, _ipe, _g] = await Promise.all([_get(CARD_KEY + this.id), _get(INFO_PANEL_SWITCH_KEY), _get(GESTURES_KEY)]);
+        let _saved;
+        while( !( _saved = await Promise.all([CARD_KEY + this.id, INFO_PANEL_SWITCH_KEY, GESTURES_KEY].map(k => _readHa(this._hass, k))).catch(() => null) ) && this.contentValid )
+            await new Promise(r => setTimeout(r, TRY_AGAIN_MS));
+        if( !this.contentValid ) return new Promise(() => {});
+        const [_card, _ipe, _g] = _saved;
         return {
             haCard: _card || null,
             haInfoEnabled: _ipe?.enabled !== undefined ? !!_ipe.enabled : undefined,

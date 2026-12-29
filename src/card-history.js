@@ -6,7 +6,7 @@ import { optionSeriesIdsOf, optionSeriesOf } from "./card-datasets.js";
 import { seriesOf, seriesState, attributeHistories, seriesOfGraphs, msOf, utcText, timeOf, isAttribute, HOUR_MS, DAY_MS, PERIOD_MS } from "./history-series.js";
 import { STATE_NOT_LISTED, OPTION_DEFAULTS, YEAR_HOURS, MAX_RANGE_YEARS, STATS_EXPORT_PERIODS, INDIRECT_OPTIONS, configWarning } from "./history-options.js";
 import { perf, REDRAW_CAUSES } from "./card-perf.js";
-import { haRequests, HA_WORKERS } from "./ha-requests.js";
+import { haRequests, HA_WORKERS, askHa, EXPORT_ANSWER_MAX_MS, TRY_AGAIN_MS } from "./ha-requests.js";
 import { heardStates } from "./live-states.js";
 import { appendAll, minOf, maxOf, entryOf, asList } from "./history-arrays.js";
 import { isMissingState, numberOf, isNumber } from "./history-units.js";
@@ -28,6 +28,8 @@ const LONG_KINDS = ['stats', ...CALENDAR_PERIODS], STATS_KINDS = ['fine', ...LON
 // A shown entity changed: its recent history refreshed at most once every 2 s, never sooner
 // than five times what drawing the graphs again last took (see scheduleAutoRefresh)
 const AUTO_REFRESH_MIN_MS = 2000, AUTO_REFRESH_BUILD_FACTOR = 5;
+// (that time (ms) at most: the device asleep meanwhile, it would count its sleep)
+const BUILD_MAX_MS = 5000;
 // A year's days, and the cache's days at most: twice the longest time range, for the window
 // to be moved back a whole range
 const YEAR_DAYS = YEAR_HOURS / 24, CACHE_MAX_DAYS = 2 * MAX_RANGE_YEARS * YEAR_DAYS;
@@ -255,6 +257,8 @@ function outside(a, b, list)
 // what the last one took after it ended (Home Assistant busy for it a third of the time at
 // most) — AHEAD_GAP_MS to AHEAD_GAP_MAX_MS (see _background)
 const AHEAD_GAP_MS = 1000, AHEAD_GAP_MAX_MS = 30000;
+// (an export's requests: see _ask)
+const _EXPORT = { max: EXPORT_ANSWER_MAX_MS };
 // The cache filled around the window in the background only while it holds fewer rows than
 // this, all entities and layers together
 const AHEAD_MAX_ROWS = 300000;
@@ -449,12 +453,11 @@ export class CardHistory
         if( this._cacheReady() ) this.updateHistoryAutoRefresh();
     }
 
-    // One of them failed: read again as when it's shown again, the background's longest pause
-    // later (AHEAD_GAP_MAX_MS)
+    // One of them failed: read again as when it's shown again, TRY_AGAIN_MS later
     readAgainLater()
     {
         clearTimeout(this._readAgainTid);
-        this._readAgainTid = setTimeout(() => this.shownAgain(), AHEAD_GAP_MAX_MS);
+        this._readAgainTid = setTimeout(() => this.shownAgain(), TRY_AGAIN_MS);
     }
 
     // The time the cache holds widened by days days back (CACHE_MAX_DAYS at most)
@@ -514,7 +517,7 @@ export class CardHistory
     // not known, or the request failed: any may have some
     _askStatisticIds()
     {
-        this._hass.callWS({ type: 'recorder/list_statistic_ids' }).then(l => { this._statisticIds = new Set(l.map(x => x.statistic_id)); }, () => this.readAgainLater());
+        askHa(this._hass, { type: 'recorder/list_statistic_ids' }).then(l => { this._statisticIds = new Set(l.map(x => x.statistic_id)); }, () => this.readAgainLater());
     }
 
     // May Home Assistant have statistics of series id — never of an attribute —, whether the card
@@ -707,8 +710,9 @@ export class CardHistory
         this.buildChartData(_histories, colorHistory, _graphs);
         // (how long the graphs took to be drawn again: the pace of the refreshes, see
         // scheduleAutoRefresh)
-        this._lastBuildMs = performance.now() - _t;
-        perf.add('redraw', this._lastBuildMs, { cause });
+        const _took = performance.now() - _t;
+        this._lastBuildMs = Math.min(BUILD_MAX_MS, _took);
+        perf.add('redraw', _took, { cause });
     }
 
     // The graphs far from the screen left to draw (_staleGraphs), drawn after those on it: one
@@ -979,12 +983,12 @@ export class CardHistory
     }
 
     // Entity id's source kind (an entity's attributes: together, see _histUnits) asked from A
-    // to B (ms) where it lacks it (_lacking): a request for each part lacking (see _span)
+    // to B (ms) where it lacks it (_lacking), for an export: a request for each part lacking (see _span)
     // → a promise of the first error, null for none
     _askSpan(kind, id, A, B)
     {
         const ids = asList(id);
-        return Promise.all(this._lacking(kind, ids[0], A, B).map(([a, b]) => this._ask(kind, ...this._span(kind, a, b), ids))).then(e => e.find(Boolean) ?? null);
+        return Promise.all(this._lacking(kind, ids[0], A, B).map(([a, b]) => this._ask(kind, ...this._span(kind, a, b), ids, _EXPORT))).then(e => e.find(Boolean) ?? null);
     }
 
     // Series ids' source kind asked from A to B (ms) together, in a single request — those
@@ -1643,18 +1647,20 @@ export class CardHistory
         // own values — as its curve draws them)
         if( source === 'history' && withAttributes ) {
             const _states = ids.filter(id => !isAttribute(id)), _attrs = ids.filter(isAttribute);
-            return Promise.all([_states.length ? this._askHA(this.historyRequest(_states, moment(t0), moment(t1), true)) : {}, this.exportRows('history', _attrs)])
+            return Promise.all([_states.length ? this._askHA(this.historyRequest(_states, moment(t0), moment(t1), true), _EXPORT) : {}, this.exportRows('history', _attrs)])
                           .then(([a, b]) => _ordered({ ...a, ...b }));
         }
         if( !this._cacheReady() || !_layer )
-            return ( source === 'history' ? this.historyCall(ids, moment(t0), moment(t1)) : this._askHA(this.statisticsRequest(ids, ...this._periodsOver(source, t0, t1).map(x => moment(x)), source)) ).then(_ordered);
+            return ( source === 'history' ? this.historyCall(ids, moment(t0), moment(t1), _EXPORT) : this._askHA(this.statisticsRequest(ids, ...this._periodsOver(source, t0, t1).map(x => moment(x)), source), _EXPORT) ).then(_ordered);
         const _gen = this._loadGen;
         // (what each entity lacks over the window asked — see _askSpan —, what's under way waited for)
         const _waits = ( _layer === 'history' ? this._histUnits(ids) : ids.map(id => [id]) ).map(u => this._askSpan(_layer, _layer === 'history' ? u : u[0], t0, t1));
-        const _under = () => ids.some(id => this._asked(_layer, id).some(([a, b]) => this._inWindow(a, b)));
-        const _wait = () => new Promise(r => { const _k = () => _under() ? setTimeout(_k, 50) : r(); _k(); });
-        // (a request of it failing: the export fails — no file of what came)
-        return Promise.all(_waits).then(errors => { const e = errors.find(Boolean); if( e ) throw e; }).then(_wait).then(() => {
+        const _underWay = () => this._requests.filter(q => q.kind === _layer && ids.some(id => q.ids.has(id)) && this._inWindow(q.b0, q.b1)), _waited = _underWay();
+        const _wait = () => new Promise(r => { const _k = () => _underWay().length ? setTimeout(_k, 50) : r(); _k(); });
+        // (a request of it, or one it waited for, failing: the export fails — no file of what came)
+        return Promise.all(_waits).then(_wait).then(() => {
+            const e = _waited.find(q => q.error)?.error;
+            if( e ) throw e;
             // (the history loaded again meanwhile — the cache emptied, the answers waited for
             // dropped: asked again, from the cache as it now is; once)
             if( this._loadGen !== _gen ) {
@@ -1856,7 +1862,7 @@ export class CardHistory
             const _at = minOf(ids.map(id => { const k = this.historyEntityIds().indexOf(id); return k < 0 ? 499 : Math.min(k, 499); }));
             const _s = this.shownSeries(), _off = ids.some(id => _s.has(id)) ? 0 : 500;
             const _tier = o.phase === PHASE_SIDES ? 2 : _off ? 1 : 0;
-            const _o = { order: q.background ? Infinity : _tier * 1e9 + ( o.phase ?? 9 ) * 1e6 + ( o.rank ?? 0 ) * 1000 + _off + _at, stale: () => !this._serves(q),
+            const _o = { max: o.max, order: q.background ? Infinity : _tier * 1e9 + ( o.phase ?? 9 ) * 1e6 + ( o.rank ?? 0 ) * 1000 + _off + _at, stale: () => !this._serves(q),
                          info: { phase: o.phase ?? null, background: q.background },
                          // (sent: what it's known as of, and what was seen compiled, then)
                          sent: () => { q.at = this._haNow(); q.sent = steadyNow(); q.compiled = _compiledNow(); } };
@@ -1876,6 +1882,7 @@ export class CardHistory
     _answered(q, result, error)
     {
         this._requests = this._requests.filter(x => x !== q);
+        q.error = error;
         // (a request in the background: the next one no sooner than twice what it took)
         if( q.background ) this._backgroundNext = steadyNow() + Math.min(AHEAD_GAP_MAX_MS, Math.max(AHEAD_GAP_MS, 2 * ( steadyNow() - q.sent )));
         // (the series whose hours around the window it gave: _noteHours)
@@ -1883,12 +1890,12 @@ export class CardHistory
         try {
             // (an answer for a cache since cleared — reloadHistory —: ignored)
             if( q.gen !== this._loadGen || !this._cacheReady() ) return;
-            if( error ) console.error('history-explorer-card: history request failed', error);
+            if( error ) { console.error('history-explorer-card: history request failed', error); this.readAgainLater(); }
             const _t = performance.now();
             if( this.databaseCallback ) this.databaseCallback(!error);
             // (what each entity asked got, over the time asked: an entity absent
             // from the answer has nothing there — kept as such, not asked again; a failure:
-            // nothing kept, asked again at the next update)
+            // nothing kept, asked again at the next update, readAgainLater at the latest)
             const _rows = new Map();
             if( !error ) for( const id of q.ids ) {
                 const a = result?.[id] ?? [];
@@ -1972,9 +1979,9 @@ export class CardHistory
     _askHA(request, o = {})
     {
         // (made when it's sent: the states of the entities it asks noted then — noteAskedStates)
-        // (o.sent: told when it's sent)
+        // (o.sent: told when it's sent; o.max: how long its answer is awaited, see ha-requests.js)
         const _make = () => { const r = typeof request === 'function' ? request() : request; if( r ) { this.noteAskedStates(r); o.sent?.(); } return r; };
-        if( !perf.on ) return haRequests.request(() => { const r = _make(); return r ? this._hass.callWS(r) : {}; }, o);
+        if( !perf.on ) return haRequests.request(() => { const r = _make(); return r ? askHa(this._hass, r, o.max) : {}; }, o);
         // (timed while the performance test records: how long it waited in the queue, how long
         // Home Assistant took, what it asked and gave, whether it brought some of the window
         // shown when sent — o.info: its phase, whether it's the background's)
@@ -1986,7 +1993,7 @@ export class CardHistory
         return haRequests.request(() => {
             _sent = performance.now(); _shown = o.stale ? !o.stale() : null; request = _make();
             if( request ) { const _s = this.shownSeries(); _onScreen = ( request.entity_ids ?? request.statistic_ids ?? [] ).filter(id => _s.has(id)).length; }
-            return request ? this._hass.callWS(request) : {};
+            return request ? askHa(this._hass, request, o.max) : {};
         }, o).then(r => {
             if( !request ) return r;
             const _values = Object.values(r ?? {}).reduce((n, a) => n + ( Array.isArray(a) ? a.length : 0 ), 0);

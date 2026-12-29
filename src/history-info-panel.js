@@ -2,7 +2,7 @@
 import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, buttonsColor } from "./history-default-colors";
 import { HistoryCardState } from "./history-explorer-card";
 import { domainOf } from "./history-series.js";
-import { getDeviceClassPure } from "./card-config.js";
+import { getDeviceClassPure, namesGiven } from "./card-config.js";
 import { graphMenusHtml, sourceSvg, COG_SVG } from "./card-menus.js";
 import { toolbarHtml } from "./card-toolbar.js";
 import { i18n } from "./languages.js";
@@ -260,6 +260,8 @@ function hxHookInfoPanel()
         if( !panelEnabled() ) return this._oldUpdated(changedProps);
 
         if( !this.hec_instance ) {
+
+            if( !namesGiven(this.hass) ) return;
 
             hec_panel.show = undefined;
 

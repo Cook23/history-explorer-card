@@ -19,6 +19,17 @@ export function getDeviceClassPure(hass, entity)
     return seriesState(hass, entity)?.attributes?.device_class;
 }
 
+// Whether Home Assistant can name an entity (_entityNameOf): it shows its pages without waiting for
+// its registries of entities and devices (null until then), and its function giving the names is made
+// again from them a moment after they come — called before, it fails. Asked for an entity of a device,
+// which needs both. Nothing is built meanwhile, by the card nor the info panel
+export function namesGiven(hass)
+{
+    if( hass.entities === null || hass.devices === null ) return false;
+    const l = Object.values(hass.states), st = l.find(x => hass.entities?.[x.entity_id]?.device_id) ?? l[0];
+    try { if( st ) hass.formatEntityName?.(st, { type: 'entity' }); return true; } catch(e) { return false; }
+}
+
 // Whether an entity is shown as a timeline when nothing sets its type, by its state: a list
 // of choices (CHOICE_DOMAINS: its option a digit or not); else no state class, no unit
 // (unitOfState), its state not a number — one that tells nothing (unavailable, unknown)

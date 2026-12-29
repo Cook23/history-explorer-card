@@ -4,6 +4,7 @@ import "../deps/FileSaver.js";
 import { HA_ATTRIBUTES, PERIOD_MS } from "./history-series.js";
 import { i18n } from "./languages.js";
 import { isNumber, numberOf } from "./history-units.js";
+import { inTime, EXPORT_ANSWER_MAX_MS } from "./ha-requests.js";
 
 var moment = window.HXLocal_moment;
 
@@ -83,7 +84,8 @@ class CSVExporter {
         this.overlay ??= spinOverlay();
         document.body.appendChild(this.overlay);
         const _none = key => { document.body.removeChild(this.overlay); cardstate.showMessage(i18n(key), at?.clientX, at?.clientY); };
-        this._request(cardstate, l).then(r => Object.values(r).some(x => x.length) ? this.exportCallback(r) : _none('ui.menu.export_none'),
+        // (too long, it failed: never asked again by itself, the user told)
+        inTime(this._request(cardstate, l), EXPORT_ANSWER_MAX_MS).then(r => Object.values(r).some(x => x.length) ? this.exportCallback(r) : _none('ui.menu.export_none'),
                                          e => { console.error('history-explorer-card: CSV export failed', e); _none('ui.menu.export_failed'); });
     }
 
