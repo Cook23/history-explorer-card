@@ -30,8 +30,10 @@ A highly interactive history card for Home Assistant. Pan, zoom, and explore the
 
 ## 📋 Version highlights
 
+- **v1.3.8** — Graphs lined up on wide cards, grey for what is off. Don't like it? `alignment: none`, `stateColors`.
 - **v1.3.6** — Live curves even for the entities Home Assistant doesn't record ([Entities not recorded](#entities-not-recorded)).
 - **v1.3.4** — Improved automatic Y axis. Don't like it? Feel free to tune it with `yScaleSteadiness`.
+- **v1.3.2** — Timeline names above their rows. Don't like it? `yLabels: outside`.
 - **v1.3.0** — Stabilization and code clean-up.
 - **v1.2.0** — Complete rewrite: cleaner code, new performance and features.
 
@@ -226,7 +228,7 @@ filterEntities: 'sensor.*energy*'   # or a list; excludeFilterEntities removes m
 ### Navigation
 
 - **Pan and zoom** — drag left or right to pan. Zoom with the magnifiers − and +, Ctrl + the wheel, or a box drawn on the graph (drag up or down with a mouse, or turn the magnifying glass on). A long press on the glass chooses what its box zooms — the time, the Y axis or both; a double-click on the range gets the default range back.
-- **Date and real time** — `<` `>` move the window; a click on the date opens a calendar, a double-click goes back to the present. A window reaching the present follows it: the curves grow and slide, by themselves, every 2 s at most (`refresh`: at a fixed rate, or not — see [Auto refresh](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#auto-refresh)).
+- **Date and real time** — `<` `>` move the window; a click on the date opens a calendar, a double-click goes back to the present. A window reaching the present follows it: the curves grow and slide, by themselves, every 2 s at most (`refresh`: at a fixed rate, or not — see [Auto refresh](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#auto-refresh)). The times are in the time zone of your Home Assistant profile: the device's, or the house's (see [The clock](https://github.com/Cook23/history-explorer-card/blob/v1.3-dev/README_Full.md#the-clock)).
 - **Tooltip and points** — click near a curve to put it in the tooltip: it follows the pointer from value to value. Hover a curve to see its nearest point; a long press (or a right click) shows or hides all its points; **Alt** shows every curve's.
 - **Touch screen and pen** — a swipe up or down scrolls the page; a swipe left or right pans, as a tap then a drag does, then drags for a second after it; two fingers zoom (horizontally the time, vertically the Y axis) and pan. To drag a label, the ⠿ handle or the Y axis labels: tap, then press again right away and drag. A pen's tip works as a finger, its button (where the browser passes it on) as a right click.
 
@@ -656,7 +658,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`ystepSize`**<br>*`ystepsize`* | **Default** automatic: the tightest round step whose labels fit<br>The step between the Y axis' labels — see *1 |
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, `false`, `hover` (while the pointer is over the graph) — see *1 |
-| **`alignment`** | **Default** `auto`: `left`, `none` on a card narrower than 300 px<br>The plot lined up with the other graphs': `none`, `left`, `justified` (both sides); beside a `group:`, the group's own, its items `justified` together — see *1 |
+| **`alignment`** | **Default** `auto`: `justified` on a card 1000 px wide or more, else `none`<br>The plot lined up with the other graphs': `none`, `left`, `justified` (both sides); beside a `group:`, the group's own, its items `justified` together — see *1 |
 | **`yLabels`** | **Default** `auto`: by the card's format<br>The Y labels `outside` the plot, their unit along them; `above`, their unit above them; `inside` the plot — see *1 |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`true`: room added under / over a line graph's values, for curves going past them — *the card's only* |
 
@@ -723,7 +725,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`lineGraphHeight`** | **Default** `250`<br>The line graphs' height, in px — see *1 — *the card's only* |
 | **`barGraphHeight`** | **Default** `150`<br>The bar graphs' height, in px — see *1 — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>A timeline row's height, in px — *the card's only* |
-| **`timelineBarSpacing`** | **Default** `40`<br>The distance between the tops of two timeline rows, in px — *the card's only* |
+| **`timelineBarSpacing`** | **Default** `40`<br>The distance between the tops of two timeline rows, in px; with their names above them, at least `timelineBarHeight` + 20 — *the card's only* |
 | **`labelAreaWidth`** | **Default** `auto`: 49, 35 with their unit above<br>The width of the Y labels' area, in px — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** faint white (dark), faint black (light)<br>The grid lines' color — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The cursor line's color — *the card's only* |

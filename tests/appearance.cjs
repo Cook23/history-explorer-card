@@ -92,14 +92,14 @@ module.exports = async function()
         return l === 'Fill ▸' && f === 'None | Fade | Light | Solid* | Entity ▸' && r.fill === 'none' && ( r.saved === false || r.saved === 'rgba(0,0,0,0)' ) ? true : JSON.stringify({ l, f, r });
     });
     await t.step('the graph\'s menu: Appearance without Color, for every curve, Alignment and SI multiples for the graph; Width 3 px: both curves', async () => {
-        await t.E(`(()=>{ const I=el.instance; I.showGraphMenu(0, I.graphsInDisplayOrder()[0], 100, 100, false); I.showCurveSubmenu(0, 'appearance'); })()`); await t.wait(200);
+        await t.E(`(()=>{ const I=el.instance; I.showGraphMenu(0, I.graphsInDisplayOrder()[0], 100, 100, false); I._openFirstSubmenu(I._curveMenu(0), 'appearance'); })()`); await t.wait(200);
         const l = await lines(t); await line(t, 3); await t.wait(150);
         await t.E(`[...el.querySelectorAll('#et_0_appearance_width_sub a')].find(a=>a.textContent==='3 px').click()`); await t.wait(800);
         const a = await ds(t, 0, 0), b = await ds(t, 0, 1);
         return l === 'Points ▸ | Extremes ▸ | Fill ▸ | Width ▸ | Line style ▸ | Alignment ▸ | SI multiples ▸' && a.width === 3 && b.width === 3 ? true : JSON.stringify({ l, a, b });
     });
     await t.step('the graph\'s menu: Behavior ▸ Y axis ▸ Locked, a switch — on: the axis locked, the menu open half a second', async () => {
-        await t.E(`(()=>{ const I=el.instance; I.showGraphMenu(0, I.graphsInDisplayOrder()[0], 100, 100, false); I.showCurveSubmenu(0, 'behavior'); })()`); await t.wait(200);
+        await t.E(`(()=>{ const I=el.instance; I.showGraphMenu(0, I.graphsInDisplayOrder()[0], 100, 100, false); I._openFirstSubmenu(I._curveMenu(0), 'behavior'); })()`); await t.wait(200);
         await t.E(`el.querySelector('#et_0_behavior_yaxis').click()`); await t.wait(200);
         const s0 = await t.E(`el.querySelector('#et_0_ylock').getAttribute('aria-checked')`);
         await t.E(`el.querySelector('#et_0_ylock').click()`); await t.wait(150);
@@ -110,13 +110,13 @@ module.exports = async function()
     });
     await t.step('Global ▸ Enhanced native history: a switch, no confirmation; clicked: the info panel switched, the menu open half a second', async () => {
         await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200);
-        await t.E(`el.instance.showOptionsSubmenu(0, 'all')`); await t.wait(200);
+        await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'all')`); await t.wait(200);
         const ei = () => t.E(`[el.querySelector('#ei_0').textContent, el.querySelector('#ei_0').getAttribute('aria-checked')]`);
         const a = await ei();
         await t.E(`el.querySelector('#ei_0').click()`); await t.wait(150);
         const b = await ei(), open = await t.E(`el.querySelector('#eo_0').style.display !== 'none'`), sub = await t.E(`!!el.querySelector('#ei_0_sub')`);
         await t.wait(700); const later = await t.E(`el.querySelector('#eo_0').style.display !== 'none'`);
-        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200); await t.E(`el.instance.showOptionsSubmenu(0, 'all')`); await t.wait(200);
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200); await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'all')`); await t.wait(200);
         await t.E(`el.querySelector('#ei_0').click()`); await t.wait(800); const c = await ei();
         return a[0] === 'Enhanced native history' && a[1] !== b[1] && c[1] === a[1] && open && !sub && !later ? true : JSON.stringify({ a, b, c, open, sub, later });
     });

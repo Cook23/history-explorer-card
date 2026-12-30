@@ -5,6 +5,7 @@
 
 import { isNumber, numberOf } from "./history-units.js";
 import { msOf, timeOf } from "./history-series.js";
+import { maxOf } from "./history-arrays.js";
 
 // What a state is as a number, undefined when it isn't one (heldValues' read)
 const _number = s => isNumber(s) ? numberOf(s) : undefined;
@@ -16,7 +17,10 @@ const _number = s => isNumber(s) ? numberOf(s) : undefined;
 // it goes on. read: a state's value, undefined for none — a number by default; a timeline's, its
 // state as it is → { values: [{ t, end, y, min, max (statistics': theirs, else y), before (the value
 // before it), stat, period (statistics': its length), held (see card-history.js heldRuns), carried
-// (see cachedHistory), open (the last value, still in force) }], gaps: their times, each after a value }
+// (see cachedHistory), live (given by Home Assistant as it changed, not read back from its history: see
+// card-history.js addLiveState), undated (in force from t on, given earlier: Home Assistant doesn't say
+// when — BRANCH.md, Workarounds), open (the last value, still in force) }], gaps: their times, each
+// after a value }
 export function heldValues(rows, until, isGap = () => false, read = _number)
 {
     const values = [], gaps = [];
@@ -27,7 +31,7 @@ export function heldValues(rows, until, isGap = () => false, read = _number)
             continue;
         }
         values.push(st ? { t, end: msOf(st.end), y, min: Math.min(numberOf(st.min), y), max: Math.max(numberOf(st.max), y), before: last?.y, stat: true, period: st.period ?? msOf(st.end) - t, held: !!st.held, carried: false }
-                       : { t, end: undefined, y, min: y, max: y, before: last?.y, stat: false, period: 0, held: false, carried: !!r.carried });
+                       : { t, end: undefined, y, min: y, max: y, before: last?.y, stat: false, period: 0, held: false, carried: !!r.carried, live: !!r.live, undated: !!( r.b || r.carried ) });
     }
     for( const [a] of rows.notLoaded ?? [] ) if( values.length && values[0].t < a && !gaps.includes(a) ) gaps.push(a);
     gaps.sort((p, q) => p - q);
@@ -73,6 +77,24 @@ export function groupValues(values, G, from, until)
     }
     return out;
 }
+
+// Where the values of a group come from (parts: groupValues'), as a tooltip says it: statistics as soon as
+// some are in it — with their period, the longest —, else live when every value recorded in it is (only one
+// in force: that one), else the history (neither) → { statistics, statisticsPeriod, live }
+export function sourceOf(parts)
+{
+    // (a value of the history: no period, 0)
+    const statisticsPeriod = Math.max(0, maxOf(parts.map(p => p.v.period))), _own = parts.filter(p => p.own), l = _own.length ? _own : parts;
+    return { statistics: statisticsPeriod > 0, statisticsPeriod, live: l.length > 0 && l.every(p => p.v.live) };
+}
+
+// Were values measured in a group (its parts: groupValues')? — else only in force there, given before —:
+// what a tooltip may show
+export const measuredIn = parts => parts.some(p => p.own && !p.v.undated);
+
+// Value v (heldValues') as a curve's point, at its own time — drawing only (hecVirtual) when that one
+// isn't known
+export const pointOf = v => ( { x: v.t, y: v.y, ...sourceOf([{ v, own: true }]), hecVirtual: v.undated } );
 
 // Groups (groupValues'), with the ones holding no value between them and after them, from from (a group's
 // start) up to until: their parts empty

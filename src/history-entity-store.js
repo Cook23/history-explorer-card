@@ -154,21 +154,11 @@ export class EntityStore
     }
 
     // Which sub-graph of its group an entry is shown in (undefined: the group's main graph)
-    // — the property removed rather than set to undefined, so that the saved entry and the
-    // YAML-change mirror stay clean
-    setGraphKey(entry, key)
-    {
-        if( key === undefined ) delete entry.graphKey;
-        else entry.graphKey = key;
-    }
+    setGraphKey(entry, key) { takeField(entry, { graphKey: key }, 'graphKey'); }
 
     // The YAML graph whose options an entry's graph takes (undefined: none — a graph added
-    // from the UI) — the property removed rather than set to undefined, as setGraphKey's
-    setGraphId(entry, id)
-    {
-        if( id === undefined ) delete entry.graphId;
-        else entry.graphId = id;
-    }
+    // from the UI)
+    setGraphId(entry, id) { takeField(entry, { graphId: id }, 'graphId'); }
 
     // An entry put in the graph `from` (an entry) is in: its sub-graph (setGraphKey) and its
     // options' graph (setGraphId)

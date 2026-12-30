@@ -84,6 +84,89 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // ── Where a value comes from, said by the tooltip: live, until Home Assistant's history has it ──
+    const kinds = { ...card(), graphs: [{ type: 'line', entities: [{ entity: 'sensor.free' }] }, { type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.free' }] },
+        { type: 'arrowline', entities: [{ entity: 'sensor.angle' }] }, { type: 'bar', interval: '10m', entities: [{ entity: 'sensor.other' }] }] };
+    t = await openCard(kinds, { mock: { ...opts.mock, commitInterval: 8, states: { ...S, 'binary_sensor.free': { state: 'off' }, 'sensor.angle': { state: 90, unit: '°', state_class: 'measurement' } }, notRecorded: ['sensor.free', 'sensor.other', 'binary_sensor.free', 'sensor.angle'] } });
+    await t.wait(1500);
+    // (the source in the title of the last element drawn at time at or before it — at: none, the last one shown)
+    const source = (id, first = false) => t.E(`(()=>{ const g = el.instance.graphs.find(g => g.entities[0].entity === '${id}'), c = g.chart, l = c.data.datasets[0].data, k = l.map((p, i) => p.hecVirtual || p.y === null || p.y === 0 ? -1 : i).filter(i => i >= 0);
+        return c.options.tooltips.callbacks.title([{ datasetIndex: 0, index: k.at(${first ? 0 : -1}), xLabel: 'X' }], c.data).split(':')[0]; })()`);
+    await t.step('the tooltip says Live: every value of an entity not recorded — a curve, a timeline, arrows, bars', async () => {
+        for( const v of [20, 30] ) { await t.E(`setState('sensor.free', ${v}); setState('sensor.other', ${v}); setState('binary_sensor.free', '${v > 25 ? 'off' : 'on'}'); setState('sensor.angle', ${v})`); await t.wait(1300); }
+        await t.wait(2500); const r = {}; for( const id of ['sensor.free', 'binary_sensor.free', 'sensor.angle', 'sensor.other'] ) r[id] = [await source(id, true), await source(id)].join();
+        return Object.values(r).every(x => x === 'Live,Live') ? true : JSON.stringify(r);
+    });
+    await t.step('a recorded entity: its history said History, the value just given Live, then History once its recorder wrote it', async () => {
+        await t.E(`setState('sensor.power', 777)`); await t.wait(3000); const r = { first: await source('sensor.power', true), last: await source('sensor.power') };
+        await t.wait(7000); await t.E(`setState('sensor.free', 31)`); await t.wait(3000); r.later = await source('sensor.power');
+        return r.first === 'History' && r.last === 'Live' && r.later === 'History' ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    // ── The recorder writing its history late (commit_interval): what it hasn't written yet never replaced by
+    // the last state it wrote, given at the request's start ──
+    t = await openCard({ ...card(), graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] }, { mock: { series: true, commitInterval: 20 } });
+    await t.wait(1500);
+    await t.step('states written 20 s late, asked every 2 s: each value given drawn as it is, in order, none put between them; written, all of them from the history', async () => {
+        const T = await t.E('Date.now()'), rows = () => t.E(`el.instance.cache.layers.history.get('sensor.power').rows.filter(x => x.last_changed >= ${T}).map(x => x.state + ( x.live ? ' live' : x.b ? ' start' : '' ))`);
+        for( let k = 0; k < 7; k++ ) { await t.E(`setState('sensor.power', ${500 + k}); setState('sensor.power2', ${900 + k})`); await t.wait(2200); }
+        const r = { first: await rows(), drawn: await t.E(`el.instance.graphs[0].chart.data.datasets[0].data.filter(p => !p.hecVirtual && ( p.columnFrom ?? p.x ) >= ${T}).map(p => Math.round(p.y))`) };
+        await t.wait(21000); for( const v of [950, 951] ) { await t.E(`setState('sensor.power2', ${v})`); await t.wait(3000); } r.written = await rows(); r.asked = await t.E(`__ws.filter(w => /history/.test(w.type)).slice(-1).map(w => Math.round(( w.at - Date.parse(w.start) ) / 1000))[0]`);
+        const all = [500, 501, 502, 503, 504, 505, 506];
+        return r.first.join() === all.map(v => v + ' live').join() && r.drawn.every(y => y >= 500 && y <= 506) && r.written.join() === all.join() && r.asked < 60 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    // ── A value's time, its own wherever it's drawn ──
+    t = await openCard({ ...card(), graphs: [{ type: 'line', entities: [{ entity: 'sensor.q' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.q' }] }] },
+        { mock: { states: { 'sensor.q': { state: 21, unit: 'W', state_class: 'measurement' }, 'binary_sensor.q': { state: 'on' }, 'sensor.now': { state: 1 } }, rows: { 'sensor.now': [[5, '1']], 'sensor.q': [[9000, '20'], [1500, '21']], 'binary_sensor.q': [[5400, 'on']] } }, timezone: 'UTC' });
+    await t.wait(1500);
+    const title = (i, k) => t.E(`(()=>{ const c = el.instance.graphs[${i}].chart, l = c.data.datasets[0].data, j = ${k} < 0 ? l.length + ${k} : ${k}; return c.options.tooltips.callbacks.title([{ datasetIndex: 0, index: j, xLabel: 'X' }], c.data); })()`);
+    // (minutes from the time a title says — its first one — to now)
+    const ago = async s => { const m = /(\d+):(\d+):(\d+)\s*([ap]m)?/i.exec(s), h = m[4] ? +m[1] % 12 + ( /p/i.test(m[4]) ? 12 : 0 ) : +m[1], d = new Date(await t.E('Date.now()')); return Math.round(( ( d.getUTCHours() - h ) * 3600 + ( d.getUTCMinutes() - m[2] ) * 60 + d.getUTCSeconds() - m[3] + 86400 ) % 86400 / 60); };
+    await t.step('a curve going on until now: its line dashed to the right end, no point there — the last one shown, its last value, at its own time (25 min ago)', async () => {
+        const r = await t.E(`(()=>{ const c = el.instance.graphs[0].chart, l = c.data.datasets[0].data, A = c.chartArea, p = c._hecNearestPointOf(0, A.right, A.top), e = c.getDatasetMeta(0).data[l.length - 1]._view; return { dashed: e.hecPlateauEnd, end: Math.round(A.right - e.x), radius: e.radius, y: l[l.length - 1].y, shown: l[p._index].y, ago: Math.round(( Date.now() - l[p._index].x ) / 60e3) }; })()`);
+        return r.dashed && r.end <= 1 && r.radius === 0 && r.y === 21 && r.shown === 21 && Math.abs(r.ago - 25) <= 1 ? true : JSON.stringify(r);
+    });
+    await t.step('a state begun before the window: "<" while its start isn\'t known, then since it began (90 min ago)', async () => {
+        const r = [await title(1, 0)]; for( let k = 0; k < 20 && /</.test(r[0]); k++ ) { await t.wait(1000); r[0] = await title(1, 0); } return Math.abs(await ago(r[0]) - 90) <= 1 && !/</.test(r.join('')) ? true : JSON.stringify(r);
+    });
+    await t.step('its time not told by Home Assistant (the state in force at a request\'s start): said as earlier, "<"', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, p = { x: Date.now(), since: Date.now() - 60e3, undated: true }; return [I._tooltipTime({ x: p.x, statistics: false, undated: true }, 'X'), I._tooltipTime([p.since, p.x, 'on', undefined, p], 'X')]; })()`);
+        return r.every(x => x.startsWith('< ')) ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    // ── A tooltip shows what was measured, nothing else (minutes from now: 20 150 min ago, 21 25 min ago, unavailable 20 min ago, 22 10 min ago) ──
+    const q = { entity: 'sensor.q' };
+    t = await openCard({ ...card(), defaultTimeRange: '1h', showUnavailable: true, graphs: [['line'], ['line', { fixedValue: true }], ['line', { pointsPerHour: 4, aggregateFunc: 'avg' }], ['bar', { aggregateFunc: 'avg' }], ['bar', {}], ['line', { pointsPerHour: 30, aggregateFunc: 'avg' }]].map(([type, o]) => ({ type, interval: '10m', entities: [{ ...q, ...o }] })) },
+        { height: 1500, mock: { states: { 'sensor.q': { state: 22, unit: 'W' } }, rows: { 'sensor.q': [[9000, '20'], [1500, '21'], [1200, 'unavailable'], [600, '22']] } } });
+    await t.wait(1500);
+    await t.step('what a tooltip shows, the pointer anywhere: the values measured only — never the end of a line, a fixed value, a group nor a bar without a value; what a meter added in each bar: every one; the line dashed until a gap, and after its last value, grouped too', async () => {
+        const r = await t.E(`el.instance.graphs.map(g => { const c = g.chart, A = c.chartArea, l = c.data.datasets[0].data, hit = new Set();
+            for( let x = A.left; x <= A.right; x += 4 ) for( let y = A.top; y <= A.bottom; y += 6 ) { const e = c._hecPointAt(x, y); if( e ) hit.add(e._index); }
+            const min = p => ( Date.now() - p.x ) / 60e3, own = [...hit].map(k => l[k]);
+            return { hit: hit.size, last: l.length - 1 - Math.max(...hit), measured: own.every(p => [25, 10].some(m => p.columnFrom == null ? Math.abs(min(p) - m) < 1 : p.columnFrom <= Date.now() - m * 60e3 + 5e3 && p.columnTo >= Date.now() - m * 60e3 - 5e3)), end: !!l[l.length - 1].hecPlateauEnd, gap: l.some(p => p.hecPlateauEnd && Math.abs(min(p) - 20) < 1) }; })`);
+        return r[0].hit === 2 && r[0].gap && r[0].end && !r[1].end && r[2].end === ( r[2].last > 0 ) && r[1].hit === 0 && [0, 2, 3].every(i => r[i].measured && r[i].hit > 0) && r[4].hit >= 6 ? true : JSON.stringify(r);
+    });
+    await t.step('a curve by groups of 2 minutes: dashed from its last value to the gap (25 to 20 min ago), and after the next one (10 min ago) to now — nowhere else, the gap empty', async () => {
+        const r = await t.E(`el.instance.graphs[5].chart.data.datasets[0].data.map(p => [( Date.now() - p.x ) / 60e3, p.y, !!p.hecPlateauEnd])`), dash = r.filter(p => p[2]).map(p => p[0]);
+        return dash.every(m => m > 19 && m < 25 || m < 10) && dash.some(m => m > 19) && dash.some(m => m < 8) && r.some(p => p[1] === null && !p[2] && p[0] > 11 && p[0] < 20) ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    // ── Statistics: their period said, whatever draws them ──
+    for( const [range, period] of [['7d', '5 min'], ['60d', '1 h']] ) {
+        t = await openCard({ ...card(), defaultTimeRange: range, statistics: { enabled: true }, graphs: [['line'], ['bar', { interval: 'daily' }], ['arrowline'], ['timeline']].map(([type, o]) => ({ type, ...o, entities: [{ entity: type === 'arrowline' ? 'sensor.wind' : 'sensor.power' }] })) }, { mock: { series: true, historyStep: 60 } });
+        await t.wait(4000);
+        await t.step(`the tooltip over ${range}: Statistics ${period} — a curve, bars, arrows, a timeline`, async () => {
+            const r = await t.E(`el.instance.graphs.map(g => { const c = g.chart, l = c.data.datasets[0].data, k = l.findIndex(p => ( p[4] ?? p ).statistics); return k < 0 ? 'none' : c.options.tooltips.callbacks.title([{ datasetIndex: 0, index: k, xLabel: 'X' }], c.data).split(':')[0]; }).join()`);
+            return r === Array(4).fill('Statistics ' + period).join() ? true : r;
+        });
+        done(await t.close());
+    }
+
     // ── Another page of Home Assistant opened first (frontend: extra_module_url) ──
     t = await openCard(card(), { ...opts, init: `localStorage.setItem('history-explorer_unrecorded_a', '["sensor.free"]'); localStorage.setItem('history-explorer_unrecorded_b', '["sensor.other","sensor.free"]');
         localStorage.setItem('history-explorer-version', ${JSON.stringify(require('../package.json').version)});

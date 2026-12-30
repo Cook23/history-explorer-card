@@ -16,7 +16,7 @@ const FAIL = ['history/history_during_period', 'recorder/statistics_during_perio
 // day, rows }) put in the cache as Home Assistant's answer for that day (today: until now) —
 // none: nothing asked there —, the curve drawn again; then what it shows: its points in time
 // order or the first one going back (back), the plateaus' ends (plateaus), the plateau ends
-// holding another value than the point before (wrong), the last point a plateau's end (endPlateau)
+// holding another value than the point before (wrong)
 const draw = f => `(()=>{
     const I = el.instance, id = 'sensor.rain', now = Date.now(), M = window.HXLocal_moment;
     for( const l of ['history', 'fine', 'stats'] ) I.cache.layers[l].delete(id);
@@ -33,8 +33,7 @@ const draw = f => `(()=>{
              plateaus: d.filter(p => p.hecPlateauEnd).length,
              wrong: d.filter((p, i) => i > 0 && p.hecPlateauEnd && p.y !== d[i - 1].y).map(p => p.y),
              // (each plateau: the value it holds)
-             held: d.filter((p, i) => i > 0 && p.hecPlateauEnd).map(p => p.y),
-             endPlateau: !!d[d.length - 1]?.hecPlateauEnd };
+             held: d.filter((p, i) => i > 0 && p.hecPlateauEnd).map(p => p.y) };
 })()`;
 // (rows every step ms from t0 to t1, each value v(t))
 const every = `(t0, t1, step, v, mk) => { const r = []; for( let t = t0; t < t1; t += step ) r.push(mk(t, v(t))); return r; }`;
@@ -48,7 +47,7 @@ module.exports = async function()
     let t = await openCard(card('6d'), { height: 900, mock: { series: true, fail: FAIL } });
     await t.wait(1500);
 
-    await t.step('the history of a day, the statistics of the next ones, the history of the last minutes: no silence across the statistics — no plateau holding the history\'s old value, nothing back in time', async () => {
+    await t.step('the history of a day, the statistics of the next ones, the history of the last minutes: no silence across the statistics — no plateau holding the history\'s old value, nothing back in time; dashed after the last value only', async () => {
         const r = await t.E(draw(`(day, now, H, S) => { const every = ${every};
             return [
                 // (two days ago, 12:00 to 18:00: a value every 10 minutes, ending at 31)
@@ -60,17 +59,17 @@ module.exports = async function()
                 // its day's answer, whatever the hour)
                 ...[1, 0].map(slot => ({ layer: 'history', slot, from: now - 15 * 60e3, rows: every(now - 15 * 60e3, now, 300e3, t => t < now - 8 * 60e3 ? 43 : 44, H).filter(r => ( r.last_changed < day(0) ) === ( slot === 1 )) })),
             ]; }`));
-        return r.source === 'fine' && r.n > 100 && r.back === -1 && r.wrong.length === 0 && r.plateaus === 0 ? true : JSON.stringify(r);
+        return r.source === 'fine' && r.n > 100 && r.back === -1 && r.wrong.length === 0 && r.held.every(y => y === 44) ? true : JSON.stringify(r);
     });
 
-    await t.step('the statistics up to the end, no history after them: no ongoing silence drawn from the history\'s last value', async () => {
+    await t.step('the statistics up to the end, no history after them: dashed from their end at their last value, never the history\'s', async () => {
         const r = await t.E(draw(`(day, now, H, S) => { const every = ${every};
             return [
                 { layer: 'history', slot: 2, rows: every(day(2) + 12 * 3600e3, day(2) + 18 * 3600e3, 600e3, t => 31, H) },
                 { layer: 'fine', slot: 1, rows: every(day(1), day(0), 300e3, t => 33, S) },
                 { layer: 'fine', slot: 0, rows: every(day(0), now - 20 * 60e3, 300e3, t => 36, S) },
             ]; }`));
-        return r.n > 100 && r.back === -1 && !r.endPlateau && r.plateaus === 0 ? true : JSON.stringify(r);
+        return r.n > 100 && r.back === -1 && r.held.join() === '36' ? true : JSON.stringify(r);
     });
 
     await t.step('a silence shorter than a column of pixels, at every place in a column: nothing drawn back in time', async () => {
@@ -174,7 +173,7 @@ module.exports = async function()
                 for( let x = tb; x < tb + 6 * H; x += H ) raw.push({ t: x, y: 2 });
                 s.push({ x: tb - H, y: 1.5, columnFrom: from, columnTo: tb + H });
                 for( let x = tb + 2 * H; x < tb + 6 * H; x += H ) s.push({ x, y: 2, columnFrom: x - H / 2, columnTo: x + H / 2 });
-                const out = I._applySilencePlateaus(s, raw, false), x = p => p.x;
+                const out = I._applySilencePlateaus(s, raw), x = p => p.x;
                 return { ends: out.filter(p => p.hecPlateauEnd).map(p => ( x(p) - tb ) / H), back: out.findIndex((p, i) => i > 0 && x(p) < x(out[i - 1])) };
             };
             const ta = T + 5 * 24 * H, tb = ta + 24 * H;

@@ -7,7 +7,7 @@ import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
 import { HistoryCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "./history-csv-exporter.js";
-import { stateColors, stateColorsDark, parseColor, buttonsColor, UI_COLOR_DEFAULTS, TRANSPARENT } from "./history-default-colors.js";
+import { parseColor, buttonsColor, UI_COLOR_DEFAULTS, TRANSPARENT } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import { EntityStore } from "./history-entity-store.js";
 import { CardConfig, namesGiven } from "./card-config.js";
@@ -31,6 +31,7 @@ import "./history-info-panel.js"
 import { Version } from "./version.js";
 import { perf } from "./card-perf.js";
 import { listenStates } from "./live-states.js";
+import { shownTimeZone, showTimesIn } from "./time-zone.js";
 import { TRY_AGAIN_MS, pauseAfter, askWithoutPause } from "./ha-requests.js";
 
 // --------------------------------------------------------------------------------------
@@ -50,8 +51,6 @@ export class HistoryCardState {
         this.statsExporter = new StatisticsCSVExporter();
         this.entitiesExporter = new EntitiesCSVExporter();
 
-        this.stateColors = stateColors;
-        this.stateColorsDark = stateColorsDark;
 
         this.ui = {};
         this.ui.dateSelector  = [];
@@ -318,6 +317,7 @@ export class HistoryCardState {
         let locale = this._hass.language ? this._hass.language : 'en-GB';
 
         setLanguage(locale);
+        showTimesIn(shownTimeZone(this._hass));
         // (the default title in the user's language: "(new)" translated)
         if( this.ui.defaultTitle && versionIsNew ) this.byId('maincard')?.setAttribute('header', defaultTitle());
 
@@ -480,12 +480,9 @@ class HistoryExplorerCard extends HTMLElement
         // narrower one; contained in its width, it adds none to what holds it)
         this.style.display = 'block';
         this.style.contain = 'inline-size';
-        this._keepEditorRoom();
-        // (its width never held by its content — its graphs' canvases, its field, sized in px:
-        // in a grid or a flex (a layout card's — custom:grid-layout), an element is no narrower
-        // than its content unless min-width 0, so the card would follow a wider screen and
-        // never a narrower one; Home Assistant's own views give their columns min-width 0)
+        // (for a browser without that containment: no least width)
         this.style.minWidth = '0';
+        this._keepEditorRoom();
         clearTimeout(this._letGoTid);
         // (made off the page: built now — or the card it replaces, off the page by now, taken back)
         this._buildPending();
@@ -566,21 +563,9 @@ class HistoryExplorerCard extends HTMLElement
         return true;
     }
 
-    // Home Assistant gives a card preview: true in its card editor's window (hui-dialog-edit-
-    // card.ts), and also on the dashboard while it's edited (hui-view.ts, hui-section.ts,
-    // hui-panel-view.ts) — so not used for the room. In the card editor's window only, room
-    // kept under the card for its menus and the entity selector's lists to open in: its
-    // preview scrolls, and is no higher than the card when its YAML is short — a menu that
-    // doesn't fit in it closes at once (card-menus.js followAnchor); on the dashboard being
-    // edited, none: nothing cuts the card there (hui-card-edit-mode)
-    set preview(on)
-    {
-        this._preview = !!on;
-    }
-    get preview() { return !!this._preview; }
-
     // Whether the card is in Home Assistant's card editor's window: one of its parents, through
-    // the shadow roots, is it
+    // the shadow roots, is it (the preview Home Assistant gives a card isn't enough: true too on
+    // the dashboard while it's edited — hui-view.ts, hui-section.ts, hui-panel-view.ts)
     _inCardEditor()
     {
         for( let n = this.parentNode ?? this.getRootNode()?.host; n; n = n.parentNode ?? n.host )
@@ -588,7 +573,10 @@ class HistoryExplorerCard extends HTMLElement
         return false;
     }
 
-    // The room under the card in the card editor's window (see preview), on or off
+    // The room under the card in the card editor's window, on or off, for its menus and the
+    // entity selector's lists to open in: the preview there scrolls, and is no higher than the
+    // card when its YAML is short — a menu that doesn't fit in it closes at once (card-menus.js
+    // followAnchor); on the dashboard being edited, none: nothing cuts the card there
     _keepEditorRoom()
     {
         const on = this._inCardEditor();
@@ -615,10 +603,14 @@ class HistoryExplorerCard extends HTMLElement
         const _theme = `${hass.selectedTheme?.dark}|${hass.themes?.darkMode}`;
         if( this._theme !== undefined && _theme !== this._theme ) requestAnimationFrame(() => this.instance?.contentValid && this.instance.followTheme(this.instance._darkBackground()));
         this._theme = _theme;
+        // (the time zone of the user's profile changed: made again in it)
+        const _tz = shownTimeZone(hass), _was = this._tz;
+        this._tz = _tz;
+        if( _was !== undefined && _tz !== _was ) { this.instance._hass = hass; return void this.buildAgain(); }
         // (Home Assistant's connection back)
         if( hass.connected && this.instance._hass.connected === false ) askWithoutPause();
         this.instance._hass = hass;
-        // (Home Assistant's clock: see card-history.js noteHaClock)
+        // (WORKAROUND: Home Assistant's clock told by its states — BRANCH.md, Workarounds)
         this.instance.noteHaClock(hass);
         // (a card taken back: what came while it was off the page asked, as a refresh does —
         // the same one as for the states changed meanwhile, see scheduleAutoRefresh: one refresh)
@@ -739,7 +731,8 @@ class HistoryExplorerCard extends HTMLElement
         this.innerHTML = html;
     }
 
-    // The height of your card. Home Assistant uses this to automatically distribute all cards over the available columns.
+    // The height of your card. Home Assistant uses this to automatically distribute all cards over
+    // the available columns.
     getCardSize()
     {
         return 3;

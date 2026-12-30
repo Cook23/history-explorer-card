@@ -22,7 +22,6 @@ const CLOSE_CONFIRM_MS = 1000;
 const GESTURE_FIELDS = ['hidden', 'showPoints', ...PLACEMENT_FIELDS, 'yAxisLock'];
 
 const Chart = window.HXLocal_Chart;
-const moment = window.HXLocal_moment;
 
 export class CardGestures
 {
@@ -125,7 +124,7 @@ export class CardGestures
         }
     }
 
-    // Home Assistant's dialog of the entity of curve e of graph g — with the card's info panel
+    // Home Assistant's dialog of curve e's entity — with the card's info panel
     // in it, when it's on, showing that curve as it looks here (keepInfoLook) — from a click on
     // its value (its tapAction, by default) or its menu's Info. An attribute's curve: its
     // entity's dialog, as the entity looks there (the dialog can't show an attribute, nor the
@@ -303,7 +302,7 @@ export class CardGestures
             const _ms = this._panRestMs - info.deltaFactor * this.rangeMs();
             const _s = Math.trunc(_ms / 1000);
             this._panRestMs = _ms - _s * 1000;
-            if( _s ) this.moveTimeWindow(moment(this.startTime).add(_s, "second"));
+            if( _s ) this.moveTimeWindow(this.windowTimes()[0] + _s * 1000);
         } else {
             this.state.drag = false;
             this.state.updateCanvas = null;

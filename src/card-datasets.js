@@ -5,9 +5,9 @@
 import { parseColorValue, parseFillValue, fillValue, translucent, TRANSPARENT, colorForValue, isColorSeries, isBlendable, blendedColorForValue } from "./history-default-colors.js";
 import { seriesId, seriesOf, isDirectionAttribute, isNotDirectionName, msOf, HOUR_MS, DAY_MS } from "./history-series.js";
 import { barColumns, RAW_INTERVAL, STATE_NOT_LISTED, minMaxBand, INDIRECT_OPTIONS, isCurveType } from "./history-options.js";
-import { heldValues, groupValues, withEmptyGroups, groupOf, DIFFERENCES, meanOf, wrapDiff, wrap, inTurn } from "./history-stats.js";
+import { heldValues, groupValues, withEmptyGroups, groupOf, sourceOf, measuredIn, pointOf, DIFFERENCES, meanOf, wrapDiff, wrap, inTurn } from "./history-stats.js";
 import { perf } from "./card-perf.js";
-import { maxOf, insertAll } from "./history-arrays.js";
+import { insertAll, appendAll } from "./history-arrays.js";
 import { isMissingState, numberOf, isNumber } from "./history-units.js";
 import { chooseYAxis, shownRange, hourly } from "./card-yscale.js";
 import { keyOf } from "./history-entity-store.js";
@@ -67,8 +67,9 @@ export class CardDatasets
     // Option k of entity e (INDIRECT_OPTIONS) at time t (ms) for the value v, or undefined
     // when none applies: (t, v) => its value — thresholds compare v, or the series' value they
     // name; a series' state holds it. An angle's v, in whatever turn its curve places it: compared as its
-    // value (inTurn). Its color: blended from a threshold to the next (blendsColor). null when e's option is a value itself — nothing to
-    // evaluate. history: the history of the series read, by id (see optionSeriesIds)
+    // value (inTurn). Its color: blended from a threshold to the next (blendsColor). null when e's
+    // option is a value itself — nothing to evaluate. history: the history of the series read, by
+    // id (see optionSeriesIds)
     _optionFunction(e, k, history)
     {
         const _ce = optionSeriesOf(e, k);
@@ -218,12 +219,12 @@ export class CardDatasets
     //   virtual point at t0 − mean on the plateau), so the spline only ever joins values
     //   the source actually reported at its usual rhythm.
     // Plateaus are marked for Chart.js (hecPlateauEnd on the point ending one: straight,
-    // dashed segment; hecVirtual: curve-shaping only, never shown or hovered). An ongoing
-    // silence (last value to now / the end of the window) is a plateau too.
+    // dashed segment; hecVirtual: curve-shaping only, never shown or hovered). (What
+    // goes on after the last value, a plateau too: in every mode, see _lineSamples.)
     // Note: Home Assistant only records a value when it changes, so a "silence" here is
     // "no new value recorded" — a steady source looks the same, and the plateau is
     // equally right for it (the last value still holds).
-    _applySilencePlateaus(s, raw, extended)
+    _applySilencePlateaus(s, raw)
     {
         if( raw.length < 3 || s.length < 2 ) return s;
 
@@ -246,10 +247,6 @@ export class CardDatasets
         const _limit = () => Math.max(mean + 3 * Math.sqrt(Math.max(0, m2 - mean * mean)) + 100, 1000);
 
         const tOf = p => msOf(p.x);
-        // (the values known may go past what's drawn — a window in the past —: the ongoing
-        // silence judged at the last value at or before the end drawn, by the limit then)
-        const _endT = tOf(s[s.length - 1]);
-        let _limitEnd = _limit(), _lastIn = raw[0].t <= _endT ? raw[0] : null;
         const gaps = [];
         for( let i = 1; i < raw.length; i++ ) {
             const dt = raw[i].t - raw[i - 1].t;
@@ -257,21 +254,20 @@ export class CardDatasets
             const limit = _limit();
             let dtStat = dt;
             if( dt > limit ) {
-                gaps.push({ ta: raw[i - 1].t, y: raw[i - 1].y, tb: raw[i].t, lead: mean });
+                gaps.push({ from: raw[i - 1], tb: raw[i].t, lead: mean });
                 dtStat = limit;
             }
             mean = 0.9 * mean + 0.1 * dtStat;
             m2   = 0.9 * m2   + 0.1 * dtStat * dtStat;
-            if( raw[i].t <= _endT ) { _limitEnd = _limit(); _lastIn = raw[i]; }
         }
 
         const out = s.slice();
 
         // Inserts the plateau start point (the last value before the silence) right before
         // index k, unless it's already there — decimation may have dropped it
-        const ensureStart = (k, ta, y) => {
-            if( k > 0 && tOf(out[k - 1]) >= ta ) return k;
-            out.splice(k, 0, { x: ta, y });
+        const ensureStart = (k, { t, y, live }) => {
+            if( k > 0 && tOf(out[k - 1]) >= t ) return k;
+            out.splice(k, 0, { x: t, y, live });
             return k + 1;
         };
 
@@ -287,19 +283,11 @@ export class CardDatasets
             let _at = k, _end = gap.tb - gap.lead;
             if( out[k - 1].columnTo > gap.tb || tOf(out[k - 1]) >= _end ) {
                 const _from = out[k - 1].columnFrom;
-                if( _from == null || _from <= gap.ta ) continue;
+                if( _from == null || _from <= gap.from.t ) continue;
                 _at = k - 1; _end = _from;
             }
-            _at = ensureStart(_at, gap.ta, gap.y);
-            k = this._insertPlateau(out, _at, _end, gap.y);
-        }
-
-        // Ongoing silence: from the last recorded value to the extension point at the end
-        const last = _lastIn;
-        const end = out[out.length - 1];
-        if( extended && last && tOf(end) - last.t > _limitEnd ) {
-            const kEnd = ensureStart(out.length - 1, last.t, last.y);
-            out[kEnd].hecPlateauEnd = true;
+            _at = ensureStart(_at, gap.from);
+            k = this._insertPlateau(out, _at, _end, gap.from.y);
         }
 
         return out;
@@ -319,6 +307,25 @@ export class CardDatasets
         }
         insertAll(out, at, _points);
         return at + _points.length;
+    }
+
+    // Value v (heldValues') going on until until, put in a curve's points s before index at, as a
+    // silence's plateau — after its period's end, for statistics: nothing new until then —: from
+    // the point drawn before, or its own, not drawn (its column's mean past until: see
+    // _withGaps) → the index after it
+    _goOn(s, at, v, until)
+    {
+        let p = s[at - 1];
+        if( !p ) return at;
+        if( msOf(p.x) < v.t && !( p.columnTo > v.t ) ) insertAll(s, at++, [p = pointOf(v)]);
+        if( p.y === null || msOf(p.x) >= until ) return at;
+        const _covered = v.stat ? Math.min(v.end, until) : undefined;
+        if( msOf(p.x) < _covered ) insertAll(s, at++, [{ x: _covered, y: v.y, hecVirtual: true }]);
+        if( _covered >= until ) return at;
+        // (its column lasting until then: up to the value itself, no plateau)
+        const k = this._insertPlateau(s, at, until, v.y);
+        if( k === at ) insertAll(s, at, [{ x: until, y: v.y, hecVirtual: true }]);
+        return Math.max(k, at + 1);
     }
 
     // The times graph g draws (ms): the window's start and end, until when it has something to show
@@ -433,11 +440,12 @@ export class CardDatasets
         return [Math.floor(t0 / C) * C, t1];
     }
 
-    // Is series id drawn from all the cache knows of it (knownHistory) — a curve in smart mode,
-    // its silences worked out there: drawn again when its history outside the window comes
+    // Is series id drawn from more than the window — a curve in smart mode, its silences worked out from
+    // all the cache knows of it (knownHistory); a timeline, its first state since it began —: drawn again
+    // when its history outside the window comes
     drawnFromKnownHistory(id)
     {
-        return this.graphs.some(g => g.entities.some(e => e.entity === id && this.lineModeOf(e) === 'smart'));
+        return this.graphs.some(g => g.entities.some(e => e.entity === id && ( g.type === 'timeline' || this.lineModeOf(e) === 'smart' )));
     }
 
     // Entity e's band (showMinMax, see minMaxBand) for a point of a column with count values —
@@ -455,7 +463,7 @@ export class CardDatasets
     // (columns) holding more than one (or an hour of statistics, its rows marked statistics),
     // one point: their mean (weighted by how long each lasted) at the middle of the time
     // they cover, with their min and max (columnMin, columnMax), that time (columnFrom, columnTo) and
-    // whether statistics are in it (statistics: their period, statisticsPeriod) — what the screen can show of them, the
+    // where they come from (sourceOf) — what the screen can show of them, the
     // columns on a grid of time fixed from 1970 (the same from one refresh, or one part of
     // a long window, to the next); the band between their min and max (yMin, yMax) where
     // showMinMax wants it (bandWanted) —, its last value carried to the end of the window
@@ -464,11 +472,10 @@ export class CardDatasets
     {
         let s = [];
         const _until = w.until;
+        const { values: _values, gaps: _gaps } = held, _last = _values[_values.length - 1];
         // (fixedValue — mini-graph-card's fixed_value: its last value, flat over the whole
-        // window)
-        const _latest = held.values[held.values.length - 1];
-        const { values: _values, gaps: _gaps } = this.resolveOption(e, 'fixedValue') && _latest
-            ? { values: [{ ..._latest, t: w.start, end: _until, min: _latest.y, max: _latest.y, stat: false }], gaps: [] } : held;
+        // window: drawing only, no value there)
+        if( this.resolveOption(e, 'fixedValue') && _last ) return [w.start, _until].map(x => ({ x, y: _last.y, hecVirtual: true }));
 
         // (the groups the values are put in: each column of pixels — or, aggregated
         // (_groupsOf), the groups asked, never narrower than a column)
@@ -476,14 +483,21 @@ export class CardDatasets
         // (a run of statistics held: its first period only, the rest is drawn as a silence — see _heldPlateaus)
         const _start = G.start(w.start), _held = groupValues(_values, G, _start, _until).map(g => ({ ...g, parts: g.parts.filter(p => !p.silence) })).filter(g => g.parts.length);
         const _groups = _agg.explicit ? withEmptyGroups(_held, G, _start, _until) : _held;
+        // (aggregated, a group without a value: does the last one only go on there, none coming before
+        // the window's end or a gap? — dashed, as _goOn's; not a difference: 0 is what it gives)
+        const _goesOn = from => {
+            if( !_agg.explicit || DIFFERENCES.includes(_agg.func) ) return false;
+            const _next = _values.find(v => v.t >= from);
+            return !_next || _gaps.some(g => g >= from && g < _next.t);
+        };
         _groups.forEach(({ from, to, parts }, k) => {
             const _own = parts.filter(p => p.own), prev = _groups[k - 1];
             const _from = _agg.explicit ? from : parts[0].a, _to = _agg.explicit ? Math.min(to, Math.max(_until, from)) : parts[parts.length - 1].b;
             // (aggregated, a group without a value: the point before; none for a difference: 0 — as
-            // mini-graph-card does; within a gap: none, the curve broken there)
+            // mini-graph-card does —: drawing only; within a gap: none, the curve broken there)
             if( !parts.length ) {
                 const _gap = _gaps.some(t => t <= from && !_values.some(v => v.t > t && v.t <= from));
-                s.push({ x: ( _from + _to ) / 2, y: _gap ? null : DIFFERENCES.includes(_agg.func) ? 0 : s[s.length - 1]?.y });
+                s.push({ x: ( _from + _to ) / 2, y: _gap ? null : DIFFERENCES.includes(_agg.func) ? 0 : s[s.length - 1]?.y, hecVirtual: true, hecPlateauEnd: !_gap && _goesOn(from) });
                 return;
             }
             // (a column of pixels without a value recorded in it: nothing to show there — but after one
@@ -496,30 +510,25 @@ export class CardDatasets
                 return;
             }
             // (a single value of its own drawn as recorded, unless aggregated)
-            if( !_agg.explicit && _own.length === 1 && !_own[0].v.stat ) { s.push({ x: _own[0].a, y: _own[0].v.y }); return; }
+            if( !_agg.explicit && _own.length === 1 && !_own[0].v.stat ) { s.push(pointOf(_own[0].v)); return; }
             // (an angle's in the turn it's placed in)
-            const { y, lo, hi } = groupOf(_agg.func, parts, this.circularPeriodOf(e)), stat = parts.some(p => p.v.stat);
-            const p = { x: ( _from + _to ) / 2, y, columnMin: lo, columnMax: hi, columnFrom: _from, columnTo: _to, statistics: stat };
-            // (a group with no value recorded in it — only one in force: drawing only, never shown
+            const { y, lo, hi } = groupOf(_agg.func, parts, this.circularPeriodOf(e)), _source = sourceOf(parts);
+            const p = { x: ( _from + _to ) / 2, y, columnMin: lo, columnMax: hi, columnFrom: _from, columnTo: _to, ..._source };
+            // (a group with no value measured in it — only one in force: drawing only, never shown
             // nor hovered)
-            if( !_own.length ) p.hecVirtual = true;
-            // (the statistics' period: 5 minutes, an hour — the coarsest in the column)
-            if( stat ) p.statisticsPeriod = maxOf(parts.map(x => x.v.period));
+            if( !measuredIn(parts) ) Object.assign(p, { hecVirtual: true, hecPlateauEnd: _goesOn(from) });
             // (its band over its time only: Chart.js links it to the next point's only where
             // their times meet — see showMinMax)
             // (one side only — min, max —: from the curve to that side)
-            const _band = this.bandWanted(e, stat, _agg.explicit ? 2 : parts.length);
+            const _band = this.bandWanted(e, _source.statistics, _agg.explicit ? 2 : parts.length);
             if( _band ) Object.assign(p, { yMin: _band.min ? lo : y, yMax: _band.max ? hi : y, xMin: _from, xMax: _to });
             s.push(p);
         });
 
         // The last value carried to the end of the window, or to now when the window
-        // reaches it (aggregated: its groups go there)
-        let _extended = false;
-        if( !_agg.explicit && s.length > 0 && s[s.length-1].x < _until && _values.length && !_gaps.some(g => g > _values[_values.length - 1].t) ) {
-            s.push({ x: _until, y: _values[_values.length - 1].y });
-            _extended = true;
-        }
+        // reaches it (aggregated: its groups go there), as a silence (_goOn) — but a gap
+        // before that: until it (_withGaps)
+        if( !_agg.explicit && s.length > 0 && s[s.length-1].x < _until && _last && !_gaps.some(g => g > _last.t && g < _until) ) this._goOn(s, s.length, _last, _until);
 
         if( !_agg.explicit && this.lineModeOf(e) === 'smart' ) {
             // Silences are detected on every value of the history the cache knows of the entity
@@ -531,12 +540,9 @@ export class CardDatasets
             const _toValue = this.valueFunctionOf(e, true), _period = this.valuePeriodOf(e, true);
             for( const x of this.knownHistory(e.entity) ) {
                 const y = numberOf(this.internalValue(e, x.state, _toValue, _period));
-                if( !isNaN(y) ) _raw.push({ t: x.t, y, afterStats: x.afterGap });
+                if( !isNaN(y) ) _raw.push({ t: x.t, y, afterStats: x.afterGap, live: x.live });
             }
-            // (an ongoing silence only after a value of the history: statistics last until
-            // their end)
-            const _last = _values[_values.length - 1];
-            s = this._applySilencePlateaus(s, _raw, _extended && !!_last && !_last.stat);
+            s = this._applySilencePlateaus(s, _raw);
             s = this._heldPlateaus(s, _values, _until);
         }
 
@@ -564,16 +570,19 @@ export class CardDatasets
     }
 
     // A curve's points s broken at each gap (its time, after a value — see _lineSamples): the
-    // value before it held until it — never the point drawn, a column's mean —, then nothing until the
-    // next value (a null point: Chart.js breaks the line there); no point drawn within it
+    // value before it goes on until it (_goOn), then nothing until the next value (a null point:
+    // Chart.js breaks the line there); no point drawn within it
     _withGaps(s, values, gaps, until)
     {
         for( const g of gaps ) {
+            // (past what's drawn, nothing after it: nothing to break)
+            if( g >= until && !s.some(p => p.x > g) ) continue;
             const _next = values.find(v => v.t > g)?.t ?? until;
             const _prev = values.filter(v => v.t < g).pop();
             s = s.filter(p => p.x <= g || p.x >= _next);
             const i = s.findIndex(p => p.x > g);
-            insertAll(s, i < 0 ? s.length : i, _prev ? [{ x: g, y: _prev.y }, { x: g, y: null }] : [{ x: g, y: null }]);
+            const k = i < 0 ? s.length : i;
+            insertAll(s, _prev ? this._goOn(s, k, _prev, g) : k, [{ x: g, y: null }]);
         }
         return s;
     }
@@ -621,30 +630,33 @@ export class CardDatasets
             if( from < _start || from > _end ) continue;
             const x = from + G.length / 2;
             // (the time it covers, as a curve's column — its tooltip's title)
-            s.push({ x, y, columnFrom: from, columnTo: to, statistics: parts.some(p => p.v.stat) });
+            // (no value measured in it, but a difference — nothing added is what it gives —: never shown)
+            s.push({ x, y, columnFrom: from, columnTo: to, ...sourceOf(parts), hecVirtual: !DIFFERENCES.includes(_func) && !measuredIn(parts) });
         }
         return s;
     }
 
-    // A timeline's rows: [start, end, state] blocks within the window, from its states (heldValues',
-    // each as it is) — states following each other that are each narrower than MERGE_PX pixels merged
-    // into one block ('multiple'): too thin to tell apart or to point at, unlike a wider one, always
-    // drawn; a short state alone, and the last one, keep their own
+    // A timeline's rows: [start, end, state, undefined, where it comes from (sourceOf)] — as an arrowline's
+    // (_arrowRow) —, since when (since: before the window's start too; undated: at least) — blocks
+    // within the window, from its states (heldValues', each as it is) — states following each other
+    // that are each narrower than MERGE_PX pixels merged into one block ('multiple'): too thin to
+    // tell apart or to point at, unlike a wider one, always drawn; a short state alone, and the
+    // last one, keep their own
     _timelineRows(values, w)
     {
         const _start = w.start, _end = w.until, _merge = MERGE_PX * w.column;
         // (a state in force repeated: one block, judged by its whole length)
         const _blocks = [];
-        for( const { t, end, y } of values ) {
-            const _last = _blocks[_blocks.length - 1];
-            if( _last?.y === y ) _last.end = end; else _blocks.push({ t, end, y });
+        for( const v of values ) {
+            const { t, end, y } = v, _last = _blocks[_blocks.length - 1], part = { v, own: true };
+            if( _last?.y === y ) { _last.end = end; _last.parts.push(part); } else _blocks.push({ t, end, y, parts: [part] });
         }
         const out = [];
         _blocks.forEach((b, k) => {
             const _last = out[out.length - 1], thin = b.end - b.t < _merge && k < _blocks.length - 1;
-            if( thin && _last?.thin ) { _last.end = b.end; _last.y = 'multiple'; } else out.push({ ...b, thin });
+            if( thin && _last?.thin ) { _last.end = b.end; _last.y = 'multiple'; appendAll(_last.parts, b.parts); } else out.push({ ...b, thin });
         });
-        return out.filter(b => b.end >= _start && b.t <= _end).map(b => [Math.max(b.t, _start), Math.min(b.end, _end), String(b.y)]);
+        return out.filter(b => b.end >= _start && b.t <= _end).map(b => [Math.max(b.t, _start), Math.min(b.end, _end), String(b.y), undefined, { ...sourceOf(b.parts), since: b.t, undated: b.parts[0].v.undated }]);
     }
 
     // An arrowline's arrows' length (arrowLength) for entity e of graph g: undefined, none set
@@ -694,9 +706,9 @@ export class CardDatasets
         return { arrowColors: _looks?.map(l => l.color), arrowBackgrounds: _looks?.map(l => l.fill ?? TRANSPARENT) };
     }
 
-    // A timeline's blocks' fill, each block's (_ofBlocks): the dataset's blockFills (deps/timeline.js.md) — undefined when e's
-    // fill is a value itself (the dataset's blockFill, the same for every block). history:
-    // the history of the series read, by id
+    // A timeline's blocks' fill, each block's (_ofBlocks): the dataset's blockFills
+    // (deps/timeline.js.md) — undefined when e's fill is a value itself (the dataset's blockFill,
+    // the same for every block). history: the history of the series read, by id
     _timelineFills(e, s, history)
     {
         const fillFn = this._optionFunction(e, 'fill', history);
@@ -778,14 +790,14 @@ export class CardDatasets
     // length's mean (undefined: none), { lo, hi — the lowest and highest, as differences to the mean
     // —, lenMin, lenMax, span — how long its values last —, lenSpan — those with a length —, lenWeight
     // — Σ how long × |length| —, byLen — their mean weighted by it (arrowWeighting: length) —,
-    // statistics, statisticsPeriod, sides — showMinMax's sides there (bandWanted) —, turn, alone }]
+    // where its values come from (sourceOf), sides — showMinMax's sides there (bandWanted) —, turn, alone }]
     _arrowRow(e, parts)
     {
         const P = this.circularPeriodOf(e), _d = p => p.b - p.a, _y = p => p.v.y, _withLen = parts.filter(p => p.v.len !== undefined);
         const m = meanOf(parts, P, _y, _d, p => p.v.min, p => p.v.max), _len = meanOf(_withLen, 0, p => p.v.len, _d);
         const _sum = (l, f) => l.reduce((s, p) => s + f(p), 0), _byLength = p => _d(p) * Math.abs(p.v.len), lenWeight = _sum(_withLen, _byLength);
         const _shown = v => P ? wrap(v, P) : v;
-        const statistics = parts.some(p => p.v.stat), statisticsPeriod = maxOf(parts.map(p => p.v.period));
+        const _source = sourceOf(parts);
         // (a circular entity's turn: its values followed in time order, each the shortest way
         // from the one before — from the first, how far it went each way and where it ended:
         // the turns of the rows of an arrow's zone joined, a whole turn or more seen, see
@@ -797,7 +809,7 @@ export class CardDatasets
                   span: _sum(parts, _d), lenSpan: _sum(_withLen, _d), lenWeight,
                   // (the direction weighted by how long × |length|)
                   byLen: lenWeight > 0 ? _shown(meanOf(_withLen, P, _y, _byLength).mean) : undefined,
-                  statistics, ...( statisticsPeriod ? { statisticsPeriod } : {} ), sides: this.bandWanted(e, statistics, 2),
+                  ..._source, sides: this.bandWanted(e, _source.statistics, 2),
                   turn: P ? { first: _shown(_y(parts[0])), lo, hi, last: u } : undefined,
                   // (a value alone: which one — its row joined to the next column's when it's alone there too)
                   alone: parts.length === 1 ? parts[0].v : undefined }];

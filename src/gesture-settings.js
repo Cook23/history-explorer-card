@@ -1,7 +1,8 @@
 // The gesture thresholds: super-global — the same for every card and info panel of the
 // page, set in a card's YAML (gestures:) or in the options menu, the last one to speak
 // winning (see CardStorage._resolveGestures), always saved, on every device (card-storage.js:
-// localGestures, keepGestures). They are Chart.js's own (Chart.defaults.global.gestures, see deps/chart-hec.js):
+// localGestures, keepGestures). They are Chart.js's own (Chart.defaults.global.gestures, see
+// deps/chart-hec.js):
 //   longPress (mouse and pen), longPressTouch (finger) — ms: a press held this long is a
 //     long press; a second press within this long of a release is a double-click or a
 //     tap-then-drag; a tap keeps the page from scrolling over a draggable zone this long;

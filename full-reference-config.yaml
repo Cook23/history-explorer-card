@@ -266,7 +266,7 @@ graphs:
       # The right Y axis' labels (show_labels_secondary), the same way
       labelsRight: True
 
-      # The plot lined up with the other graphs': auto (the default: left, none on a card narrower than 300 px), none,
+      # The plot lined up with the other graphs': auto (the default: justified on a card 1000 px wide or more, else none), none,
       # left (its left side), or justified (both sides). The graphs of a block: justified together
       alignment: auto
 

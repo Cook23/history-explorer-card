@@ -40,9 +40,6 @@ function _diff(v, base)
 }
 // (a bar interval's YAML name)
 const _intervalName = code => BAR_INTERVALS.find(i => i.code === code)?.yaml;
-// (a fill's value as the YAML writes it: light for true)
-// (option k's value v as the YAML writes it: a bar interval by its name, a soft bound with its
-// '~', a value read indirectly — thresholds, a series — as written: see indirectYaml)
 // (a graph's options kept under names of their own — cursorMode… — written in their block:
 // cursor.mode…, see GRAPH_BLOCK_KEYS; the card's, as its YAML writes them: its blocks)
 function _inBlocks(o)
@@ -51,6 +48,8 @@ function _inBlocks(o)
         for( const [k, name] of Object.entries(keys) ) if( o[name] !== undefined ) { o[block] = { ...( o[block] ?? {} ), [k]: o[name] }; delete o[name]; }
     return o;
 }
+// (option k's value v as the YAML writes it: a bar interval by its name, a soft bound with its
+// '~', a value read indirectly — thresholds, a series — as written: see indirectYaml)
 const _yamlValue = (k, v) => k === 'interval' ? _intervalName(v) : BOUND_OPTIONS.includes(k) ? boundText(v)
     : INDIRECT_OPTIONS.includes(k) && v !== undefined ? indirectYaml(v) : v;
 

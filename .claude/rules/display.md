@@ -84,6 +84,10 @@ meilleure utilisation de l'espace en priorisant les intérêts fonctionnels"). I
 A lower priority never costs a higher one: an alignment that only looks good (4) never takes
 room from the curves (2).
 
+`alignment: auto` (set by the user): `justified` on a card 1000 px wide or more (`WIDE_CARD_PX`) — room
+to spare, and the only one where the same time is in line on every graph —, else `none`, for every
+kind of graph.
+
 **`auto`: a default that changes with the circumstances of the display is always the value
 `auto`**. Seen from the user — a beginner's preferred choice —, it means "do the best"
 ("fait au mieux"); for Claude, "do the best according to the circumstances of the display"
@@ -134,3 +138,11 @@ what is drawn at the edge — the units, the toolbar, a plot without an axis the
 "bord gauche poignée = bord gauche unité") —, their target cut a little by the card's edge.
 Never propose to reserve room for them: on a small screen room is short, and the card is
 there to show curves, not boxes of buttons.
+
+## Colors by day and by night
+
+Set by the user. A state's color says what it means: light grey, not known (`unknown`, `unavailable`);
+medium grey, at rest; a bright color, active; bright red, an alert or an error only. In a dark theme,
+the same colors, all multiplied by the same number, the greys too (`history-default-colors.js`
+`nightColor`) — never a color of its own by night, never a second list;
+the YAML's colors as they are.

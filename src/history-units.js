@@ -191,9 +191,10 @@ export function areSICompatible(unitA, unitB)
 // (the hysteresis — no curve going from one axis to the other at each window)
 const AXIS_SPLIT = 10, AXIS_JOIN = 3;
 
-// The Y axis of each of a graph's curves — curves, in order: { unit, imposed (axisCompatible), lo, hi: its least and its
-// most usually (all the card knows of it), in its unit's SI base (none known: undefined), side: the one it was on,
-// if any, own: its own (the YAML's, the menu's: kept as it is), mode: its automatic one
+// The Y axis of each of a graph's curves — curves, in order: { unit, imposed (axisCompatible), lo,
+// hi: its least and its most usually (all the card knows of it), in its unit's SI base (none known:
+// undefined), side: the one it was on, if any, own: its own (the YAML's, the menu's: kept as it
+// is), mode: its automatic one
 // (Y_AXIS_AUTO) }; gainOf(i, main): how many times higher curve i would be shown on the second
 // axis than on the axis it would share with curve main (none given: the sides decided kept)
 // → each one's side, 'left' or 'right' — a curve with its own side on it, the others as if it

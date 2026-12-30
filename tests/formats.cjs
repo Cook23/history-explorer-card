@@ -41,10 +41,10 @@ module.exports = async function()
         return out.map(o => i + ': ' + o); })`);
 
     for( const [name, win, w, edge, col] of [['normal', 1000, 700, 6, 49], ['normal', 870, 840, 8, 49], ['normal', 1300, 1000, 10, 49], ['normal', 1300, 1200, 13, 49], ['normal', 1700, 1600, 16, 49]] )
-        await t.step(`${name} — a card ${w} px wide: the units along their axes, ${col} px columns, margins of ${edge} px, the toolbar and the handle in line with them; the rows' names above them`, async () => {
+        await t.step(`${name} — a card ${w} px wide: the units along their axes, ${col} px columns, margins of ${edge} px, the toolbar and the handle in line with them; the rows' names above them; a timeline as wide as the card, from 1000 px lined up with the curves`, async () => {
             await size(win, w); const [l, r, tl] = await look(), e = await edges();
             return l.left === edge + col && l.right === edge + col && l.units.length === 2 && l.units.every(u => !u.across) && near(l.handle, edge) && e.every(x => near(x, edge))
-                && l.h === 250 && r.names.length === 1 && r.left === l.left && tl.names.length === 2 && tl.right === edge ? true : JSON.stringify({ l, r, tl, e });
+                && l.h === 250 && r.names.length === 1 && r.left === l.left && tl.names.length === 2 && tl.right === ( w < 1000 ? edge : l.right ) && tl.left === ( w < 1000 ? edge : l.left ) ? true : JSON.stringify({ l, r, tl, e });
         });
     await t.step('small — a window 400 px wide: the units above their axes, across, centred on their line, a line above the first graduation and one under the legend; 35 px columns, the graph 16 px higher', async () => {
         await size(400, 390); const [l] = await look();
@@ -67,10 +67,16 @@ module.exports = async function()
         await t.page.setViewportSize({ width: 1000, height: 1200 }); await t.wait(500); const [c] = await look();
         return a.left === 53 && b.left === 39 && b.units.every(u => u.across) && c.left === 53 && c.h === 250 ? true : JSON.stringify({ a, b, c });
     });
+    await t.step('a row\'s name nearer its own row than the one above, a timeline\'s and an arrowline\'s', async () => {
+        await size(1000, 700);
+        const r = await t.E(`el.instance.graphsInDisplayOrder().map(g => g.chart).filter(c => c._hecRowNames() && c.data.labels.length > 1).map(c => { const band = c.getDatasetMeta(0).controller.rowHeight(), n = c._hecRowNames(); return n[1].y - ( n[0].y + n[0].height + band ); })`);
+        return r.length > 0 && r.every(gap => gap >= 3.5) ? true : JSON.stringify(r);
+    });
     await t.step('a row\'s name above it: a click, a long press on it are the row\'s, on its band the plot\'s', async () => {
         await size(1000, 700);
         const r = await t.E(`(()=>{ const c = el.instance.graphsInDisplayOrder()[2].chart, n = c._hecRowNames(), v = c.getDatasetMeta(1).data[0]._view;
-            return [n.map(x => [c._hecContactAt(x.x + 5, x.y + x.height / 2), c._hecYAxisIndexAt(x.x + 5, x.y + x.height / 2)]), c._hecContactAt(v.x + v.width / 2, v.y + v.height / 2)]; })()`);
+            // (the first one's under the handle: its lower part)
+            return [n.map(x => [c._hecContactAt(x.x + 5, x.y + x.height * 0.8), c._hecYAxisIndexAt(x.x + 5, x.y + x.height * 0.8)]), c._hecContactAt(v.x + v.width / 2, v.y + v.height / 2)]; })()`);
         return r[0].every(([z, i], k) => z.zone === 'yAxis' && z.label === k && i === k) && r[1].zone === 'plot' ? true : JSON.stringify(r);
     });
     done(await t.close());

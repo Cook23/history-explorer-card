@@ -6,6 +6,7 @@
             "loading": "Loading…",
             "entity_source": "Entity source",
             "card_settings": "Card settings",
+            "source_live": "Live",
             "source_history": "History",
             "source_entities": "Entities",
             "source_statistics": "Statistics",

@@ -707,7 +707,9 @@ tooltip:
 
 **Its size** — `tooltip.size`: every tooltip has the same layout, in one of three sizes:
 - `full`:
-  - its title — where its first value comes from (`History`, or `Statistics` and their period: `5 min`, `1 h`) and its time: a value's own, or the time a column of values, a bar or a state covers (`27 Oct, 05:10:43 – 19:37:05`, the end's date only when it's another day);
+  - its title — where its first value comes from, and its time:
+    - `Live`: given by Home Assistant as it changed, its recorder not having written it yet (its `commit_interval`: 5 s by default) — always, for an [entity not recorded](#entities-not-recorded); `History`; `Statistics` and their period, `5 min` or `1 h`;
+    - a value's own time, or the time a column of values, a bar or a state covers (`27 Oct, 05:10:43 – 19:37:05`, the end's date only when it's another day); `<` before a time: earlier, Home Assistant doesn't say when;
   - then a line per value shown — its color box, its series' name and its value: a curve's or a bar's in its unit (`min / mean / max` for a column of values, its mean alone when the three are the same as shown — see [Data decimation](#data-decimation)), a timeline's state, an arrowline's value;
 - `compact` — its title is the time alone; then a line per value: its color box, its series' name at its shortest (as a narrow legend shortens it, see [Legend / entity labels](#legend--entity-labels)) and its value;
 - `slim` — no title; one value only, the one pointed at, whatever the behavior, on one line: its color box, its time and its value. The time leaves out its date when the window shown is a single day, or when the time axis shows each day; a span over several days keeps its dates;
@@ -1056,7 +1058,7 @@ Once a second axis is used, the curves are shared the same way, whatever the mod
 - **`yAxis`** — `left` or `right` on an entity (or in `entityOptions`) puts it on that side whatever its unit; on an item, a `group:` or the card, every curve that doesn't set its own — `yAxis: left` on the card keeps every graph on one axis, `yAxis: auto-unit` on an entity brings back the automatic choice;
 - **Graduations** — the left axis leads: it is graduated for its own curves alone, and the right one adapts to it. The right graduations are spaced like the left ones, and several fall level with them. When the left axis shows its 0, the right one's 0 is level with it, unless that would flatten the right curves to less than half their height. So swapping the curves' sides changes how they are drawn: put on the left the curves whose scale and 0 matter most. A bound, a step or the padlock comes first;
 - **Shared settings** — `ymin`, `ymax` and `ystepSize` apply to both axes.
-- **Graphs aligned** — `alignment` (on the card, in `entityOptions`, on an item, a `group:` or an entity, for its graph — or *Appearance ▸ Alignment* in a graph's menu or the card's) lines up the plots of the graphs that need it, and of those only — the card uses its room in this order: what you set first; then, by default, the curves' plot as large as possible, for the curves to be readable; then curves lined up to be compared by eye, those meant to be compared — a group's; then lined up to look good. A graph keeps on a side the room of the Y axes of the others it lines up with there, never more. It lines up the elements of one level: the graphs of a block of [linked graphs](#linked-graphs) with each other — `justified`, set on a graph of a YAML `group:` only —, and the blocks, each as one graph, and the graphs alone with the others that line up there too — `auto`, the default: `left`, `none` on a card narrower than 300 px (the curves' room first); `none`: neither side; `left`: the left side; `justified`: both, a graph without a right axis keeping the room of one when another has one, a timeline's or arrowline's too. The time axis' labels keep no room: a label at the plot's very edge that doesn't fit isn't shown.
+- **Graphs aligned** — `alignment` (on the card, in `entityOptions`, on an item, a `group:` or an entity, for its graph — or *Appearance ▸ Alignment* in a graph's menu or the card's) lines up the plots of the graphs that need it, and of those only — the card uses its room in this order: what you set first; then, by default, the curves' plot as large as possible, for the curves to be readable; then curves lined up to be compared by eye, those meant to be compared — a group's; then lined up to look good. A graph keeps on a side the room of the Y axes of the others it lines up with there, never more. It lines up the elements of one level: the graphs of a block of [linked graphs](#linked-graphs) with each other — `justified`, set on a graph of a YAML `group:` only —, and the blocks, each as one graph, and the graphs alone with the others that line up there too — `auto`, the default: `justified` on a card 1000 px wide or more, else `none` (the curves' room first); `none`: neither side; `left`: the left side; `justified`: both, the only one where the same time is always in line from a graph to the next, a graph without a right axis keeping the room of one when another has one, a timeline's or arrowline's too. The time axis' labels keep no room: a label at the plot's very edge that doesn't fit isn't shown.
 
 <img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/screenshots/two-y-axes.png" alt="A power on the left axis, a temperature on the right one" width="912">
 
@@ -1262,30 +1264,31 @@ stateTextMode: raw    # the raw states
 
 ##### Customizing state colors
 
-**Without `stateColors`** — a state takes the color the table below gives its device class, else its domain, else the state alone; a state none of them names takes a color worked out from its name — the same name, the same color, on every timeline (`stateColorSeed` gives other ones):
+**Without `stateColors`** — a light grey for what isn't known, a medium grey at rest, a bright color when active; in a dark theme the same ones, darker. A state takes the color the tables below give its device class, else its domain, else the state alone; a state none of them names takes a color worked out from its name — the same name, the same color, on every timeline (`stateColorSeed` gives other ones).
 
-| Device class or domain | States and their colors |
+| State | Color |
 |---|---|
-| Any | `on` green, `off` red (dark grey in a dark theme); `unknown`, `unavailable` grey; `idle` blue-grey |
-| `battery_charging`, `plug`, `running` | `on` bright green, `off` light red |
-| `connectivity`, `power`, `presence` | `on` green (good), `off` red (bad) |
-| `gas`, `smoke`, `problem`, `safety` | `on` red (bad), `off` green (good) |
-| `update` | `on` orange, `off` green |
-| `switch` | `on` green, `off` red |
-| `light` | `on` warm orange, `off` dark blue |
-| `fan` | `on` light blue, `off` red |
-| `cover` | `open` green, `opening` light green, `closing` amber, `stopped` yellow, `closed` red |
-| `climate` | `heat` orange, `cool` blue, `heat_cool` purple, `auto` teal, `dry` amber, `fan_only` light blue, `off` red |
-| `alarm_control_panel` | `disarmed` green, `arming` dark orange, `pending` orange, the armed states red, `triggered` bright red |
-| `lock` | `unlocked` green, `unlocking` light green, `locking` amber, `locked` red, `jammed` bright red |
-| `media_player` | `playing` green, `on` light green, `paused` and `buffering` amber, `idle` blue-grey, `standby` grey, `off` red |
-| `vacuum` | `cleaning` green, `docked` light green, `returning` blue, `idle` blue-grey, `paused` amber, `error` bright red, `off` red |
-| `lawn_mower` | `mowing` green, `docked` blue-grey, `paused` amber, `error` bright red |
-| `water_heater` | `eco` green, `heat_pump` blue, `electric` orange, `performance` deep orange, `gas` brown-orange, `high_demand` bright red, `off` red |
+| `unknown`, `unavailable` | light grey |
+| `off`, `closed`, `idle`, `standby`, `docked`, `not_home`, `away`, `locked`, `disarmed` | medium grey |
+| `on`, `open`, `home`, `playing`, `cleaning`, `mowing` | green |
+| `opening`, `arriving` | light green |
+| `closing`, `paused`, `buffering`, `locking`, `unlocking` | amber |
+| `unlocked`, `leaving`, `arming`, `pending` | orange |
+| `error`, `jammed`, `triggered` | bright red |
+
+| Device class or domain | Its own colors |
+|---|---|
+| `battery`, `carbon_monoxide`, `gas`, `heat`, `moisture`, `problem`, `safety`, `smoke`, `tamper` | `on` bright red |
+| `update`, `light` | `on` orange |
+| `fan` | `on` light blue |
+| `cover` | `stopped` yellow |
+| `media_player` | `on` light green |
+| `vacuum` | `returning` blue |
+| `climate` | `heat` orange, `cool` blue, `heat_cool` purple, `auto` teal, `dry` amber, `fan_only` light blue |
+| `alarm_control_panel` | `armed_home` green, `armed_away` teal, `armed_night` indigo, `armed_vacation` blue, `armed_custom_bypass` purple |
+| `water_heater` | `eco` green, `heat_pump` blue, `electric` orange, `performance` deep orange, `gas` brown-orange, `high_demand` bright red |
 | `sun` | `above_horizon` light blue, `below_horizon` dark blue |
-| `person`, `device_tracker` | `home` green, `away` light red, `not_home` red; a person's `arriving` light green, `leaving` orange |
 | `weather` | `sunny` yellow, `partlycloudy` sky blue, `cloudy` grey-blue, `fog` taupe, `windy` aqua, `rainy` blue, `pouring` dark blue, `snowy` pale blue, `hail` lavender, `lightning` gold |
-| `automation` | `on` bright green |
 
 `stateColors`, in the card's YAML, sets the states' colors on the timelines — by entity, device class, domain or state alone: the *on* and *off* states of motion sensors and of door sensors can differ, though both are binary sensors. Colors are any HTML color, or a CSS variable as is (`--primary-color`, without `var()`).
 
@@ -1436,7 +1439,7 @@ interpolation: makima
 Many sensors report irregularly: every few seconds while something happens, then nothing for minutes or hours. `curves` and `lines` then bridge each silence with a long spline or diagonal from the last value before it to the first one after it — suggesting a slow, gradual change that never happened. `stepped` avoids that, but loses the smooth shape of the curve while the sensor reports.
 
 `smart` combines both: a curve (as `curves`) while the sensor reports at its usual rhythm, and during a silence a flat dashed line at the last known value, until one usual interval before the next value, where the curve resumes.
-- **An ongoing silence** — from the last value to now, drawn the same way;
+- **After the last value**, until now — drawn the same way at once, and in every line mode: the last value goes on, dashed, until the next one;
 - **Statistics** — never a silence: where the curve is drawn from them (a long time range), the history's values next to them (another day, the last minutes they don't cover yet) neither start nor end one; but a run of statistics Home Assistant made up while the sensor was silent (see [Long term statistics](#long-term-statistics)) is one, drawn the same way;
 - **No min/max band** (`showMinMax`) on a plateau — nothing varies in a silence.
 
@@ -2429,6 +2432,8 @@ type: custom:history-explorer-card
 hour24: true
 ```
 
+**Time zone** — the one chosen in your Home Assistant user profile (your name at the bottom of the sidebar, *Time zone*): the device's by default, or the server's — the house's time wherever you look from. The same for all the card shows, the CSV exports too. Home Assistant's daily, weekly and monthly statistics always follow the house's days.
+
 #### Changing the horizontal time tick density
 
 By default, the time ticks' density is automatic, by the card's width. Whatever the density, the time labels always fit side by side: when they wouldn't, the step between two grows (two hours instead of one, a week instead of a day, two months instead of one…) until they do. Every graph of the card has the same step, the narrowest plot's: a time reads alike from one graph to the next. It's a compromise between looking good (no clipping), being readable on every screen, from a phone to a wall-sized 8k TV, and taste: the default suits most cases; `timeTicks` sets another density.
@@ -2824,7 +2829,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`ystepSize`**<br>*`ystepsize`* | **Default** automatic: the tightest round step whose labels fit<br>The step between the Y axis' labels, in the curves' unit; without it, the tightest round step whose labels fit — see [Y axis scaling](#y-axis-scaling) |
 | **`labelsLeft`**<br>*`show_labels`* | **Default** `true`<br>The left Y axis' labels: `true`, shown; `false`, none, the plot taking their room; `hover`, shown while the pointer is over the graph (3 s after a tap on a touch screen) — see [Y axis scaling](#y-axis-scaling) |
 | **`labelsRight`**<br>*`show_labels_secondary`* | **Default** `true`<br>The right Y axis' labels: `true`, shown; `false`, none; `hover`, shown while the pointer is over the graph — see [Two Y axes](#two-y-axes) |
-| **`alignment`** | **Default** `auto` (`none` with `look: mini`; `justified` between the graphs of a block)<br>`auto`: `left`, `none` on a card narrower than 300 px; `none`: the room its own axes leave it; `left`: its left side lined up with the others of its level that line up; `justified`: both sides — see [Two Y axes](#two-y-axes) |
+| **`alignment`** | **Default** `auto` (`none` with `look: mini`; `justified` between the graphs of a block)<br>`auto`: `justified` on a card 1000 px wide or more, else `none`; `none`: the room its own axes leave it; `left`: its left side lined up with the others of its level that line up; `justified`: both sides — see [Two Y axes](#two-y-axes) |
 | **`yLabels`** | **Default** `auto`<br>`auto`: by the card's format; `outside`: beside the plot, their unit along them; `above`: beside the plot, their unit above them; `inside`: the Y labels drawn inside the plot, which then takes the whole width (no label area) — see [The card's formats](#the-cards-formats) |
 | **`axisAddMarginMin` / `axisAddMarginMax`** | **Default** `false`<br>`axisAddMarginMin: true`: a margin under a line graph's values; `axisAddMarginMax: true`: over them — room for a smooth curve overshooting the values — *the card's only* |
 
@@ -2885,7 +2890,7 @@ Each option in **bold**, its aliases — other names it is read under — in *it
 | **`lineGraphHeight`** | **Default** `250`<br>The height of every line graph, in px; a graph's own `height` wins — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`barGraphHeight`** | **Default** `150`<br>The height of every bar graph, in px; a graph's own `height` wins — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`timelineBarHeight`** | **Default** `24`<br>The height of a timeline's row, in px — see [Graph sizes](#graph-sizes) — *the card's only* |
-| **`timelineBarSpacing`** | **Default** `40`<br>The distance from the top of a timeline's row to the top of the next one, in px; minus `timelineBarHeight`, the gap between the rows — see [Graph sizes](#graph-sizes) — *the card's only* |
+| **`timelineBarSpacing`** | **Default** `40`<br>The distance from the top of a timeline's row to the top of the next one, in px; minus `timelineBarHeight`, the gap between the rows — with their names above them, at least 20 — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`labelAreaWidth`** | **Default** `auto`<br>The width of the area beside the plots, for the Y labels, in px; `auto`: 49, 35 with their unit above; a number too wide goes on several lines, cut between its thousands — see [Graph sizes](#graph-sizes) — *the card's only* |
 | **`uiColors.gridLines`**<br>*`uiColors.gridlines`* | **Default** `rgba(255, 255, 255, 0.1)` (dark), `rgba(0, 0, 0, 0.1)` (light)<br>The color of the grid lines — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |
 | **`uiColors.cursorLine`**<br>*`uiColors.cursorline`* | **Default** the grid lines' color<br>The color of the cursor line, the vertical line following the pointer — see [Customizing the color of UI elements](#customizing-the-color-of-ui-elements) — *the card's only* |

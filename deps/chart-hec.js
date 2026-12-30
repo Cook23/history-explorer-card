@@ -87,6 +87,7 @@ import { wrap } from "../src/history-stats.js";
   // (touch-action: none from the tap, _hecTouchClickArmed); that tap must not open a tooltip,
   // it only starts the gesture. Everywhere else, a tap acts at once, at its click
   function tapAtSingleClick(pointerType) { return WEBKIT && pointerType !== 'mouse'; }
+
   // The pointer type of the gesture being resolved (each event's, see _hecGestureHandler):
   // its immobility distance is the picking margin
   var pickPointerType = 'mouse';
@@ -422,8 +423,8 @@ import { wrap } from "../src/history-stats.js";
   // ---------------------------------------------------------------------------
   // Samples shown — while _hecShowSamples is set (Alt held over the chart, see
   // _hecSetShowSamples), each sample of a curve is drawn as a dot of its dataset's
-  // hecDotDiameter (else the line width + 2 px), the ones its dataset already shows keeping their own size; a point that
-  // only shapes the curve (hecVirtual) stays hidden
+  // hecDotDiameter (else the line width + 2 px), the ones its dataset already shows keeping
+  // their own size; a point that only shapes the curve (hecVirtual) stays hidden
   // The radius of a point not hovered: its own (radius, from the dataset), else — Alt held —
   // a sample's; one rule for every point shown, whether by Alt or by the dataset
   Chart.hecSampleRadius = function (chart, pt, radius) {
@@ -460,20 +461,13 @@ import { wrap } from "../src/history-stats.js";
     return it.hecValue ? ' ' + it.hecValue : '';
   };
 
-  // A chart's legend names fitted to room px each, with what follows them (legend.labels.
-  // hecShortNames, see the legend's fit) — items: [{ name, tail, forms }], tail what the
-  // label shows after its name (Chart.hecLegendTail), forms the name's shorter forms (least
-  // shortened first) → the names. As they are when they all fit; else every name at the
-  // same step — the first one at which they all fit; else, at the last step, the names
-  // that still don't fit cut, '…' at their end — before a qualifier in parentheses at their
-  // end ('(F)'), kept when there's room for it: it often is what tells two curves apart.
   // A top legend's labels on their lines — shown: the indexes of the labels shown, hb their hit
   // boxes (width), each line's room its own (legend._hecMarginsOf), padding between two
   // labels — from the first line, each as full as it fits; fromLast: the same number of lines
   // filled from the last one, each as full as it fits, the first taking what is left (null:
   // they don't fit so, or the first line would be empty) → [{ items, width }], a line's
   // width its labels' and their padding
-  Chart.hecLegendLines = function (legend, shown, hb, padding, fontSize, fromLast) {
+  Chart.hecLegendLines = function (legend, shown, hb, padding, fromLast) {
     var _room = function (k) { var m = legend._hecMarginsOf(k); return legend.width - m.l - m.r; };
     var _fits = function (line, k, i) { return line.width + hb[i].width + padding < _room(k); };
     if (!fromLast) {
@@ -485,7 +479,7 @@ import { wrap } from "../src/history-stats.js";
       });
       return lines;
     }
-    var n = Chart.hecLegendLines(legend, shown, hb, padding, fontSize, false).length, k = n - 1;
+    var n = Chart.hecLegendLines(legend, shown, hb, padding, false).length, k = n - 1;
     var out = [];
     for (var j = 0; j < n; j++) out.push({ items: [], width: 0 });
     for (var q = shown.length - 1; q >= 0; q--) {
@@ -559,6 +553,13 @@ import { wrap } from "../src/history-stats.js";
     return text.slice(0, best).trimEnd() + '…' + end;
   }
 
+  // A chart's legend names fitted to room px each, with what follows them (legend.labels.
+  // hecShortNames, see the legend's fit) — items: [{ name, tail, forms }], tail what the
+  // label shows after its name (Chart.hecLegendTail), forms the name's shorter forms (least
+  // shortened first) → the names. As they are when they all fit; else every name at the
+  // same step — the first one at which they all fit; else, at the last step, the names
+  // that still don't fit cut, '…' at their end — before a qualifier in parentheses at their
+  // end ('(F)'), kept when there's room for it: it often is what tells two curves apart.
   Chart.hecFitLegendTexts = function (ctx, items, room) {
     var fits = _fitsIn(ctx, room);
     var parts = items.map(function (it) {
@@ -621,13 +622,13 @@ import { wrap } from "../src/history-stats.js";
   // A chart's legend in a column left of its Y labels (legend.hecPosition: 'left'): in the room
   // the left Y axis' column (its hecWidth) leaves free — right of its title, left of its labels
   // — or, with no left axis drawn, left of the plot; from the plot's top to its bottom, the plot
-  // never narrowed — below the handle and the padlock when they are over it. One label a row, its color's mark first (as the legend's); its name and
-  // value on two lines when too wide for the room (Chart.hecWrapLabel), the second cut ('…')
-  // when still too wide; the rows too many for the plot's height so: one line each, shortened
-  // as the legend's (Chart.hecFitLegendTexts); still too many: the rows that fit, the last one
-  // '…' — the rest shown in full on a hover or a click (_hecRevealAt), as a label shortened.
-  // Room to spare: the rows spread (their spacing up to doubled) to two thirds of its height,
-  // the block centred in it.
+  // never narrowed — below the handle and the padlock when they are over it. One label a row, its
+  // color's mark first (as the legend's); its name and value on two lines when too wide for the
+  // room (Chart.hecWrapLabel), the second cut ('…') when still too wide; the rows too many for the
+  // plot's height so: one line each, shortened as the legend's (Chart.hecFitLegendTexts); still too
+  // many: the rows that fit, the last one '…' — the rest shown in full on a hover or a click
+  // (_hecRevealAt), as a label shortened. Room to spare: the rows spread (their spacing up to
+  // doubled) to two thirds of its height, the block centred in it.
   // Sets the legend's hit boxes, its bounds (top, bottom, left, right: the column), its labels'
   // full texts where shortened (_hecColumnFull) and its '…' row (_hecColumnMore). legend: the
   // chart's; ctx in the legend's font; o: { drawBox(x, y, item), swatchWidth(item), fontSize,
@@ -846,11 +847,6 @@ import { wrap } from "../src/history-stats.js";
     return null;
   };
   var _hecCursorOpts = function (c) { return (c.options.plugins && c.options.plugins.hecCursorLine) || {}; };
-  // (chart c's overlay painted as it is now — what follows the pointer: its cursor line
-  // (c._hecCursorLine), the elements highlighted (_hecHighlighted), its hover dot
-  // (c._hecHoverDot, see _hecPaintHoverDot) —: on a transparent canvas laid over its own —
-  // its size and place, never taking the pointer —, wiped and drawn there alone: the chart's
-  // drawing never touched, nor read)
   // An element highlighted (el: a copy of it, its hover style on, drawn on the overlay's
   // context, el._chart.ctx) drawn as its controller draws it on the chart, cut as it cuts it
   // there: by default not cut — a line's point, as the line controller draws its points —; a
@@ -871,6 +867,11 @@ import { wrap } from "../src/history-stats.js";
     var _els = c.active && c.active.length ? c.active : _tip && _tip.parentNode ? _tip._hecElements || [] : [];
     return _els.filter(function (el) { return el && el._view && !el._view.skip; });
   };
+  // (chart c's overlay painted as it is now — what follows the pointer: its cursor line
+  // (c._hecCursorLine), the elements highlighted (_hecHighlighted), its hover dot
+  // (c._hecHoverDot, see _hecPaintHoverDot) —: on a transparent canvas laid over its own —
+  // its size and place, never taking the pointer —, wiped and drawn there alone: the chart's
+  // drawing never touched, nor read)
   var _hecPaintOverlay = function (c) {
     var _cv = c.canvas;
     if (!_cv) return;
@@ -951,10 +952,8 @@ import { wrap } from "../src/history-stats.js";
         var _was = c._hecCursorLine;
         if (_was && _was.draw === _line.draw && _was.t === _line.t) return;
         c._hecCursorLine = _line;
-        var _d = null;
-        for (var i = 0; i < _hecCursorDirty.length; i++) if (_hecCursorDirty[i].chart === c) _d = _hecCursorDirty[i];
         // (another chart's tooltip at that time — its own, the pointer over it, left alone)
-        if (!_d) _hecCursorDirty.push({ chart: c, tooltip: c !== chart && !!_hecCursorOpts(c).tooltips });
+        if (!_hecCursorDirty.some(function (d) { return d.chart === c; })) _hecCursorDirty.push({ chart: c, tooltip: c !== chart && !!_hecCursorOpts(c).tooltips });
       });
       if (_hecCursorDirty.length && !_hecCursorFrame) _hecCursorFrame = (window.requestAnimationFrame || setTimeout)(_hecCursorFlush);
     },
@@ -975,25 +974,8 @@ import { wrap } from "../src/history-stats.js";
     } });
 
   // ---------------------------------------------------------------------------
-  // The ticks of a linear axis (Chart Custom.js.md §1, §8), from its parameters o: dataMin /
-  // dataMax (the values to hold), min / max (bounds), minRange (its smallest range),
-  // marginMin / marginMax (a step more near a free side's value), stepSize (a step) — each side: its
-  // lowest of dataMin and min (its highest of dataMax and max), imposed as it is where it is
-  // min (max) — dataMin not given, or above it —, else rounded out to a multiple of the step —
-  // but one it goes past by less than a pixel (length: the axis', px): nothing to see there —.
-  // The step: stepSize, unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ
-  // whose labels don't, its labels of o.digits significant digits at
-  // most (none given: any) — whichever way the ticks are chosen, but between two imposed sides.
-  // Overlapping:
-  // two labels nearer than the axis' length over maxTicks - 1 (getTickLimit: its height over
-  // twice the font size, more for labels on several lines; 11 at most) — a multiple of the step
-  // that near an imposed side left out — but on o.bareEnds (the Y lock's range: its sides
-  // are edges, their own labels shown only on the step's grid — see Chart.js's end labels):
-  // every multiple of the step between them, as near them as it may be, a label disappearing
-  // only when its value leaves the axis. o.grid (another axis' { min, max, step }: _hecGrid):
-  // the ticks tied to its own (gridTicks), where round ones can — a free side then an edge
-  // where no tick falls on it (.bareEnds). → the ticks, ascending, their step (.step);
-  // null without values (the stock rule)
+  // The Y axes: their unit, their sides, their ticks
+  // (a number given)
   var _def = function(v) { return typeof v === 'number' && isFinite(v); };
 
   // A value of a dataset (raw: a number, or its point), in the unit of its Y axis: a dataset keeps
@@ -1029,7 +1011,7 @@ import { wrap } from "../src/history-stats.js";
     v.hecBareEnds = true;
     return v;
   };
-  // An axis' sides from its parameters o (above; dataLo / dataHi: its data's, for a side
+  // An axis' sides from its parameters o (see hecAxisTicks; dataLo / dataHi: its data's, for a side
   // given neither dataMin nor min): { lo, hi, fixLo, fixHi } — fixLo, the low side imposed —,
   // its smallest range (o.minRange: hecMinRange) reached by its free sides — on both evenly,
   // never across 0 when the values don't cross it —; null without values
@@ -1067,6 +1049,25 @@ import { wrap } from "../src/history-stats.js";
   // (one tick every p / q of another axis' ones, [p, q]: see hecAxisTicks's gridTicks)
   var TIED = [[1, 1], [1, 2], [2, 1], [2, 3], [3, 2]];
 
+  // The ticks of a linear axis (Chart Custom.js.md §1, §8), from its parameters o: dataMin /
+  // dataMax (the values to hold), min / max (bounds), minRange (its smallest range),
+  // marginMin / marginMax (a step more near a free side's value), stepSize (a step) — each side: its
+  // lowest of dataMin and min (its highest of dataMax and max), imposed as it is where it is
+  // min (max) — dataMin not given, or above it —, else rounded out to a multiple of the step —
+  // but one it goes past by less than a pixel (length: the axis', px): nothing to see there —.
+  // The step: stepSize, unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ
+  // whose labels don't, its labels of o.digits significant digits at
+  // most (none given: any) — whichever way the ticks are chosen, but between two imposed sides.
+  // Overlapping:
+  // two labels nearer than the axis' length over maxTicks - 1 (getTickLimit: its height over
+  // twice the font size, more for labels on several lines; 11 at most) — a multiple of the step
+  // that near an imposed side left out — but on o.bareEnds (the Y lock's range: its sides
+  // are edges, their own labels shown only on the step's grid — see Chart.js's end labels):
+  // every multiple of the step between them, as near them as it may be, a label disappearing
+  // only when its value leaves the axis. o.grid (another axis' { min, max, step }: _hecGrid):
+  // the ticks tied to its own (gridTicks), where round ones can — a free side then an edge
+  // where no tick falls on it (.bareEnds). → the ticks, ascending, their step (.step);
+  // null without values (the stock rule)
   Chart.hecAxisTicks = function(o, maxTicks, dataLo, dataHi) {
     var _s = Chart.hecAxisSides(o, dataLo, dataHi);
     if( !_s ) return null;
@@ -1382,16 +1383,6 @@ import { wrap } from "../src/history-stats.js";
   });
 
   // ---------------------------------------------------------------------------
-  // Min/max band — the dataset option showMinMax: between the yMin and yMax of its
-  // points (those that have them, within the plot area — each run of them following each
-  // other an area of its own, broken where a point's span, xMin to xMax, doesn't reach the
-  // next one's; a point alone, a bar over its span), shaded in the dataset's line color at MINMAX_BAND_ALPHA, on
-  // the dataset's own Y axis — the line's color as drawn: a color, or a gradient where it
-  // varies (colorSteps along the time, hecValueGradient along the Y axis), each part of the
-  // band in the color of the line there. Its edges drawn as the line is (helpers.canvas.lineTo):
-  // straight, in steps, or curves of the line's interpolation (its tension,
-  // cubicInterpolationMode and hecInterpolation — their control points as the line
-  // controller's updateBezierControlPoints computes them), within the plot area
   // (the band's opacity: twice the light fill's — fill: true —, so it shows over it)
   var MINMAX_BAND_ALPHA = 0.3;
   // (the same for an arrowline's extremes: deps/timeline.js)
@@ -1419,6 +1410,16 @@ import { wrap } from "../src/history-stats.js";
     var f = dataset.hecFillFade && dataset.hecFillColor || fillColor;
     return typeof f === 'string' ? f : null;
   };
+  // Min/max band — the dataset option showMinMax: between the yMin and yMax of its
+  // points (those that have them, within the plot area — each run of them following each
+  // other an area of its own, broken where a point's span, xMin to xMax, doesn't reach the
+  // next one's; a point alone, a bar over its span), shaded in the dataset's line color at
+  // MINMAX_BAND_ALPHA, on the dataset's own Y axis — the line's color as drawn: a color, or a
+  // gradient where it varies (colorSteps along the time, hecValueGradient along the Y axis), each
+  // part of the band in the color of the line there. Its edges drawn as the line is
+  // (helpers.canvas.lineTo): straight, in steps, or curves of the line's interpolation (its
+  // tension, cubicInterpolationMode and hecInterpolation — their control points as the line
+  // controller's updateBezierControlPoints computes them), within the plot area
   Chart.plugins.register({
     id: 'hecMinMaxBand',
     afterDatasetsDraw: function (chart) {
@@ -1553,14 +1554,6 @@ import { wrap } from "../src/history-stats.js";
   }
 
   // ---------------------------------------------------------------------------
-  // Chart.hecUi — generic floating-element and highlight utilities. Public (see
-  // "Shared UI utilities" in Chart Custom.js.md): this file's own tooltips and drag
-  // feedback use them, and so does the card for its own menus and messages — one
-  // implementation for both. Stateless: whatever
-  // they keep is stored on the element they're given. They know nothing about the
-  // card; the area a floating element must stay in is passed in by the caller.
-  // ---------------------------------------------------------------------------
-  // ---------------------------------------------------------------------------
   // The two thresholds every gesture is told apart by, for a mouse or a pen and for a
   // finger (Chart.defaults.global.gestures — the same for every chart on the page):
   //   longPressMs — a press held this long is a long press; a second press within this
@@ -1593,13 +1586,17 @@ import { wrap } from "../src/history-stats.js";
   function _floatingOf(anchorEl, key, id, css, text) {
     var root = _rootOf(anchorEl), el = root[key];
     if (!el) {
-      el = root[key] = _div('z-index:9999;pointer-events:none;white-space:nowrap;color:var(--primary-text-color,#333);transition:opacity ' + hecUi.FADE / 1000 + 's ease;opacity:0;' + css);
+      el = root[key] = _div('z-index:9999;pointer-events:none;white-space:nowrap;color:var(--primary-text-color,#333);transition:' + _fadeCss() + ';opacity:0;' + css);
       el.id = id;
     }
     hecUi.attachFloating(el, anchorEl);
     el.textContent = text;
     return el;
   }
+  // (the transition a floating element fades by)
+  function _fadeCss() { return 'opacity ' + hecUi.FADE / 1000 + 's ease'; }
+  // (its fade-out under way or planned, called off)
+  function _keepUp(el) { clearTimeout(el._hecFadeTimer); clearTimeout(el._hecRemoveTimer); }
   function _originOf(el) { return el.style.position === 'fixed' ? { left: 0, top: 0 } : el.parentNode.getBoundingClientRect(); }
 
   // A press acts once — on a graph, a button, a menu's line, all the same: a touch screen's long
@@ -1616,6 +1613,12 @@ import { wrap } from "../src/history-stats.js";
     window.addEventListener(t, function (e) { if (_acted && _acted.released === Infinity) _acted.released = e.timeStamp; }, true);
   });
 
+  // Chart.hecUi — generic floating-element and highlight utilities. Public (see
+  // "Shared UI utilities" in Chart Custom.js.md): this file's own tooltips and drag
+  // feedback use them, and so does the card for its own menus and messages — one
+  // implementation for both. Stateless: whatever
+  // they keep is stored on the element they're given. They know nothing about the
+  // card; the area a floating element must stay in is passed in by the caller.
   var hecUi = Chart.hecUi = {
 
     // How long a floating element takes to fade out (its CSS opacity transition)
@@ -1629,17 +1632,15 @@ import { wrap } from "../src/history-stats.js";
     shownRect: function () {
       var p = hecUi._insetProbe;
       if (!p || !p.isConnected) {
-        p = hecUi._insetProbe = document.createElement('div');
-        p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:' +
-          ['top', 'right', 'bottom', 'left'].map(function (s) { return 'var(--safe-area-inset-' + s + ', env(safe-area-inset-' + s + ', 0px))'; }).join(' ');
+        p = hecUi._insetProbe = _div('position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:' +
+          ['top', 'right', 'bottom', 'left'].map(function (s) { return 'var(--safe-area-inset-' + s + ', env(safe-area-inset-' + s + ', 0px))'; }).join(' '));
         document.body.appendChild(p);
       }
       var cs = getComputedStyle(p), _px = function (v) { return parseFloat(v) || 0; };
       return { left: _px(cs.paddingLeft), top: _px(cs.paddingTop), right: window.innerWidth - _px(cs.paddingRight), bottom: window.innerHeight - _px(cs.paddingBottom) };
     },
 
-    // A tooltip shown only while the point it shows is on the screen (the part shown —
-    // shownRect): hidden
+    // A tooltip shown only while the point it shows is on the screen (shownRect): hidden
     // as soon as its point leaves it, shown again once its point is POINT_IN_PX inside it (a
     // hysteresis: no flicker at the edge) — as it's placed, and as the page scrolls. Its place
     // the same, its fade-out the same: hidden, never closed. el: a floating element placed for
@@ -1850,8 +1851,7 @@ import { wrap } from "../src/history-stats.js";
 
     // Fades el out after duration, then closes it.
     startFade: function (el, duration) {
-      clearTimeout(el._hecFadeTimer);
-      clearTimeout(el._hecRemoveTimer);
+      _keepUp(el);
       el._hecFadeTimer = setTimeout(function () {
         el.style.opacity = '0';
         hecUi.endFloating(el);
@@ -1862,8 +1862,7 @@ import { wrap } from "../src/history-stats.js";
     // Removes el and its observer: el._hecOnGone called once, if its owner set one, for what
     // stays with it up to the end of its fade-out (the tooltip: its points highlighted).
     closeFloating: function (el) {
-      clearTimeout(el._hecFadeTimer);
-      clearTimeout(el._hecRemoveTimer);
+      _keepUp(el);
       if (el._hecObserver) el._hecObserver.disconnect();
       if (el.parentNode) el.remove();
       hecUi.endFloating(el);
@@ -1937,11 +1936,10 @@ import { wrap } from "../src/history-stats.js";
       // (its text where the shortened one starts: the box's padding before it)
       _el.style.left = (r.align === 'right' ? r.right + 4 - _el.offsetWidth : r.left - 4) - _origin.left + 'px';
       hecUi.clampToViewport(_el, boundsEl);
-      clearTimeout(_el._hecFadeTimer);
-      clearTimeout(_el._hecRemoveTimer);
+      _keepUp(_el);
       _el._hecSticky = !!sticky;
       // (kept while hovered: shown at once; else faded in and out — armAutoFade)
-      _el.style.transition = sticky ? 'none' : 'opacity ' + hecUi.FADE / 1000 + 's ease';
+      _el.style.transition = sticky ? 'none' : _fadeCss();
       if (sticky) _el.style.opacity = '1';
       else hecUi.armAutoFade(_el, hecUi.readingTime(r.text));
     },
@@ -1981,7 +1979,7 @@ import { wrap } from "../src/history-stats.js";
       if (how !== true) requestAnimationFrame(function () { el.style.transition = 'outline-color 1.5s ease'; });
     },
 
-    // Removes outline(el), fading it out if it was an invalid one (unless immediate).
+    // Removes outline(el), fading it out but for an allowed one's (unless immediate).
     clearOutline: function (el, immediate) {
       if (!el || !el._hecOutlined) return;
       el._hecOutlined = false;
@@ -2017,13 +2015,9 @@ import { wrap } from "../src/history-stats.js";
   // handler knows about any other.
   var HEC_DRAG_HANDLERS = [
     {
-      // Pinch (2 fingers) — structurally different trigger from every
-      // other handler below (gs.count===2, re-tested on every mousemove,
-      // not a single x0/y0 origin tested once past the slop), since a pinch
-      // has no single starting point the way a 1-finger drag does — the
-      // same test/onMove shape as the others, just evaluated differently.
-      // Always first: mousedown already nulls gs.pending the instant a second
-      // finger arrives, so this always wins outright once active.
+      // Pinch (2 fingers): no single starting point as a 1-finger drag has, so tested on every
+      // mousemove (gs.count === 2), not once past the slop. Always first: mousedown nulls
+      // gs.pending the instant a second finger arrives
       name: 'pinch',
       test: function (c, p) { return !!c.gs.pinch; },
       onMove: function (c, p, e) {
@@ -2075,19 +2069,15 @@ import { wrap } from "../src/history-stats.js";
       name: 'yAxisPan',
       test: function (c, p) {
         var me = c.me;
-        if (me.options.yAxisPanEnabled === false || !me.chartArea) return false;
-        var _axes = me._hecValueYAxes();
-        if (!_axes.length) return false;
+        var _axes = me._hecPannedYAxes();
+        if (!_axes.length || !me.chartArea) return false;
         // On an axis' label column, that axis; anywhere with Shift, every axis
-        var _side = me._hecYAxisSideAt(p.x0, p.y0);
+        var _at = me._hecPannedAxisAt(p.x0, p.y0, p.pointerType), _side = _at && _at.side;
         // (its labels drawn inside the plot: near them — a finger's or a pen's drag only
         // after a tap, a second press right away (dblclickdown engages the lock); a long
         // press there is the curves')
-        var _inside = !_side && me._hecInsideLabelSideAt(p.x0, p.y0, p.pointerType);
-        if (_inside) {
-          if (p.pointerType !== 'mouse' && !me._hecYAxisLock) return false;
-          _side = _inside;
-        }
+        var _inside = !!_at && _at.inside;
+        if (_inside && p.pointerType !== 'mouse' && !me._hecYAxisLock) return false;
         var _shiftKey = p.native ? p.native.shiftKey : false;
         if (!_shiftKey && !_side) return false;
         // On touch, entering the Y-axis zone alone isn't enough — the
@@ -2187,8 +2177,8 @@ import { wrap } from "../src/history-stats.js";
       onMove: function (c, p, e) {
         var me = c.me, _a = me.chartArea;
         if (!_a || p.boxCancelled) return;
-        p.boxX1 = Math.max(Math.min(e.x, _a.right), _a.left);
-        p.boxY1 = Math.max(Math.min(e.y, _a.bottom), _a.top);
+        p.boxX1 = _clamp(e.x, _a.left, _a.right);
+        p.boxY1 = _clamp(e.y, _a.top, _a.bottom);
         // (the axes it zooms — options.zoomBoxAxes: the time only, a band the plot area's
         // height; the Y axes only, a band its width; both, the box as drawn)
         var _ax = me._hecZoomBoxAxes();
@@ -2215,10 +2205,8 @@ import { wrap } from "../src/history-stats.js";
     }
   ];
 
-  // Common start-of-dragmove work, duplicated identically across most
-  // zones above before this factoring: fire the standard dragmove event,
-  // then follow with the drag ghost if one is showing. panX (the only
-  // zone with no ghost) passes noGhost=true to skip the second half.
+  // What a drag's every move does first: dragmove fired, the drag's ghost following the pointer
+  // (noGhost: panX has none)
   function _hecDragMoveTick(c, p, e, noGhost) {
     var me = c.me;
     fire(c, 'dragmove', e.x, e.y, { overChart: e.native && e.native.clientX !== undefined ? me._hecChartAt(e.native.clientX, e.native.clientY) : null });
@@ -2228,11 +2216,9 @@ import { wrap } from "../src/history-stats.js";
   // Cross-graph drag feedback — scans for whichever OTHER chart's canvas
   // the pointer is over (the destination canvas gets no native events
   // while this one holds the pointer capture, so this graph is the only
-  // one that knows a drag is active), then asks that instance to fire its
-  // own customEvent and draws ITS marker/highlight right here too — not
-  // just a scan, despite the earlier name. Used by legendDrag and
-  // timelineDrag only; lockAndHandle does its own separate cross-graph
-  // work above (whole-rectangle geometry, not legendIndex/yAxisIndex).
+  // one that knows a drag is active), has that instance fire its own customEvent and
+  // draws ITS marker/highlight. For legendDrag and timelineDrag; lockAndHandle has its own
+  // above (the whole graph's rectangle, not a label's place).
   function _hecCrossGraphDragFeedback(c, p, e) {
     var me = c.me;
     if (!e.native || e.native.clientX === undefined) return;
@@ -2358,24 +2344,16 @@ import { wrap } from "../src/history-stats.js";
     return origName && t.width > t.room ? origName : null;
   }
 
-  // Single distribution point for every consumer of a detected gesture —
-  // internal (legend click/hover toggle, label-
-  // truncated tooltip) and external (customEvent) alike: the one place that
-  // decides a gesture happened (nothing derives 'click' from mouseup on its own)
-  // and tells everyone at once.
+  // A gesture detected, told to everyone at once — the chart's own (the lock, a label shown in
+  // full, the tooltip) and the card (customEvent): nothing derives a click from a mouseup on its own
   function fire(c, gestureType, hitX, hitY, extra) {
     var me = c.me, e = c.e;
     var _hx = hitX !== undefined ? hitX : e.x;
     var _hy = hitY !== undefined ? hitY : e.y;
     if (gestureType === 'dblclickdown') {
-      // Simplified touch-action workaround for a finger's tap then drag — a label, a
-      // timeline row, the curves (the time panned) — (touch only — a mouse never needs
-      // this): touch-action:none was
-      // already applied at the FIRST click of this double-click (see the
-      // click branch below), covering the whole gap up to now. Setting
-      // this flag true just keeps that block in effect through the drag
-      // that follows — it doesn't need to itself trigger anything at this
-      // exact instant, since the block never lapsed.
+      // A finger's tap then drag — a label, a timeline row, the curves (the time panned) —:
+      // touch-action: none, applied since the first click (the click branch below), kept
+      // through the drag that follows
       me._hecTouchDragAllowed = true;
       me._hecUpdateDragTouchOverlays();
     }
@@ -2389,14 +2367,12 @@ import { wrap } from "../src/history-stats.js";
     // taking the label's curve out
     if (gestureType === 'singleclick') me._hecShowReveal(me._hecRevealAt(_hx, _hy, true), false);
     if (gestureType === 'dblclickdown' || gestureType === 'longpress') {
-      // Third and fourth triggers for engaging the Y-axis lock, alongside
-      // drag — same zone check, kept here as a consumer of the
-      // already-detected event, not mixed into its detection.
+      // The Y axis' lock engaged by a second press or a long press on its labels too, as by a
+      // drag there
       // (near labels drawn inside the plot: a finger's or a pen's tap then press only — a
       // long press there is the curves', and a mouse drags the axis right away)
-      var _dblYAxisZone = me.options.yAxisPanEnabled !== false && me._hecValueYAxes().length &&
-        (me._hecYAxisSideAt(_hx, _hy) || (gestureType === 'dblclickdown' && c.pointerType !== 'mouse' && me._hecInsideLabelSideAt(_hx, _hy, c.pointerType)));
-      if (_dblYAxisZone && !me._hecYAxisLock) {
+      var _pressed = me._hecPannedAxisAt(_hx, _hy, c.pointerType);
+      if (_pressed && (!_pressed.inside || (gestureType === 'dblclickdown' && c.pointerType !== 'mouse')) && !me._hecYAxisLock) {
         me._hecYAxisLock = 2;
         me._hecUpdateYAxisState();
         me._hecNotifyYAxisLock();
@@ -2408,13 +2384,9 @@ import { wrap } from "../src/history-stats.js";
     // applied and shown here, as handleEvent does for one at its click)
     if (gestureType === 'singleclick' && tapAtSingleClick(c.pointerType) && me._hecApplyActive({ type: 'singleclick' })) me._hecHoverChanged();
     if (gestureType === 'click') {
-      // Second trigger for the Y-axis touch overlay's touch-action:none —
-      // a click in this zone arms a window (the long-press duration) to anticipate a
-      // possible NEXT contact there (this click itself is already over by the time it
-      // fires), separate from the lock-driven trigger below.
-      var _clickInYAxisZone = me.options.yAxisPanEnabled !== false && me._hecValueYAxes().length &&
-        (me._hecYAxisSideAt(_hx, _hy) || me._hecInsideLabelSideAt(_hx, _hy, c.pointerType));
-      if (_clickInYAxisZone) {
+      // A click on a Y axis' labels takes the touches there (touch-action: none) for the
+      // long-press duration: a possible next contact's, as the lock does while engaged
+      if (me._hecPannedAxisAt(_hx, _hy, c.pointerType)) {
         me._hecYAxisClickArmed = true;
         me._hecUpdateYAxisState();
         clearTimeout(me._hecYAxisClickArmedTimer);
@@ -2423,12 +2395,9 @@ import { wrap } from "../src/history-stats.js";
           me._hecUpdateYAxisState();
         }, c.cfg.longPressMs);
       }
-      // Same click-armed mechanism, for a finger's tap then drag — a label, a timeline row,
-      // the ⠿ handle, and the curves themselves (the time panned, the alias of a swipe): a
-      // click ANYWHERE on the canvas arms this temporary flag, covering the gap up to a
-      // possible next press — touch-action:none stays applied through that gap (the canvas'
-      // and the zones', _hecUpdateDragTouchOverlays) even before the dblclickdown itself
-      // (above) confirms the drag.
+      // The same for a finger's tap then drag — a label, a timeline row, the ⠿ handle, the
+      // curves (the time panned) —, wherever the click is: the canvas' and the zones'
+      // (_hecUpdateDragTouchOverlays), until the next press (dblclickdown, above)
       armTouches(me, '_hecTouchClickArmed', c.cfg.longPressMs);
     }
     if (typeof me.options.customEvent !== 'function') return;
@@ -2572,7 +2541,7 @@ import { wrap } from "../src/history-stats.js";
   // Where clientY is along the height of rect r (a graph's canvas): 0 at its top, 1 at its
   // bottom — where a graph is dropped on it (dropFactor)
   function _hecDropFactor(r, clientY) {
-    return r.height > 0 ? Math.min(1, Math.max(0, (clientY - r.top) / r.height)) : 0.5;
+    return r.height > 0 ? _clamp((clientY - r.top) / r.height, 0, 1) : 0.5;
   }
 
   // Where a label or graph drag p is dropped — dragend's `drop` (Chart Custom.js.md
@@ -2654,10 +2623,6 @@ import { wrap } from "../src/history-stats.js";
     }, ms);
   }
 
-  // mousedown
-  // ── Pen barrel button ──
-  // The barrel button is reported as the secondary button (buttons bit 2), at the
-  // contact or as a chorded change while the tip is down (Pointer Events).
   // The long-press under way, if any, called off
   function cancelLongPress(gs) {
     if (gs.longPressTimer) { clearTimeout(gs.longPressTimer); gs.longPressTimer = null; }
@@ -2687,6 +2652,8 @@ import { wrap } from "../src/history-stats.js";
   // Whether that pointer is one of the two of the pinch in progress
   function inPinch(gs, pid) { return !!gs.pinch && (pid == gs.pinch.p1id || pid == gs.pinch.p2id); }
 
+  // Whether a pen's barrel button is held: reported as the secondary button (buttons bit 2), at the
+  // contact or as a chorded change while the tip is down (Pointer Events).
   function penBarrel(c) {
     return c.pointerType === 'pen' && !!(c.e.native && c.e.native.buttons & 2);
   }
@@ -2698,7 +2665,7 @@ import { wrap } from "../src/history-stats.js";
     var gs = c.gs, _down = penBarrel(c);
     if (_down && !p.barrelDown) {
       cancelLongPress(gs);
-      var _now = Date.now();
+      var _now = performance.now();
       if (p.barrelPressedAt && _now - p.barrelPressedAt < c.cfg.longPressMs) {
         fire(c, 'dblclick', p.x0, p.y0);
         p.barrelPressedAt = 0;
@@ -2753,6 +2720,7 @@ import { wrap } from "../src/history-stats.js";
   function _movedRange(r, part) { var d = part * (r[1] - r[0]); return [r[0] + d, r[1] + d]; }
   function _scaledRange(r, k, at) { var c = r[0] + at * (r[1] - r[0]); return [c + (r[0] - c) * k, c + (r[1] - c) * k]; }
 
+  // mousedown
   function hecPointerDown(c) {
     var me = c.me, e = c.e, gs = c.gs, cfg = c.cfg, pid = c.pid, pointerType = c.pointerType;
     // A mouse's other buttons start no gesture: its right button acts through the
@@ -2792,7 +2760,7 @@ import { wrap } from "../src/history-stats.js";
       // is a plain drag, the button keeping the browser from scrolling. It never
       // counts as half of a double-click.
       var _barrel = penBarrel(c);
-      var _downNow = Date.now();
+      var _downNow = performance.now();
       // (the second press of a double-click, or of a tap-then-drag: within the long-press
       // duration of the first one's release — its place never checked: the gesture's target
       // is the first press's, found there by the usual rules)
@@ -2970,7 +2938,7 @@ import { wrap } from "../src/history-stats.js";
         // click: released without moving, before the long-press timer
         // fired, and this press wasn't itself a dblclick's second press.
         // Its release may start a double-click.
-        gs.lastRelease = { t: Date.now(), x: pu.x0, y: pu.y0 };
+        gs.lastRelease = { t: performance.now(), x: pu.x0, y: pu.y0 };
         fire(c, 'click', pu.x0, pu.y0);
         // (the true single click: no second press within the long-press duration —
         // singleclick, at its end, or at once at a press that isn't a double-click's)
@@ -3018,7 +2986,7 @@ import { wrap } from "../src/history-stats.js";
     if (_ctrlZoom) e.native.preventDefault();
     // Debounce: rapid-fire wheel ticks within 150ms of each other are coalesced to
     // one, avoiding runaway zoom steps on trackpads/high-resolution wheels.
-    var _now2 = Date.now();
+    var _now2 = performance.now();
     if (me._hecWheelLast && _now2 - me._hecWheelLast < cfg.wheelDebounceMs) return;
     me._hecWheelLast = _now2;
 
@@ -3087,7 +3055,7 @@ import { wrap } from "../src/history-stats.js";
 
   helpers.extend(Chart.prototype, {
 
-    // ── What is under a point: the targets, the zones, the elements, the curves (the picking rule, _hecPick) ──
+    // ── What is under a point: the targets, the zones, the elements, the curves (_hecPick) ──
 
     // The small targets at the top: the floating icons — the lock+handle zone's box (around
     // the handle, the padlock or handleButtons shown), the chain icon's box and the close
@@ -3138,8 +3106,9 @@ import { wrap } from "../src/history-stats.js";
 
     // Y-axis category label hit-test (timeline/arrowline row under a point) — the row
     // picked (_hecPick) within the label column only (0 to chartArea.left), never from
-    // the plot area beside it nor from a control (_hecOnControl). Each row's candidate rectangle spans the whole column:
-    // labels don't have their own individual X bounds. The names above their rows
+    // the plot area beside it nor from a control (_hecOnControl). Each row's candidate rectangle
+    // spans the whole column: labels don't have their own individual X bounds. The names above
+    // their rows
     // (_hecRowNames): picked among them and the rows' blocks, by the one rule
     // (_hecPickNearest). Same unconditional-at-construction
     // reasoning as _hecLegendIndexAt above.
@@ -3361,7 +3330,7 @@ import { wrap } from "../src/history-stats.js";
           return { d: _dist(v.x, v.y, px, py), x: v.x, y: v.y, size: v.radius || 0 };
         }
         var _near = function (e) { return _hecBoxNearest(e._view, px, py); };
-        var _el = _els[i] = _least(me._hecOnlyDrawnElements(i), function (e) { return _near(e).d; });
+        var _el = _els[i] = _least(me._hecValuesDrawn(i), function (e) { return _near(e).d; });
         return _el && _near(_el);
       });
       var _i = _hecPickNearest(_cands);
@@ -3378,7 +3347,7 @@ import { wrap } from "../src/history-stats.js";
         return el && Math.abs(el._view.x - x) <= _m ? el : null;
       }
       var _off = function (e) { var b = _hecElementBox(e._view); return Math.abs(_clamp(x, b.l, b.r) - x); };
-      var _el = _least(me._hecOnlyDrawnElements(i), _off);
+      var _el = _least(me._hecValuesDrawn(i), _off);
       return _el && _off(_el) <= _m ? _el : null;
     },
 
@@ -3434,12 +3403,15 @@ import { wrap } from "../src/history-stats.js";
     },
 
     // Is a curve's element shown a value drawn on the plot area (not a curve-shaping point, not
-    // clipped out)? and curve i's ones
+    // clipped out)? and dataset i's values drawn: a curve's, its bars, its segments
     _hecIsValueDrawn: function (el) {
       var A = this.chartArea, v = el._view;
       return !v.hecVirtual && (!A || _within(A, v.x, v.y));
     },
-    _hecValuesDrawn: function (i) { return this._hecShownOf(i).filter(this._hecIsValueDrawn, this); },
+    _hecValuesDrawn: function (i) {
+      if (this.getDatasetMeta(i).dataset) return this._hecShownOf(i).filter(this._hecIsValueDrawn, this);
+      return this._hecOnlyDrawnElements(i).filter(function (el) { return !el._view.hecVirtual; });
+    },
 
     // Is a page element part of this graph — its canvas, or one of its relay zones? (the
     // pointer going from one to another hasn't left the graph)
@@ -3744,6 +3716,16 @@ import { wrap } from "../src/history-stats.js";
       return _c ? _c.side : null;
     },
 
+    // The Y axes a gesture on them moves (none with options.yAxisPanEnabled false), and the one
+    // whose labels a point is on — { side, inside: near its labels drawn inside the plot
+    // (_hecInsideLabelSideAt), else in its label column (_hecYAxisSideAt) } —, or null
+    _hecPannedYAxes: function () { return this.options.yAxisPanEnabled === false ? [] : this._hecValueYAxes(); },
+    _hecPannedAxisAt: function (x, y, pointerType) {
+      if (!this._hecPannedYAxes().length) return null;
+      var _col = this._hecYAxisSideAt(x, y), _side = _col || this._hecInsideLabelSideAt(x, y, pointerType);
+      return _side ? { side: _side, inside: !_col } : null;
+    },
+
     // The labels drawn inside the plot of the axis on side ('left', 'right', or null: none)
     // the pointer is near (_hecInsideLabelSideAt): their boxes drawn opaque
     // (ticks.hecBackdrop), as the pointer points them out
@@ -3782,11 +3764,11 @@ import { wrap } from "../src/history-stats.js";
       me._hecPointerOver = !!over;
       var _hover = (me.options.scales && me.options.scales.yAxes || []).some(function (a) { return a.ticks && a.ticks.hecShowOnHover; });
       if (!_hover) return;
-      var _from = me._hecLabelsAlpha || 0, _to = over ? 1 : 0, _t0 = Date.now();
+      var _from = me._hecLabelsAlpha || 0, _to = over ? 1 : 0, _t0 = performance.now();
       cancelAnimationFrame(me._hecLabelsFrame);
       var _step = function () {
         if (!me.ctx) return;
-        var k = Math.min(1, (Date.now() - _t0) / LABELS_FADE);
+        var k = Math.min(1, (performance.now() - _t0) / LABELS_FADE);
         me._hecLabelsAlpha = _from + (_to - _from) * k;
         me.render({ duration: 0, lazy: true });
         if (k < 1) me._hecLabelsFrame = requestAnimationFrame(_step);
@@ -3795,7 +3777,6 @@ import { wrap } from "../src/history-stats.js";
     },
 
     // ── The controls at the top left: the lock+handle zone, its buttons, the chain icon, their boxes ──
-
 
     // Grouped lock+handle zone: around the icons shown (_hecLockAndHandleRect) — the move
     // handle and the lock icon, see _hecUpdateDragTouchOverlays, or options.handleButtons'
@@ -4042,9 +4023,9 @@ import { wrap } from "../src/history-stats.js";
     },
 
     // The close button (options.closeButtonVisible): a floating icon like the lock+handle
-    // zone's, mirrored at the top right — a round box CTRL_W × CTRL_H from the icons' row's top (_hecControlsTop), the
-    // × in line with what is drawn at the graph's right edge (_hecIconsEdge; canvas-relative);
-    // null when hidden
+    // zone's, mirrored at the top right — a round box CTRL_W × CTRL_H from the icons' row's top
+    // (_hecControlsTop), the × in line with what is drawn at the graph's right edge (_hecIconsEdge;
+    // canvas-relative); null when hidden
     _hecCloseButtonRect: function () {
       if (this.options.closeButtonVisible !== true || !this.width) return null;
       return { x: this.width - CTRL_W - this._hecIconsEdge((CTRL_W - CLOSE_W) / 2), y: this._hecControlsTop(), width: CTRL_W, height: CTRL_H };
@@ -4209,7 +4190,7 @@ import { wrap } from "../src/history-stats.js";
       var _sf = eo.font || 'bold 12px "Helvetica Neue", Helvetica, Arial, sans-serif', _pad = eo.textPadding || 0;
       var _tw = width(String(v.text), _sf);
       // (drawn when it fits — deps/timeline.js)
-      if (_tw > 0 && _tw + _pad + 2 < v.width) return null;
+      if (el.hecTextFits(_tw)) return null;
       return at({ text: String(v.text), font: _sf, align: 'left', left: v.x + _pad, right: v.x + _pad + _tw, top: v.y, bottom: v.y + v.height });
     },
 
@@ -4252,7 +4233,7 @@ import { wrap } from "../src/history-stats.js";
     // circle until then — whether a click comes meanwhile, the card asks (hecCloseArmed)
     hecArmClose: function (ms) {
       var me = this;
-      me._hecCloseArmedUntil = Date.now() + ms;
+      me._hecCloseArmedUntil = performance.now() + ms;
       clearTimeout(me._hecCloseArmTid);
       me._hecCloseArmTid = setTimeout(function () { me._hecCloseArmedUntil = 0; me._hecUpdateCloseButton(); }, ms);
       me._hecUpdateCloseButton();
@@ -4260,7 +4241,7 @@ import { wrap } from "../src/history-stats.js";
 
     // Whether the close button is armed (hecArmClose)
     hecCloseArmed: function () {
-      return Date.now() < (this._hecCloseArmedUntil || 0);
+      return performance.now() < (this._hecCloseArmedUntil || 0);
     },
 
     // The plot area's box in the chart's canvas, in CSS pixels ({ left, top, right, bottom }) —
@@ -4280,14 +4261,15 @@ import { wrap } from "../src/history-stats.js";
 
     // Public (Chart Custom.js.md §1): the values shown over the chart, given by its owner —
     // values null: none. { layout: 'row' | 'narrow', states: [{ curve, key, text, unit,
-    // color, indicator — true, or a color: a dot before it }], stats: [{ curve, key, name, color, cells: [{ stat, label, value, time }] }],
-    // format(curve, y, x) → { text, unit, time }, align: 'left' | 'center' | 'right',
-    // fontSize: a percentage, icon: an element shown at the end of the values' row }: each curve's value now (states, in a
-    // row; 'narrow': the first one large, the others small in a column on its right, each
-    // cut rather than wrapped), its statistics (stats: name — null with only one curve
-    // showing them —, then a cell each), all in the given colors; format: a value of curve
-    // at a point, as states show it (the point a hover is on: shown in its curve's place).
-    // A click on a value now reaches customEvent (zone 'value', curveIndex); a text cut
+    // color, indicator — true, or a color: a dot before it }], stats: [{ curve, key, name, color,
+    // cells: [{ stat, label, value, time }] }], format(curve, y, x) → { text, unit, time }, align:
+    // 'left' | 'center' | 'right', fontSize: a percentage, icon: an element shown at the end of the
+    // values' row }: each curve's value now (states, in a row; 'narrow': the first one large, the
+    // others small in a column on its right, each cut rather than wrapped), its statistics (stats:
+    // name — null with only one curve showing them —, then a cell each), all in the given colors;
+    // format: a value of curve at a point, as states show it (the point a hover is on: shown in its
+    // curve's place). A click on a value now reaches customEvent (zone 'value', curveIndex); a text
+    // cut
     // ('…') is shown in full in place while hovered, and on a click (Chart.hecUi.reveal)
     hecSetValues: function (values) {
       this._hecValues = values || null;
@@ -4750,10 +4732,6 @@ import { wrap } from "../src/history-stats.js";
       this._hecHighlightEl = null;
     },
 
-    // Zoom-rectangle selection overlay — pure geometry, no knowledge of
-    // startTime/endTime needed (that conversion stays the card's own
-    // responsibility, since the resulting time range is shared across every
-    // graph, not just this one).
     // The axes the elastic box zooms (options.zoomBoxAxes): 'x' the time, 'y' the Y axes,
     // 'xy' (the default) both
     _hecZoomBoxAxes: function () {
@@ -4761,7 +4739,8 @@ import { wrap } from "../src/history-stats.js";
       return a === 'x' || a === 'y' ? a : 'xy';
     },
 
-    // The elastic box (zoomBox) from (x0, y0) to (x1, y1), canvas-relative
+    // The elastic box (zoomBox) from (x0, y0) to (x1, y1), canvas-relative: geometry
+    // alone — what it is in time is the card's, the range being every graph's
     _hecShowZoomSelection: function (x0, y0, x1, y1) {
       if (!this.canvas || !this.chartArea) return;
       var _el = this._hecZoomSelectionEl;
@@ -4838,9 +4817,9 @@ import { wrap } from "../src/history-stats.js";
       if (!_el) {
         _el = _div('position:absolute;z-index:0;cursor:' + cursor + ';');
         var _forward = function (ev) {
-          // A press here keeps the browser's default actions to itself: with a mouse or pen, no text selection (dragging
-          // out of the zone would leave one behind on the page, and the next press on
-          // it would start the browser's own drag-and-drop instead — a pointercancel
+          // A press here keeps the browser's default actions to itself: with a mouse or pen,
+          // no text selection (dragging out of the zone would leave one behind on the page, and the
+          // next press on it would start the browser's own drag-and-drop instead — a pointercancel
           // that lost the drag); on touch, no focus change by the emulated mouse
           // events (the click that follows a long-press would otherwise take the focus
           // away from the curve menu it just opened, closing it). Scrolling isn't one of
@@ -4966,7 +4945,7 @@ import { wrap } from "../src/history-stats.js";
         // (its z-index over the chart's own elements only: placed in the chart's box — its
         // anchor's offsetParent, attachFloating —, isolated (_hecAttachToCanvasParent): a card's
         // menu open over the chart covers it)
-        _el.style.cssText = 'position:absolute;z-index:9999;pointer-events:none;border-radius:4px;font-size:12px;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,0.25);width:max-content;max-width:calc(100vw - 8px);transition:opacity ' + Chart.hecUi.FADE / 1000 + 's ease;opacity:0;';
+        _el.style.cssText = 'position:absolute;z-index:9999;pointer-events:none;border-radius:4px;font-size:12px;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,0.25);width:max-content;max-width:calc(100vw - 8px);transition:' + _fadeCss() + ';opacity:0;';
         this._hecHoverTooltipEl = _el;
       }
       _el._hecOnEnd = onEnd;
@@ -5049,11 +5028,9 @@ import { wrap } from "../src/history-stats.js";
 
     // Renders the tooltip as a floating DOM element instead of drawing on the canvas
     // — the on-canvas draw is hard-clipped to its own graph's canvas, so a short
-    // graph or one near a viewport edge would truncate the tooltip with no way to fix
-    // that from within canvas drawing. Called from draw() below in place of the old
-    // on-canvas path. A pure consumer of _hecShowTooltip/_hecCloseTooltip: builds its
-    // own structured content and knows its own early-close conditions (disabled,
-    // no content) — the generic function knows neither.
+    // graph or one near a viewport edge would truncate the tooltip. Called from Tooltip.draw.
+    // It builds the content and closes the tooltip when there is none, or when disabled;
+    // _hecShowTooltip places it.
     _hecRenderFloatingTooltip: function () {
       var _vm = this._view;
 
@@ -5085,15 +5062,13 @@ import { wrap } from "../src/history-stats.js";
         }
         _row.appendChild(document.createTextNode(text));
         _content.appendChild(_row);
+        return _row;
       };
 
       for (var _ti = 0; _ti < _vm.title.length; _ti++) {
-        var _row = document.createElement('div');
-        _row.style.fontWeight = '600';
-        _row.style.marginBottom = '2px';
-        _row.style.color = _vm.titleFontColor;
-        _row.appendChild(document.createTextNode(_vm.title[_ti]));
-        _content.appendChild(_row);
+        var _title = _addLine(_vm.title[_ti], _vm.titleFontColor);
+        _title.style.fontWeight = '600';
+        _title.style.marginBottom = '2px';
       }
       for (var _bi = 0; _bi < _vm.beforeBody.length; _bi++) _addLine(_vm.beforeBody[_bi]);
       _vm.body.forEach(function (_item, _i) {
@@ -5103,11 +5078,10 @@ import { wrap } from "../src/history-stats.js";
       });
       for (var _ai = 0; _ai < _vm.afterBody.length; _ai++) _addLine(_vm.afterBody[_ai]);
 
-      var _canvasRect = this._chart.canvas.getBoundingClientRect();
-      var _chart = this._chart;
+      var _chart = this._chart, _canvasRect = _chart.canvas.getBoundingClientRect();
       this._hecShowTooltip(
         _content,
-        this._chart.canvas,
+        _chart.canvas,
         _vm.backgroundColor, _vm.borderColor, _vm.bodyFontColor,
         { size: _vm.caretSize, xAlign: _vm.xAlign, yAlign: _vm.yAlign, cornerRadius: _vm.cornerRadius, borderWidth: _vm.borderWidth,
           padding: _vm.caretPadding, x: _canvasRect.left + _vm.caretX, y: _canvasRect.top + _vm.caretY },

@@ -379,7 +379,7 @@ module.exports = async function()
     });
     await t.step('a pan of a few minutes: the same axis', async () => {
         const a = await t.E('axis()');
-        const b = await t.E(`(()=>{ const I = el.instance; I.moveTimeWindow(window.HXLocal_moment(I.startTime).subtract(10, 'minute')); I.generateGraphDataFromCache(); return axis(); })()`);
+        const b = await t.E(`(()=>{ const I = el.instance; I.moveTimeWindow(+window.HXLocal_moment(I.startTime).subtract(10, 'minute')); I.generateGraphDataFromCache(); return axis(); })()`);
         return a.min === b.min && a.max === b.max ? true : JSON.stringify({ a, b });
     });
     await t.step('a rain at 0: the axis from 0, not from -1', async () => {
@@ -693,7 +693,7 @@ module.exports = async function()
             const r = await t.E(`(async()=>{ const I = el.instance, w = ms => new Promise(r => setTimeout(r, ms)), g = I.graphs;
                 g[g.length - 1].canvas.scrollIntoView(); await w(1500);
                 const s = new Set(I.graphs.filter(x => I.graphShown(x)).map(x => x.entities[0].entity));
-                window.__ws.length = 0; I.moveTimeWindow(window.HXLocal_moment(I.startTime).subtract(3, 'month')); await w(8000);
+                window.__ws.length = 0; I.moveTimeWindow(+window.HXLocal_moment(I.startTime).subtract(3, 'month')); await w(8000);
                 // (phase 1's: the hourly statistics over the window and its sides)
                 return { shown: [...s], order: window.__ws.filter(q => /statistics/.test(q.type) && q.period === 'hour').map(q => ( q.ids || [] ).map(id => s.has(id) ? 'S' : 'h').join('')) }; })()`);
             const first = r.order.slice(0, r.order.findIndex(x => /h/.test(x)));
@@ -773,9 +773,9 @@ module.exports = async function()
             I._mergeLayer('history', id, Array.from({ length: 1440 }, (_, m) => ({ last_changed: a + m * 60e3, state: '999' })), a, b, Date.now());
             I.generateGraphDataFromCache();
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x), d = I.graphs[0].chart.data.datasets[0].data.filter(p => p.y !== null);
-            const day = d.filter(p => x(p) >= a && x(p) < b), last = d.filter(p => x(p) > Date.now() - 20 * 60e3 && !p.hecVirtual);
-            return { day: day.length, fromStats: day.filter(p => p.statistics).length, h999: day.filter(p => p.y === 999).length, last: last.map(p => !!p.statistics) }; })()`);
-        return r.day > 0 && r.fromStats === r.day && r.h999 === 0 && r.last.length >= 1 && r.last.some(s => !s) ? true : JSON.stringify(r);
+            const day = d.filter(p => x(p) >= a && x(p) < b), rows = I.cachedHistory(id, ...I.windowTimes()), last = rows.filter(r => r.last_changed > Date.now() - 20 * 60e3), end = d[d.length - 1];
+            return { day: day.length, fromStats: day.filter(p => p.statistics).length, h999: day.filter(p => p.y === 999).length, last: last.map(r => !!r.statistics), ends: end.y === Number(rows[rows.length - 1].state) }; })()`);
+        return r.day > 0 && r.fromStats === r.day && r.h999 === 0 && r.last.some(s => !s) && r.ends ? true : JSON.stringify(r);
     });
     done(await t.close());
 
@@ -849,7 +849,7 @@ module.exports = async function()
             return /^v*o*$/.test(r.seq) && r.seq.includes('v') && r.whole ? true : JSON.stringify(r);
         });
         await t.step('6 months, the window dragged back (8 moves of a tenth of it): never shown as loaded before it is whole; what brings some of it sent first', async () => {
-            const r = await moved(4368, `async (I, m, H) => { I.state.drag = true; for( let k = 0; k < 8; k++ ) { I.moveTimeWindow(m(Date.parse(I.startTime) - H / 10)); I.updateHistory(); await new Promise(r => setTimeout(r, 120)); } I.state.drag = false; I.updateHistory(); }`);
+            const r = await moved(4368, `async (I, m, H) => { I.state.drag = true; for( let k = 0; k < 8; k++ ) { I.moveTimeWindow(+m(Date.parse(I.startTime) - H / 10)); I.updateHistory(); await new Promise(r => setTimeout(r, 120)); } I.state.drag = false; I.updateHistory(); }`);
             return !r.early && /^v*o*$/.test(r.seq) && r.whole ? true : JSON.stringify(r);
         });
         done(await t.close());

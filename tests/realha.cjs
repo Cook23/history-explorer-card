@@ -5,7 +5,7 @@
 // - the card loaded by frontend: extra_module_url (README_Full.md, Load at startup)
 // - the info panel in an entity's dialog, on a page without any dashboard opened
 // - the entities not recorded listened to, whatever the page, and after the page is loaded again
-// - its registries given after the dashboard is shown
+// - its registries given after the dashboard is shown; stopped, then started again; a device whose clock is wrong
 // - with lowpass_dt (github.com/Cook23/lowpass_dt): a raw sensor, not recorded, beside its filtered one
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
@@ -27,7 +27,7 @@ http: { server_port: ${PORT}, server_host: 127.0.0.1 }
 api:
 config:
 history:
-recorder: { commit_interval: 1, exclude: { entity_globs: ['sensor.free*'] } }
+recorder: { commit_interval: 5, exclude: { entity_globs: ['sensor.free*'] } }
 frontend: { extra_module_url: ['${URL_CARD}'] }
 lovelace:
   resource_mode: yaml
@@ -75,7 +75,8 @@ async function call(url, body, token, form = false)
     if( !hass ) { console.log('usage: node tests/realha.cjs <hass>'); process.exit(2); }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hec-realha-'));
     configuration(dir);
-    const log = fs.openSync(path.join(dir, 'out.log'), 'w'), ha = spawn(hass, ['-c', dir], { stdio: ['ignore', log, log] });
+    const log = fs.openSync(path.join(dir, 'out.log'), 'w'), start = () => spawn(hass, ['-c', dir], { stdio: ['ignore', log, log] });
+    let ha = start();
     const end = code => { ha.kill(); console.log(code ? `Home Assistant's log: ${dir}/out.log` : ''); process.exit(code); };
     let passed = 0, failed = 0;
     const step = async (name, fn) => { let r; try { r = await fn(); } catch( e ) { r = 'SCRIPT ' + e.message.split('\n')[0]; }
@@ -182,6 +183,38 @@ async function call(url, body, token, form = false)
                 }
                 return Object.values(r).every(x => /^true(,true)*$/.test(x.after) && !x.said.length) || r;
             });
+        await step('a device 10 min ahead, one 10 min behind: each value at Home Assistant\'s own time (to 2 ms), the window ending at its present', async () => {
+            const r = {};
+            await Promise.all([10, -10].map(async min => {
+                const q = await device(); await q.clock.install({ time: Date.now() + min * 60e3 }); await q.clock.resume(); await open(q, '/hec-test/card');
+                await wait(min > 0 ? 0 : 500); if( min > 0 ) await speak([31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]); else await wait(14000);
+                await wait(3000); const o = await q.evaluate(`(()=>{ const I = ${FIND}('history-explorer-card').instance; return { end: I.windowTimes()[1], rows: I.cache.layers.history.get('sensor.kept').rows.filter(x => x.state >= 31 && x.state <= 42).map(x => [Number(x.state), x.last_changed]) }; })()`);
+                const real = ( await call('/api/history/period/' + new Date(Date.now() - 6e5).toISOString() + '?filter_entity_id=sensor.kept&no_attributes', null, A) )[0];
+                r[min] = { end: Math.round(( o.end - Date.now() ) / 1000), off: Math.max(...real.filter(x => x.state >= 31 && x.state <= 42).map(x => { const y = o.rows.find(l => l[0] === Number(x.state)); return y ? Math.abs(y[1] - Date.parse(x.last_changed)) : 1e9; })) }; await q.context().close();
+            }));
+            return Object.values(r).every(x => Math.abs(x.end) < 15 && x.off <= 2) || r;
+        });
+        await step('a device in New York, Home Assistant in Paris: the times in New York\'s zone, then in the house\'s once its user\'s profile says so (Time zone: the server\'s), as on Home Assistant\'s own pages', async () => {
+            const c = await browser.newContext({ viewport: { width: 1200, height: 900 }, timezoneId: 'America/New_York' }); await c.addInitScript(t => localStorage.setItem('hassTokens', t), tokens); const q = await c.newPage(), r = {};
+            const see = z => q.evaluate(`(()=>{ const h = document.querySelector('home-assistant').hass, I = ${FIND}('history-explorer-card').instance, c = I.graphs[0].chart, X = c.scales['x-axis-0'], j = I.graphs[0].entities.findIndex(e => e.entity === 'sensor.kept'), d = c.data.datasets[j].data, k = d.findLastIndex(p => !p.hecVirtual), t = d[k].since ?? +d[k].x;
+                const said = c.options.tooltips.callbacks.title([{ datasetIndex: j, index: k, xLabel: X.getLabelForIndex(k, j) }], c.data), at = new Date(t).toLocaleTimeString('en-US', { timeZone: '${z}' }); return { zone: h.locale.time_zone, said, at, ok: said.toLowerCase().includes(at.toLowerCase()) }; })()`);
+            await q.goto(BASE + '/hec-test/card'); await q.waitForFunction(`!!document.querySelector('home-assistant')?.hass?.states`, null, { timeout: 40000 }); await wait(3000); r.device = await see('America/New_York');
+            await q.evaluate(`document.querySelector('home-assistant').dispatchEvent(new CustomEvent('hass-time-zone-select', { detail: 'server', bubbles: true, composed: true }))`); await wait(4000); r.house = await see('Europe/Paris');
+            await q.evaluate(`document.querySelector('home-assistant').dispatchEvent(new CustomEvent('hass-time-zone-select', { detail: 'local', bubbles: true, composed: true }))`); await wait(1000); await c.close();
+            return r.device.ok && r.house.ok && r.house.zone === 'server' || r;
+        });
+        await step('Home Assistant stopped, then started again, the card open: the window goes on meanwhile, nothing stuck; back, its values again, by itself — on a device 10 min ahead too', async () => {
+            const Q = [await device(), await device()]; await Q[1].clock.install({ time: Date.now() + 600e3 }); await Q[1].clock.resume();
+            for( const q of Q ) await open(q, '/hec-test/card'); await speak([51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62]);
+            const see = () => Promise.all(Q.map(q => q.evaluate(`(()=>{ const I = ${FIND}('history-explorer-card').instance; return { late: ${Date.now()} - I.windowTimes()[1], drawn: I.graphs.filter(g => g.chart.chartArea.right > 0).length, last: Number(I.cache.layers.history.get('sensor.kept').rows.at(-1)?.state) }; })()`)));
+            const r = { before: await see() }; ha.kill(); await wait(20000);
+            // (the user moving about meanwhile)
+            for( const q of Q ) await q.evaluate(`(()=>{ const I = ${FIND}('history-explorer-card').instance; I.setTimeRangeFromString('2h'); I.today(); })()`); r.away = await see();
+            ha = start(); for( let k = 0; k < 90; k++ ) { try { if( ( await call('/api/config', null, A) ).state === 'RUNNING' ) break; } catch( e ) {} await wait(1000); }
+            await speak([71, 72]); for( let k = 0; k < 40; k++ ) { r.back = await see(); if( r.back.every(x => x.last === 72) ) break; await wait(2000); await set('sensor.free', 200 + k); }
+            r.errors = Q.map(q => q.errors); for( const q of Q ) await q.context().close();
+            return ['before', 'away', 'back'].every(k => r[k].every(x => Math.abs(x.late) < 20000 && x.drawn === 2)) && r.back.every(x => x.last === 72) || r;
+        });
         await step('the card updated, its URL the same: the new version there the second time Home Assistant is opened, without anything to change', async () => {
             const q = await device(), v = []; q.on('console', m => { const x = /HISTORY-EXPLORER-CARD.*Version (\S+)/.exec(m.text()); if( x ) v.push(x[1]); });
             // (its service worker there first, as on a device already used)

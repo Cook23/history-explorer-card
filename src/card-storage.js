@@ -34,8 +34,8 @@ const _settingsAs = (of, get) => Object.fromEntries(Object.entries(CARD_SETTINGS
 const _readLocal = key => { try { return JSON.parse(window.localStorage.getItem(key)); } catch(e) { return null; } };
 // A value kept on this device (nothing done when the browser refuses it: its room full, a private page)
 const _writeLocal = (key, value) => { try { window.localStorage.setItem(key, JSON.stringify(value)); } catch(e) {} };
-// A value of the user's data in Home Assistant, read, and written
 const _removeLocal = key => { try { window.localStorage.removeItem(key); } catch(e) {} };
+// A value of the user's data in Home Assistant, read, and written
 const _readHa = (hass, key) => askHa(hass, { type: 'frontend/get_user_data', key }).then(r => r?.value);
 const _writeHa = (hass, key, value) => askHa(hass, { type: 'frontend/set_user_data', key, value });
 
@@ -55,9 +55,9 @@ const CARD_KEY = 'history-explorer_card_', VERSION_KEY = 'history-explorer-versi
 const PROBES_KEY = 'history-explorer_probes', PROBES_KEPT_MS = DAY_MS;
 // The automatic Y axes (see card-charts.js _autoYAxis), the entity selector's widths and its
 // lines' shorter forms on this device's screen, by card
+const AXES_KEY = 'history-explorer_yaxes_', SELECTOR_KEY = 'history-explorer_selector_', FORMS_KEY = 'history-explorer_selector_forms_';
 // The entities of each card that Home Assistant doesn't record (see live-states.js), by card
 const UNRECORDED_KEY = 'history-explorer_unrecorded_';
-const AXES_KEY = 'history-explorer_yaxes_', SELECTOR_KEY = 'history-explorer_selector_', FORMS_KEY = 'history-explorer_selector_forms_';
 const KEPT_KEYS = [CARD_KEY, GESTURES_KEY, INFO_PANEL_KEY, INFO_PANEL_SWITCH_KEY, VERSION_KEY];
 const DERIVED_KEYS = [PROBES_KEY, AXES_KEY, SELECTOR_KEY, FORMS_KEY, UNRECORDED_KEY];
 
@@ -593,9 +593,10 @@ export class CardStorage
         // Union of entity ids to resolve: current YAML statics, always. A genuinely dynamic
         // entity (isStatic falsy, known only from localStorage or HA) has no YAML entry to
         // fall back to, so — unlike static entities — it defaults to full persistence
-        // ('all') when the card-level option isn't configured at all; an explicit `enable_multidevice_persistence: none` (or
-        // `enable_persistence: none`) opts back out. A static entity removed from YAML is
-        // dropped either way — never resurrected from a stale local/HA snapshot.
+        // ('all') when the card-level option isn't configured at all; an explicit
+        // `enable_multidevice_persistence: none` (or `enable_persistence: none`) opts back out. A
+        // static entity removed from YAML is dropped either way — never resurrected from a stale
+        // local/HA snapshot.
         const _dynamicEntities = this._cardPersists('entities', true);
 
         // Display order (which id comes before which — not a per-entity field, see 'order'
@@ -850,6 +851,7 @@ export class CardStorage
             if( _fromYaml ) { this._infoPanelFromYaml = false; this._noteHa({ infoPanelEnabled: _on }); this._keepLocal(); }
         } catch(e) {}
     }
+
     // The fields of an entity whose value is saved: { multi (synced across devices —
     // enable_multidevice_persistence), local (kept on this device — enable_persistence) } —
     // the YAML entity's own enable_* options (staticEntry), else the card's 'entities'
@@ -865,12 +867,9 @@ export class CardStorage
             const _cardSet = this._resolvePersistenceDefault(_cardRaw, !staticEntry);
             return _cardSet.has('entities') ? new Set(Object.keys(ENTITY_FIELD_SCOPE)) : new Set();
         };
-        // (a 'local' field — see ENTITY_FIELD_SCOPE: never synced, never in multi; kept on
-        // this device by enable_persistence only)
         const _multi = new Set(_resolve(staticEntry?.enableMultidevicePersistence, this.pconfig.enableMultidevicePersistence));
         for( const _f of LOCAL_ONLY_FIELDS ) _multi.delete(_f);
         const _local = new Set(_resolve(staticEntry?.enablePersistence, this.pconfig.enablePersistence));
-        // (a YAML curve in its YAML group: never a parameter the card can't set — the YAML's)
         if( atYamlHome ) for( const _f of this.unsettableFields() ) { _multi.delete(_f); _local.delete(_f); }
         return { multi: _multi, local: _local };
     }
@@ -938,8 +937,8 @@ export class CardStorage
     // contextual default only when the option was never configured at all (raw === undefined
     // — an explicit 'none' already normalizes to an empty Set, which is left as-is here).
     // The default differs by context: dynamic entities (added through the UI, no YAML entry
-    // to fall back to) default to 'all' — unless explicitly overridden with 'none' — while static entities and range default to 'none', since they
-    // always have a YAML value to fall back to.
+    // to fall back to) default to 'all' — unless explicitly overridden with 'none' — while static
+    // entities and range default to 'none', since they always have a YAML value to fall back to.
     _resolvePersistenceDefault(raw, defaultAll)
     {
         if( raw !== undefined ) return raw;

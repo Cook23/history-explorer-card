@@ -407,6 +407,8 @@
               label: chart.data.labels[index],
               borderSkipped: custom.borderSkipped ? custom.borderSkipped : rectangleOptions.borderSkipped,
               backgroundColor: custom.backgroundColor ? custom.backgroundColor : helpers.valueAtIndexOrDefault(dataset.backgroundColor, index, rectangleOptions.backgroundColor),
+              // (fork) no value there: drawn, never hovered (hecVirtual, as a curve's point)
+              hecVirtual: !!(dataset.data[index] && dataset.data[index].hecVirtual),
               // (fork) filled with its color fading out downwards (hecFillFade)
               hecFade: helpers.valueAtIndexOrDefault(dataset.hecFillFade, index, false),
               borderColor: custom.borderColor ? custom.borderColor : helpers.valueAtIndexOrDefault(dataset.borderColor, index, rectangleOptions.borderColor),
@@ -6963,9 +6965,9 @@
               // close button) over a label or its mark, and only then: the same number of lines
               // filled from the last one, the first taking what is left, kept when the icons are
               // then over none — never a line more, never room kept for them
-              var _lines = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, false);
+              var _lines = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, false);
               if (_lines.length > 1 && Chart.hecLegendUnderIcons(me, _lines, hitboxes, labelOpts.padding, fontSize)) {
-                var _alt = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, fontSize, true);
+                var _alt = Chart.hecLegendLines(me, _shown, hitboxes, labelOpts.padding, true);
                 if (_alt && _alt.length === _lines.length && !Chart.hecLegendUnderIcons(me, _alt, hitboxes, labelOpts.padding, fontSize)) _lines = _alt;
               }
               me._hecLineOf = {};
@@ -7954,15 +7956,17 @@
         // (fork) hours stepped by the clock, day by day — 00:00, 12:00; 00:00, 03:00, 06:00… —,
         // not by their length: a day of 23 or 25 hours (a change of daylight saving time)
         // keeps every midnight ticked, its day labelled (an hour that doesn't exist that day
-        // skipped). See "Chart Custom.js.md" §8
+        // skipped — midnight: the day's start —; the clocks going back, the hour that comes twice
+        // ticked twice where a step is an hour: never two steps without a tick). See "Chart Custom.js.md" §8
         if (minor === 'hour' && major === 'day' && majorTicksEnabled && !weekday) {
           var _step = Math.max(1, +stepSize || 1), _day = moment(first).startOf('day'), _h, _t;
           for (;; _day.add(1, 'day')) {
             for (_h = 0; _h < 24; _h += _step) {
               _t = +moment(_day).hour(_h);
-              if (ticks.length && _t <= ticks[ticks.length - 1]) continue;
+              if (_h && moment(_t).hour() !== _h) continue;
               // (from the last tick at or before the first one, as below)
               if (_t <= +first) { ticks = [_t]; continue; }
+              while (ticks.length && _t - ticks[ticks.length - 1] >= 2 * _step * interval.size) ticks.push(ticks[ticks.length - 1] + _step * interval.size);
               ticks.push(_t);
               if (_t >= +last) return ticks;
             }

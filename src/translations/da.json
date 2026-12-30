@@ -6,6 +6,7 @@
             "loading": "Indlæser…",
             "entity_source": "Entiteternes kilde",
             "card_settings": "Kortindstillinger",
+            "source_live": "Live",
             "source_history": "Historik",
             "source_entities": "Enheder",
             "source_statistics": "Statistik",

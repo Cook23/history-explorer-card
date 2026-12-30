@@ -37,10 +37,13 @@ any other. The rules, checked after each change while the tests run (`_checkCach
   time from the row before it is known, the same — dropped — or a change at that very time — a
   value recorded —; else the state at a request's start, no value of the sensor;
 - a state pushed: a row at once, nothing else;
-- a span final until upto: the history as of when it was asked; statistics as of what Home
-  Assistant had compiled (proof: the latest end of its 5-minute or hourly statistics it gave,
-  or was seen to have given before, or ended an hour before) — the day, week or month going
-  on, given so far, until its start;
+- a span final until upto, as of what Home Assistant had written or compiled (proof: the latest
+  state of its history, the latest end of its 5-minute or hourly statistics it gave, or was seen
+  to have given before, or an hour before) — never as of when it was asked: its recorder writes the
+  states late, every `commit_interval`, and dates the first one of an answer, the last it has
+  written, by the request's start (its `row_to_compressed_state`) —: the history until proof;
+  statistics until the period holding it — the day, week or month going on, given so far, until
+  its start;
 - a refresh: each span's part after upto, to be asked again — the history's at once; the
   5-minute and hourly statistics' past the periods the entity's history shows without a number
   (Home Assistant compiles none there), once it may have compiled the next one (its end, and
@@ -51,7 +54,8 @@ any other. The rules, checked after each change while the tests run (`_checkCach
   row there (the recorder's retention) and after its statistics' end;
 - purged: the farthest from the window first, rows and spans cut together, the state in force
   kept at the cut;
-- times: all UTC (ms) — the local time only for the display; Home Assistant's clock, not
+- times: all UTC (ms) — a time zone's only for the display, one for all of it, Home Assistant's own rule
+  (`time-zone.js`: its user's profile, *Time zone*); Home Assistant's clock, not
   this device's — every time it dates (a state's last update, a value it recorded, the end of a
   period it compiled) its clock there at least, the most it told kept on this device's steady
   clock (never set): never told earlier than before; a span known as of that, asked up to the
@@ -62,6 +66,23 @@ any other. The rules, checked after each change while the tests run (`_checkCach
   covering the curves shown meanwhile; the requests' times
   UTC, whole seconds; statistics asked by whole periods — 5 minutes and hours on UTC's grid,
   days, weeks and months on Home Assistant's calendar (its time zone).
+
+## Workarounds of Home Assistant
+
+What Home Assistant does that the card has to make up for — each one named `WORKAROUND` where it's
+done, to be taken out once Home Assistant changes.
+
+- **The first state of a history answer is given a false time.** Home Assistant puts first the state in
+  force at the request's start, but not since when: its time is thrown away (`last_updated_ts` 0:
+  recorder `history`, `_stmt_and_join_attributes_for_start_state`), then replaced by the request's start
+  (`row_to_compressed_state`), nothing telling it from a real one. Its recorder writing the states late
+  (`commit_interval`), that state may even be an old one, a newer one pushed already. Made up for:
+  - the row marked (`b`: `card-history.js` `_mergeLayer`), never taken for a value recorded then: dropped
+    where the row before tells the same, *< time* in the tooltip (`undated`) where nothing tells since when;
+  - the history asked again from the last state Home Assistant is known to have written (`_answered`:
+    proof), never from when it was asked last: its first state then never comes after a newer one.
+- **Home Assistant gives no clock.** Its time is told by its states' last update (`noteHaClock`): never
+  waited for, never asked.
 
 ## Loading the window — set by the user
 

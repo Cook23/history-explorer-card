@@ -39,6 +39,11 @@ const Block = Chart.elements.Rectangle.extend({
         return { x: v.x + v.width / 2, y: v.y + v.height / 2 };
     },
 
+    // Whether its text, wide px, has room in it (else shown in full on a hover: deps/chart-hec.js)
+    hecTextFits: function(wide) {
+        return wide > 0 && wide + this._chart.options.elements.textPadding + 2 < this._view.width;
+    },
+
     // Its fill (fill): solid — the rectangle drawn with Alpha-Mix —; light — its color, as
     // transparent as a curve's light fill —; fade — its color fading out downwards —; none —
     // nothing; then, whatever its fill, its outline in its color, and its text where it fits
@@ -68,8 +73,7 @@ const Block = Chart.elements.Rectangle.extend({
         ctx.globalCompositeOperation = operation;
 
         ctx.font = o.font;
-        const wide = ctx.measureText(v.text).width;
-        if( wide > 0 && wide + o.textPadding + 2 < v.width ) {
+        if( this.hecTextFits(ctx.measureText(v.text).width) ) {
             ctx.fillStyle = v.textColor;
             ctx.textBaseline = 'middle';
             ctx.fillText(v.text, v.x + o.textPadding, v.y + v.height / 2);
@@ -187,11 +191,11 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
 
     draw: function() {
 
-        const ds = this.chart.data.datasets[this.index];
-        const arrowColor = ds?.arrowColor ?? textColorOf(this.chart);
-        const fill = ds?.arrowBackground;
+        const ds = this.getDataset();
+        const arrowColor = ds.arrowColor ?? textColorOf(this.chart);
+        const fill = ds.arrowBackground;
 
-        var metaData = this.getMeta().data;
+        const metaData = this.getMeta().data;
 
         if( !metaData.length ) return;
 
@@ -202,7 +206,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
         // mean of that zone)
         const arrow_spacing = ds.arrowSpacing;
 
-        const n = Math.ceil((area.right - area.left) / arrow_spacing);
+        const n = Math.ceil((area.right - area.left) / arrow_spacing) + 1;
 
         const ybar = metaData[0]._view.y + metaData[0]._view.height / 2;
         const left = el => el._view.x, right = el => el._view.x + el._view.width;
@@ -210,33 +214,33 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
         // (the band behind the arrows: the dataset's arrowBackground — or each block's, its
         // arrowBackgrounds, under the block)
         const y0 = ybar - ARROW_BOX / 2;
-        ctx.lineWidth = 0;
         // (a fill fading out — { fade: color }, the dataset's arrowFade —: as a curve's, over the
         // band's height)
         const _style = f => typeof f === 'object' ? helpers.hecFading(ctx, { top: y0 - 3, bottom: y0 + ARROW_BOX + 3 }, f.fade) : f;
-        if( ds?.arrowBackgrounds ) {
+        if( ds.arrowBackgrounds ) {
             metaData.forEach((m, k) => {
                 const f = ds.arrowBackgrounds[k], x0 = Math.round(Math.max(area.left, left(m))), x1 = Math.round(Math.min(area.right, right(m)));
                 if( !f || x1 <= x0 ) return;
                 ctx.fillStyle = _style(f);
                 ctx.fillRect(x0, y0-3, x1 - x0, ARROW_BOX+6);
             });
-        } else if( ds?.arrowFade || fill ) {
-            ctx.fillStyle = _style(ds?.arrowFade ? { fade: ds.arrowFade } : fill);
+        } else if( ds.arrowFade || fill ) {
+            ctx.fillStyle = _style(ds.arrowFade ? { fade: ds.arrowFade } : fill);
             ctx.fillRect(area.left, y0-3, area.right - area.left, ARROW_BOX+6);
         }
 
         const origMatrix = ctx.getTransform();
 
-        let xScale = this.getScaleForId(this.getMeta().xAxisID);
-        let xp = xScale.getPixelForValue(moment().startOf('day'));
-        let ofs = xp % arrow_spacing;
+        const xScale = this.getScaleForId(this.getMeta().xAxisID);
+        // (the arrows on a grid of time fixed from 1970, as the zones the card gives them values for: they
+        // move with the time axis, never with the present)
+        const ofs = xScale.getPixelForValue(0) % arrow_spacing;
 
         // (its arrows' length — the dataset's arrowLength, see deps/timeline.js.md: none, every
         // arrow ARROW_NO_LENGTH of its whole length; { fraction }, every arrow that part of it;
         // { max }, a length x over max — its absolute value, at most the whole length; max 0, a
         // point —, none (undefined) ARROW_NO_LENGTH of it, its shaft dashed; none: no length given)
-        const L = ds?.arrowLength;
+        const L = ds.arrowLength;
         const lengthOf = x => !L ? { k: ARROW_NO_LENGTH, none: true } : L.fraction !== undefined ? { k: L.fraction }
             : x === undefined ? { k: ARROW_NO_LENGTH, none: true, dashed: true } : { k: L.max > 0 ? Math.min(1, Math.abs(x) / L.max) : 0 };
         // (a full turn is the dataset's arrowPeriod — the entity's circular period, else the
@@ -281,7 +285,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
             // each weighted by how long its values last there, times their length when the
             // dataset's arrowWeighting is length and a length is known there)
             const _len = items.filter(it => it.r[4].lenWeight > 0);
-            const value = ds?.arrowWeighting === 'length' && L?.max !== undefined && _len.length
+            const value = ds.arrowWeighting === 'length' && L?.max !== undefined && _len.length
                 ? _mean(_len, it => it.r[4].byLen, it => it.f * it.r[4].lenWeight)
                 : _mean(items, it => it.r[2], it => it.f * it.r[4].span);
             // (its length: the mean of those known there, each weighted by how long; its
@@ -292,7 +296,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
 
             const { k, dashed, none } = lengthOf(_lenMean);
             // (its color: the row's under its middle — the dataset's arrowColors —, else the dataset's)
-            const color = ds?.arrowColors?.[at] ?? arrowColor;
+            const color = ds.arrowColors?.[at] ?? arrowColor;
             ctx.setTransform(origMatrix);
             ctx.translate(xmid, ybar);
 
@@ -380,7 +384,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
         }
 
         ctx.restore();
-        this.chart.ctx.setTransform(origMatrix);
+        ctx.setTransform(origMatrix);
     },
 
     // (its elements never drawn — its arrows are, from its rows —: nothing highlighted for its

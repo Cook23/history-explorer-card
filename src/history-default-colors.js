@@ -127,182 +127,67 @@ export const UNIT_CLASSES = {
 // Predefined state colors for timeline history
 // --------------------------------------------------------------------------------------
 
-export const defaultGood = '#66a61e';
-const defaultBad = '#b5342d';
-const defaultMultiple = '#e5ad23';
+// What a state means, one color each, whatever the entity (set by the user; in a dark theme:
+// nightColor): the light greys, only what isn't known; a medium grey, at rest; a bright color, active
+const _UNKNOWN = '#9e9e9e', _UNAVAILABLE = '#bdbdbd';
+const _AT_REST = '#666666';
+const _ACTIVE = '#43a047', _TO_ACTIVE = '#c6e16a', _WAITING = '#ffc107', _ATTENTION = '#ff9800', _ALERT = '#d50000';
+// (states following each other, too thin to be drawn apart, merged)
+const _SEVERAL = '#e5ad23';
+// (the hues several of them take, no meaning of their own)
+const _BLUE = '#2196f3', _SKY = '#29b6f6', _TEAL = '#00897b', _PURPLE = '#9c27b0', _ORANGE = '#e8670a', _AMBER = '#ff8f00';
 
-const activeGreen = '#3ecd3e';
-const multipleRed = 'rgb(213, 142, 142)';
-const multipleGreen = 'rgb(142, 213, 142)';
+const _each = (names, color) => Object.fromEntries(names.map(x => [x, color]));
 
-export const defaultInactiveLight = '#dddddd';
-export const defaultInactiveDark = '#383838';
-
+// The states' colors: a state's wherever it is; a device class' or a domain's (door.on), where the
+// same state means something else there
 export const stateColors = {
 
-    // Special states — grey reserved for "I don't know"
+    unknown: _UNKNOWN,
+    unavailable: _UNAVAILABLE,
+    multiple: _SEVERAL,
 
-    'unknown'     : '#888888',
-    'unavailable' : '#9e9e9e',
-    'idle'         : '#546e7a',
+    ..._each(['off', 'closed', 'idle', 'standby', 'docked', 'not_home', 'away', 'locked', 'disarmed'], _AT_REST),
+    ..._each(['on', 'open', 'home', 'playing', 'cleaning', 'mowing'], _ACTIVE),
+    ..._each(['opening', 'arriving'], _TO_ACTIVE),
+    ..._each(['closing', 'paused', 'buffering', 'locking', 'unlocking'], _WAITING),
+    ..._each(['unlocked', 'leaving', 'arming', 'pending'], _ATTENTION),
+    ..._each(['error', 'jammed', 'triggered'], _ALERT),
 
-    // Global fallback: on = green (working), off = red (stopped)
+    // (a binary sensor whose on is an alert: Home Assistant's list of them; an update to install)
+    ..._each(['battery', 'carbon_monoxide', 'gas', 'heat', 'moisture', 'problem', 'safety', 'smoke', 'tamper'].map(x => x + '.on'), _ALERT),
+    'update.on' : _ATTENTION,
 
-    'on'  : '#43a047',
-    'off' : '#b5342d',
-    'binary_sensor.multiple' : multipleRed,
+    'light.on' : _AMBER,
+    'fan.on'   : _SKY,
 
-    // binary_sensor device_class: on = green, off = inactive
-
-    'battery_charging.on'  : activeGreen,
-    'battery_charging.off' : '#e57373',
-    'battery_charging.multiple' : multipleGreen,
-    'plug.on'      : activeGreen,
-    'plug.off'     : '#e57373',
-    'plug.multiple': multipleGreen,
-    'running.on'   : activeGreen,
-    'running.off'  : '#e57373',
-    'running.multiple' : multipleGreen,
-    'update.on'    : '#ff9800',
-    'update.off'   : '#43a047',
-    'update.multiple' : multipleGreen,
-
-    // binary_sensor device_class: on = good (green), off = bad (red)
-
-    'connectivity.on'  : defaultGood,
-    'connectivity.off' : defaultBad,
-    'connectivity.multiple' : defaultMultiple,
-    'power.on'  : defaultGood,
-    'power.off' : defaultBad,
-    'power.multiple' : defaultMultiple,
-    'presence.on'  : defaultGood,
-    'presence.off' : defaultBad,
-    'presence.multiple' : defaultMultiple,
-
-    // binary_sensor device_class: on = bad (red), off = good (green)
-
-    'gas.on'    : defaultBad,
-    'gas.off'   : defaultGood,
-    'gas.multiple' : defaultMultiple,
-    'smoke.on'  : defaultBad,
-    'smoke.off' : defaultGood,
-    'smoke.multiple' : defaultMultiple,
-    'problem.on'  : defaultBad,
-    'problem.off' : defaultGood,
-    'problem.multiple' : defaultMultiple,
-    'safety.on'  : defaultBad,
-    'safety.off' : defaultGood,
-    'safety.multiple' : defaultMultiple,
-
-    // switch domain
-
-    'switch.on'  : '#43a047',
-    'switch.off' : '#b5342d',
-
-    // light domain: on = warm orange, off = dark blue
-
-    'light.on'  : '#ff8f00',
-    'light.off' : '#1a237e',
-
-    // fan domain
-
-    'fan.on'  : '#29b6f6',
-    'fan.off' : '#b5342d',
-
-    // cover domain
-
-    'cover.open'    : '#43a047',
-    'cover.opening' : '#c6e16a',
-    'cover.closed'  : '#b5342d',
-    'cover.closing' : '#ffc107',
     'cover.stopped' : '#f9e81a',
-
-    // climate domain
-
-    'climate.heat'      : '#e8670a',
-    'climate.cool'      : '#2196f3',
-    'climate.heat_cool' : '#9c27b0',
-    'climate.auto'      : '#00897b',
-    'climate.dry'       : '#f9a825',
-    'climate.fan_only'  : '#29b6f6',
-    'climate.off'       : '#b5342d',
-
-    // alarm_control_panel domain: disarmed = green (safe), armed = red (active)
-
-    'alarm_control_panel.disarmed'            : '#43a047',
-    'alarm_control_panel.armed_home'          : '#e53935',
-    'alarm_control_panel.armed_away'          : '#b71c1c',
-    'alarm_control_panel.armed_night'         : '#c62828',
-    'alarm_control_panel.armed_vacation'      : '#d32f2f',
-    'alarm_control_panel.armed_custom_bypass' : '#880e4f',
-    'alarm_control_panel.arming'              : '#e65100',
-    'alarm_control_panel.pending'             : '#ff9800',
-    'alarm_control_panel.triggered'           : '#d50000',
-
-    // lock domain: unlocked = green (accessible), locked = red (blocked)
-
-    'lock.unlocked'  : '#43a047',
-    'lock.unlocking' : '#c6e16a',
-    'lock.locked'    : '#e53935',
-    'lock.locking'   : '#ffc107',
-    'lock.jammed'    : '#d50000',
-
-    // media_player domain
-
-    'media_player.playing'  : '#43a047',
-    'media_player.on'       : '#81c784',
-    'media_player.paused'   : '#ffc107',
-    'media_player.idle'     : '#546e7a',
-    'media_player.standby'  : '#78909c',
-    'media_player.buffering': '#ffc107',
-    'media_player.off'      : '#b5342d',
-
-    // vacuum domain
-
-    'vacuum.cleaning'  : '#43a047',
+    'media_player.on' : '#81c784',
     'vacuum.returning' : '#1976d2',
-    'vacuum.docked'    : '#81c784',
-    'vacuum.idle'      : '#546e7a',
-    'vacuum.paused'    : '#ffc107',
-    'vacuum.error'     : '#d50000',
-    'vacuum.off'       : '#b5342d',
 
-    // lawn_mower domain
+    'climate.heat'      : _ORANGE,
+    'climate.cool'      : _BLUE,
+    'climate.heat_cool' : _PURPLE,
+    'climate.auto'      : _TEAL,
+    'climate.dry'       : '#f9a825',
+    'climate.fan_only'  : _SKY,
 
-    'lawn_mower.mowing' : '#43a047',
-    'lawn_mower.docked' : '#546e7a',
-    'lawn_mower.paused' : '#ffc107',
-    'lawn_mower.error'  : '#d50000',
+    // (armed: active)
+    'alarm_control_panel.armed_home'          : _ACTIVE,
+    'alarm_control_panel.armed_away'          : _TEAL,
+    'alarm_control_panel.armed_night'         : '#3949ab',
+    'alarm_control_panel.armed_vacation'      : _BLUE,
+    'alarm_control_panel.armed_custom_bypass' : _PURPLE,
 
-    // water_heater domain
-
-    'water_heater.heat_pump'   : '#2196f3',
-    'water_heater.electric'    : '#e8670a',
+    'water_heater.heat_pump'   : _BLUE,
+    'water_heater.electric'    : _ORANGE,
     'water_heater.gas'         : '#bf360c',
-    'water_heater.eco'         : '#43a047',
-    'water_heater.high_demand' : '#d50000',
-    'water_heater.performance' : '#ff8f00',
-    'water_heater.off'         : '#b5342d',
+    'water_heater.eco'         : _ACTIVE,
+    'water_heater.high_demand' : _ALERT,
+    'water_heater.performance' : _AMBER,
 
-    // sun domain
-
-    'sun.above_horizon' : '#29b6f6',
+    'sun.above_horizon' : _SKY,
     'sun.below_horizon' : '#1a237e',
-
-    // person / device_tracker domain
-
-    'person.home'     : '#43a047',
-    'person.not_home' : '#b5342d',
-    'person.arriving' : '#c6e16a',
-    'person.leaving'  : '#ff9800',
-    'person.away'     : '#e57373',
-    'person.multiple' : '#e5ad23',
-
-    'device_tracker.home'     : '#43a047',
-    'device_tracker.not_home' : '#b5342d',
-    'device_tracker.away'     : '#e57373',
-
-    // weather domain
 
     'weather.cloudy'       : '#91acce',
     'weather.fog'          : '#a1887f',
@@ -314,35 +199,15 @@ export const stateColors = {
     'weather.hail'         : '#7986cb',
     'weather.lightning'    : '#ffd54f',
     'weather.pouring'      : '#1565c0',
-    'weather.multiple'     : '#e5ad23',
-
-    // automation domain
-
-    'automation.on'       : activeGreen,
-    'automation.multiple' : multipleGreen,
-
-    // custom entries (preserved)
-
-    'input_select.Arret'      : '#e57373',
-    'input_select.Eco'        : '#44739e',
-    'input_select.Confort - 2': '#53b8ba',
-    'input_select.Confort - 1': '#984ea3',
-    'input_select.Confort'    : '#e99745',
-
-    'sensor.WCDMA' : '#44739e',
-    'sensor.LTE'   : '#984ea3',
-
 };
 
-export const stateColorsDark = {
-
-    'off' : defaultInactiveDark,
-
-    'light.off' : '#283593',
-
-    'input_select.Arret' : '#7f3838',
-
-};
+// A state's color c in a dark theme (set by the user): the same, darker by the same part, whatever it is
+const _NIGHT = 0.83;
+export function nightColor(c)
+{
+    const { color } = window.HXLocal_Chart.helpers;
+    return color(c).mix(color('#000000'), _NIGHT).rgbString();
+}
 
 // An RGB triplet written as text: "r, g, b", "[r, g, b]" or "(r, g, b)"
 const _RGB_TRIPLET = /^[\[(]?\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*[\])]?$/;

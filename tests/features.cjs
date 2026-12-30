@@ -207,7 +207,7 @@ module.exports = async function()
         const r = await t.E(`(async()=>{ const I = el.instance, c = I.graphs[0].chart, w = ms => new Promise(r => setTimeout(r, ms)), widths = new Set(), out = [];
             const ctx = c.ctx, f = ctx.fillText;
             for( let k = 0; k < 13; k++ ) {
-                I.moveTimeWindow(window.HXLocal_moment(I.startTime).subtract(7, 'day')); await w(250);
+                I.moveTimeWindow(+window.HXLocal_moment(I.startTime).subtract(7, 'day')); await w(250);
                 widths.add(c.hecPlotWidth());
                 // (the labels drawn at the bottom: each within the chart's width)
                 ctx.fillText = function(text, x, y) { const m = this.measureText(text).width, a = this.textAlign, l = a === 'left' ? x : a === 'right' ? x - m : x - m / 2;
@@ -581,7 +581,7 @@ module.exports = async function()
         graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] }] }), { mock: { series: true, historyStep: 60 } });
     await t.wait(3000);
     const exportLines = async (sub) => {
-        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300); await t.E(`el.instance.showOptionsSubmenu(0, 'export')`); await t.wait(300);
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300); await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'export')`); await t.wait(300);
         if( sub ) { await t.E(`el.querySelector('#eo_0_stats').click()`); await t.wait(300); }
         const r = await t.E(`[...el.querySelectorAll('${sub ? '#eo_0_stats_sub' : '#eo_0_export_sub'} a')].map(a => a.textContent.trim() + ( a.style.fontWeight === 'bold' ? '+' : '' ) + ( a.getAttribute('aria-disabled') ? '-' : '' )).join(' | ')`);
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(300);
@@ -836,7 +836,7 @@ module.exports = async function()
     // (each graph's line: its time, the pixel it draws it at; its tooltip open)
     const cursorState = () => t.E(`el.instance.graphsInDisplayOrder().map(g=>{ const c=g.chart, l=c._hecCursorLine, s=c.scales['x-axis-0'];
         return { draw: !!l?.draw, t: l?.t ?? null, x: l?.draw ? Math.round(s.getPixelForOffset(l.t)) : null, left: Math.round(c.chartArea.left), tip: (c.tooltip?._active?.length ?? 0) > 0 }; })`);
-    t = await openCard(card({ statistics: { enabled: false }, cursor: { mode: 'all', types: ['all'] }, graphs: [
+    t = await openCard(card({ statistics: { enabled: false }, alignment: 'left', cursor: { mode: 'all', types: ['all'] }, graphs: [
         { type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.rain' }] },
         { type: 'line', entities: [{ entity: 'sensor.tank' }] },
         { type: 'timeline', entities: [{ entity: 'binary_sensor.a' }] } ] }), { height: 1200, mock: { series: true } }); await t.wait(800);
@@ -1516,7 +1516,7 @@ module.exports = async function()
     });
     await t.step('the window dragged back while the history loads: the days it now shows asked, and drawn', async () => {
         await t.E('el.instance.reloadHistory()'); await t.wait(100);
-        await t.E(`el.instance.moveTimeWindow(new Date(+new Date(el.instance.startTime) - 5 * 864e5))`); await t.wait(8000);
+        await t.E(`el.instance.moveTimeWindow(+new Date(+new Date(el.instance.startTime) - 5 * 864e5))`); await t.wait(8000);
         const r = await firstShown(t);
         return r.first !== null && r.first <= r.start + 3600e3 && r.last >= r.end - 3600e3 && !r.loading ? true : JSON.stringify(r);
     });
@@ -1611,7 +1611,7 @@ module.exports = async function()
     await t.step('real time: the window ends at the present, \'>\' active; dragged towards the future, or the day after: a graduation past it at most, \'>\' greyed, still real time', async () => {
         const r0 = await liveWin();
         // (further than a graduation — 4 h on a day here)
-        await t.E(`el.instance.moveTimeWindow(new Date(+new Date(el.instance.startTime) + 9 * 3600e3))`);
+        await t.E(`el.instance.moveTimeWindow(+new Date(+new Date(el.instance.startTime) + 9 * 3600e3))`);
         const r1 = await liveWin();
         await t.E('el.instance.stepDay(1)');
         const r2 = await liveWin();
@@ -1627,7 +1627,7 @@ module.exports = async function()
     await t.step('zoomed out then in, in real time with some time empty after the present (less than a graduation): the present kept where it is on screen', async () => {
         await t.E('el.instance.today()');
         // (the present at three quarters of a graduation from the right edge)
-        await t.E(`(()=>{ const I=el.instance; I.moveTimeWindow(new Date(+new Date(I.startTime) + 0.75 * I.graduationMs())); })()`);
+        await t.E(`(()=>{ const I=el.instance; I.moveTimeWindow(+new Date(+new Date(I.startTime) + 0.75 * I.graduationMs())); })()`);
         const pos = () => t.E(`(()=>{ const I=el.instance, a=+new Date(I.startTime), b=+new Date(I.endTime); return { f: Math.round((Date.now() - a) / (b - a) * 1000) / 1000, live: !!I.state.autoScroll, span: Math.round((b - a) / 1000), gap: Math.round((b - Date.now()) / 1000), grad: Math.round(I.graduationMs() / 1000) }; })()`);
         const r0 = await pos();
         await t.E('el.instance.zoomOut()'); const out = await pos();
@@ -1637,11 +1637,11 @@ module.exports = async function()
     });
     await t.step('dragged back: the history — \'>\' active, the window kept as new values come; dragged forward past the present: real time again, a graduation past it', async () => {
         await t.E('el.instance.today()');
-        await t.E(`el.instance.moveTimeWindow(new Date(+new Date(el.instance.startTime) - 2 * 3600e3))`);
+        await t.E(`el.instance.moveTimeWindow(+new Date(+new Date(el.instance.startTime) - 2 * 3600e3))`);
         const past = await liveWin(), end0 = await t.E('el.instance.endTime');
         await t.E(`setState('sensor.power', '321')`); await t.wait(3500);
         const kept = await t.E('el.instance.endTime') === end0;
-        await t.E(`el.instance.moveTimeWindow(new Date(+new Date(el.instance.startTime) + 12 * 3600e3))`);
+        await t.E(`el.instance.moveTimeWindow(+new Date(+new Date(el.instance.startTime) + 12 * 3600e3))`);
         const again = await liveWin();
         const ok = !past.live && !past.next && past.toNow <= -7000 && kept && again.live && again.next && atPresent(again, again.grad);
         return ok ? true : JSON.stringify({ past, kept, again });
@@ -1861,7 +1861,7 @@ module.exports = async function()
         return ok ? true : JSON.stringify(r);
     });
     await t.step('French: the menus are in French', async () => {
-        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300); await t.E(`el.instance.showOptionsSubmenu(0, 'export')`); await t.wait(200);
+        await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300); await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'export')`); await t.wait(200);
         const txt = await t.E(`el.querySelector('#eo_0_csv')?.textContent`);
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(300);
         return /^Historique \(\d+\)$/.test(txt ?? '') ? true : JSON.stringify(txt);
@@ -1949,7 +1949,7 @@ module.exports = async function()
             { type: 'timeline', entities: [{ entity: 'sensor.tank' }, { entity: 'sensor.days_to_watering' }] }] }), { height: 1100 });
         await t.step('3 rows filling the graph — a timeline, an arrowline —: moved down by 5 px, the graph 5 px higher; a single row: as it was', async () => {
             const r = await t.E(`[0, 1, 2].map(i => { const c = graphAt(i).chart; return [c.height, c.chartArea.top]; })`);
-            return JSON.stringify(r) === JSON.stringify([[159, 11], [130, 6], [177, 11]]) ? true : JSON.stringify(r);
+            return JSON.stringify(r) === JSON.stringify([[171, 11], [130, 6], [189, 11]]) ? true : JSON.stringify(r);
         });
         await t.step('a timeline of numbers: each state in its unit, in its row and in its tooltip; a state that isn\'t a number as it is', async () => {
             const r = await t.E(`(()=>{ const c = graphAt(3).chart, I = el.instance, f = c.options.elements.textFunction, ds = c.data.datasets;
@@ -2124,7 +2124,7 @@ module.exports = async function()
     await t.step('the window moved back a day: the hourly statistics of the side — a short part, the same for all — in one request for the three entities', async () => {
         const n0 = await t.E('__ws.length');
         // (a day: the side beyond the history kept — '<' moves a screen less a graduation)
-        await t.E(`el.instance.moveTimeWindow(new Date(+new Date(el.instance.startTime) - 86400e3))`); await t.wait(3000);
+        await t.E(`el.instance.moveTimeWindow(+new Date(+new Date(el.instance.startTime) - 86400e3))`); await t.wait(3000);
         const r = await t.E(`__ws.slice(${n0}).filter(w => w.period === 'hour').map(w => [w.start, w.end, w.ids.length])`);
         return r.length >= 1 && r.every(w => w[2] === 3) ? true : JSON.stringify(r);
     });

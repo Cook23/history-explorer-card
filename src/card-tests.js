@@ -15,9 +15,6 @@ const ISSUE_URL = 'https://github.com/Cook23/history-explorer-card/issues/new';
 // (a longer link may be refused: the whole report is in the copied one)
 const ISSUE_BODY_MAX = 6000;
 
-// The tests, in the submenu's order: its entry (i18n key), its dialog's title, and
-// build(body, card), which fills the dialog's body and returns { report(), dispose() }
-
 // text copied to the clipboard, hint (an element) saying so — the clipboard refused: in a text
 // box in hint's place, to copy by hand
 function copyText(text, hint)
@@ -33,6 +30,9 @@ function copyText(text, hint)
         ta.insertAdjacentHTML('afterend', '<span class="hint">Copy it by hand.</span>');
     });
 }
+
+// The tests, in the submenu's order: its entry (i18n key), its dialog's title, and
+// build(body, card), which fills the dialog's body and returns { report(), dispose() }
 export const CARD_TESTS = {
     pen: { label: 'ui.menu.test_pen', title: 'Pen events', build: buildPenEventsTest },
     perf: { label: 'ui.menu.test_perf', title: 'Performance', build: buildPerformanceTest },
@@ -532,7 +532,8 @@ function buildPerformanceTest(body, card)
     const sum = l => l.reduce((a, e) => a + ( e.ms ?? e ), 0);
     const max = l => l.reduce((a, e) => Math.max(a, e.ms ?? e), 0);
     const freezes = r => `${r.freezes.length} freezes, ${sec(sum(r.freezes))} in all (${Math.round(100 * sum(r.freezes) / Math.max(1, r.ms))} % of the time), the longest ${ms(max(r.freezes))}`;
-    // (the graphs drawn again in record r: how many times, how long, and what had them drawn — each cause, how many times)
+    // (the graphs drawn again in record r: how many times, how long, and what had them drawn — each
+    // cause, how many times)
     const drawn = r => {
         const d = of(r, 'redraw'), n = countsOf(d.map(e => e.info?.cause));
         return `the graphs drawn again ${d.length} times${d.length ? `: ${ms(sum(d))} in all, the longest ${ms(max(d))} (${[...n].map(([c, k]) => `${c} ${k}`).join(', ')})` : ''}`;
@@ -570,30 +571,32 @@ function buildPerformanceTest(body, card)
     // integration — an administrator's; else unknown) and this device (its browser, its
     // processor, memory, graphics, screen)
     const _answer = p => Promise.race([p, wait(4000).then(() => { throw new Error('no answer'); })]);
-    const _health = () => new Promise(res => {
-        const info = {}, _c = card._hass?.connection;
-        if( !_c?.subscribeMessage ) return res(info);
+    // (what a subscription of Home Assistant sends, each given to take(message, end) until it
+    // ends it — ms at most —; nothing without a connection)
+    const _subscribed = (type, ms, take) => new Promise(res => {
+        const _c = card._hass?.connection;
+        if( !_c?.subscribeMessage ) return res();
         let _un = null, _done = false;
-        const _end = () => { if( _done ) return; _done = true; Promise.resolve(_un).then(u => u?.()).catch(() => {}); res(info); };
-        setTimeout(_end, 4000);
-        const _v = x => x === null || typeof x !== 'object' ? x : undefined;
-        try { _un = _c.subscribeMessage(m => {
-            if( m?.type === 'initial' ) for( const [d, x] of Object.entries(m.data ?? {}) ) for( const [k, v] of Object.entries(x?.info ?? {}) ) { if( _v(v) !== undefined ) ( info[d] ??= {} )[k] = v; }
-            else if( m?.type === 'update' && m.success && _v(m.data) !== undefined ) ( info[m.domain] ??= {} )[m.key] = m.data;
-            else if( m?.type === 'finish' ) _end();
-        }, { type: 'system_health/info' }); } catch( e ) { _end(); }
+        const _end = () => { if( _done ) return; _done = true; Promise.resolve(_un).then(u => u?.()).catch(() => {}); res(); };
+        setTimeout(_end, ms);
+        try { _un = _c.subscribeMessage(m => take(m, _end), { type }); } catch( e ) { _end(); }
         Promise.resolve(_un).catch(_end);
     });
-    const _status = () => new Promise(res => {
-        const _c = card._hass?.connection;
-        if( !_c?.subscribeMessage ) return res(null);
-        let _un = null, _done = false;
-        const _end = x => { if( _done ) return; _done = true; Promise.resolve(_un).then(u => u?.()).catch(() => {}); res(x); };
-        // (Home Assistant sends it every few seconds: waited for longer)
-        setTimeout(() => _end(null), 8000);
-        try { _un = _c.subscribeMessage(m => _end(m), { type: 'hardware/subscribe_system_status' }); } catch( e ) { _end(null); }
-        Promise.resolve(_un).catch(() => _end(null));
-    });
+    const _health = async () => {
+        const info = {}, _v = x => x === null || typeof x !== 'object' ? x : undefined;
+        await _subscribed('system_health/info', 4000, (m, end) => {
+            if( m?.type === 'initial' ) for( const [d, x] of Object.entries(m.data ?? {}) ) for( const [k, v] of Object.entries(x?.info ?? {}) ) { if( _v(v) !== undefined ) ( info[d] ??= {} )[k] = v; }
+            else if( m?.type === 'update' && m.success && _v(m.data) !== undefined ) ( info[m.domain] ??= {} )[m.key] = m.data;
+            else if( m?.type === 'finish' ) end();
+        });
+        return info;
+    };
+    // (Home Assistant sends it every few seconds: waited for longer)
+    const _status = async () => {
+        let st = null;
+        await _subscribed('hardware/subscribe_system_status', 8000, (m, end) => { st ??= m; end(); });
+        return st;
+    };
     const systems = async () => {
         step('Asking Home Assistant what it runs on…');
         const [h, hw, st] = await Promise.all([_health(), _answer(Promise.resolve().then(() => card._hass.callWS({ type: 'hardware/info' }))).catch(() => null), _status()]);
@@ -701,23 +704,24 @@ function buildPerformanceTest(body, card)
         await moved("'<' clicked 3 times", _clicks(-1));
         await moved("'>' clicked 3 times", _clicks(1));
         await moved('dragged back (8 moves of a tenth of the window)', async () => {
-            const m = window.HXLocal_moment, r = Date.parse(card.endTime) - Date.parse(card.startTime);
-            // (as a finger's drag does — see card-gestures.js —: each move only moves the window, the end draws it whole)
+            const r = card.rangeMs();
+            // (as a finger's drag does — see card-gestures.js —: each move only moves the window,
+            // the end draws it whole)
             card.state.drag = true;
-            for( let k = 0; k < 8; k++ ) { card.moveTimeWindow(m(Date.parse(card.startTime) - r / 10)); await wait(120); }
+            for( let k = 0; k < 8; k++ ) { card.moveTimeWindow(card.windowTimes()[0] - r / 10); await wait(120); }
             card.state.drag = false;
             card.updateHistory();
         });
     };
 
     // Choices and gestures, each timed — until no frame is late for PERF_SETTLE_MS: its longest
-    // frame, its frames late (over PERF_TICK_MS) —, the graphs' draws counted (every chart's): a menu's choice (the same operations as the menus: one curve's look, every
-    // curve's, the cursor line on every graph — nothing saved, the curves set back as they
-    // were after each one), the pointer moved along a curve (its tooltip following it; then the
-    // cursor line and the tooltips on every graph), a zoom (the window halved, then back)
+    // frame, its frames late (over PERF_TICK_MS) —, the graphs' draws counted (every chart's): a
+    // menu's choice (the same operations as the menus: one curve's look, every curve's, the cursor
+    // line on every graph — nothing saved, the curves set back as they were after each one), the
+    // pointer moved along a curve (its tooltip following it; then the cursor line and the tooltips
+    // on every graph), a zoom (the window halved, then back)
     const actions = async () => {
         out('\n== Choices and gestures');
-        const _Chart = Chart;
         if( !card.graphs.length ) return;
         const timed = async (label, how) => {
             if( stopped ) return;
@@ -726,8 +730,8 @@ function buildPerformanceTest(body, card)
             // (every chart's draws counted — a graph built again draws with a chart of its own —,
             // each frame's length: from one frame to the next)
             let draws = 0, _frames = [], _on = true;
-            const _draw = _Chart.prototype.draw;
-            _Chart.prototype.draw = function() { draws++; return _draw.apply(this, arguments); };
+            const _draw = Chart.prototype.draw;
+            Chart.prototype.draw = function() { draws++; return _draw.apply(this, arguments); };
             let _f = performance.now();
             const _tick = () => { if( !_on ) return; const n = performance.now(); _frames.push(n - _f); _f = n; requestAnimationFrame(_tick); };
             requestAnimationFrame(_tick);
@@ -742,7 +746,7 @@ function buildPerformanceTest(body, card)
                 n = _frames.length;
             }
             _on = false;
-            _Chart.prototype.draw = _draw;
+            Chart.prototype.draw = _draw;
             const r = stop();
             if( !r ) return;
             const _late = _frames.filter(d => d > PERF_TICK_MS);
@@ -810,7 +814,8 @@ function buildPerformanceTest(body, card)
 
     // Back on the page: armed; the page hidden, then shown again — watched PERF_BACK_WATCH_S
     // from then: Home Assistant's connection, each card's steps, the freezes
-    let _onVis = null, _conn = null, _onConn = null;
+    let _onVis = null, _conn = null, _onConn = {};
+    const _letConnGo = () => { if( _conn ) for( const k in _onConn ) _conn.removeEventListener(k, _onConn[k]); _conn = null; };
     const back = head => {
         $('back').disabled = true;
         $('backStep').textContent = 'Waiting: switch to another app, then come back.';
@@ -820,9 +825,9 @@ function buildPerformanceTest(body, card)
         // (Home Assistant's connection: lost, back)
         if( _c?.addEventListener ) {
             _conn = _c;
-            _onConn = name => () => _events.push({ at: performance.now(), what: `Home Assistant's connection: ${name}` });
-            _onConn.fns = { ready: _onConn('ready again'), disconnected: _onConn('lost') };
-            for( const k in _onConn.fns ) _c.addEventListener(k, _onConn.fns[k]);
+            const _noted = name => () => _events.push({ at: performance.now(), what: `Home Assistant's connection: ${name}` });
+            _onConn = { ready: _noted('ready again'), disconnected: _noted('lost') };
+            for( const k in _onConn ) _c.addEventListener(k, _onConn[k]);
         }
         record();
         _onVis = async () => {
@@ -833,8 +838,7 @@ function buildPerformanceTest(body, card)
             $('backStep').textContent = `Back: watching for ${PERF_BACK_WATCH_S} s…`;
             await wait(PERF_BACK_WATCH_S * 1000);
             const r = stop();
-            if( _conn ) for( const k in _onConn.fns ) _conn.removeEventListener(k, _onConn.fns[k]);
-            _conn = null;
+            _letConnGo();
             if( !r ) return;
             await head;
             out(`\n== Back on the page, after ${sec(_shown - _hidden)} away`);
@@ -853,7 +857,7 @@ function buildPerformanceTest(body, card)
         document.addEventListener('visibilitychange', _onVis);
     };
     // (armed at once — the page may be left right away —, the report's first lines written meanwhile)
-    $('back').addEventListener('click', () => { back(lines.length === 0 || lines[0].startsWith('—') ? ( lines.length = 0, systems().then(setup) ) : null); });
+    $('back').addEventListener('click', () => { back(lines.length ? null : systems().then(setup)); });
 
     $('start').addEventListener('click', async () => {
         $('start').disabled = true;
@@ -874,7 +878,7 @@ function buildPerformanceTest(body, card)
         dispose: () => {
             stopped = true; stop();
             if( _onVis ) document.removeEventListener('visibilitychange', _onVis);
-            if( _conn ) for( const k in _onConn.fns ) _conn.removeEventListener(k, _onConn.fns[k]);
+            _letConnGo();
         },
     };
 }

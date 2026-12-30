@@ -96,7 +96,6 @@ const _APPEARANCE = {
 // The appearance lists also set from an entity (Entity ▸): as it is (Value), or by thresholds
 // on its value (Thresholds ▸) — the options read indirectly (INDIRECT_OPTIONS)
 const _INDIRECT_LOOK = ['color', 'fill', 'length'];
-// (a part of a line's id made of an entity_id or an attribute's name: a CSS identifier)
 
 // The Reset submenu's actions — the options menu's on the whole card, a graph's on its group —,
 // each confirmed first in a submenu over it (Confirm / Cancel — Cancel marked, so that Enter
@@ -156,9 +155,9 @@ const _ADD_LOOKS = {
 // the entity selector's too): each path through it, its boxes one after the other — in each box
 // it opens a submenu from, its widest line (all of them show beside the submenu), then the box
 // it ends in, whole — its title shown as a band over the cascade's first submenu (_placeBands):
-// that submenu, holding the boxes opened over it, at least as wide — node: a box, { own: its width as a path's end (null: none
-// ends there), band: its title's width (none: no band), lines: [{ w: its widest line, sub: the
-// submenu a line of it opens }] }
+// that submenu, holding the boxes opened over it, at least as wide — node: a box, { own: its width
+// as a path's end (null: none ends there), band: its title's width (none: no band), lines: [{ w:
+// its widest line, sub: the submenu a line of it opens }] }
 // → { most: what 90 % of its paths need, all: what every one needs } (px)
 export function flatWidths(node)
 {
@@ -482,7 +481,7 @@ export class CardMenus
     // MENU_CLOSE_DELAY_MS later, the new state seen
     _menuChosen(m)
     {
-        if( !m.el() || m.el().style.display === 'none' ) return;
+        if( !this.menuOpen(m) ) return;
         this._fillMenu(m);
         this._closeMenuSoon(m.prefix, m.close);
     }
@@ -1074,8 +1073,9 @@ export class CardMenus
         return { g, entities: _menu._menuForGraph ? g.entities : g.entities.filter(e => keyOf(e) === _menu._menuKey) };
     }
 
-    // What menu m acts on: its kind — an entity's curve menu ('entity'), a graph's ('graph'), the options menu ('card') — and each graph with the
-    // entities of it it acts on (the card's: every graph, all their entities), as they are now
+    // What menu m acts on: its kind — an entity's curve menu ('entity'), a graph's ('graph'), the
+    // options menu ('card') — and each graph with the entities of it it acts on (the card's: every
+    // graph, all their entities), as they are now
     _scopeOf(m)
     {
         if( m.prefix.startsWith('eo_') ) return { kind: 'card', pairs: this.graphs.map(g => ({ g, curves: g.entities })) };
@@ -1412,12 +1412,6 @@ export class CardMenus
         this.resetEntityInput(this.ui.inputField[input_idx]);
     }
 
-    // Opens the curve menu's submenu key (see _openSubmenu) → whether the menu has it
-    showCurveSubmenu(input_idx, key)
-    {
-        return this._openFirstSubmenu(this._curveMenu(input_idx), key);
-    }
-
     // Listeners of the curve menu et_N and its submenus, and of the interval menu beside it —
     // the card's and the info panel's
     initEntityCurveMenu(_ii)
@@ -1498,8 +1492,9 @@ export class CardMenus
     }
 
     // The appearance submenu (list null): the color (▸: it opens the browser's picker), the
-    // points, the extremes, the fill, the width and the style lists (▸, each a submenu over it) — or one list's values, the
-    // one all the curves have in bold; a choice applied at once, saved (see setCurvesLook)
+    // points, the extremes, the fill, the width and the style lists (▸, each a submenu over it) —
+    // or one list's values, the one all the curves have in bold; a choice applied at once, saved
+    // (see setCurvesLook)
     _appearanceItems(m, [level = null, ...rest])
     {
         const _chosen = () => this._menuChosen(m);
@@ -1671,8 +1666,9 @@ export class CardMenus
     }
 
     // The display types of series ids being added from selector idx in box, opened over parent
-    // from line (look: theirs, when line has none — openInCascade); the types (those its graph takes, from a graph's Add ▸); one chosen: added so, the
-    // menu closed, their names shown a moment in the card's field (showAdded)
+    // from line (look: theirs, when line has none — openInCascade); the types (those its graph
+    // takes, from a graph's Add ▸); one chosen: added so, the menu closed, their names shown a
+    // moment in the card's field (showAdded)
     openAddDisplay(idx, parent, line, box, ids, look = undefined)
     {
         const g = this._addingGraph(idx);
@@ -1844,10 +1840,7 @@ export class CardMenus
     }
 
     // The menu's curve colored as chosen in the browser's color picker — the menu closed (the
-    // picker takes over), the curve's color preselected. A browser opening its picker under
-    // its field (Chrome, Edge, Safari) opens it in the middle of the screen: the field there,
-    // half a picker (PICKER_SIZE) up and left; one opening the system's own (Firefox on
-    // Windows) places it as the system does
+    // picker takes over), the curve's color preselected
     _pickCurveColor(input_idx)
     {
         const { entities } = this._menuTargets(input_idx);
@@ -1860,7 +1853,10 @@ export class CardMenus
     }
 
     // A color chosen in the browser's picker, opened from menu input_idx (closed: the picker
-    // takes over) on color (null: black) — then apply(it)
+    // takes over) on color (null: black) — then apply(it). A browser opening its picker under
+    // its field (Chrome, Edge, Safari) opens it in the middle of the screen: the field there,
+    // half a picker (PICKER_SIZE) up and left; one opening the system's own (Firefox on
+    // Windows) places it as the system does
     _pickColor(input_idx, color, apply)
     {
         const _tb = this.menuParent(input_idx);
@@ -1980,9 +1976,9 @@ export class CardMenus
     // (copied: _CLIPBOARD_ICON); level 'stats': their periods — each exported for ids, over the
     // window shown; level 'yaml': simplified, complete — the message saying it's copied where
     // the line was. Each file line says how many of them have data there, at least in part
-    // (greyed, certain that none has: see exportAvailability); a period the cache holds over the whole window in
-    // bold, the one chosen last time in italic. Then the list of their entities — the card's:
-    // of every entity the selector lists too — a file (exportEntities), how many said
+    // (greyed, certain that none has: see exportAvailability); a period the cache holds over the
+    // whole window in bold, the one chosen last time in italic. Then the list of their entities —
+    // the card's: of every entity the selector lists too — a file (exportEntities), how many said
     _exportLines(m, level, ids, scope)
     {
         const a = this.exportAvailability(ids), _n = (label, n) => `${label} (${n})`;
@@ -2012,16 +2008,7 @@ export class CardMenus
     // The options menus open, as they are now (the info panel switched on another device)
     refreshOptionsMenus()
     {
-        for( const i of TOOLBARS ) {
-            const _el = this.byId(`eo_${i}`);
-            if( _el && _el.style.display !== 'none' ) this._fillMenu(this._optionsMenu(i));
-        }
-    }
-
-    // Opens the options menu's submenu key (see _openSubmenu)
-    showOptionsSubmenu(i, key)
-    {
-        return this._openFirstSubmenu(this._optionsMenu(i), key);
+        for( const m of TOOLBARS.map(i => this._optionsMenu(i)) ) if( this.menuOpen(m) ) this._fillMenu(m);
     }
 
     // --------------------------------------------------------------------------------------
@@ -2143,40 +2130,19 @@ export class CardMenus
     // Keyboard navigation in the menus
     // --------------------------------------------------------------------------------------
 
-    // Shared keyboard navigation for any open floating menu (entity selector dropdown,
-    // entity curve menu, options menu) — Escape closes, ArrowUp/ArrowDown move the highlight,
-    // → opens the highlighted line's submenu (never an action), Enter activates the
-    // highlighted item (or a menu's only one) and goes on through the menus of one line that
-    // opens a submenu (_throughOneChoice). This is purely menu
-    // navigation, the same regardless of what the menu actually contains — any
-    // menu-specific business logic (e.g. the entity selector's wildcard/multi-select/
-    // already-selected handling, or the entity curve menu's default/active-type bolding)
-    // stays with the caller, hooked in via the optional callbacks rather than living inside
-    // this function. Never touches fontWeight anywhere — that's business state, not
-    // navigation state.
-    //   menuEl        — the menu container to read visible <a> items from
-    //   onClose()     — called after Escape closes+clears the menu; caller does its own
-    //                   extra cleanup on top (e.g. clearing the selector's text field)
-    //   onEnter(sel)  — called instead of the default sel.click() if provided; return true
-    //                   to signal "handled, don't also click" (used by the entity selector
-    //                   for a wildcard), or false/undefined to let
-    //                   the default click still happen
-    //   onHighlight(el) — called with the newly highlighted item after ArrowUp/ArrowDown,
-    //                   whether it just appeared (first press) or moved. This is still
-    //                   generic menu behavior — the menu already knows which item is
-    //                   highlighted — only the entity selector currently uses it, to preview
-    //                   what an ambiguous friendly name actually resolves to before the user
-    //                   commits, but nothing here is specific to that use.
+    // The keys in an open menu, whichever it is: Escape closes it, ↑ and ↓ move the highlight,
+    // → opens the highlighted line's submenu (never an action), Enter activates the highlighted
+    // line (or a menu's only one) and goes on through the menus of one line that opens a submenu
+    // (_throughOneChoice). What the menu holds is its caller's, told by:
+    //   onClose()       — closed by Escape
+    //   onEnter(sel)    — in place of the line's click; false or undefined: the click too
+    //   onHighlight(el) — the line newly highlighted by ↑ or ↓
     menuKeyDown(event, menuEl, { onClose, onEnter, onHighlight }) {
         if( !['ArrowDown', 'ArrowUp', 'ArrowRight', 'Enter', 'Escape'].includes(event.key) ) return;
         if( !menuEl || menuEl.style.display === 'none' ) return;
 
         if( event.key === 'Escape' ) {
             event.preventDefault();
-            // Clears the keyboard-navigation highlight only (background + selected
-            // marker) — never fontWeight, which is menu-specific business state (e.g. the
-            // entity curve menu's "bold = currently active type") set by the caller, not by
-            // this generic navigation logic, and must survive closing/reopening the menu.
             this.clearHighlight(menuEl);
             menuEl.style.display = 'none';
             onClose?.();
@@ -2221,22 +2187,6 @@ export class CardMenus
     // Menu navigation and the entities they act on
     // --------------------------------------------------------------------------------------
 
-    // Generic menu-opening action, shared by the menus (entity selector dropdown, entity
-    // curve menu, options menu): makes the menu visible, applies the position its caller
-    // already computed (each menu's own placement logic — above/below, anchored to a
-    // button or an input, or at pointer coordinates — stays with the caller, since that
-    // part genuinely differs), clears any leftover navigation highlight (background only)
-    // from a previous use of this same menu, and clamps the result to the viewport. Never
-    // touches selected — that's entirely business logic: each menu's own caller decides
-    // whether to pre-select an option (and mark it selected) as part of populating the
-    // menu's content, before this function is even called.
-    //   align — 'left' (default), 'center', or 'right': the caller passes `left` as the
-    //           point to align against (the anchor's left edge, center, or right edge,
-    //           whichever makes sense for it) — center/right shift the menu natively via
-    //           CSS transform, same mechanism already used for showMessage, so there's
-    //           no need to measure the menu's rendered width and recompute afterward.
-    // The positioned parent of the menus of toolbar i: the toolbar, or on a card without any
-    // entity selector, their own (menusOnlyHtml)
     // The box el is placed in (CSS: its nearest positioned ancestor's — read whether el is
     // shown or not, as its offsetParent can't be while it's hidden), else the page's
     _placedIn(el)
@@ -2246,6 +2196,8 @@ export class CardMenus
         return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
     }
 
+    // The positioned parent of the menus of toolbar i: the toolbar, or on a card without any
+    // entity selector, their own (menusOnlyHtml)
     menuParent(i)
     {
         return this.byId(`tb_${i}`) ?? this.byId(`hm_${i}`);
@@ -2418,10 +2370,10 @@ export class CardMenus
 
     // A menu's width: its ideal one — what its cascade flattened needs for every path through
     // it (flatWidths, _cascadeNode: the lines it opens submenus from, then the box a path ends
-    // in) —, within the room there is. Set when the menu opens (with what it shows then), so it keeps its width. With
-    // no room for that (a small card or screen: menuEl.dataset.cramped), the menu takes
-    // the room there is, opens with no submenu (its lines read first), and a submenu opened
-    // leaves a strip of its lines (_menuStrip). A menu's lines open the submenus
+    // in) —, within the room there is. Set when the menu opens (with what it shows then), so it
+    // keeps its width. With no room for that (a small card or screen: menuEl.dataset.cramped), the
+    // menu takes the room there is, opens with no submenu (its lines read first), and a submenu
+    // opened leaves a strip of its lines (_menuStrip). A menu's lines open the submenus
     // `${line id}_sub`, its siblings
     _fitMenuToSubmenus(menuEl)
     {
@@ -2611,23 +2563,12 @@ export class CardMenus
         for( const a of menuEl.querySelectorAll('a[data-selected]') ) { a.style.background = ''; delete a.dataset.selected; }
     }
 
+    // The line ↑ or ↓ highlights among a menu's visible ones: the next or the previous, round
+    // either end
     _navigateMenuArrowKey(visible, key)
     {
-        // Shared ArrowUp/ArrowDown wraparound highlight logic for the entity curve menu
-        // (et_N), the entity selector dropdown (es_N), and the options menu (eo_N) — moves
-        // the highlighted <a> to the next/previous visible item, wrapping at either end.
-        // Only ever touches the navigation highlight (background + selected marker) —
-        // never fontWeight, which is menu-specific business state (e.g. the entity type
-        // menu's "bold = default/currently active type", or the selector's wildcard-match
-        // bolding) set by the caller, not by this generic navigation logic.
         const _cur = visible.find(a => a.dataset.selected);
-        // The entity curve menu marks its default/active option with selected right when
-        // the menu opens (see showEntityCurveMenu), before any key is pressed — no blue
-        // highlight is shown yet at that point. So selected alone doesn't mean "there's
-        // already a highlight to move from" — check the highlight itself (background) too.
-        // The very first arrow key press makes the highlight appear at that starting
-        // position instead of moving away from it; only once it's actually showing does a
-        // further press move it to the next/previous item.
+        // (a line selected as the menu opened, not highlighted yet: highlighted where it is)
         let _next;
         if( !_cur || !_cur.style.background ) {
             _next = _cur || (key === 'ArrowDown' ? visible[0] : visible[visible.length - 1]);

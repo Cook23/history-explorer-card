@@ -110,7 +110,15 @@ const PARTS = (() => {
     return { methods, writes };
 })();
 
+// What the card's sources and the chart library name, each name counted; what Home Assistant and the browser call
+// on a card, by its name
+const NAMED = (() => { const m = new Map(); for( const f of [...CARD, 'deps/Chart.js', 'deps/chart-hec.js', 'deps/timeline.js'] ) for( const [x] of code(f).matchAll(/\w+/g) ) m.set(x, ( m.get(x) ?? 0 ) + 1); return m; })();
+const CALLED_FROM_OUTSIDE = ['getCardSize', 'getStubConfig', 'connectedCallback', 'disconnectedCallback'];
+
 const RULES = [
+    { id: 'method-never-called', why: "a method the card never calls (one only the tests call: they call what it calls)",
+      files: CARD, check: s => { const out = []; walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+          if( n.type === 'MethodDefinition' && NAMED.get(n.key.name) === 1 && !CALLED_FROM_OUTSIDE.includes(n.key.name) ) out.push({ index: n.start, text: n.key.name }); }); return out; } },
     // (a WebGL context of its own, never a chart's: only to read the device's graphics — the
     // performance test's report, card-tests.js)
     { id: 'chart-internals', why: 'the card never reads or sets what Chart.js keeps for itself (its layout, its meta, what it drew, anything _hec)',
@@ -299,7 +307,7 @@ const RULES = [
       files: ['src/card-datasets.js', 'src/card-charts.js', 'src/card-values.js', 'deps/timeline.js'],
       re: /\b(?:timeOf|isMissingValue)\(|\.last_changed\b|\.statistics\??\.(?:min|max|mean|end|period)\b|\bnumberOf\([^()]*\.state\)|\bMath\.atan2\b/g },
     { id: 'ha-now', why: "the present is Home Assistant's: card-history.js askNow — never this device's clock (an elapsed time: performance.now)",
-      files: CARD.filter(f => f !== 'src/card-history.js'), re: /\bDate\.now\(\)|\bmoment\(\)|\bnew Date\(\)/g },
+      files: [...CARD.filter(f => f !== 'src/card-history.js'), 'deps/chart-hec.js', 'deps/timeline.js'], re: /\bDate\.now\(\)|\bmoment\(\)|\bnew Date\(\)/g },
     { id: 'types-once', why: "a kind of graph is told in one way: history-options.js isCurveType (line, bar), isRowType (timeline, arrowline)",
       files: CARD.filter(f => f !== 'src/history-options.js'), re: /([\w.]+)\s*[!=]==?\s*(['"])(?:line\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2bar|bar\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2line|timeline\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2arrowline|arrowline\2\s*(?:\|\||&&)\s*\1\s*[!=]==?\s*\2timeline)\2/g },
     { id: 'menu-own-width', why: "a menu's or a submenu's width is measured one way, for every menu (card-menus.js _ownWidth: its lines whole) — never read where the browser put it (offsetWidth, its box's width: its room cut by the edge it's right-aligned on, a submenu taken narrower than it is)",
@@ -322,7 +330,7 @@ const EXCEPTIONS = [
     ['rendering', 'src/card-toolbar.js', 'getComputedStyle', "the toolbar's own layout"],
     ['rendering', 'src/card-menus.js', 'getComputedStyle', "a menu's own layout"],
     ['rendering', 'src/history-default-colors.js', 'getComputedStyle', "a color option naming a theme variable (--name), resolved to the color the card gives"],
-    ['rendering', 'src/history-explorer-card.js', 'getComputedStyle', "the theme dark or light, from the card's background: the card's choice of state colors"],
+    ['rendering', 'src/history-explorer-card.js', 'getComputedStyle', "the theme dark or light, from the card's background: the state colors' depth, the uiColors defaults"],
 ];
 
 module.exports = async function()

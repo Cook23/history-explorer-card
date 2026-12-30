@@ -4,7 +4,7 @@
 
 import { i18n } from "./languages.js";
 import { unitOfState, isMissingState, withUnit } from "./history-units.js";
-import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, readableName, seriesOfGraphs, seriesOf, domainOf } from "./history-series.js";
+import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, readableName, seriesOfGraphs, seriesOf, domainOf, HOUR_MS } from "./history-series.js";
 import { configWarning, BINARY_DOMAINS, sameValue, TOOLBARS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
@@ -82,12 +82,12 @@ export class CardSelector
     }
 
     // A box of series of selector i (_fillSeries) listened to once: the entry a pointer is over
-    // previewed at the pointer — once per entry —, the one highlighted with the keyboard over it; the pointer's on a
-    // sign that a pointer is there: a move — a mouse's or a pen's hover, a finger dragged along
-    // the list —, or a contact; never on an entry the list's scrolling brings under a pointer
-    // still or gone. Choosing still happens on the entry's own click. Delegated on the box, so
-    // it survives its entries made again. (Its hover through Chart.hecUi.hover, as every hover
-    // of the card: a pen silent for a while, gone, ends it as a leaving does)
+    // previewed at the pointer — once per entry —, the one highlighted with the keyboard over it;
+    // the pointer's on a sign that a pointer is there: a move — a mouse's or a pen's hover, a
+    // finger dragged along the list —, or a contact; never on an entry the list's scrolling brings
+    // under a pointer still or gone. Choosing still happens on the entry's own click. Delegated on
+    // the box, so it survives its entries made again. (Its hover through Chart.hecUi.hover, as
+    // every hover of the card: a pen silent for a while, gone, ends it as a leaving does)
     _listenPreview(i, box)
     {
         if( box._previewListened ) return;
@@ -492,16 +492,8 @@ export class CardSelector
         return regex;
     }
 
-    matchRegexList(regex, v)
-    {
-        return !regex.length || regex.some(j => j.test(v));
-    }
-
-    // Distinct from matchRegexList: an empty exclude list must mean "exclude nothing", not
-    // "matches everything" (which is matchRegexList's behavior for an empty include list —
-    // reusing it directly here would have excluded every entity for anyone who hasn't set
-    // excludeFilterEntities at all).
-    matchExcludeRegexList(regex, v)
+    // Does v match one of these patterns (buildFilterRegexList)?
+    matchesAny(regex, v)
     {
         return regex.some(j => j.test(v));
     }
@@ -706,12 +698,12 @@ export class CardSelector
     }
 
     // The entities of ids the selector may list: those the filters take (filterEntities,
-    // excludeFilterEntities), never a domain with nothing to draw — UNLISTED_DOMAINS —, the
-    // recorder's list as Home Assistant's states
+    // every one when none is given, but excludeFilterEntities'), never a domain with nothing to
+    // draw — UNLISTED_DOMAINS —, the recorder's list as Home Assistant's states
     _listable(ids)
     {
         const _in = this.buildFilterRegexList(this.pconfig.filterEntities), _out = this.buildFilterRegexList(this.pconfig.excludeFilterEntities);
-        return ids.filter(e => !UNLISTED_DOMAINS.includes(domainOf(e)) && this.matchRegexList(_in, e) && !this.matchExcludeRegexList(_out, e));
+        return ids.filter(e => !UNLISTED_DOMAINS.includes(domainOf(e)) && ( !_in.length || this.matchesAny(_in, e) ) && !this.matchesAny(_out, e));
     }
 
     _fillEntitySelectors()
@@ -793,7 +785,8 @@ export class CardSelector
             // (its group in dataset, never as its id: an id is the card's own name; its name, the
             // part shortened when the line is too long for the field, and ▸ after it, always shown)
             Object.assign(a.dataset, { group: g.key, name: g.name, tail: this._opening('') });
-            // (its entities, its kind, its place in the list — the lines ordered as it opens: _orderSelectorLines)
+            // (its entities, its kind, its place in the list — the lines ordered as it opens:
+            // _orderSelectorLines)
             Object.assign(a, { _entities: g.entities, _rank: g.rank, _order: k });
         });
     }
@@ -855,7 +848,8 @@ export class CardSelector
 
     // The widths selector's cascade needs (px, the list's border and scrollbar included) — adds:
     // an Add menu's (the card's field, a graph's Add ▸), else a menu's Entity ▸: { most: 90 % of
-    // its series, all: every one } (_cascadeWidths) — measured once, see below; until the list is built, as measured the last time on this device
+    // its series, all: every one } (_cascadeWidths) — measured once, see below; until the list is
+    // built, as measured the last time on this device
     // (savedSelectorWidths)
     entityLineWidths(adds = true)
     {
@@ -1027,7 +1021,7 @@ export class CardSelector
     {
         const _started = ( this._hass.config?.state ?? 'RUNNING' ) === 'RUNNING';
         if( !_started ) this.readAgainLater();
-        return askHa(this._hass, this.historyRequest(ids, moment(this.askNow()).subtract(1, 'hour'))).then(r => {
+        return askHa(this._hass, this.historyRequest(ids, this.askNow() - HOUR_MS)).then(r => {
             this._recordedOf = _started ? ids.join() : null;
             return Object.keys(r);
         });

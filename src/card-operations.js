@@ -159,16 +159,15 @@ export class CardOperations
     // types one chart can hold together, whatever the units (see mergeGraphUp)
     canMergeGraphUp(g)
     {
-        const _upper = this.previousGraph(g);
-        return !!_upper && this.sameGroup(_upper, g) && typesCompatible(_upper.type, g.type);
+        return this.canUnlinkGraphUp(g) && typesCompatible(this.previousGraph(g).type, g.type);
     }
 
     // Graph g merged into the graph right above it, when both are of one group — the reverse
     // of a split or of a type change. → why not, when their types can't share a chart, else null
     mergeGraphUp(g)
     {
+        if( !this.canUnlinkGraphUp(g) ) return null;
         const _upper = this.previousGraph(g);
-        if( !_upper || !this.sameGroup(_upper, g) ) return null;
         if( !typesCompatible(_upper.type, g.type) ) return i18n('ui.label.incompatible_type');
         const _all = [..._upper.entities, ...g.entities];
         _all.forEach(en => this.store.setGraphOf(en, _upper.entities[0]));
@@ -446,8 +445,9 @@ export class CardOperations
         this.writeLocalState();
     }
 
-    // Graphs gs built again in their places, each from its entities — then the graphs' controls, what they lack asked, and what they show
-    // worked out once for them all: theirs only (the series they show — every graph showing one)
+    // Graphs gs built again in their places, each from its entities — then the graphs' controls,
+    // what they lack asked, and what they show worked out once for them all: theirs only (the
+    // series they show — every graph showing one)
     rebuildGraphs(gs)
     {
         this._rebuildCharts(gs);
@@ -480,8 +480,8 @@ export class CardOperations
 
     // The curves of pairs ([{ g, curves }]: the curves among a graph's entities) given their
     // default color back: the one the configuration gives them (configuredColor), else each its
-    // class's first free in its group of linked graphs (groupCurves), else the palette's (autoColor) — saved so, each graph
-    // given them in place (restyleGraphs), once for them all
+    // class's first free in its group of linked graphs (groupCurves), else the palette's
+    // (autoColor) — saved so, each graph given them in place (restyleGraphs), once for them all
     setCurvesAutoColor(pairs)
     {
         for( const { g, curves } of pairs ) for( const e of curves ) {

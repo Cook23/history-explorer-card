@@ -296,8 +296,8 @@ function _arrowLength(v)
     return L;
 }
 
-// A state a stateMap doesn't list, once mapped (see card-history.js valueFunctionOf): no value — a gap in the curve
-// with showMissingState, else the curve goes over it
+// A state a stateMap doesn't list, once mapped (see card-history.js valueFunctionOf): no value — a
+// gap in the curve with showMissingState, else the curve goes over it
 export const STATE_NOT_LISTED = '\u0000not listed';
 
 // The label of a state of a stateMap (mini-graph-card's state_map — see normalizeOptions):
@@ -334,7 +334,7 @@ const _shownStats = listOf('showStats', STATS, { synonyms: { average: ['avg'] } 
 const _intervalName = oneOf('interval', () => BAR_INTERVALS.map(i => i.yaml));
 const _dashName = oneOf('dashMode', Object.keys(DASH_MODES), { expected: `${Object.keys(DASH_MODES).join(', ')} or its dashes and gaps` });
 
-// The alignments of a graph's plot (alignment): auto — left, none on a narrow card (the curves'
+// The alignments of a graph's plot (alignment): auto — justified on a wide card, else none (the curves'
 // room first) —, none, its left side, both
 export const ALIGNMENTS = ['auto', 'none', 'left', 'justified'];
 // How the curves of one SI unit choose their multiple on a Y axis (siHarmonizeMultiple — see
@@ -378,7 +378,7 @@ const OPTION_VALUES = {
     labelsRight   : _labelsShown('labelsRight'),
     // (how a graph's plot lines up with the others of its level — the blocks and graphs alone
     // of the card, the graphs of a block —: none, as its own Y axes leave it; left, its left
-    // side with theirs; justified, both sides; auto, left — none on a narrow card —
+    // side with theirs; justified, both sides; auto, justified on a wide card, else none —
     // card-timerange.js _axisRoom)
     alignment     : oneOf('alignment', ALIGNMENTS, { synonyms: { justified: ['justify'] } }),
     siHarmonizeMultiple : oneOf('siHarmonizeMultiple', SI_HARMONIZE_VALUES),
@@ -561,7 +561,8 @@ export const OPTION_DEFAULTS = {
     uiLayout: { toolbar: 'top', selector: 'top', sticky: 'hide' },
     // (an arrowline's full turn, when its entity has no circular period — card-charts.js)
     arrowlinePeriod: 360,
-    // (an arrowline's arrows' direction: weighted by their length, when a series gives it — card-datasets.js _arrowColumns)
+    // (an arrowline's arrows' direction: weighted by their length, when a series gives it —
+    // card-datasets.js _arrowColumns)
     arrowWeighting: 'length',
     // (a curve's Y axis side — CardConfig.resolveYAxis —, what a click on its value does)
     yAxis: 'auto-unit', tapAction: { action: 'more-info' },

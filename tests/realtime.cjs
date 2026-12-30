@@ -123,7 +123,7 @@ module.exports = async function()
                 I.generateGraphDataFromCache = o;
                 out[name] = log;
             };
-            I.moveTimeWindow(window.HXLocal_moment().subtract(500, 'day')); await wait(3000);
+            I.moveTimeWindow(+window.HXLocal_moment().subtract(500, 'day')); await wait(3000);
             await watch('past', async () => { I.refresh(); await wait(3000); });
             I.today(); await wait(3000);
             await watch('same', async () => { I.refresh(); await wait(3000); });

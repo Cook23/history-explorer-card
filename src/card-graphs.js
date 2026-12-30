@@ -361,13 +361,11 @@ export class CardGraphs
     // Adding and removing graphs from the view
     // --------------------------------------------------------------------------------------
 
-    // No graph yet (the card's content made again): none on the page, the default colors
-    // given from the palette's start
+    // No graph any more: their charts destroyed (the card's content made again, or let go)
     clearGraphs()
     {
         for( const g of this.graphs ?? [] ) this._releaseGraph(g);
         this.graphs = [];
-        this.pconfig.nextDefaultColor = 0;
     }
 
     // A new graph's id — the YAML's graphs' groups take theirs too (buildGraphListFromConfig)
@@ -517,9 +515,9 @@ export class CardGraphs
             type = entities.some(e => e.type === 'bar') ? 'bar' : 'line';
         const _mixed = type === 'bar' && entities.some(e => e.type !== 'bar');
         entityOptions._mixed = _mixed;
-        // The bar interval of the graph: the one saved with its entities (any of them — a line entity rebuilt last must not reset it), else the
-        // configured one. Needed before the graph is built: it decides how bar entities
-        // are drawn (bars, or raw curves for interval 4).
+        // The bar interval of the graph: the one saved with its entities (any of them — a line
+        // entity rebuilt last must not reset it), else the configured one. Needed before the graph
+        // is built: it decides how bar entities are drawn (bars, or raw curves for interval 4).
         const _graphInterval = entities.map(e => e.interval).find(v => v !== undefined && v !== null)
             ?? entityOptions.interval ?? this.resolveOption(null, 'interval');
         entityOptions._graphInterval = _graphInterval;
@@ -610,9 +608,9 @@ export class CardGraphs
 
     // The options of a curve the levels above its own line give it — its graph's,
     // entityOptions', the card's (options: _optionsInGraph's; the others as card-config.js
-    // resolves them for entity id at place — { groupId, graphId }, an entry's), else their defaults —, by its entry's
-    // fields: copied onto the entry when it's added (_applyEntityDefaults), its own from then
-    // on — a curve moved to another graph keeps them, as its color. Not the graph's
+    // resolves them for entity id at place — { groupId, graphId }, an entry's), else their defaults
+    // —, by its entry's fields: copied onto the entry when it's added (_applyEntityDefaults), its
+    // own from then on — a curve moved to another graph keeps them, as its color. Not the graph's
     // properties (yAxis, showState, showStats, showStateFor, showStatsFor): an exception agreed
     // by the user (CLAUDE.md, STANDARD) — they belong to the graph, resolved from it when drawn
     // (resolveYAxis, showValues)
@@ -850,20 +848,18 @@ export class CardGraphs
     {
         // (the default colors given from the palette's start)
         this.pconfig.nextDefaultColor = 0;
-        // Group by groupId, preserving first-occurrence order
         // The list put in groups, never interleaved: its order is the display order's. A group
         // rebuilt in the order its graphs were shown in (graphIndex, before any is worked out
         // again) — the entities of one graph keep the list's
         const _groups = this.store.regroup().map(l => l.sort((a, b) => ( a.graphIndex ?? 0 ) - ( b.graphIndex ?? 0 )));
 
-        // Rebuild: call addGraph one entity at a time
-        // (each in its group: _combineTarget)
         // The graphIndex each entity had when last saved, captured before addGraph
         // recomputes it: within a group, only entities that were shown in the same
         // graph are combined again (see addGraph). Statics never persist graphIndex,
         // so for them this is always undefined === undefined — graphKey decides.
         this._rebuildGraphIndex = new Map(this.store.list.map(e => [e, e.graphIndex]));
-        // (none placed before another: one that joins no graph is added last)
+        // (one entity at a time, each in its group — _combineTarget —, none placed before another:
+        // one that joins no graph is added last)
         this.buildingGraphs(() => { for( const e of _groups.flat() ) this.addGraph(e); });
         this._rebuildGraphIndex = null;
         // The rebuild just recomputed graphIndex (and default colors, etc.) fresh

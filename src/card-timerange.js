@@ -88,30 +88,27 @@ export class CardTimeRange
     // values come at —: now, moved by realTimeStep (a time after now: the step the new values
     // fill, the window then moved a step on —, or the end of the hour, the day…; a negative
     // one: a time before now, followed), the window going a time-axis graduation past it at
-    // most (_settleWindow)
+    // most (_settleWindow) → ms
     realTimeEnd()
     {
-        // (now: the later of this device's clock and Home Assistant's — its values never after
-        // the end, this device's clock behind; see card-history.js askNow)
-        let endTime = moment(this.askNow());
-        if( this.pconfig.realTimeStep ) {
-            const _count = this.pconfig.realTimeStep.slice(0, -1), _step = REAL_TIME_STEPS[this.pconfig.realTimeStep.slice(-1)];
-            if( _step?.fromStart ) endTime.startOf(_step.unit);
-            if( _step ) endTime.add(_count, _step.unit);
-        }
-        return endTime;
+        const s = this.pconfig.realTimeStep, _step = s && REAL_TIME_STEPS[s.slice(-1)];
+        if( !_step ) return this.askNow();
+        // (an hour, a day, a month…: the calendar's)
+        const t = moment(this.askNow());
+        return ( _step.fromStart ? t.startOf(_step.unit) : t ).add(s.slice(0, -1), _step.unit).valueOf();
     }
 
     // The time window ending at the end (realTimeEnd), over the active range — real
     // time; set before the graphs are first built, so their time axis has it from the start
     setEndWindow(gap = 0, follow = false)
     {
-        const t1 = this.realTimeEnd().add(gap, 'ms').startOf('second');
-        this._setWindow(moment(t1).subtract(this.rangeMs(), 'ms'), t1, follow);
+        const t1 = Math.floor(( this.realTimeEnd() + gap ) / 1000) * 1000;
+        this._setWindow(t1 - this.rangeMs(), t1, follow);
     }
 
-    // The window set from t0 to t1 (to the second, UTC: utcText), then settled (_settleWindow) — follow: the
-    // window following the present (real time), not one the user sets (see windowSets)
+    // The window set from t0 to t1 (ms; to the second, UTC: utcText), then settled (_settleWindow)
+    // — follow: the window following the present (real time), not one the user sets (see
+    // windowSets)
     _setWindow(t0, t1, follow = false)
     {
         this.startTime = utcText(t0);
@@ -143,14 +140,14 @@ export class CardTimeRange
     // history, the window staying where it is. The toolbar shows both (showRealTime)
     _settleWindow()
     {
-        const _end = this.realTimeEnd(), _limit = moment(_end).add(this.graduationMs(), 'ms'), _over = moment(this.endTime).diff(_limit);
-        if( _over > 0 ) {
-            this.startTime = utcText(moment(this.startTime).subtract(_over, 'ms'));
+        const _end = this.realTimeEnd(), _limit = _end + this.graduationMs(), [_t0, _t1] = this.windowTimes();
+        if( _t1 > _limit ) {
+            this.startTime = utcText(_t0 - ( _t1 - _limit ));
             this.endTime = utcText(_limit);
         }
-        const _after = moment(this.endTime).diff(_end);
-        this.state.nothingAfter = moment(this.endTime).diff(_limit) > -END_MS;
-        this.state.autoScroll = _after > -END_MS && moment(this.startTime).diff(moment.min(moment(this.askNow()), _end)) <= END_MS;
+        const [t0, t1] = this.windowTimes(), _after = t1 - _end;
+        this.state.nothingAfter = t1 - _limit > -END_MS;
+        this.state.autoScroll = _after > -END_MS && t0 - Math.min(this.askNow(), _end) <= END_MS;
         this.state.realTimeGap = this.state.autoScroll ? Math.max(0, _after) : 0;
         this.showRealTime();
     }
@@ -167,8 +164,8 @@ export class CardTimeRange
     showDay(day)
     {
         if( !day ) return;
-        const t0 = moment(day).startOf('day');
-        if( moment(t0).add(this.rangeMs(), 'ms') >= this.realTimeEnd() ) return this.today();
+        const t0 = moment(day).startOf('day').valueOf();
+        if( t0 + this.rangeMs() >= this.realTimeEnd() ) return this.today();
         this.moveTimeWindow(t0);
         this.applyTimeAxes();
     }
@@ -184,13 +181,14 @@ export class CardTimeRange
     // The toolbar's '<' (dir -1) and '>' (dir 1), the range kept: the window moved by
     // max(min(90 % of it, it less half a graduation of the time axis), 80 % of it) — 10 % to
     // 20 % of what was shown still shown —, its start then on the roundest time nearest it
-    // that keeps the move within 80 % to 90 % (_roundStart). The end (realTimeEnd) a stop: '>' passing it, or leaving it less
-    // than 20 % of the window ahead, stops with it on the right edge, the next one goes after it (a graduation at most, _settleWindow); '<' from
-    // after it comes back with it on the right edge
+    // that keeps the move within 80 % to 90 % (_roundStart). The end (realTimeEnd) a stop: '>'
+    // passing it, or leaving it less than 20 % of the window ahead, stops with it on the right
+    // edge, the next one goes after it (a graduation at most, _settleWindow); '<' from after it
+    // comes back with it on the right edge
     stepDay(dir)
     {
-        const t0 = moment(this.startTime).valueOf(), t1 = moment(this.endTime).valueOf(), span = t1 - t0, G = this.graduationMs();
-        const P = this.realTimeEnd().valueOf(), step = Math.max(Math.min(STEP_MOST * span, span - G / 2), STEP_LEAST * span);
+        const [t0, t1] = this.windowTimes(), span = t1 - t0, G = this.graduationMs();
+        const P = this.realTimeEnd(), step = Math.max(Math.min(STEP_MOST * span, span - G / 2), STEP_LEAST * span);
         // (at the end: the end on screen — real time, state.autoScroll —, as the window was last
         // set — its real time's moves too, see updateHistoryAutoRefresh: never against now, the
         // window's end behind it until the next one —; after it, the time shown after it,
@@ -204,7 +202,7 @@ export class CardTimeRange
             // it: on it, a move too small for another '>')
             end = dir > 0 ? ( P - ( start + span ) < ( 1 - STEP_LEAST ) * span ? P : start + span ) : start + span;
         }
-        this._setWindow(moment(end - span), moment(end));
+        this._setWindow(end - span, end);
 
         this.updateHistory(true);
     }
@@ -334,24 +332,26 @@ export class CardTimeRange
     // Is the window following the new values (real time) — rather than the history?
     isLive()
     {
-        return !!this.state.autoScroll && moment(this.askNow()) >= moment(this.startTime);
+        return !!this.state.autoScroll && this.askNow() >= this.windowTimes()[0];
     }
 
     // Where a range change without a point of its own keeps the window: [time, position
     // along it] — the end in real time: it stays where it is (endAnchor); its middle
     // when looking at the history. The one rule of every range change (setRange): the
-    // buttons, the duration menu, the magnifier's default range, a zoom gesture in real time keeping the end (onTimeZoom)
+    // buttons, the duration menu, the magnifier's default range, a zoom gesture in real time
+    // keeping the end (onTimeZoom)
     _rangeAnchor()
     {
-        return this.isLive() ? this.endAnchor() : [moment((moment(this.startTime) + moment(this.endTime)) / 2), 0.5];
+        const [t0, t1] = this.windowTimes();
+        return this.isLive() ? this.endAnchor() : [( t0 + t1 ) / 2, 0.5];
     }
 
     // The end (realTimeEnd) and where it is along the window — [time, position]: on the right, or
     // before the time shown after it (state.realTimeGap)
     endAnchor()
     {
-        const t0 = moment(this.startTime), _span = moment(this.endTime).diff(t0), P = this.realTimeEnd();
-        return [P, _span > 0 ? Math.min(1, Math.max(0, P.diff(t0) / _span)) : 1.0];
+        const [t0, t1] = this.windowTimes(), P = this.realTimeEnd();
+        return [P, t1 > t0 ? Math.min(1, Math.max(0, ( P - t0 ) / ( t1 - t0 ))) : 1.0];
     }
 
     // --------------------------------------------------------------------------------------
@@ -456,8 +456,8 @@ export class CardTimeRange
 
         if( update ) {
 
-            const t1 = moment(t_center).add(this.rangeMs() * (1.0 - t_position), 'ms');
-            this._setWindow(moment(t1).subtract(this.rangeMs(), 'ms'), t1);
+            const t1 = t_center + this.rangeMs() * ( 1 - t_position );
+            this._setWindow(t1 - this.rangeMs(), t1);
 
             // (each graph's time axis set as it's drawn with its data — applyTimeAxis, from
             // buildChartData —: drawn once, never first with the data it had)
@@ -471,9 +471,8 @@ export class CardTimeRange
     // a graph's time axis is set (a time range set applies it: setStepSize) → whether it changed
     applyTimeAxis(g, draw = true)
     {
-        const _o = g.chart.options, _was = JSON.stringify([_o.hecAxisRoom, _o.scales.xAxes[0].time]);
+        const _o = g.chart.options, _time = _o.scales.xAxes[0].time, _was = JSON.stringify([_o.hecAxisRoom, _time]);
         _o.hecAxisRoom = { left: this._axisRoom(g, 'left'), right: this._axisRoom(g, 'right') };
-        const _time = g.chart.options.scales.xAxes[0].time;
         _time.unit = this.activeRange.tickStepUnit;
         _time.stepSize = this.activeRange.tickStepSize;
         _time.min = this.startTime;
@@ -494,10 +493,11 @@ export class CardTimeRange
     }
 
     // The room every graph chooses its time labels' step with — Chart.js time.hecStepRoom, px —:
-    // their side margins, the widest left Y axes of the card's graphs and the widest right ones. The same number for
-    // all: the same step on every graph, whatever its own axes and its alignment (set by the
-    // user), each still choosing it on its own, for the narrowest plot there can be — its labels
-    // fit on a wider one. A graph's Y axes changed: applyTimeAxes gives it again
+    // their side margins, the widest left Y axes of the card's graphs and the widest right ones.
+    // The same number for all: the same step on every graph, whatever its own axes and its
+    // alignment (set by the user), each still choosing it on its own, for the narrowest plot there
+    // can be — its labels fit on a wider one. A graph's Y axes changed: applyTimeAxes gives it
+    // again
     _timeStepRoom()
     {
         return ['left', 'right'].reduce((sum, side) => sum + maxOf([0, ...this.graphs.map(x => this._ownAxisRoom(x, side))]), 2 * this.edgeRoom());
@@ -509,11 +509,12 @@ export class CardTimeRange
     // CLAUDE.md, STANDARD): the graphs of a block with each other (GROUP_ALIGNMENT, unless a
     // graph of a YAML group: sets its own); the elements of the card — the blocks, each as one
     // graph, and the graphs alone — with the others that line up there too: none, neither
-    // side; left, the left one; justified, both; auto, left — none on a narrow card
+    // side; left, the left one; justified, both; auto, justified on a wide card, else none
     _axisRoom(g, side)
     {
-        // (auto: left, none on a narrow card — the curves' room before a look lined up)
-        const _auto = this.narrowCard() ? 'none' : 'left';
+        // (auto: both sides — the only way the same time is in line on every graph — where there
+        // is room to spare, else the curves' room first)
+        const _auto = this.wideCard() ? 'justified' : 'none';
         const _lines = a => { const _a = a === 'auto' ? _auto : a; return _a === 'justified' || ( side === 'left' && _a === 'left' ); };
         const _own = x => this._ownAxisRoom(x, side);
         // (an element: a block — its graphs lined up there, its alignment the group's: its
@@ -557,11 +558,11 @@ export class CardTimeRange
         return t < 60 ? t : this.rangeAtLeast(Math.floor(t / 60) * 60);
     }
 
-    // Moves the time window (same length) to start at t0, then redraws, what it newly shows
+    // Moves the time window (same length) to start at t0 (ms), then redraws, what it newly shows
     // asked (whatever is loading)
     moveTimeWindow(t0)
     {
-        this._setWindow(t0, moment(t0).add(this.rangeMs(), 'ms'));
+        this._setWindow(t0, t0 + this.rangeMs());
         this.updateHistory(true);
     }
 
@@ -571,9 +572,11 @@ export class CardTimeRange
         return this.activeRange.minutes * 60e3;
     }
 
+    // The time (ms) at factor f along the time axis
     factorToTimecode(f)
     {
-        return moment(this.startTime) + moment(this.endTime).diff(this.startTime) * f;
+        const [t0, t1] = this.windowTimes();
+        return t0 + ( t1 - t0 ) * f;
     }
 
     // The elastic box's time (the magnifier's, or a mouse's drag mostly
@@ -585,8 +588,7 @@ export class CardTimeRange
         let st1 = this.factorToTimecode(_factor1);
         if( st1 < st0 ) [st1, st0] = [st0, st1];
 
-        const tm = (moment(st1) + moment(st0)) / 2;
-        const dt = moment.duration(st1 - st0).asMinutes();
+        const tm = ( st0 + st1 ) / 2, dt = ( st1 - st0 ) / 60e3;
 
         // (the longest range at most: setRange)
         this.setRange(dt < 60 ? Math.ceil(dt) : 60 * ( TIME_RANGES.find(r => r.hours * 60 >= dt)?.hours ?? Infinity ), true, tm);

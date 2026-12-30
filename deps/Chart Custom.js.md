@@ -162,9 +162,9 @@ standard 2.7.1 options this fork reads/writes but didn't introduce.
 |---|---|---|
 | `hecPlateauEnd` | `boolean` | The point ends a flat stretch: drawn from the previous point as a straight, dashed segment (no tension, not stepped). |
 | `hecCircularJump` | `boolean` | A circular curve's jump across the edge of its turn (`circularPeriod`), drawn as `hecPlateauEnd`. |
-| `hecVirtual` | `boolean` | The point only shapes the curve — not a value: no dot, never hit, never hovered nor shown in a tooltip. |
+| `hecVirtual` | `boolean` | The point only shapes the curve — not a value: no dot, never hit, never hovered nor shown in a tooltip. A bar: drawn, never shown in a tooltip. |
 
-The card sets both from its `lineMode: smart` (a silence: the curve held flat, then a virtual point where the next value starts).
+The card sets both where a curve goes on without a new value (a silence of its `lineMode: smart`, after its last value, before a gap), the second one wherever nothing was measured.
 
 ---
 
@@ -623,7 +623,7 @@ pointing to `deps/chart-hec.js` or to this file:
 | Layout, `update` | `hecAxisRoom` (§1): on each side, the room the boxes there leave the plot made up to it — the vertical boxes on the left moved with the plot, the full-width ones (the legend) as they are —, before the horizontal axes are laid out: the time axis' step is chosen for the width it's drawn at |
 | Linear and logarithmic scales, the tick parameters | Read through the scale's `_hecTickOptions()` (`deps/chart-hec.js`): its own `options.ticks`, the Y lock's range over them — a range set by the padlock, a drag or a pinch (`_hecSetYRanges`) is the chart's own state (`_hecLockRanges`), both sides imposed, never written in the axis' parameters; released, the parameters again. Its first and last labels removed when off the grid while it holds (`_hecLockedRange`) |
 | Scale, `update` | The data's limits worked out once per layout (`_dataLimitsCached`, cleared by the layout for each box — a timeline's or an arrowline's kept while its size is the same), and given back as they were (`_hecDataLimits`) at each of the layout's passes: making the ticks changes `min` and `max`, so each pass — the first at half the chart's height, the last at the axis' own — makes its ticks from the data's, for its own size, never from the ticks of the pass before |
-| Time scale, `generate` | Ticks in hours (`time.unit: 'hour'`, with major ticks): stepped by the clock, day by day — 00:00, then every `stepSize` hours of that day —, not by their length from the first one: a day of 23 or 25 hours (a change of daylight saving time) keeps every midnight ticked, its day labelled; an hour that doesn't exist that day skipped |
+| Time scale, `generate` | Ticks in hours (`time.unit: 'hour'`, with major ticks): stepped by the clock, day by day — 00:00, then every `stepSize` hours of that day —, not by their length from the first one: a day of 23 or 25 hours (a change of daylight saving time) keeps every midnight ticked, its day labelled; an hour that doesn't exist that day skipped (midnight: the day's start); the hour that comes twice ticked twice, where a step is an hour |
 | Logarithmic scale, `getPixelForValue`, `getValueForPixel` | One scale for both (`_hecLog`): the second gave a false value (divided by the axis' start instead of multiplied), also for an axis starting at 0 |
 | Scale, `update` | The Y lock's range holding (`_hecLockedRange`): the first and the last labels removed only when off the grid — not a multiple of the step between the labels inside (a logarithmic axis: both removed) |
 | Line controller, `updateBezierControlPoints` | `hecInterpolation` (§1): the control points are `helpers.hecControlPoints`'s (deps/chart-hec.js, the min–max band's too): another algorithm than `'monotone'` goes to `helpers.hecSplineCurve` |

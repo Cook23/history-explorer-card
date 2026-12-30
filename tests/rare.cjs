@@ -122,7 +122,7 @@ module.exports = async function()
         return ['0', '360'].includes(String(r)) || Math.min(Number(r), 360 - Number(r)) < 2 ? true : JSON.stringify(r);
     });
     await t.step('realTimeStep in uppercase, each unit: 1H the hour\'s end, 1D midnight, 1O the month\'s end, 1Y the year\'s; in lowercase, from now', async () => {
-        const r = await t.E(`(()=>{ const I = el.instance, P = I.pconfig, was = P.realTimeStep, at = s => { P.realTimeStep = s; return I.realTimeEnd().toISOString().slice(0, 16); }; const r = ['1H', '1D', '1O', '1Y', '2w', '1o', '1y'].map(at); P.realTimeStep = was; return r; })()`);
+        const r = await t.E(`(()=>{ const I = el.instance, P = I.pconfig, was = P.realTimeStep, at = s => { P.realTimeStep = s; return new Date(I.realTimeEnd()).toISOString().slice(0, 16); }; const r = ['1H', '1D', '1O', '1Y', '2w', '1o', '1y'].map(at); P.realTimeStep = was; return r; })()`);
         return r.join() === '2026-11-20T13:00,2026-11-21T00:00,2026-12-01T00:00,2027-01-01T00:00,2026-12-04T12:00,2026-12-20T12:00,2027-11-20T12:00' ? true : JSON.stringify(r);
     });
     done(await t.close());

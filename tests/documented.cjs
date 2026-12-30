@@ -392,17 +392,16 @@ module.exports = async function()
         done(await t.close());
     }
 
-    // ── alignment: auto, the default — left, none on a narrow card (the curves' room first) ──
+    // ── alignment: auto, the default — justified on a wide card, else none (the curves' room first) ──
     {
         const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false },
-            graphs: [{ type: 'line', entities: ['sensor.power'] }, { type: 'timeline', entities: ['binary_sensor.a'] }] }, { height: 800, mock: { series: true } });
+            graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power', yAxis: 'right' }] }, { type: 'timeline', entities: ['binary_sensor.a'] }] }, { width: 1200, height: 800, mock: { series: true } });
         await t.wait(1500);
-        await t.step('alignment auto: a wide card, the line graph lined up with the timeline on the left; a narrow one, both from the side margin (no room beside for the labels, nor the names)', async () => {
-            const lefts = () => t.E(`el.instance.graphsInDisplayOrder().map(g => Math.round(g.chart.chartArea.left))`);
-            const wide = await lefts();
-            await t.E(`(()=>{ document.body.style.width='200px'; document.getElementById('host').style.width='200px'; })()`); await t.wait(1500);
-            const narrow = await lefts();
-            return wide[0] === wide[1] && wide[0] > 40 && narrow.join() === '4,4' ? true : JSON.stringify({ wide, narrow });
+        await t.step('alignment auto: a card 1000 px wide or more, the line graph (two Y axes) and the timeline lined up on both sides; under it, each its own room; a narrow one, both from the side margin', async () => {
+            const at = async w => { await t.E(`(()=>{ document.body.style.width='${w}px'; document.getElementById('host').style.width='${w}px'; })()`); await t.wait(1500);
+                return t.E(`el.instance.graphsInDisplayOrder().map(g => [g.chart.chartArea.left, g.chart.width - g.chart.chartArea.right].map(Math.round))`); };
+            const r = { wide: await at(1040), under: await at(960), again: await at(1040), narrow: await at(200) }, edge = x => x.every(v => v > 40), same = l => l[0].join() === l[1].join();
+            return same(r.wide) && edge(r.wide[0]) && edge(r.under[0]) && r.under[1].every(v => v < 20) && r.again.join() === r.wide.join() && r.narrow.every(x => x[0] === 4) ? true : JSON.stringify(r);
         });
         done(await t.close());
     }
@@ -462,9 +461,9 @@ module.exports = async function()
         const cfg = v => ({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', statistics: { enabled: false }, defaultInfoPanel: v, graphs: [] });
         const t = await openCard(cfg(false), { height: 600 });
         // (the switch Global ▸ Enhanced native history: on or off; clicked)
-        const on = async () => { await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200); await t.E(`el.instance.showOptionsSubmenu(0, 'all')`); await t.wait(200);
+        const on = async () => { await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200); await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'all')`); await t.wait(200);
             const v = await t.E(`el.querySelector('#ei_0').getAttribute('aria-checked')`); await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(300); return v === 'true'; };
-        const flip = async () => { await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200); await t.E(`el.instance.showOptionsSubmenu(0, 'all')`); await t.wait(200);
+        const flip = async () => { await t.E(`el.querySelector('#bo_0').click()`); await t.wait(200); await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'all')`); await t.wait(200);
             await t.E(`el.querySelector('#ei_0').click()`); await t.wait(900); };
         const reload = async (v, fresh) => {
             const name = await t.E('window.CFG.cardName');

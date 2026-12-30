@@ -42,6 +42,7 @@
 //   starting    Home Assistant still starting (config.state): its recorder has written nothing yet
 //   notGiven    what hass doesn't hold yet (null), its keys: Home Assistant fills it as its answers come
 //   unnamed     hass.formatEntityName fails: its registries just came, not made again from them yet
+//   profileZone the user's profile, Time zone: 'local' (by default) or 'server' (timeZone: Home Assistant's)
 //   lost        a type of request never answered, nor refused (null: answered from then on)
 //   late        { type, ms }: the first requests of a type answered that late
 //   notRecorded entities Home Assistant's recorder doesn't keep: no history at all
@@ -180,8 +181,8 @@ function attributesAt(id,t){
 // (no end_time: until now, as Home Assistant; with no_attributes false, each row with its
 // attributes — a)
 function historyOf(d){
-  // (nothing after now: Home Assistant has no future)
-  const t0=Date.parse(d.start_time)/1000, t1=Math.min(d.end_time ? Date.parse(d.end_time)/1000 : Infinity, Date.now()/1000), r={};
+  // (nothing after now, nor what its recorder hasn't written yet — commitInterval)
+  const t0=Date.parse(d.start_time)/1000, t1=Math.min(d.end_time ? Date.parse(d.end_time)/1000 : Infinity, Date.now()/1000-(MOCK.commitInterval||0)), r={};
   // (d.compiling: the statistics compiled when the history was still there — no retention)
   const kept=MOCK.historyDays && !d.compiling ? Date.now()/1000-MOCK.historyDays*86400 : -Infinity;
   for(const e of d.entity_ids){
@@ -273,7 +274,7 @@ const mockConnection={ subscribeMessage:(cb,msg)=>{
   return Promise.resolve(()=>{}); } };
 function mkHass(){ return {
   connection: mockConnection,
-  states:{...Object.fromEntries(Object.keys(STATES).filter(id=>!(MOCK.absent||[]).includes(id)).map(id=>[id, inSeries(id) ? seriesState(id) : STATES[id]])), ...(MOCK.extraStates||{})}, config:{version:'2026.11.0', state:MOCK.starting ? 'STARTING' : 'RUNNING', unit_system:{temperature:'°C', length:'km'}, ...(MOCK.timeZone ? { time_zone:MOCK.timeZone } : {})}, language:MOCK.language||'en', locale:{language:MOCK.language||'en'},
+  states:{...Object.fromEntries(Object.keys(STATES).filter(id=>!(MOCK.absent||[]).includes(id)).map(id=>[id, inSeries(id) ? seriesState(id) : STATES[id]])), ...(MOCK.extraStates||{})}, config:{version:'2026.11.0', state:MOCK.starting ? 'STARTING' : 'RUNNING', unit_system:{temperature:'°C', length:'km'}, ...(MOCK.timeZone ? { time_zone:MOCK.timeZone } : {})}, language:MOCK.language||'en', locale:{language:MOCK.language||'en', time_zone:MOCK.profileZone||'local'},
   themes:{darkMode:!!MOCK.dark}, selectedTheme:null,
   // (no translation: an empty string, as Home Assistant gives for a key it doesn't know)
   user:{id:'u1',name:'u'}, localize:()=>'',

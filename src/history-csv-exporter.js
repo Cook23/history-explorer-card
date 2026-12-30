@@ -6,7 +6,7 @@ import { i18n } from "./languages.js";
 import { isNumber, numberOf } from "./history-units.js";
 import { inTime, EXPORT_ANSWER_MAX_MS } from "./ha-requests.js";
 
-var moment = window.HXLocal_moment;
+const moment = window.HXLocal_moment;
 
 // --------------------------------------------------------------------------------------
 // Helper functions
@@ -83,10 +83,11 @@ class CSVExporter {
         // (a spinner over the page while it's made)
         this.overlay ??= spinOverlay();
         document.body.appendChild(this.overlay);
-        const _none = key => { document.body.removeChild(this.overlay); cardstate.showMessage(i18n(key), at?.clientX, at?.clientY); };
+        const _none = key => cardstate.showMessage(i18n(key), at?.clientX, at?.clientY);
         // (too long, it failed: never asked again by itself, the user told)
-        inTime(this._request(cardstate, l), EXPORT_ANSWER_MAX_MS).then(r => Object.values(r).some(x => x.length) ? this.exportCallback(r) : _none('ui.menu.export_none'),
-                                         e => { console.error('history-explorer-card: CSV export failed', e); _none('ui.menu.export_failed'); });
+        inTime(this._request(cardstate, l), EXPORT_ANSWER_MAX_MS).finally(() => this.overlay.remove())
+            .then(r => Object.values(r).some(x => x.length) ? this.exportCallback(r) : _none('ui.menu.export_none'),
+                  e => { console.error('history-explorer-card: CSV export failed', e); _none('ui.menu.export_failed'); });
     }
 
     // The numbers' format (exportNumberLocale), or null: as they are
@@ -121,12 +122,10 @@ class CSVExporter {
 
     // The file saved, its lines data, named as the tooltip's first line: its source — History,
     // Statistics and their period —, then the window: its start, its end (its time alone on
-    // the same day) — 'Statistics 1 h - 2026-11-01 00-00 - 2026-11-09 11-15.csv' (no ':' in a
-    // file name: it can't hold one everywhere); the spinner removed
-    // (a window of one time — the entities' list, as they are now —: that time alone)
+    // the same day) — 'Statistics 1 h - 2026-11-01 00-00 - 2026-11-09 11-15.csv' — (a window of
+    // one time — the entities' list, as they are now —: that time alone)
     save(data)
     {
-        document.body.removeChild(this.overlay);
         const t0 = moment(this.window[0]), t1 = moment(this.window[1]);
         const _end = +t1 === +t0 ? '' : ' - ' + ( t0.isSame(t1, 'day') ? t1.format('HH-mm') : fileTime(t1) );
         saveFile(data, 'text/csv', `${this.source} - ${fileTime(t0)}${_end}.csv`);

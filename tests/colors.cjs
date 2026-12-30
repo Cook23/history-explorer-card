@@ -246,6 +246,16 @@ module.exports = async function()
         const tank = await t.E(`${curveOf('sensor.tank')}.color`);
         return b0 !== 'bold' && p2 === '#1e88e5' && b1 === 'bold' && tank === '#0000ff' ? true : JSON.stringify({ b0, p2, b1, tank });
     });
+    await t.step('a state\'s color: by night the same one, darker by one rule, whatever it is — medium grey at rest, light greys for what isn\'t known, green when on, red for an alert only; a class\' own color; the YAML\'s first', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, was = [I.ui.darkMode, I.pconfig.customStateColors], of = l => l.map(([d, c, v]) => I.getStateColor(d, c, d + '.x', v)).join();
+            const rest = [['input_boolean', , 'off'], ['switch', , 'off'], ['light', , 'off'], ['binary_sensor', 'door', 'off'], ['binary_sensor', 'smoke', 'off'], ['cover', , 'closed'], ['lock', , 'locked'], ['person', , 'not_home'], ['alarm_control_panel', , 'disarmed']],
+                  other = [['sensor', , 'unavailable'], ['sensor', , 'unknown'], ['switch', , 'on'], ['binary_sensor', 'door', 'on'], ['binary_sensor', 'smoke', 'on'], ['light', , 'on']];
+            const out = [false, true].map(k => { I.ui.darkMode = k; return [of(rest), of(other)]; });
+            I.pconfig.customStateColors = { off: 'red' }; out.push(of(rest.slice(0, 1))); [I.ui.darkMode, I.pconfig.customStateColors] = was; return out; })()`);
+        const rgb = c => ( /^#/.test(c) ? c.slice(1).match(/../g).map(x => parseInt(x, 16)) : c.match(/\d+/g).map(Number) ), l = x => x.split(/,(?=\s*[#r])/).map(rgb);
+        const _dark = r[0].every((x, i) => l(x).every((d, k) => d.every((v, m) => Math.abs(l(r[1][i])[k][m] - v * 0.83) <= 1)));
+        return new Set(r[0][0].split(',')).size === 1 && r[0][0].startsWith('#666666') && r[0][1] === '#bdbdbd,#9e9e9e,#43a047,#43a047,#d50000,#ff8f00' && _dark && r[2] === 'red' ? true : JSON.stringify(r);
+    });
     done(await t.close());
 
     return { passed, failed };

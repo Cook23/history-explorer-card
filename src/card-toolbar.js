@@ -47,7 +47,7 @@ export function timeButtonsHtml(i)
 // The toolbar's zoom controls, its right part (#dr_N's content): the magnifier (and its
 // modes' menu, ez_N), the magnifier −, the range selector, the magnifier + (their actions
 // swapped by invertZoom; the three of the same size) — the card's and the info panel's
-export function rangeControlsHtml(i, invertZoom)
+function rangeControlsHtml(i, invertZoom)
 {
     // (side by side, about 10 px apart as they're seen — as the time buttons are: margins
     // between the magnifiers; the selector's text centred — by the browser
@@ -250,7 +250,8 @@ export class CardToolbar
     // Element el as wide whatever text it shows of those texts() gives (what: their name —
     // the range's language, the date's format and year): the widest's in its font, the others
     // padded, centered — its max-width at most, past it '…'. Measured once per what and font
-    // (fontKey: the fonts loaded too), the texts made only then. Not laid out (the card hidden): its text's width meanwhile
+    // (fontKey: the fonts loaded too), the texts made only then. Not laid out (the card hidden):
+    // its text's width meanwhile
     _keepWidest(el, what, texts)
     {
         const _cs = getComputedStyle(el), _w = this.widestText(el, what, texts);
@@ -301,8 +302,9 @@ export class CardToolbar
         // changed: watchLayout)
         this.placeOpenMenus();
     }
-    // The width of el on one line, unwrapped — exact, never rounded to a pixel: a fraction of one short
-    // wraps it
+
+    // The width of el on one line, unwrapped — exact, never rounded to a pixel: a fraction of
+    // one short wraps it
     _naturalWidth(el)
     {
         if( !el ) return 0;

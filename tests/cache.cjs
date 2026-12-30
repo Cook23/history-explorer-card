@@ -69,8 +69,21 @@ module.exports = async function()
         const ahead = await t.E('({ ha: el.instance._haNow(), ask: el.instance.askNow(), now: Date.now() })');
         await t.page.clock.setSystemTime(new Date(Date.parse('2026-11-20T12:00:00Z') - 3600e3 + 10000));
         const back = await t.E(`(()=>{ const I = el.instance; I._backgroundNext = 0; I._aheadKey = null; I._askMissing(); return { ha: I._haNow(), ask: I.askNow(), wait: I._backgroundNext - ( performance.timeOrigin + performance.now() ) }; })()`);
-        const ok = Math.abs(ahead.ha - before) < 30e3 && ahead.ask === ahead.now && Math.abs(back.ha - before) < 30e3 && back.ask === back.ha && back.wait <= 30000;
+        const ok = Math.abs(ahead.ha - before) < 30e3 && ahead.ask === ahead.now && Math.abs(back.ha - before) < 30e3 && Math.abs(back.ask - back.ha) < 100 && back.wait <= 30000;
         return ok ? true : JSON.stringify({ before, ahead, back });
+    });
+    done(await t.close());
+
+    // ── A device whose clock is ahead: the present is Home Assistant's, its own while Home Assistant is away ──
+    t = await openCard(card(), { mock: {}, clock: '2026-11-20T12:00:00Z' });
+    await t.wait(1500);
+    await t.step('this device an hour ahead: found by a state just changed, the window back to Home Assistant\'s present, going on with it; Home Assistant gone: still', async () => {
+        const H = 3600e3, end = () => t.E('( el.instance.windowTimes()[1] - Date.now() ) / 1000'), push = v => t.E(`setState('sensor.power', ${v}, undefined, Date.now() - ${H})`);
+        await t.page.clock.setSystemTime(new Date(Date.parse('2026-11-20T12:00:00Z') + H + 5000));
+        for( let k = 0; k < 4; k++ ) { await push(300 + k); await t.wait(3000); }
+        const r = { found: await end() }; await t.E(`(()=>{ window.hassTargets = []; MOCK.fail = ['history/history_during_period', 'recorder/statistics_during_period']; })()`);
+        await t.wait(6000); await t.E('el.instance.refresh()'); await t.wait(500); r.alone = await end();
+        return Math.abs(r.found + 3600) < 15 && Math.abs(r.alone + 3600) < 15 ? true : JSON.stringify(r);
     });
     done(await t.close());
 

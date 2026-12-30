@@ -16,7 +16,7 @@ module.exports = async function()
     const graphs = t => t.E(`el.instance.graphsInDisplayOrder().map(g=>({ type: g.type, group: g.groupId, axes: g.chart.options.scales.yAxes.map(a=>a.id+':'+(a.scaleLabel.labelString ?? '')).join(),
         right: Math.round(g.chart.chartArea.right), curves: g.chart.data.datasets.map((d,i)=>(d.yAxisID ?? '')+'|'+legendText(d)+({ left: ' ◀', right: ' ▶' }[g.chart.legend.legendItems[i]?.hecMark] ?? '')) }))`);
 
-    let t = await openCard(card({ graphs: [
+    let t = await openCard(card({ alignment: 'left', graphs: [
         { type: 'line', entities: [{ entity: 'sensor.power' }, { entity: 'sensor.power_kw' }, { entity: 'sensor.rain' }, { entity: 'binary_sensor.a', type: 'timeline' }] },
         { type: 'line', entities: [{ entity: 'sensor.watering_cycle' }, { entity: 'sensor.wind_rad' }, { entity: 'input_number.watering_in_progress' }] },
         { type: 'line', entities: [{ entity: 'sensor.power2' }, { entity: 'sensor.tank', yAxis: 'left' }, { entity: 'sensor.wind', yAxis: 'right' }] },
@@ -53,7 +53,7 @@ module.exports = async function()
     done(await t.close());
 
     // ── Linked graphs changed: each in its place, lined up with the others ──
-    const _linked = card({ graphs: [{ group: [
+    const _linked = card({ alignment: 'left', graphs: [{ group: [
         { type: 'line', entities: [{ entity: 'sensor.watering_cycle' }] },
         { type: 'line', entities: [{ entity: 'sensor.rain', yAxis: 'right' }, { entity: 'sensor.power' }] },
         { type: 'line', entities: [{ entity: 'sensor.tank' }] },
@@ -409,7 +409,7 @@ module.exports = async function()
     });
     await t.step('a zoom and a move of the time: the sides kept', async () => {
         await t.E(`el.instance.setTimeRangeFromString('3h', true)`); await t.wait(1200);
-        await t.E(`el.instance.moveTimeWindow(window.HXLocal_moment(el.instance.startTime).subtract(2, 'hour'))`); await t.wait(1200);
+        await t.E(`el.instance.moveTimeWindow(+window.HXLocal_moment(el.instance.startTime).subtract(2, 'hour'))`); await t.wait(1200);
         const r = await axes();
         return r.sides.join() === 'y-axis-0,y-axis-0,y-axis-1' ? true : JSON.stringify(r);
     });

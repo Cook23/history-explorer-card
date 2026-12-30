@@ -6,6 +6,7 @@
             "loading": "Загрузка…",
             "entity_source": "Источник объектов",
             "card_settings": "Настройки карточки",
+            "source_live": "В реальном времени",
             "source_history": "История",
             "source_entities": "Сущности",
             "source_statistics": "Статистика",

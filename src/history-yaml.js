@@ -134,7 +134,8 @@ export function fromYaml(text)
             while( at < lines.length && lines[at].indent === indent && _dash() ) {
                 const l = lines[at], rest = l.text.slice(1).trimStart();
                 if( rest === '' ) { at++; list.push(at < lines.length && lines[at].indent > indent ? block(lines[at].indent) : null); continue; }
-                // (an object — or a list — opened on its dash: its first key — item — there, the others under it)
+                // (an object — or a list — opened on its dash: its first key — item — there, the
+                // others under it)
                 if( rest.startsWith('- ') || ( _keyColon(rest) >= 0 && !/^["'[{]/.test(rest) ) ) { lines[at] = { ...l, indent: indent + 2, text: rest }; list.push(block(indent + 2)); continue; }
                 at++;
                 list.push(_inline(rest, l.line));

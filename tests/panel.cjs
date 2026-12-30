@@ -66,6 +66,28 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── An entity excluded (infoPanel.exclude): Home Assistant's own history, all along ──
+    t = await openCard({}, { page: 'panel.html', panel: { exclude: { 'sensor.power': true } }, mock: { series: true }, height: 800 });
+    await t.E(`(()=>{ const p = customElements.get('ha-more-info-history').prototype, o = p._oldUpdated; window.__ha = 0; p._oldUpdated = function(c) { window.__ha++; return o.call(this, c); }; })()`);
+    const states = async () => { const n = await t.E('__ha'); await t.E('P.hass = mkHass()'); await t.wait(300); return ( await t.E('__ha') ) - n; };
+    await t.step('an entity excluded: Home Assistant\'s history given every new state, light or dark, nothing of the card made for it', async () => {
+        await t.E(`openPanel('sensor.power')`); await t.wait(600);
+        const light = await states(), l2 = await states();
+        await t.E('MOCK.dark = true'); const dark = await states();
+        await t.E('MOCK.dark = false'); await states();
+        return light === 1 && l2 === 1 && dark === 1 && !( await t.E('!!inst()') ) ? true : JSON.stringify({ light, l2, dark });
+    });
+    await t.step('the dialog going from an entity shown by the panel to one excluded, then back: each its own history, the panel\'s graph drawn again', async () => {
+        const go = async id => { await t.E(`P.entityId = '${id}'; P.requestUpdate?.()`); await t.wait(1500); };
+        const shown = () => t.E(`(()=>{ const I = inst(); return I ? [I.graphs.length, I.graphs[0].entities[0].entity, I._this.querySelectorAll('#graphlist canvas').length > 0, !!I._this.querySelector('#b1_0')] : null; })()`);
+        await go('sensor.energy'); const a = await shown();
+        await go('sensor.power'); const x = await shown();
+        await go('sensor.energy'); const b = await shown();
+        const ok = v => v && v[0] === 1 && v[1] === 'sensor.energy' && v[2] && v[3];
+        return ok(a) && x === null && ok(b) ? true : JSON.stringify({ a, x, b });
+    });
+    done(await t.close());
+
     // ── On a phone, Home Assistant's entity dialog is a bottom sheet following every touch
     // that reaches it (touchstart, in JavaScript: touch-action can't stop it) — downwards, it
     // closes. A sheet listening as it does: what the card takes never reaches it ──

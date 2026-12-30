@@ -38,8 +38,8 @@ function _add(st)
     return true;
 }
 
-// Those of list l too many or too old at time now (Home Assistant's: a state's) let go, here and on this device — never the one in force at
-// the start of the time kept
+// Those of list l too many or too old at time now (Home Assistant's: a state's) let go, here and on
+// this device — never the one in force at the start of the time kept
 function _letGo(l, now)
 {
     const _from = _iso(( Date.parse(now) - STATES_KEPT_MS ) / 1000), n = l.findIndex(x => x.last_updated >= _from);

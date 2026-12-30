@@ -1,5 +1,5 @@
 
-import { defaultGood, defaultInactiveLight, defaultInactiveDark, stateColors, stateColorsDark, buttonsColor } from "./history-default-colors";
+import { buttonsColor } from "./history-default-colors";
 import { HistoryCardState } from "./history-explorer-card";
 import { domainOf } from "./history-series.js";
 import { getDeviceClassPure, namesGiven } from "./card-config.js";
@@ -61,6 +61,15 @@ function panelEnabled()
     return !!data;
 }
 
+// Is the panel el's history (a ha-more-info-history), in place of Home Assistant's: on, and its
+// entity not excluded (infoPanel.exclude: the entity, its domain, its device class)
+function panelReplaces(el)
+{
+    if( !panelEnabled() ) return false;
+    const x = hec_panel.config?.exclude, id = el.entityId;
+    return !( x && ( x[id] || x[domainOf(id)] || x[getDeviceClassPure(el.hass, id)] ) );
+}
+
 // Nothing saved in this browser: what Home Assistant's user data says, asked once per page
 // (whichever copy of this file asks); on, it's saved here and the dialog rendered again
 function fetchPanelState(el)
@@ -93,7 +102,8 @@ function hxHookInfoPanel()
 
     // The entity's source — a database, Home Assistant records it; a curve, it doesn't —, as in the
     // entity selector's list, before the icon Home Assistant shows over the panel: level with its
-    // line, midway between the dialog's edge and that icon. Without that line (a light, a cover…): in the toolbar
+    // line, midway between the dialog's edge and that icon. Without that line (a light, a cover…):
+    // in the toolbar
     __fn.prototype._showSource = function(instance)
     {
         const _over = this.previousElementSibling, line = _over?.localName === 'state-card-content' ? _over : null;
@@ -189,20 +199,6 @@ function hxHookInfoPanel()
 
         instance.g_id = 0;
 
-        instance.stateColors = { ...stateColors };
-        instance.stateColorsDark = { ...stateColorsDark };
-
-        instance.stateColors['off']                      = defaultGood;
-        instance.stateColors['binary_sensor.multiple']   = '#e5ad23';
-        instance.stateColors['battery_charging.off']     = defaultInactiveLight;
-        instance.stateColors['plug.off']                 = defaultInactiveLight;
-        instance.stateColors['running.off']              = defaultInactiveLight;
-        instance.stateColors['update.on']                = defaultInactiveLight;
-        instance.stateColorsDark['battery_charging.off'] = defaultInactiveDark;
-        instance.stateColorsDark['plug.off']             = defaultInactiveDark;
-        instance.stateColorsDark['running.off']          = defaultInactiveDark;
-        instance.stateColorsDark['update.on']            = defaultInactiveDark;
-
         // The configuration, read as the card reads its own — with the panel's own defaults,
         // and what the panel decides whatever its configuration says
         instance.applyConfig(config, {
@@ -245,19 +241,14 @@ function hxHookInfoPanel()
         instance.watchLayout();
     };
 
-    function isExcluded(hass, entity_id)
-    {
-        if( hec_panel?.config?.exclude ) {
-            return hec_panel.config.exclude[entity_id] ||
-                   hec_panel.config.exclude[domainOf(entity_id)] ||
-                   hec_panel.config.exclude[getDeviceClassPure(hass, entity_id)];
-        }
-        return false;
-    }
-
     __fn.prototype._hxUpdated = function(changedProps)
     {
-        if( !panelEnabled() ) return this._oldUpdated(changedProps);
+        // (Home Assistant's history: the panel's, shown before for another entity, let go)
+        if( !panelReplaces(this) ) {
+            this.hec_instance?.letGo();
+            this.hec_instance = null;
+            return this._oldUpdated(changedProps);
+        }
 
         if( !this.hec_instance ) {
 
@@ -271,10 +262,6 @@ function hxHookInfoPanel()
             this.hec_instance._hass = this.hass;
             // (Home Assistant's clock, as for the card: see card-history.js noteHaClock)
             this.hec_instance.noteHaClock(this.hass);
-
-            if( isExcluded(this.hass, this.entityId) ) {
-                return this._oldUpdated(changedProps);
-            }
 
             this._injectHistoryExplorer(this.hec_instance);
 
@@ -301,14 +288,8 @@ function hxHookInfoPanel()
 
     __fn.prototype._hxRender = function()
     {
-        if( !panelEnabled() ) {
-            fetchPanelState(this);
-            return this._oldRender();
-        }
-
-        const entity_id = this.entityId;
-
-        if( isExcluded(this.hass, entity_id) ) {
+        if( !panelReplaces(this) ) {
+            if( !panelEnabled() ) fetchPanelState(this);
             return this._oldRender();
         }
 

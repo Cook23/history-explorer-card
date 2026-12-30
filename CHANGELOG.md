@@ -4,6 +4,31 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.8] - 2026-12-30
+
+### Added
+- The tooltip: *Live*, where a value comes from Home Assistant as it changed, not from its history — an entity not recorded, the others' values its recorder hasn't written yet
+
+### Changed
+- The time zone of all the times shown: the one chosen in Home Assistant's user profile, no longer always the device's
+- The tooltip of a bar made from statistics: their period too, as a curve's
+- A curve after its last value, until now or a gap: dashed in every line mode, at once — as a silence in `smart` mode —, solid again with the next value
+- `alignment: auto`: `justified` on a card 1000 px wide or more, else `none`, for every graph (before: `left`, `none` under 300 px)
+- A timeline's and an arrowline's names nearer their own row than the one above: rows 4 px further apart
+- A timeline's colors: medium grey at rest (`off`, `closed`, `locked`…), light grey for `unknown` and `unavailable`, bright colors when active, red for an alert or an error only; in a dark theme, the same ones a little darker
+- A timeline: no color of their own any more for `input_select`'s `Arret`, `Eco`, `Confort` and a sensor's `WCDMA`, `LTE`: automatic ones, or `stateColors`
+- The code read through file by file: the same thing written twice merged, what nothing used removed, the comments put right
+
+### Fixed
+- The time axis the nights the clocks change: the hour that comes twice ticked twice, none at another hour for the one that isn't there
+- An arrowline's arrows no longer move along the line when a new day begins
+- False peaks and dips in the last minute: a value given by Home Assistant followed by an older one, its recorder not having written the new one yet (`commit_interval`) — kept until the page was loaded again
+- A point and its tooltip where nothing was measured — the right end of a curve, right before a gap, the state in force at the start of what was loaded, `fixedValue`, a group or a bar without a value: drawn as before, shown only where a value is
+- The tooltip of a state begun before the window: the window's start instead of the state's
+- A device whose clock is ahead: the window went on into the future — the present is Home Assistant's
+- The tooltip of a timeline made from statistics: *History* instead of *Statistics*
+- The info panel, an entity left out of it (`exclude`): Home Assistant's own graph no longer followed the new states, with an error in a dark theme
+
 ## [v1.3.7] - 2026-12-29
 
 ### Fixed

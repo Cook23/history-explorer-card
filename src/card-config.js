@@ -373,7 +373,7 @@ export class CardConfig
     // its default (resolveOption)
     resolveTooltipOption(e, fields)
     {
-        return this.resolveOption(e, fields.chart) ?? this.resolveOption(e, fields.screen);
+        return this.resolveOption(e, this.tooltipFieldOf(e, fields));
     }
 
     // The option giving entity e's tooltip behavior from fields (resolveTooltipOption): its room's
@@ -597,7 +597,7 @@ export class CardConfig
                 // Natural alphabetical order: HA's state object iterates in entity creation
                 // order, which carries no meaningful logic a user could rely on (unlike
                 // entity_id/friendly_name, which the user actually names with intent).
-                const _matched = Object.keys(this._hass.states).filter(s => _regex.test(s) && !this.matchExcludeRegexList(_exclude, s)).sort(naturalOrder);
+                const _matched = Object.keys(this._hass.states).filter(s => _regex.test(s) && !this.matchesAny(_exclude, s)).sort(naturalOrder);
                 for( let s of _matched ) series.push({ id: seriesId(s, e.attribute), ent: {...e, 'entity': s} });
             } else {
                 // (attribute: one of the entity's attributes instead of its state)
