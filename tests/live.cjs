@@ -195,6 +195,17 @@ module.exports = async function()
         done(await t.close());
     }
 
+    // (which entities are recorded told 6 s late: the values given meanwhile)
+    t = await openCard(card(), { mock: { ...opts.mock, late: { type: 'history/history_during_period', ms: 6000 } } });
+    await t.step('the values given before the card knows the entity isn\'t recorded (its first opening, a new version): kept on this device as the ones after, the page loaded again too', async () => {
+        await speak(t, [51]); const early = await subs(t); await speak(t, [52, 53]);
+        await t.wait(6000); await speak(t, [54]); const all = [51, 52, 53, 54], before = await rows(t, 'sensor.free');
+        await t.page.reload(); await t.wait(8000);   // (told as late again)
+        const r = await rows(t, 'sensor.free');
+        return !early.length && has(before, all) && has(r, all) && all.every(v => r.filter(x => x === v).length === 1) ? true : JSON.stringify({ early, before, r });
+    });
+    done(await t.close());
+
     // ── Another page of Home Assistant opened first (frontend: extra_module_url) ──
     t = await openCard(card(), { ...opts, init: `localStorage.setItem('history-explorer_unrecorded_a', '["sensor.free"]'); localStorage.setItem('history-explorer_unrecorded_b', '["sensor.other","sensor.free"]');
         localStorage.setItem('history-explorer-version', ${JSON.stringify(require('../package.json').version)});

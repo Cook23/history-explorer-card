@@ -377,14 +377,14 @@ export class CardDatasets
 
     // The time entity e's rows are read over for graph g (see card-history.js cachedHistory):
     // the window widened to the whole groups at its edges, each worked out from all its
-    // values — a column of pixels or an aggregation's group (_groupsOf), a bar's interval, an
+    // values — a column of pixels or an aggregation's group (_groupsRead), a bar's interval, an
     // arrow's zone —; a timeline's, from its column's start (its narrow blocks merged from
     // there: the same while the window moves within a column) → [from, to] (ms)
     rowsSpan(g, e)
     {
         const { start: t0, end: t1, column: C } = this._plotTimes(g);
         const _kind = this.entityKind(g, e);
-        if( _kind === 'line' ) { const G = this._groupsOf(this.resolveAggregation(e), C); return [G.start(t0), G.next(G.start(t1))]; }
+        if( _kind === 'line' ) return this._groupsRead(this._groupsOf(this.resolveAggregation(e), C), t0, t1);
         if( _kind === 'bar' ) {
             const G = this._barGroups(g);
             return [G.start(t0), G.next(G.next(t1))];
@@ -436,7 +436,7 @@ export class CardDatasets
         // (_groupsOf), the groups asked, never narrower than a column)
         const _agg = this.resolveAggregation(e), G = this._groupsOf(_agg, w.column);
         // (a run of statistics held: its first period only, the rest is a stretch — see stretchesOf)
-        const _start = G.start(w.start), _held = groupValues(_values, G, _start, _until).map(g => ({ ...g, parts: g.parts.filter(p => !p.silence) })).filter(g => g.parts.length);
+        const [_start, _end] = this._groupsRead(G, w.start, w.end), _held = groupValues(_values, G, _start, _end).map(g => ({ ...g, parts: g.parts.filter(p => !p.silence) })).filter(g => g.parts.length);
         const _groups = _agg.explicit ? withEmptyGroups(_held, G, _start, _until) : _held;
         // (aggregated, a group without a value: does the last one only go on there, none coming before
         // the window's end or a gap? — dashed, as a stretch (_goOn); not a difference: 0 is what it gives)
@@ -499,6 +499,13 @@ export class CardDatasets
             if( !isNaN(y) ) _values.push({ t: x.t, y, afterGap: x.afterGap, live: x.live, period: 0 });
         }
         return silencesOf(_values);
+    }
+
+    // The time a curve's groups G are worked out over for the window [t0, t1]: those it touches, and
+    // the one on each side, whole too — the curve crosses the window's edges to their points → [from, to]
+    _groupsRead(G, t0, t1)
+    {
+        return [G.start(G.start(t0) - 1), G.next(G.next(G.start(t1)))];
     }
 
     // The groups a curve's values are put in, each one point: { start(t) — the start of the

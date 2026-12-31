@@ -72,8 +72,9 @@ function _message({ a, c })
 }
 
 // The entities ids listened to from now on, on Home Assistant's connection — instead of those
-// before, whose states heard stay
-export function listenStates(connection, ids)
+// before, whose states heard stay —; seen: { id: its states } a card was given before it knew them not
+// recorded, heard first (the first one: others may have been missed before it, as _message's)
+export function listenStates(connection, ids, seen = new Map())
 {
     const _ids = [...ids].sort(), _key = _ids.join();
     if( _key === listened || !connection?.subscribeMessage ) return;
@@ -87,7 +88,10 @@ export function listenStates(connection, ids)
         const _now = l.map(st => st.last_updated).sort().at(-1);
         for( const x of STATES.values() ) _letGo(x, _now);
     });
-    const _sub = read.then(() => connection.subscribeMessage(_message, { type: 'subscribe_entities', entity_ids: _ids }));
+    const _sub = read.then(() => {
+        for( const [id, l] of seen ) l.forEach((st, k) => _heard({ ...st, heardUntil: k ? undefined : STATES.get(id)?.at(-1)?.last_updated }));
+        return connection.subscribeMessage(_message, { type: 'subscribe_entities', entity_ids: _ids });
+    });
     // (failed, or no answer: asked again later, unless others were asked meanwhile)
     inTime(_sub).catch(() => setTimeout(() => { if( listened === _key ) { listened = ''; listenStates(connection, ids); } }, TRY_AGAIN_MS));
     stop = () => _sub.then(end => end?.()).catch(() => {});

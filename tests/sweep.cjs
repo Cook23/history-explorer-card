@@ -46,6 +46,22 @@ module.exports = async function()
     if(s.some(p=>!p.hecVirtual&&X(p)>A.t+1.01*W&&X(p)<B.t-W-1.6*step)) fail('point in silence',id); }
  }
   return JSON.stringify({ cnt: { silences: cnt }, bad, ex }); })()`);
+    await run('a curve crossing the window\'s edges: its nearest points outside, on each side, those a wider window draws there — columns, an hour, a day, half an hour; means, maximums', [POWER], 'Europe/Paris',
+        `(()=>{ const I=el.instance, e=I.graphs[0].entities[0]; e.lineMode='curves'; let sd=5*7919; const R=()=>{ sd=(sd*1103515245+12345)%2147483648; return sd/2147483648; }; const pick=l=>l[Math.floor(R()*l.length)];
+ const H=36e5, bad={}, ex={}, cnt={};
+ for(let n=0;n<300;n++){
+  const agg=pick([{},{},{groupBy:'hour'},{groupBy:'date'},{pointsPerHour:2}]), func=pick(['avg','max']), days=agg.groupBy==='date'?10:pick([1,7]), range=days*24*H, column=range/300, step=pick([20e3,60e3,5*60e3]);
+  const start=Date.UTC(2026,8,1)+Math.floor(R()*60*24*H), end=start+range, D=range/2, raw=[]; let x=start-D-R()*step;
+  while(x<end+D){ raw.push({last_changed:Math.round(x),state:String(R()<0.02?5000:Math.round(100+R()*50))}); x+=step*(0.5+R()); }
+  delete e.groupBy; delete e.pointsPerHour; Object.assign(e,agg); if(agg.groupBy||agg.pointsPerHour) e.aggregateFunc=func; else delete e.aggregateFunc;
+  const G=I._groupsOf(I.resolveAggregation(e),column);
+  // (the rows the card reads for a window: rowsSpan's, one more on each side)
+  const drawn=(a,b)=>{ const [A,B]=I._groupsRead(G,a,b), i=raw.findIndex(r=>r.last_changed>=A), j=raw.findIndex(r=>r.last_changed>B), rows=raw.slice(Math.max(0,i-1),j<0?undefined:j+1); return I._lineSamples(e,I._heldValues(e,I.internalRows(e,rows,true),b),{start:a,end:b,until:b,column}); };
+  const s=drawn(start,end), wide=drawn(start-D*0.8,end+D*0.8), near=l=>[l.filter(p=>+p.x<start).pop(), l.find(p=>+p.x>end)];
+  const [L,Q]=near(s), [l,_q]=near(wide), q=Q?.columnFrom!=null&&I.resolveAggregation(e).explicit?wide.find(p=>p.columnFrom===Q.columnFrom):_q, name=(agg.groupBy??agg.pointsPerHour??'column')+(e.aggregateFunc??''), same=(p,o)=>!p&&!o||p&&o&&Math.abs(p.y-o.y)<1e-6*Math.max(1,Math.abs(o.y));
+  for(const [k,p,o] of [['left',L,l],['right',Q,q]]){ cnt[k+name]=(cnt[k+name]||0)+1; if(!same(p,o)){ bad[k+name]=(bad[k+name]||0)+1; (ex[k+name]??=[]).length<2&&ex[k+name].push({n,step,got:p&&[p.x,p.y],want:o&&[o.x,o.y]}); } }
+ }
+  return JSON.stringify({ cnt, bad, ex }); })()`);
     for( const [k, tz] of ['Europe/Paris', 'America/New_York', 'Asia/Kolkata'].entries() )
         await run(`${tz}: every interval holds its times, the nights the clocks change too; bars, meters, columns, timelines, arrows: as a reference worked out apart`,
             [POWER, { type: 'bar', entities: [{ entity: 'sensor.power', type: 'bar' }] }, { type: 'timeline', entities: [{ entity: 'sensor.clim_mode' }] }, { type: 'arrowline', entities: [{ entity: 'sensor.wind' }] }], tz,

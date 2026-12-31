@@ -438,7 +438,7 @@ module.exports = async function()
     t = await openCard(card('30d'), { height: 900, mock: { series: true, fail: FAIL }, init: AXIS });
     await t.wait(1500);
     await t.step('30 days of values from 0 to 100 every 5 min, each hour 50 on average: the axis on the means drawn; its min/max band shown (all, max alone): from 0 to 100, up to 100; hidden again: back on the means', async () => {
-        const out = [await t.E(draw(`(now, H) => { const r = []; for( let t = now - 62 * 864e5, k = 0; t < now; t += 300e3, k++ ) r.push(H(t, t > now - 2 * 3600e3 || Math.abs(t - now + 30 * 864e5) < 2 * 3600e3 || k % 2 ? 50 : k % 4 ? 100 : 0)); return r; }`).replace("subtract(2, 'day')", "subtract(62, 'day')"))];
+        const out = [await t.E(draw(`(now, H) => { const r = []; for( let t = now - 62 * 864e5, k = 0; t < now; t += 300e3, k++ ) r.push(H(t, t > now - 2 * 3600e3 || k % 2 ? 50 : k % 4 ? 100 : 0)); return r; }`).replace("subtract(2, 'day')", "subtract(62, 'day')"))];
         for( const v of ['all', 'max', false] ) {
             await t.E(`(()=>{ const I = el.instance, g = I.graphs[0]; I.setCurvesLook([{ g, curves: g.entities }], 'showMinMax', ${JSON.stringify(v)}); I.generateGraphDataFromCache(); })()`);
             await t.wait(300); out.push(await t.E('axis()'));

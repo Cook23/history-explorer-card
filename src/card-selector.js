@@ -524,12 +524,15 @@ export class CardSelector
     }
 
     // The card's entities Home Assistant doesn't record, listened to for the page (live-states.js),
-    // with the other cards': once what it records is known, and as the card's entities change
+    // with the other cards': once what it records is known — those given meanwhile first (_seeState) —,
+    // and as the card's entities change
     listenUnrecorded()
     {
         if( !this._recorded ) return;
-        this.keepUnrecorded(this.shownEntities().filter(id => !this._recorded.has(id)));
-        listenStates(this._hass.connection, unrecordedEntities());
+        const _ids = this.shownEntities().filter(id => !this._recorded.has(id));
+        this.keepUnrecorded(_ids);
+        listenStates(this._hass.connection, unrecordedEntities(), new Map(_ids.map(id => [id, this._seen.get(id) ?? []])));
+        this._seen.clear();
     }
 
     // What an entity selector's field says while it's empty: the list's state (_LIST_TEXTS)

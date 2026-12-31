@@ -20,6 +20,7 @@ import { CardToolbar } from "./card-toolbar.js";
 import { CardSelector } from "./card-selector.js";
 import { CardDatasets } from "./card-datasets.js";
 import { seriesOf, seriesOfGraphs, msOf } from "./history-series.js";
+import { entryOf } from "./history-arrays.js";
 import { CardGestures } from "./card-gestures.js";
 import { CardMenus, watchDensity, repaintMagnifierStrokes, MENU_MAX_HEIGHT_VH } from "./card-menus.js";
 import { CardStorage, localGestures, versionIsNew, unrecordedEntities } from "./card-storage.js";
@@ -46,6 +47,8 @@ export class HistoryCardState {
         this.colorMap = new Map();
         this.stateTexts = new Map();
         this.stateMap = new Map();
+        // (by entity, the states given before it's known which ones are recorded — see _seeState)
+        this._seen = new Map();
 
         this.csvExporter = new HistoryCSVExporter();
         this.keptExporter = new KeptCSVExporter();
@@ -424,11 +427,16 @@ export class HistoryCardState {
 
     // The state of series id Home Assistant gives now, looked at: new to the card — a time
     // (last_changed) it hadn't seen —, a row of its history (addLiveState); whether it changed
-    // since the card last looked (none yet: no)
+    // since the card last looked (none yet: no). Not known yet whether its entity is recorded: its
+    // state put aside, for the page to keep (card-selector.js listenUnrecorded)
     _seeState(id)
     {
         const _s = this.stateOf(id), lc = _s?.last_changed, _changed = this.stateMap.has(id) && lc != this.stateMap.get(id);
-        if( _s && lc != this.stateMap.get(id) ) this.addLiveState(id, lc, _s.state);
+        if( _s && lc != this.stateMap.get(id) ) {
+            const { entity } = seriesOf(id);
+            if( !this._recorded ) entryOf(this._seen, entity, () => []).push(this._hass.states[entity]);
+            this.addLiveState(id, lc, _s.state);
+        }
         this.stateMap.set(id, lc);
         return _changed;
     }

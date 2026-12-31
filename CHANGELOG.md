@@ -39,8 +39,10 @@ Changelog for the HA History Explorer Card.
 - The info panel, from one entity to another in the same dialog: the graph of the one before kept in memory
 - The card off the page for good: its background loading and a refresh still running a few seconds
 - A curve's point (a column of pixels holding several values): its mean, minimum and maximum of the values measured in it only, no longer of the last one before it too — a zoom out showed a maximum never measured there; aggregated curves and bars unchanged
+- A curve at the window's edges: the point just outside worked out as the others, no longer a single value recorded — a peak there made the automatic Y axis too high
 - An arrow's direction and length, the minimum, average and maximum over a graph (`showStats`): of the values measured in its zone, in the window, only too
 - An entity not recorded: the time nothing listened to it (the page closed, the device asleep), over a minute, a hole in its curve — no longer its last value held until then, counted in the mean of the first point after
+- An entity not recorded: the values shown before the card knew it isn't recorded (its first opening, a new version) kept on this device too
 - A touch the browser takes over after a tap: the next one no longer kept from scrolling the page
 
 ## [v1.3.8] - 2026-12-30
