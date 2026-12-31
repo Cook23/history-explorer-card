@@ -29,3 +29,6 @@ file's raw link never follows a renamed branch (`main`, now `v1.1-legacy`).
 The images are taken at a device pixel ratio of 2 — the READMEs show each at its size on the screen, half its width in pixels (`<img … width="…">`: GitHub would stretch it to the column) —, in the light theme (`narrow-and-mini` also
 in the dark one). The time is set by each scene (`clock`), so a scene renders the same image
 whenever it runs.
+
+The icons of the options tables (`images/levels/`): `node tools/docs-images/level-icons.cjs`, one
+for each set of levels the READMEs show.

@@ -146,8 +146,8 @@ graphs:
         circular: null
 
         # Turns on persistence for this entity's fields — a specific list (e.g. [color, groupId]), or 'entities'/'all'
-        # for every field, or 'none'. Local browser storage only, no cross-device sync. Falls back to the card-level
-        # setting when unset here. See $.enablePersistence for what this means and what it defaults to.
+        # for every field, or 'none'. Local browser storage only, no cross-device sync. Falls back to its graph's, its group's,
+        # $.entityOptions', then the card-level setting when unset here. See $.enablePersistence for what this means and what it defaults to.
         # (The 'order' category isn't available at entity level — it's card-only, see $.enablePersistence above)
         enablePersistence: null
 
@@ -278,7 +278,7 @@ graphs:
       ylock: False
 
 
-# Dictionary of colour overrides for specified sensor states
+# (at every level, as stateColorSeed and stateTextMode) Dictionary of colour overrides for specified sensor states
 stateColors:
   # Key is the name of the sensor and state, for example "on" state for "door" sensor would be "door.on"
   # Value is the colour that the specified state should have
@@ -353,10 +353,10 @@ entityOptions:
     # Default interval of the graph created when a user adds this entity. See $.graphs.options.interval
     interval: "hourly"
 
-# Width of the Y-axis label area beside the graph, in px (auto: 49, 35 with their unit above)
+# (at every level) Width of the Y-axis label area beside the graph, in px (auto: 49, 35 with their unit above)
 labelAreaWidth: auto
 
-# Whether to show the names left of the timelines' rows, else their room given to the plot (the Y axes' labels:
+# (at every level) Whether to show the names left of the timelines' rows, else their room given to the plot (the Y axes' labels:
 # labelsLeft, labelsRight)
 labelsVisible: True
 
@@ -370,7 +370,7 @@ cursor:
   # Which types of graph show the vertical line. Defaults to just timeline charts, but bar, line, and arrowline graphs can be specified here, or all.
   types: ['timeline']
 
-# Configuration related to the tooltip displaying
+# Configuration related to the tooltip displaying (all of it at every level)
 tooltip:
   # Whether to show the colours of each data series in the tool tip on every graph but timelines
   showColorsLine: True
@@ -471,8 +471,8 @@ nameMode: auto
 
 # The options of every graph can also be set here, for every graph of the card (a graph, $.entityOptions or
 # an entity can still set their own): fill, ymin, ymax, ystepSize, ylock, stacked, showTimeLabels, showGrid,
-# yLabels, showState, showStats — and height, the height of every line and bar graph ($.lineGraphHeight /
-# $.barGraphHeight win over it)
+# yLabels, showState, showStats, height ($.lineGraphHeight and $.barGraphHeight at once)… — and those below
+# marked "at every level"
 
 # A set of default options at once — the card's own options still win, under any of their names. mini:
 # mini-graph-card's look (header: hide, no toolbar, selector nor bar interval selector, showState: true,
@@ -521,7 +521,7 @@ hour24: null
 showStateFor: all
 showStatsFor: all
 
-# A graph's header (also on a graph): its name — its title, else, with showName, its first curve's name —
+# A graph's header (at every level): its name — its title, else, with showName, its first curve's name —
 # and its icon (showIcon: iconImage, else icon, else the entity's own, else one by its device class);
 # alignHeader: center, default (name left, icon right), left or right; alignIcon: right, left or state
 # (with the values); fontSizeHeader: its size in px; nameAdaptiveColor, iconAdaptiveColor: in the color
@@ -563,19 +563,21 @@ netBars: False
 # or entity level. Can be one of "10m", "30m", "hourly", "daily", "weekly", "monthly", or "raw" (drawn as curves)
 interval: "hourly"
 
-# By default, line graphs will interpolate curves over missing data. Enable this config option to show gaps for unavailable data 
+# By default, line graphs will interpolate curves over missing data. Enable this config option to show gaps for unavailable data,
+# unless overridden at the graph or entity level
 showUnavailable: False
 
-# By default, a curve of text states (stateMap) goes over a state its list doesn't hold. Enable this config option to show gaps there
+# By default, a curve of text states (stateMap) goes over a state its list doesn't hold. Enable this config option to show gaps there,
+# unless overridden at the graph or entity level
 showMissingState: False
 
 # Whether to show the current value of data series in the key at the top of the graph
 showCurrentValues: True
 
-# Whether to add a margin to the bottom of line charts to give extra space for curves in case they overshoot the graphing area
+# Whether to add a margin to the bottom of line charts to give extra space for curves in case they overshoot the graphing area (also on a graph, an entity or in entityOptions)
 axisAddMarginMin: False
 
-# Whether to add a margin to the top of line charts to give extra space for curves in case they overshoot the graphing area
+# Whether to add a margin to the top of line charts to give extra space for curves in case they overshoot the graphing area (also on a graph, an entity or in entityOptions)
 axisAddMarginMax: False
 
 # Whether the entity selector lists all entities known to HA (the default), or only those recorded in the database: a filter of that list, never of what a curve is drawn from
@@ -587,7 +589,7 @@ filterEntities: null
 # Entities to remove from the filterEntities result, applied after it. Same string/list/wildcard syntax. Useful for excluding a specific entity that would otherwise be matched by a broader filterEntities pattern.
 excludeFilterEntities: null
 
-# Whether to combine all data series which use the same units, into the same graphs, when adding entities through the UI.
+# (at every level: the graph's) Whether to combine all data series which use the same units, into the same graphs, when adding entities through the UI.
 combineSameUnits: False
 
 # The default time range to display in the card. Can specify in minutes, hours, days, weeks, months or years. Defaults to being in hours if no unit suffix is given.
@@ -643,7 +645,7 @@ enablePersistence: null
 # options cover the same scope, this one always wins
 enableMultidevicePersistence: null
 
-# Settings for the time ticks, the vertical lines in the background of the graph
+# (at every level) Settings for the time ticks, the vertical lines in the background of the graph
 timeTicks:
   # The density of time ticks: auto (the default), by the card's width, or low, medium, high, higher, highest,
   # whatever that width — fewer where their labels don't fit side by side
@@ -651,7 +653,7 @@ timeTicks:
   # Whether to use the normal date format, or short date formats. Specify "short" for short date formats.
   dateFormat: 'normal'
 
-# Height of the line graphs in the card. 
+# (at every level, as barGraphHeight, timelineBarHeight, timelineBarSpacing) Height of the line graphs in the card. 
 lineGraphHeight: 250
 
 # Height of the bar graphs in the card.
@@ -677,7 +679,7 @@ csv:
   separator: ","
   # Set the date-time format to use in the CSV file
   timeFormat: 'YYYY-MM-DD HH:mm:ss'
-  # Whether to export entity state attributes alongside the values in the CSV file
+  # (at every level) Whether to export entity state attributes alongside the values in the CSV file
   exportAttributes: False
   # What period to summarise state values by in the statistics CSV file
   statisticsPeriod: 'hour'
@@ -686,7 +688,7 @@ csv:
 
 # Settings related to long-term statistics support, and querying them for older data than the history data
 statistics:
-  # Enabled by default, but you can use this setting to disable long term statistics.
+  # (enabled, force, period: at every level) Enabled by default, but you can use this setting to disable long term statistics.
   enabled: True
   # The card loads what the screen can show, by how long a column of pixels lasts: the monthly to hourly
   # statistics from an hour on, the 5-minute ones from 5 minutes on, else the history (always for the last minutes). mode and retention: accepted, without effect
@@ -696,7 +698,7 @@ statistics:
   # history data (except the last minutes, and entities without statistics)
   force: null
 
-# Settings related to the colours of the UI
+# Settings related to the colours of the UI (gridLines, cursorLine, labels, closeButton: at every level)
 uiColors:
   # The background of the bar interval selector, at the top right of bar graphs (the close
   # button of user-added graphs is drawn in a box like the handle's)
@@ -712,6 +714,7 @@ uiColors:
   # Colour of the vline under the cursor. Defaults to the grid lines' colour if not specified
   cursorLine: null
 
+# (as $.gestures and $.defaultInfoPanel: one value for all the cards — set on one card only: two cards setting it differently, an alert)
 # If you choose to enable history explorer graphs to override the default HA history info panel, config options here can be used to configure those graphs.
 # You will have to set the options here (which can be much the same as history explorer card options elsewhere in this config), then either turn on Global ▸ Enhanced native history in the options menu, or set $.defaultInfoPanel above, and all HA history info panels will be replaced with history explorer graphs
 infoPanel: {}

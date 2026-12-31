@@ -2,13 +2,12 @@
 // options say of an entity (domain, device class, unit, default type), and the graphs built
 // from the YAML. Part of HistoryCardState (added to it in history-explorer-card.js).
 
-import { parseColor } from "./history-default-colors.js";
 import { seriesState, seriesId, seriesOf, seriesOfGraphs, attributeSeriesName, slugOf, domainOf } from "./history-series.js";
 import { shortNames, nameKey, foldText } from "./legend-names.js";
 import { unitOfState, isMissingState, numberLocale, isNumber } from "./history-units.js";
 import { naturalOrder, countsOf, entryOf } from "./history-arrays.js";
 import { yamlGraphKey } from "./history-entity-store.js";
-import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_HEADER_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, ENTRY_OPTION_KEYS, OPTION_DEFAULTS, CHOICE_DOMAINS } from "./history-options.js";
+import { configWarning, CURVE_FIELD_OF, normalizeOptions, GRAPH_OPTION_KEYS, GRAPH_ONLY_KEYS, PERSISTENCE_KEYS, GRAPH_STORED_KEYS, ENTITY_OPTION_KEYS, CARD_LEVEL_KEYS, ENTRY_OPTION_KEYS, OPTION_DEFAULTS, CHOICE_DOMAINS } from "./history-options.js";
 
 // Pure versions of a few HistoryCardState entity-lookup helpers, needed by
 // history-info-panel.js before an HistoryCardState instance exists (its very first
@@ -75,9 +74,9 @@ function normalizeEntityOptions(eo)
 }
 
 // A YAML entity's options (CardConfig._makeStaticEntityEntry) that are the graph's
-// (GRAPH_STORED_KEYS): its header aside, the graph's only, and lineWidth, kept as width;
-// lineColor, a color by place in a graph, the graph's and the card's only
-const _ENTITY_GRAPH_KEYS = GRAPH_STORED_KEYS.filter(k => !GRAPH_HEADER_KEYS.includes(k) && k !== 'lineWidth' && k !== 'lineColor');
+// (GRAPH_STORED_KEYS): those never an entity's aside (GRAPH_ONLY_KEYS), and lineWidth, kept as
+// width
+const _ENTITY_GRAPH_KEYS = GRAPH_STORED_KEYS.filter(k => !GRAPH_ONLY_KEYS.includes(k) && k !== 'lineWidth');
 
 export class CardConfig
 {
@@ -93,65 +92,33 @@ export class CardConfig
         const P = this.pconfig;
         // (the options in their one form, whatever the user wrote — see normalizeOptions)
         const c = normalizeOptions(config);
-        const d = (k, v) => k in defaults ? defaults[k] : v, D = OPTION_DEFAULTS;
+        const D = OPTION_DEFAULTS;
 
-        P.customStateColors = {};
-        for( let i in c.stateColors ?? {} ) P.customStateColors[i] = parseColor(c.stateColors[i]);
         P.entityOptions =          normalizeEntityOptions(c.entityOptions);
 
-        P.labelAreaWidth =         c.labelAreaWidth ?? D.labelAreaWidth;
-        P.labelsVisible =          c.labelsVisible ?? D.labelsVisible;
-        P.showTooltipColors[0] =   c.tooltip?.showColorsLine ?? D.tooltip.showColorsLine;
-        P.showTooltipColors[1] =   c.tooltip?.showColorsTimeline ?? D.tooltip.showColorsTimeline;
-        P.tooltipSize =            c.tooltip?.size ?? D.tooltip.size;
-        P.tooltipShowDuration =    c.tooltip?.showDuration ?? d('tooltipShowDuration', D.tooltip.showDuration);
-        P.tooltipShowLabel =       c.tooltip?.showLabel ?? D.tooltip.showLabel;
-        P.tooltipStateTextMode =   c.tooltip?.stateTextMode ?? c.stateTextMode ?? D.stateTextMode;
-        P.colorSeed =              c.stateColorSeed ?? D.stateColorSeed;
-        P.stateTextMode =          c.stateTextMode ?? D.stateTextMode;
-        // (the theme: dark, light or Home Assistant's; the colors of the labels, grid and cursor
-        // line — see applyTheme)
+        // (the theme: dark, light or Home Assistant's — see applyTheme)
         P.uimode =                 c.uimode;
-        P.uiColors =               c.uiColors ?? {};
 
         // The options of every curve and graph the card sets (an entity, its graph or
         // entityOptions can set their own — resolveOption), the host's own defaults under them
         // and what it decides over them (fixed)
         P.cardOptions =            Object.fromEntries(CARD_LEVEL_KEYS.map(k => [k, k in fixed ? fixed[k] : c[k] ?? defaults[k]]).filter(([, v]) => v !== undefined));
         P.hour24 =                 c.hour24;
-        // (`height`: the height of every line and bar graph, unless lineGraphHeight /
-        // barGraphHeight set their own)
-        P.lineGraphHeight =      ( c.lineGraphHeight ?? c.height ?? D.lineGraphHeight ) * 1;
-        P.barGraphHeight =       ( c.barGraphHeight ?? c.height ?? D.barGraphHeight ) * 1;
-        P.timelineBarHeight =    ( c.timelineBarHeight ?? D.timelineBarHeight ) * 1;
-        P.timelineBarSpacing =   ( c.timelineBarSpacing ?? D.timelineBarSpacing ) * 1;
 
-        P.showUnavailable =        c.showUnavailable ?? D.showUnavailable;
-        P.showMissingState =       c.showMissingState ?? D.showMissingState;
-        P.axisAddMarginMin =       c.axisAddMarginMin ?? D.axisAddMarginMin;
-        P.axisAddMarginMax =       c.axisAddMarginMax ?? D.axisAddMarginMax;
         P.recordedEntitiesOnly =   c.recordedEntitiesOnly ?? D.recordedEntitiesOnly;
         P.filterEntities =         c.filterEntities;
         P.excludeFilterEntities =  c.excludeFilterEntities;
-        P.combineSameUnits =       c.combineSameUnits === true;
         P.defaultTimeRange =       c.defaultTimeRange ?? D.defaultTimeRange;
         P.realTimeStep =           c.realTimeStep ?? undefined;
         P.defaultMagnifierMode =   c.defaultMagnifierMode ?? D.defaultMagnifierMode;
-        P.timeTickDensity =        c.timeTicks?.density ?? D.timeTicks.density;
-        P.timeTickShortDate =      c.timeTicks?.dateFormat === 'short';
         // (on by default: `automatic: false` turns it off)
         P.refreshEnabled =         c.refresh?.automatic ?? D.refresh.automatic;
         P.refreshInterval =        c.refresh?.interval ?? undefined;
         // (the CSV export — see history-csv-exporter.js)
         P.exportSeparator =        c.csv?.separator ?? D.csv.separator;
         P.exportTimeFormat =       c.csv?.timeFormat ?? D.csv.timeFormat;
-        P.exportAttributes =       c.csv?.exportAttributes;
         P.exportStatsPeriod =      c.csv?.statisticsPeriod ?? D.csv.statisticsPeriod;
         P.exportNumberLocale =     c.csv?.numberLocale;
-
-        this.statistics.enabled =   c.statistics?.enabled ?? D.statistics.enabled;
-        this.statistics.period =    c.statistics?.period ?? D.statistics.period;
-        this.statistics.force =     c.statistics?.force ?? undefined;
 
         Object.assign(P, Object.fromEntries(Object.entries(fixed).filter(([k]) => !CARD_LEVEL_KEYS.includes(k))));
     }
@@ -380,11 +347,17 @@ export class CardConfig
     // when set at any level, else its screen's — the one a menu choice changes
     tooltipFieldOf(e, fields)
     {
-        return this.resolveOption(e, fields.chart) != null ? fields.chart : fields.screen;
+        return this.firstSet(e, fields.chart, fields.screen);
     }
 
-    // Option k of the graph at place ({ groupId, graphId }: a graph, its options) — its header,
-    // its values (GRAPH_HEADER_KEYS)…: the graph's, else its group's, else the card's, else its
+    // Of options a and b of entity e, the more precise one, a, when set at any level, else b
+    firstSet(e, a, b)
+    {
+        return this.resolveOption(e, a) != null ? a : b;
+    }
+
+    // Option k of the graph at place ({ groupId, graphId }: a graph, its options) — whose values
+    // are shown over it (GRAPH_ONLY_KEYS)…: the graph's, else its group's, else the card's, else its
     // default (resolveOption)
     graphOption(place, k)
     {
@@ -482,13 +455,12 @@ export class CardConfig
             ...Object.fromEntries(ENTITY_OPTION_KEYS.map(k => [k, ent[k]])),
             colorSet          : ent.color !== undefined || undefined,
             // (the graph's options set on the entity — for its curve, or for the graph it's
-            // shown in, see addGraph —: its header aside, the graph's only; its line width
-            // kept as width; its interval, else the graph's)
+            // shown in, see addGraph —: its line width kept as width; its interval, else the
+            // graph's)
             ...Object.fromEntries(_ENTITY_GRAPH_KEYS.map(k => [k, ent[k]])),
             [CURVE_FIELD_OF.lineWidth] : ent.lineWidth,
             interval          : ent.interval ?? interval,
-            enableMultidevicePersistence: this.resolveEntityPersistenceFields(ent.enableMultidevicePersistence, 'enableMultidevicePersistence'),
-            enablePersistence: this.resolveEntityPersistenceFields(ent.enablePersistence, 'enablePersistence'),
+            ...Object.fromEntries(PERSISTENCE_KEYS.map(k => [k, ent[k]])),
         };
     }
 
@@ -516,12 +488,14 @@ export class CardConfig
             configWarning('graphs', graphs, 'not a list — no graphs loaded');
             return [];
         }
+        const _isGraph = (where, x) => {
+            if( x && typeof x === 'object' ) return true;
+            configWarning(where, x, 'not a graph (an object expected) — skipped');
+            return false;
+        };
         const out = [];
         for( let item of graphs ) {
-            if( !item || typeof item !== 'object' ) {
-                configWarning('graphs', item, 'not a graph (an object expected) — skipped');
-                continue;
-            }
+            if( !_isGraph('graphs', item) ) continue;
             // (its options by their one name, as every option: graph: its type)
             item = normalizeOptions(item);
             if( item.group === undefined ) { out.push({ graph: item, group: null }); continue; }
@@ -533,11 +507,7 @@ export class CardConfig
             // entities: — see _yamlGraphOptions)
             const _group = this._yamlGraphOptions(item);
             for( const graph of item.group ) {
-                if( !graph || typeof graph !== 'object' ) {
-                    configWarning('graphs group', graph, 'not a graph (an object expected) — skipped');
-                    continue;
-                }
-                out.push({ graph: normalizeOptions(graph), group: _group });
+                if( _isGraph('graphs group', graph) ) out.push({ graph: normalizeOptions(graph), group: _group });
             }
         }
         return out;
@@ -562,9 +532,7 @@ export class CardConfig
     _yamlGraphOptions(graph)
     {
         const _gopts = graph.options && typeof graph.options === 'object' ? graph.options : {};
-        return normalizeOptions({
-            ...Object.fromEntries(GRAPH_OPTION_KEYS.filter(k => graph[k] !== undefined).map(k => [k, graph[k]])),
-            ..._gopts });
+        return { ...Object.fromEntries(GRAPH_OPTION_KEYS.filter(k => graph[k] !== undefined).map(k => [k, graph[k]])), ...normalizeOptions(_gopts) };
     }
 
     // One YAML graph's series, in their order — each { id, ent: its options } —, with its
@@ -589,10 +557,10 @@ export class CardConfig
                 continue;
             }
             if( /[*?[]/.test(e.entity) ) {
-                // the item's exclude (else its group:'s) applies to every wildcard entity in it;
+                // the item's exclude (else its group:'s, else the card's) applies to every wildcard entity in it;
                 // combined with (not replacing) this entity's own exclude, same pattern
                 // as the other graph-level defaults above.
-                const _exclude = this.buildFilterRegexList([opts.exclude ?? group?.exclude, e.exclude].flat());
+                const _exclude = this.buildFilterRegexList([opts.exclude ?? group?.exclude ?? this.pconfig.cardOptions.exclude, e.exclude].flat());
                 const _regex = this.matchWildcardPattern(e.entity);
                 // Natural alphabetical order: HA's state object iterates in entity creation
                 // order, which carries no meaningful logic a user could rely on (unlike
@@ -629,7 +597,7 @@ export class CardConfig
         this.pconfig.graphs[graphId] = {
             type           : graph.type,
             title          : graph.title,
-            ...Object.fromEntries(GRAPH_STORED_KEYS.map(k => [k, _g.opts[k]])),
+            ...Object.fromEntries([...GRAPH_STORED_KEYS, ...PERSISTENCE_KEYS].map(k => [k, _g.opts[k]])),
         };
     }
 

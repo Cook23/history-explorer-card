@@ -2,7 +2,8 @@
 // Arrays of any length: an array is never spread into a call's arguments (push(...a),
 // splice(i, 0, ...a), Math.min(...a)) — a browser takes a limited number of them (some
 // 100 000 in Chrome): past it, "Maximum call stack size exceeded". One way, whatever the
-// list's size (checked: tests/architecture.cjs no-spread-push). Pure, no state.
+// list's size (checked: tests/architecture.cjs no-spread-push). And the entry of a map (entryOf). Pure, no state: Chart.js
+// imports it too (chart-imports).
 // --------------------------------------------------------------------------------------
 
 // Every element of src appended to dst → dst

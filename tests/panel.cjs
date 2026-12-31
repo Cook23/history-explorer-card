@@ -88,6 +88,18 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The dialog going from one entity to another ──
+    t = await open('sensor.power');
+    await t.step('one entity after another in the same dialog: each its own graph, alone — the one before gone, its chart destroyed', async () => {
+        const r = [];
+        for( const id of ['sensor.energy', 'sensor.power', 'sensor.energy'] ) {
+            await t.E(`P.entityId = '${id}'; P.requestUpdate()`); await t.wait(1200);
+            r.push(await t.E(`[inst().graphs.map(g => g.entities[0].entity).join('+'), inst()._this.querySelectorAll('#graphlist canvas').length, Object.keys(HXLocal_Chart.instances).length].join()`));
+        }
+        return r.join(' ') === 'sensor.energy,1,1 sensor.power,1,1 sensor.energy,1,1' ? true : r.join(' ');
+    });
+    done(await t.close());
+
     // ── On a phone, Home Assistant's entity dialog is a bottom sheet following every touch
     // that reaches it (touchstart, in JavaScript: touch-action can't stop it) — downwards, it
     // closes. A sheet listening as it does: what the card takes never reaches it ──

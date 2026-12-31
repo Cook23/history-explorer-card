@@ -4,27 +4,28 @@
 
 import { optionSeriesIdsOf, optionSeriesOf } from "./card-datasets.js";
 import { seriesOf, seriesState, attributeHistories, seriesOfGraphs, msOf, utcText, timeOf, isAttribute, HOUR_MS, DAY_MS, PERIOD_MS } from "./history-series.js";
-import { STATE_NOT_LISTED, OPTION_DEFAULTS, YEAR_HOURS, MAX_RANGE_YEARS, STATS_EXPORT_PERIODS, INDIRECT_OPTIONS, configWarning } from "./history-options.js";
+import { STATE_NOT_LISTED, YEAR_HOURS, MAX_RANGE_YEARS, STATS_EXPORT_PERIODS, HA_PERIODS, INDIRECT_OPTIONS, configWarning } from "./history-options.js";
 import { perf, REDRAW_CAUSES } from "./card-perf.js";
 import { haCalendar } from "./time-zone.js";
 import { haRequests, HA_WORKERS, askHa, EXPORT_ANSWER_MAX_MS, TRY_AGAIN_MS } from "./ha-requests.js";
 import { heardStates } from "./live-states.js";
 import { appendAll, minOf, maxOf, entryOf, asList } from "./history-arrays.js";
-import { isMissingState, numberOf, isNumber } from "./history-units.js";
+import { isMissingState, numberOf, isNumber, STATE_NOT_HEARD } from "./history-units.js";
 import { inTurn } from "./history-stats.js";
 
-// The period of the long-term statistics asked, in ms (statistics.period)
-// (a period it doesn't know: the default one's)
-const periodMs = p => PERIOD_MS[p] ?? PERIOD_MS[OPTION_DEFAULTS.statistics.period];
 // Home Assistant's short-term statistics: every 5 minutes, kept as long as the history
 // (recorder purge_keep_days) — what it returns is taken, nothing assumed
 const FINE_PERIOD = '5minute';
 // Home Assistant's daily, weekly and monthly statistics, from its hourly ones, its calendar's: for a
 // column of pixels that long or more (a month counted 30 days), and as a coarse source drawn first
 const CALENDAR_PERIODS = ['day', 'week', 'month'];
-// The kinds of statistics, from the finest: the 5-minute ones, those of the period, the calendar's —
-// LONG_KINDS: the long-term ones (one there, all of them)
-const LONG_KINDS = ['stats', ...CALENDAR_PERIODS], STATS_KINDS = ['fine', ...LONG_KINDS];
+// The long-term statistics' periods, from the finest (one there, all of them)
+const LONG_PERIODS = HA_PERIODS.filter(p => p !== FINE_PERIOD);
+// The sources of a curve with statistics, from the finest, by its own period (statistics.period):
+// the history, the 5-minute statistics, those of its period, the calendar's longer ones — each its
+// kind of request ('history', or a period) and the time a value covers (ms)
+const SOURCES = Object.fromEntries(HA_PERIODS.map(own => [own, [{ kind: 'history', ms: 0 },
+    ...HA_PERIODS.filter(p => p === FINE_PERIOD || p === own || CALENDAR_PERIODS.includes(p) && PERIOD_MS[p] > PERIOD_MS[own]).map(kind => ({ kind, ms: PERIOD_MS[kind] }))]]));
 // A shown entity changed: its recent history refreshed at most once every 2 s, never sooner
 // than five times what drawing the graphs again last took (see scheduleAutoRefresh)
 const AUTO_REFRESH_MIN_MS = 2000, AUTO_REFRESH_BUILD_FACTOR = 5;
@@ -33,15 +34,13 @@ const BUILD_MAX_MS = 5000;
 // A year's days, and the cache's days at most: twice the longest time range, for the window
 // to be moved back a whole range
 const YEAR_DAYS = YEAR_HOURS / 24, CACHE_MAX_DAYS = 2 * MAX_RANGE_YEARS * YEAR_DAYS;
-// The cache's layers, one per kind of request: the history, the 5-minute statistics, the
-// statistics of the period, the daily, weekly and monthly ones — from the finest
-const LAYERS = ['history', ...STATS_KINDS];
+// The cache's layers, one per kind of request: the history, the statistics of each period — from
+// the finest
+const LAYERS = ['history', ...HA_PERIODS];
 // The revision of a track's rows (tr.rev): one more at each change of any of them, or of the time
 // they cover by a column of pixels (_putRows) — a stamp never given twice, whatever the track (see
 // rowsRevision)
 let _rowsRevision = 0;
-// The period of a kind of statistics request (Home Assistant's)
-const periodOfKind = (kind, period) => kind === 'fine' ? FINE_PERIOD : CALENDAR_PERIODS.includes(kind) ? kind : period;
 // Phase 1's source gives the window COARSE_POINTS values at least (see _planOf)
 const COARSE_POINTS = 100;
 // (the phase of phase 1's parts wholly outside the window shown: sent after phase 2's)
@@ -251,11 +250,11 @@ const steadyNow = () => performance.timeOrigin + performance.now();
 // What the page knows of its Home Assistant — one for every card of the page, whatever cache
 // each has (a card made again shares its cache, see PAGE_CACHES): how far its clock is ahead of
 // this device's steady one at least (ahead — see _noteHaTime), when its states were last looked
-// at for it (scanned, deviceScanned: by the device's clock), the newest update then, whether the
-// device's clock is ahead (deviceAhead: see noteHaClock), and how far it was seen to have written
-// its history, compiled its 5-minute and its hourly statistics (compiled, by compiledOf — see
-// _answered)
-const HA_KNOWN = { ahead: undefined, scanned: -Infinity, deviceScanned: -Infinity, newest: Infinity, deviceAhead: false, compiled: new Map() };
+// at for it (scanned), the newest update then, how old it was by this device's clock (age), how
+// far that clock is ahead (deviceAhead, ms: see noteHaClock), and how far it was seen to have
+// written its history, compiled its 5-minute and its hourly statistics (compiled, by compiledOf —
+// see _answered)
+const HA_KNOWN = { ahead: undefined, scanned: -Infinity, newest: Infinity, age: undefined, deviceAhead: 0, compiled: new Map() };
 // The process expressions compiled (buildProcessFunction): their function, null for one not valid
 const PROCESS_FUNCTIONS = new Map();
 // How late Home Assistant may be with a period's statistics: it compiles them once the
@@ -266,19 +265,20 @@ const STATS_LAG = 10 * 60e3;
 // going on given too, so far). A statistics row final once the 5 minutes, or the hour, holding
 // its end were compiled (see _answered). Its history too (no period's name): its recorder writes the
 // states late, all of them together, every commit_interval — a state asked for before is an old one
-const compiledOf = name => !name ? 'history' : name === FINE_PERIOD ? FINE_PERIOD : 'hour';
+const compiledOf = kind => kind === 'history' || kind === FINE_PERIOD ? kind : 'hour';
 // The longest Home Assistant's recorder may take to write a state in the history: well above
 // its commit_interval (5 s by default) — an empty history for a time ended earlier than that
 // before it was asked tells there is none, never one not written yet
 const RECORDER_WRITE_MAX_MS = HOUR_MS;
+// The states missed of an entity not recorded: over less than that, hardly anything
+const NOT_HEARD_MS = 60e3;
 
 export class CardHistory
 {
     // --------------------------------------------------------------------------------------
     // The cache (this.cache: see newStore), from `from` (cacheSize days ago at first — further
-    // back as far as the background fills it, _growCache) on: by layer — the history (hist),
-    // the 5-minute statistics (fine), the statistics of the period, hourly by default (stats),
-    // the daily, weekly and monthly ones —, by series, a track: its rows in time order —
+    // back as far as the background fills it, _growCache) on: by layer — the history, the
+    // statistics of each period (LAYERS) —, by series, a track: its rows in time order —
     // { last_changed, state }, a statistics row also statistics: { end, min, mean, max } —,
     // a row's time its only place, and its spans: the time asked, in order, each { a, b, at:
     // when it was asked, stale: to be asked again }. A span holds every row of its time Home
@@ -313,18 +313,23 @@ export class CardHistory
         if( Number.isFinite(t) ) HA_KNOWN.ahead = Math.max(HA_KNOWN.ahead ?? -Infinity, t - steadyNow());
     }
 
-    // The states Home Assistant gives (hass): their newest last update (see _noteHaTime) — one since
-    // the last look, yet older than that by this device's clock: the device is ahead (deviceAhead)
+    // The states Home Assistant gives (hass): their newest last update (see _noteHaTime), and how far
+    // this device's clock is ahead of it (deviceAhead). A new one is as old, by this device's clock,
+    // as that clock is ahead — or older, come late (the page asleep, the card off it): so ahead by
+    // no more than its age, and by that much when two in a row have the same, to HA_CLOCK_SCAN_MS
+    // (an age under it: not ahead)
     noteHaClock(hass)
     {
-        const _now = steadyNow(), _device = Date.now();
+        const _now = steadyNow();
         if( _now - HA_KNOWN.scanned < HA_CLOCK_SCAN_MS ) return;
-        const _since = _device - HA_KNOWN.deviceScanned;
         HA_KNOWN.scanned = _now;
-        HA_KNOWN.deviceScanned = _device;
         let lu = -Infinity;
         for( const st of Object.values(hass?.states ?? {}) ) { const t = Date.parse(st?.last_updated); if( t > lu ) lu = t; }
-        if( lu > HA_KNOWN.newest ) HA_KNOWN.deviceAhead = _device - lu > _since + HA_CLOCK_SCAN_MS;
+        if( lu > HA_KNOWN.newest ) {
+            const _age = Date.now() - lu;
+            if( _age < HA_KNOWN.deviceAhead || Math.abs(_age - HA_KNOWN.age) <= HA_CLOCK_SCAN_MS ) HA_KNOWN.deviceAhead = _age > HA_CLOCK_SCAN_MS ? _age : 0;
+            HA_KNOWN.age = _age;
+        }
         HA_KNOWN.newest = lu;
         this._noteHaTime(lu);
     }
@@ -338,11 +343,11 @@ export class CardHistory
     }
 
     // The present (ms), all over the card — how far Home Assistant may have values: its own now
-    // (_haNow), or this device's when later — Home Assistant quiet since a while tells an old one —,
-    // unless the device is known to be ahead. Never waited for: both go on without Home Assistant
+    // (_haNow), or this device's, less what it's known to be ahead, when later — Home Assistant quiet
+    // since a while tells an old one. Never waited for: both go on without Home Assistant
     askNow()
     {
-        return HA_KNOWN.deviceAhead ? this._haNow() : Math.max(Date.now(), this._haNow());
+        return Math.max(Date.now() - HA_KNOWN.deviceAhead, this._haNow());
     }
 
     // What the cache holds against its rules (see the cache), checked after each change
@@ -434,8 +439,7 @@ export class CardHistory
     // One of them failed: read again as when it's shown again, TRY_AGAIN_MS later
     readAgainLater()
     {
-        clearTimeout(this._readAgainTid);
-        this._readAgainTid = setTimeout(() => this.shownAgain(), TRY_AGAIN_MS);
+        this.later('readAgain', TRY_AGAIN_MS, () => this.shownAgain());
     }
 
     // The time the cache holds widened by days days back (CACHE_MAX_DAYS at most)
@@ -484,10 +488,23 @@ export class CardHistory
     // The entities whose long-term statistics are asked: those Home Assistant keeps statistics
     // of (a state_class) — shown or read by a curve's options (optionSeriesOf), however they're shown: a curve,
     // bars, a timeline, an arrowline; an angle too (its history asked besides: _angleIds) —,
-    // not an attribute (no statistics); none when the statistics are off
+    // not an attribute (no statistics); nor one whose statistics are off (statistics.enabled)
     _statisticsIds()
     {
-        return this.statistics.enabled ? this.historyEntityIds().filter(id => !isAttribute(id) && this.stateOf(id)?.attributes?.state_class) : [];
+        return this.historyEntityIds().filter(id => !isAttribute(id) && this.stateOf(id)?.attributes?.state_class && this.seriesHas(id, 'statisticsEnabled'));
+    }
+
+    // Is option k on for series id: for a curve showing it — its data are the same for all —, else
+    // (read by a curve's option, or not shown) as entityOptions and the card set it?
+    seriesHas(id, k)
+    {
+        return this._seriesValues(id, k).some(Boolean);
+    }
+
+    _seriesValues(id, k)
+    {
+        const es = this.graphs.flatMap(g => g.entities).filter(e => e.entity === id);
+        return ( es.length ? es : [{ entity: id }] ).map(e => this.resolveOption(e, k));
     }
 
     // The entities Home Assistant has statistics of (_statisticIds) — one without a state class
@@ -517,12 +534,6 @@ export class CardHistory
         const _uses = [...this.graphs.flatMap(g => g.entities), ...[...this.optionSeriesIds()].map(id => ({ entity: id, circular: this.resolveOption({ entity: id }, 'circular') }))];
         const _angles = new Set(_uses.filter(e => this.circularPeriodOf(e) && this.getStateClass(e.entity) !== 'measurement_angle').map(e => e.entity));
         return statIds.filter(id => _angles.has(id));
-    }
-
-    // The statistics' period of a kind of source — 'stats' the card's own (statistics.period)
-    _periodName(kind)
-    {
-        return periodOfKind(kind, this.statistics.period);
     }
 
     // What the window reads (ms) — and so what's asked for it (_askMissing): each curve's time
@@ -698,18 +709,17 @@ export class CardHistory
     // held up longer than a graph takes —, never while a gesture moves the window (after it)
     _drawStaleSoon()
     {
-        if( this._staleTid || !this._staleGraphs?.size ) return;
+        if( this.isWaiting('drawStale') || !this._staleGraphs?.size ) return;
         const _next = () => {
-            this._staleTid = 0;
             if( !this._staleGraphs?.size ) return;
             // (a gesture going on: after it)
-            if( this.state.drag ) return void ( this._staleTid = setTimeout(_next, STALE_GESTURE_WAIT_MS) );
+            if( this.state.drag ) return this.later('drawStale', STALE_GESTURE_WAIT_MS, _next);
             const g = this._staleGraphs.values().next().value;
             this._staleGraphs.delete(g);
             if( this.graphs.includes(g) ) this.generateGraphDataFromCache(REDRAW_CAUSES.later, new Set(seriesOfGraphs([g])), true);
             this._drawStaleSoon();
         };
-        this._staleTid = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(_next, { timeout: STALE_IDLE_WAIT_MS }) : setTimeout(_next, 16);
+        this.whenFree('drawStale', STALE_IDLE_WAIT_MS, _next);
     }
 
     // The graphs drawn again from the cache as soon as the page is free — once for all the
@@ -721,24 +731,23 @@ export class CardHistory
         // null: every graph, undefined: nothing)
         if( !ids || this._dirty === null ) this._dirty = null;
         else { this._dirty ??= new Set(); for( const id of ids ) this._dirty.add(id); }
-        if( this._drawTid ) return;
+        if( this.isWaiting('draw') ) return;
         // (the answers coming close together drawn once: no sooner than DRAW_GAP_MIN_MS — or
         // twice what drawing took — after the last drawing, the page left free in between)
         const _gap = Math.max(DRAW_GAP_MIN_MS, 2 * this._lastBuildMs);
-        this._drawTid = setTimeout(() => {
-            this._drawTid = 0;
+        this.later('draw', Math.max(0, ( this._lastDrawAt ?? -Infinity ) + _gap - performance.now()), () => {
             // (drawn whole meanwhile: nothing left)
             if( this._dirty === undefined ) return;
             this.generateGraphDataFromCache(REDRAW_CAUSES.answers, this._dirty);
             this._axesOnceLoaded();
-        }, Math.max(0, ( this._lastDrawAt ?? -Infinity ) + _gap - performance.now()));
+        });
     }
 
     // The window loaded, and drawn: the Y axes' sides of the graphs decided (decideYAxes) — a graph
     // the last answers changed nothing of isn't drawn again for them
     _axesOnceLoaded()
     {
-        if( !this.state.loading && !this._drawTid ) this.decideYAxes();
+        if( !this.state.loading && !this.isWaiting('draw') ) this.decideYAxes();
     }
 
     // An answer of the series ids came for the window shown: drawn again, the graphs of those it
@@ -800,21 +809,12 @@ export class CardHistory
         return Math.abs(px - d.px) < PX_HYSTERESIS * d.px && Math.abs(r - d.r) < 1 && Math.abs(s - d.s) < column && Math.abs(this.shownUntil() - d.end) < column && d.graphs.length === this.graphs.length && d.graphs.every((g, k) => g === this.graphs[k]);
     }
 
-    // The sources of a curve with statistics, from the finest: the history, the 5-minute
-    // statistics, those of the period (hourly by default), the daily, weekly and monthly ones —
-    // each its kind of request and the time a value covers (ms) — the same list while the period is
-    // the same
-    _sources()
+    // The sources of series id (SOURCES), by its statistics' period (statistics.period: hourly by
+    // default) — several curves showing it, the finest of theirs: its data are the same for all
+    _sources(id)
     {
-        if( this._sourcesFor?.period !== this.statistics.period ) this._sourcesFor = { period: this.statistics.period, list: this._sourcesOf() };
-        return this._sourcesFor.list;
-    }
-
-    _sourcesOf()
-    {
-        const _ms = kind => periodMs(this._periodName(kind)), _own = _ms('stats');
-        const _finer = _ms('fine') < _own ? ['fine'] : [], _longer = CALENDAR_PERIODS.filter(kind => _ms(kind) > _own);
-        return [{ kind: 'history', ms: 0 }, ...[..._finer, 'stats', ..._longer].map(kind => ({ kind, ms: _ms(kind) }))];
+        const _own = this._seriesValues(id, 'statisticsPeriod');
+        return SOURCES[HA_PERIODS.find(p => _own.includes(p))];
     }
 
     // The window's length r (ms), its plot's width px (the widest graph's) and a column of
@@ -838,15 +838,16 @@ export class CardHistory
     // always) } — null: none
     _planOf(id, hasStats, { r, px, column })
     {
-        const fam = hasStats ? this._sources().filter(x => x.ms >= HOUR_MS) : [], valid = fam.filter(x => this._relevant(id, x.ms));
+        const fam = hasStats ? this._sources(id).filter(x => x.ms >= HOUR_MS) : [], valid = fam.filter(x => this._relevant(id, x.ms));
         let p1 = null, p2 = null;
         if( fam.length ) {
             const k = Math.max(0, fam.findLastIndex(x => x.ms <= column));
             if( r / fam[k].ms >= Math.min(COARSE_POINTS, px) ) p1 = fam[k];
         }
         if( column < ( valid[0]?.ms ?? Infinity ) ) {
-            const fine = hasStats ? this._sources().find(x => x.ms === PERIOD_MS[FINE_PERIOD] && this._relevant(id, x.ms)) : null;
-            p2 = fine && ( this.statistics.force || column >= fine.ms ) ? fine : this.statistics.force && valid[0] ? valid[0] : { kind: 'history', ms: 0 };
+            const fine = hasStats ? this._sources(id).find(x => x.ms === PERIOD_MS[FINE_PERIOD] && this._relevant(id, x.ms)) : null;
+            const _forced = this.seriesHas(id, 'statisticsForce');
+            p2 = fine && ( _forced || column >= fine.ms ) ? fine : _forced && valid[0] ? valid[0] : { kind: 'history', ms: 0 };
         }
         return { fam, p1, p2 };
     }
@@ -935,7 +936,7 @@ export class CardHistory
     // seconds again at each answer)
     _span(kind, a, b)
     {
-        if( kind !== 'history' ) return this._periodsOver(this._periodName(kind), a, b);
+        if( kind !== 'history' ) return this._periodsOver(kind, a, b);
         return [a, b >= this.askNow() - 1000 ? gridUp(b, HOUR_MS) : b];
     }
 
@@ -956,7 +957,7 @@ export class CardHistory
     // Assistant's calendar (haCalendar) —: [start of the first, end of the last]
     _periodsOver(name, a, b)
     {
-        if( !CALENDAR_PERIODS.includes(name) ) { const P = periodMs(name); return [gridDown(a, P), gridUp(b, P)]; }
+        if( !CALENDAR_PERIODS.includes(name) ) { const P = PERIOD_MS[name]; return [gridDown(a, P), gridUp(b, P)]; }
         const cal = haCalendar(this._hass?.config?.time_zone), e = cal.start(b, name);
         return [cal.start(a, name), e < b ? cal.add(e, 1, name) : e];
     }
@@ -1129,7 +1130,7 @@ export class CardHistory
     // for it: its history first
     hourlyLayers(id)
     {
-        return this._layersBy(this._sources(), this._relevant(id, HOUR_MS) ? HOUR_MS : 0);
+        return this._layersBy(this._sources(id), this._relevant(id, HOUR_MS) ? HOUR_MS : 0);
     }
 
     // An answer in a layer, from a to b (ms), gave some of what the automatic Y axes look at around
@@ -1140,7 +1141,7 @@ export class CardHistory
         const _parts = this.yScaleSides().map(([A, B]) => [Math.max(A, a), Math.min(B, b)]).filter(([p, q]) => p < q);
         const _given = _parts.length ? Array.from(ids).filter(id => {
             const _layers = this.hourlyLayers(id), _before = _layers.slice(0, _layers.indexOf(layer));
-            return _parts.some(([p, q]) => _before.every(l => this._lacking(l, id, p, q).length));
+            return _layers.includes(layer) && _parts.some(([p, q]) => _before.every(l => this._lacking(l, id, p, q).length));
         }) : [];
         for( const id of _given ) this.cache.hours.set(id, ++_rowsRevision);
         return _given;
@@ -1240,7 +1241,9 @@ export class CardHistory
 
     // The states the page heard of the entities Home Assistant doesn't record (live-states.js),
     // since this cache last took them: rows of their history, as those the card is given
-    // (addLiveState) — the graphs drawn already, those changed drawn again
+    // (addLiveState) — the graphs drawn already, those changed drawn again. One that changed more than
+    // NOT_HEARD_MS after the last one heard, others maybe missed before it (heardUntil): nothing known
+    // between them (STATE_NOT_HEARD)
     _takeLiveStates()
     {
         const _took = [];
@@ -1249,7 +1252,10 @@ export class CardHistory
             if( !l.length ) continue;
             for( const st of l ) {
                 const s = seriesState({ ...this._hass, states: { [entity]: st } }, id);
-                if( s ) this.addLiveState(id, s.last_changed, s.state);
+                if( !s ) continue;
+                const _until = msOf(st.heardUntil);
+                if( msOf(s.last_changed) - _until > NOT_HEARD_MS ) this.addLiveState(id, _until + 1, STATE_NOT_HEARD);
+                this.addLiveState(id, s.last_changed, s.state);
             }
             tr.heard = msOf(l[l.length - 1].last_updated);
             _took.push(id);
@@ -1306,10 +1312,11 @@ export class CardHistory
         let c = 0, prev = null;
         for( const x of tr.rows ) {
             if( x.b ) continue;
+            if( x.state === STATE_NOT_HEARD ) { prev = null; continue; }
             const t = timeOf(x);
             if( prev !== null ) while( c < cov.length && cov[c][1] < prev ) c++;
             const _r = prev !== null && c < cov.length && cov[c][0] <= prev ? cov[c] : null;
-            out.push({ t, state: x.state, live: !!x.live, afterGap: prev !== null && !( _r && _r[1] >= Math.min(t, _known) ) });
+            out.push({ t, state: x.state, live: !!x.live, afterGap: prev === null ? out.length > 0 : !( _r && _r[1] >= Math.min(t, _known) ) });
             prev = t;
         }
         return out;
@@ -1361,6 +1368,8 @@ export class CardHistory
     // window reads (readSpans), for the drawing that follows; undefined: not worked out
     _askMissing()
     {
+        // (the card let go, an answer still come: kept in the page's cache, nothing more asked)
+        if( this.isLetGo() ) return;
         // (the cache made on the first call)
         if( !this._cacheReady() ) this.initCache();
         this._takeLiveStates();
@@ -1380,12 +1389,11 @@ export class CardHistory
         if( r <= 0 ) return;
         const _statIds = this._statisticsIds(), _hasStats = new Set(_statIds);
 
-        // Phase 0: the entities with statistics not probed yet — needed when statistics shorter
-        // than a day are among the sources (the 5-minute ones, the hourly ones: see _relevant),
-        // whatever their period (statistics.period) — nothing else asked meanwhile: the phases
+        // Phase 0: the entities with statistics not probed yet — the 5-minute ones, the hourly
+        // ones: see _relevant —, whatever their period (statistics.period) — nothing else asked meanwhile: the phases
         // in their order, the probe one short request
         if( !probesRead ) { probesRead = true; for( const [id, v] of this.keptProbes() ) if( !SENSOR_GAPS.has(id) ) { SENSOR_GAPS.set(id, { fine: v.fine, hour: v.hour }); PROBE_INFO.set(id, { at: v.at, kept: true }); } }
-        const _probing = new Set(this._sources().some(x => x.kind !== 'history' && x.ms < PERIOD_MS.day) ? _statIds.filter(id => !SENSOR_GAPS.has(id)) : []);
+        const _probing = new Set(_statIds.filter(id => !SENSOR_GAPS.has(id)));
         this._probeFine([..._probing]);
         if( _probing.size ) { this.state.loading = this._loading(); return; }
 
@@ -1429,7 +1437,7 @@ export class CardHistory
             }
         }
         for( const x of _parts.values() ) {
-            const _name = this._periodName(x.kind), _blocks = ( x.b - x.a ) / periodMs(_name) <= GROUP_MAX_ROWS ? [[x.a, x.b]] : this._growingBlocks(_name, x.a, x.b);
+            const _blocks = ( x.b - x.a ) / PERIOD_MS[x.kind] <= GROUP_MAX_ROWS ? [[x.a, x.b]] : this._growingBlocks(x.kind, x.a, x.b);
             const _groups = _blocks.length > 1 ? this._requestGroups(x.ids.map(id => [id]), HA_WORKERS) : [x.ids];
             _blocks.forEach(([a, b], k) => { for( const ids of _groups ) this._ask(x.kind, a, b, ids, { phase: x.phase, rank: k }); });
         }
@@ -1595,8 +1603,7 @@ export class CardHistory
     {
         const _wait = ( this._backgroundNext ?? 0 ) - steadyNow();
         if( !this._requests.length && !haRequests.busy() && !this.state.drag && _wait <= 0 ) return true;
-        clearTimeout(this._backgroundTid);
-        this._backgroundTid = setTimeout(() => { this._backgroundTid = 0; if( !this._requests.length ) this._askMissing(); }, Math.min(AHEAD_GAP_MAX_MS, Math.max(_wait, AHEAD_GAP_MS)));
+        this.later('background', Math.min(AHEAD_GAP_MAX_MS, Math.max(_wait, AHEAD_GAP_MS)), () => { if( !this._requests.length ) this._askMissing(); });
         return false;
     }
 
@@ -1604,41 +1611,34 @@ export class CardHistory
     // The CSV export: from the cache first, what it lacks asked to Home Assistant
     // --------------------------------------------------------------------------------------
 
-    // The cache's layer of an export's source — 'history', or a statistics period
-    // (STATS_EXPORT_PERIODS) —, none when the cache doesn't keep it (the hourly statistics,
-    // statistics.period being a day)
-    _exportLayer(source)
-    {
-        return source === 'history' ? source : STATS_KINDS.find(k => this._periodName(k) === source) ?? null;
-    }
-
-    // The rows of a source over the window shown (see _exportLayer), by entity, as Home
+    // The rows of a source — a layer of the cache: 'history', or a statistics period
+    // (STATS_EXPORT_PERIODS) — over the window shown, by entity, as Home
     // Assistant gives them — the history { lu, s(, a) }, the statistics { start, end, state,
     // mean, min, max, sum }, each period holding some of the window, the one it begins in too (a
     // day over a few hours) —: what the cache has, the days it lacks asked to Home Assistant
-    // (and kept there); with the attributes, or a source the cache doesn't keep, all asked;
+    // (and kept there); those with their attributes (withAttributes: their ids), all asked;
     // the history loaded again meanwhile, asked again once (retried) → a promise of { id: rows }
-    exportRows(source, ids, withAttributes = false, retried = false)
+    exportRows(source, ids, withAttributes = [], retried = false)
     {
         // (an attribute: no statistics, Home Assistant keeps none)
         if( source !== 'history' ) ids = ids.filter(id => !isAttribute(id));
-        const [t0, t1] = this.windowTimes(), _layer = this._exportLayer(source);
+        const [t0, t1] = this.windowTimes();
         if( !ids.length ) return Promise.resolve({});
         // (in the order asked: the graphs')
         const _ordered = r => Object.fromEntries(ids.filter(id => r[id]).map(id => [id, r[id]]));
-        // (with the attributes: an entity's state asked with all of them; an attribute shown, its
-        // own values — as its curve draws them)
-        if( source === 'history' && withAttributes ) {
-            const _states = ids.filter(id => !isAttribute(id)), _attrs = ids.filter(isAttribute);
-            return Promise.all([_states.length ? this._askHA(this.historyRequest(_states, t0, t1, true), _EXPORT) : {}, this.exportRows('history', _attrs)])
+        // (with the attributes: an entity's state asked with all of them; the others, an attribute
+        // shown too, their own values — as their curves draw them)
+        const _with = ids.filter(id => withAttributes.includes(id) && !isAttribute(id));
+        if( source === 'history' && _with.length ) {
+            return Promise.all([this._askHA(this.historyRequest(_with, t0, t1, true), _EXPORT), this.exportRows('history', ids.filter(id => !_with.includes(id)))])
                           .then(([a, b]) => _ordered({ ...a, ...b }));
         }
-        if( !this._cacheReady() || !_layer )
+        if( !this._cacheReady() )
             return ( source === 'history' ? this.historyCall(ids, t0, t1, _EXPORT) : this._askHA(this.statisticsRequest(ids, ...this._periodsOver(source, t0, t1), source), _EXPORT) ).then(_ordered);
         const _gen = this._loadGen;
         // (what each entity lacks over the window asked — see _askSpan —, what's under way waited for)
-        const _waits = ( _layer === 'history' ? this._histUnits(ids) : ids.map(id => [id]) ).map(u => this._askSpan(_layer, _layer === 'history' ? u : u[0], t0, t1));
-        const _underWay = () => this._requests.filter(q => q.kind === _layer && ids.some(id => q.ids.has(id)) && this._inWindow(q.b0, q.b1)), _waited = _underWay();
+        const _waits = ( source === 'history' ? this._histUnits(ids) : ids.map(id => [id]) ).map(u => this._askSpan(source, source === 'history' ? u : u[0], t0, t1));
+        const _underWay = () => this._requests.filter(q => q.kind === source && ids.some(id => q.ids.has(id)) && this._inWindow(q.b0, q.b1)), _waited = _underWay();
         const _wait = () => new Promise(r => { const _k = () => _underWay().length ? setTimeout(_k, 50) : r(); _k(); });
         // (a request of it, or one it waited for, failing: the export fails — no file of what came)
         return Promise.all(_waits).then(_wait).then(() => {
@@ -1650,16 +1650,16 @@ export class CardHistory
                 if( retried ) throw new Error('the history was loaded again during the export');
                 return this.exportRows(source, ids, withAttributes, true);
             }
-            const out = {};
+            const out = {}, _row = ( x, t = timeOf(x) ) => ({ lu: t / 1000, s: x.state === STATE_NOT_HEARD ? 'unknown' : x.state });
             for( const id of ids ) {
-                const rows = this._windowRows(_layer, id);
+                const rows = this._windowRows(source, id);
                 if( source === 'history' ) {
                     // (as Home Assistant gives it: the state in force at the start, at the start's time
                     // — a series without a value within the window: nothing exported, see _availability)
-                    const _in = rows.filter(x => timeOf(x) >= t0).map(x => ({ lu: timeOf(x) / 1000, s: x.state }));
+                    const _in = rows.filter(x => timeOf(x) >= t0).map(x => _row(x));
                     if( !_in.length ) continue;
                     const _before = rows.filter(x => timeOf(x) < t0).pop();
-                    if( _before && _in[0].lu * 1000 !== t0 ) _in.unshift({ lu: t0 / 1000, s: _before.state });
+                    if( _before && _in[0].lu * 1000 !== t0 ) _in.unshift(_row(_before, t0));
                     out[id] = _in;
                 } else {
                     const _in = rows.filter(x => endOf(x) > t0)
@@ -1694,8 +1694,8 @@ export class CardHistory
             if( a.fine || a.long ) out.statistics++;
         }
         for( const p of STATS_EXPORT_PERIODS.map(x => x.period) ) {
-            const _layer = this._exportLayer(p), _with = ids.filter(id => this._mayHaveStatistics(id));
-            out.cached[p] = !!_layer && out.periods[p] > 0 && _with.every(id => !this._lacking(_layer, id, ...this.windowTimes(), false).length);
+            const _with = ids.filter(id => this._mayHaveStatistics(id));
+            out.cached[p] = out.periods[p] > 0 && _with.every(id => !this._lacking(p, id, ...this.windowTimes(), false).length);
         }
         return out;
     }
@@ -1720,7 +1720,7 @@ export class CardHistory
     {
         // (a layer loaded and empty tells only when its period can end within the window: a
         // month's, empty over a day, tells nothing)
-        const [t0, t1] = this.windowTimes(), r = t1 - t0, _ms = l => LONG_KINDS.includes(l) ? periodMs(this._periodName(l)) : 0;
+        const [t0, t1] = this.windowTimes(), r = t1 - t0, _ms = l => LONG_PERIODS.includes(l) ? PERIOD_MS[l] : 0;
         // (a layer asked within the window, with a row lasting into it — or its period short enough)
         const _asked = l => { const tr = this._track(l, id);
             if( !tr?.spans.some(s => this._inWindow(s.a, s.b)) ) return false;
@@ -1732,8 +1732,8 @@ export class CardHistory
                 if( _asked(l) ) known = true;
             }
             return { known, has }; };
-        const _none = { known: true, has: false }, _hist = _of(['history']), _fine = stats ? _of(['fine']) : _none, _long = stats ? _of(LONG_KINDS) : _none;
-        return { history: !this._never('history', id), fine: stats && !this._never('fine', id), long: stats && !LONG_KINDS.some(l => this._never(l, id)),
+        const _none = { known: true, has: false }, _hist = _of(['history']), _fine = stats ? _of([FINE_PERIOD]) : _none, _long = stats ? _of(LONG_PERIODS) : _none;
+        return { history: !this._never('history', id), fine: stats && !this._never(FINE_PERIOD, id), long: stats && !LONG_PERIODS.some(l => this._never(l, id)),
                  shortKnown: _hist.has || ( stats ? _fine : _hist ).known, longKnown: _long.known };
     }
 
@@ -1752,14 +1752,14 @@ export class CardHistory
             if( !a.shortKnown ) ( _stats.has(id) ? _fine : _hist ).push(id);
         }
         // (a period the window holds twice: one of them whole within it, whatever its alignment)
-        const [t0, t1] = this.windowTimes(), r = t1 - t0, _longKind = this._sources().filter(x => LONG_KINDS.includes(x.kind) && 2 * x.ms <= r).pop()?.kind ?? 'stats';
+        const [t0, t1] = this.windowTimes(), r = t1 - t0, _longKind = LONG_PERIODS.findLast(p => 2 * PERIOD_MS[p] <= r) ?? LONG_PERIODS[0];
         // (each kind once: what came, or is coming, not asked again)
         const _lacks = (kind, a, b) => id => this._lacking(kind, id, a, b).length > 0;
         // (over the window's periods; the 5-minute ones over its last day — until now)
-        const _e = this.shownUntil(), [a0, b0] = this._span(_longKind, t0, _e), [a1, b1] = this._span('fine', _e - DAY_MS, _e);
-        const L = _long.filter(_lacks(_longKind, a0, b0)), F = _fine.filter(_lacks('fine', a1, b1));
+        const _e = this.shownUntil(), [a0, b0] = this._span(_longKind, t0, _e), [a1, b1] = this._span(FINE_PERIOD, _e - DAY_MS, _e);
+        const L = _long.filter(_lacks(_longKind, a0, b0)), F = _fine.filter(_lacks(FINE_PERIOD, a1, b1));
         if( L.length ) this._ask(_longKind, a0, b0, L, { background: true });
-        else if( F.length ) this._ask('fine', a1, b1, F, { background: true });
+        else if( F.length ) this._ask(FINE_PERIOD, a1, b1, F, { background: true });
         else if( _hist.some(id => this._lacking('history', id, t1 - HOUR_MS, t1).length) )
             this._askGroup('history', _hist, t1 - HOUR_MS, t1, { background: true });
         else return false;
@@ -1774,10 +1774,11 @@ export class CardHistory
         return n;
     }
 
-    // Is the window loading — a request under way for it (not one for the values around it)?
+    // Is the window loading — a request under way for it (not one for the values around it), or a probe
+    // it waits for (phase 0: _probeFine)?
     _loading()
     {
-        return this._requests.some(q => this._serves(q));
+        return !!this._probeWaits?.size || this._requests.some(q => this._serves(q));
     }
 
     // Does a to b (ms) meet the window shown — the window shown now, whenever it's asked?
@@ -1817,8 +1818,8 @@ export class CardHistory
         return this._cacheVersion ?? 0;
     }
 
-    // A request to Home Assistant for entities ids from a to b (ms) — kind 'history', 'fine'
-    // (5-minute statistics), 'stats' (those of the period), 'day', 'week' or 'month' —, kept
+    // A request to Home Assistant for entities ids from a to b (ms) — kind 'history', or the
+    // period of its statistics ('5minute', 'hour', 'day', 'week', 'month') —, kept
     // under way until it's answered, or fails (even before it's sent); o: { phase (0 to 2:
     // see _askMissing; none: an export's), rank (phase 2's block, from the right), background,
     // raw (the promise gives { error, result }: the answer itself — the probe's) }.
@@ -1834,7 +1835,7 @@ export class CardHistory
         a = Math.floor(a / 1000) * 1000; b = Math.ceil(b / 1000) * 1000;
         // (at: Home Assistant's now when it's sent, at least — see _haNow; compiled: how far it
         // was seen to have written the history, or compiled the statistics it's made of, then — see _answered)
-        const _compiledNow = () => HA_KNOWN.compiled.get(compiledOf(kind === 'history' ? null : this._periodName(kind))) ?? null;
+        const _compiledNow = () => HA_KNOWN.compiled.get(compiledOf(kind)) ?? null;
         const q = { kind, ids: new Set(ids), b0: a, b1: b, gen: this._loadGen, at: this._haNow(), sent: steadyNow(), background: !!o.background, phase: o.phase, key: this._aheadKey, compiled: _compiledNow() };
         this._requests.push(q);
         let _p;
@@ -1850,7 +1851,7 @@ export class CardHistory
                          // (sent: what it's known as of, and what was seen compiled, then)
                          sent: () => { q.at = this._haNow(); q.sent = steadyNow(); q.compiled = _compiledNow(); } };
             _p = kind === 'history' ? this.historyCall(ids, a, b, _o)
-                                    : this._askHA(this.statisticsRequest(ids, a, b, this._periodName(kind)), _o);
+                                    : this._askHA(this.statisticsRequest(ids, a, b, kind), _o);
         } catch( e ) {
             _p = Promise.reject(e);
         }
@@ -1894,8 +1895,7 @@ export class CardHistory
                     const _from = _lu != null ? _lu * 1000 : q.b1 <= q.at - RECORDER_WRITE_MAX_MS ? q.b1 : null;
                     if( _from !== null && _from > q.b0 + 60e3 && _from > ( this._histFrom?.get(id) ?? -Infinity ) ) ( this._histFrom ??= new Map() ).set(id, _from);
                 }
-                const _period = periodMs(this._periodName(q.kind));
-                _rows.set(id, q.kind === 'history' ? a.map(x => ({ last_changed: x.lu * 1000, state: x.s })) : a.map(x => this._statisticsRow(x, _period)));
+                _rows.set(id, q.kind === 'history' ? a.map(x => ({ last_changed: x.lu * 1000, state: x.s })) : a.map(x => this._statisticsRow(x, PERIOD_MS[q.kind])));
             }
             if( !error ) {
                 // (how far it's known: as of what Home Assistant had written, or compiled — the latest
@@ -1905,7 +1905,7 @@ export class CardHistory
                 // the last state written dated by the request's start, would be put after newer ones
                 // (WORKAROUND: BRANCH.md, Workarounds) —,
                 // statistics until the period holding it — the day, week, month going on: so far)
-                const _name = q.kind === 'history' ? null : this._periodName(q.kind), _c = compiledOf(_name);
+                const _name = q.kind === 'history' ? null : q.kind, _c = compiledOf(q.kind);
                 let _seen = -Infinity;
                 for( const rows of _rows.values() ) {
                     const _l = rows[rows.length - 1];
@@ -2027,6 +2027,7 @@ export class CardHistory
     // _placeCircular), a place on the graph, never a value
     internalValue(e, raw, f = this.valueFunctionOf(e), P = this.circularPeriodOf(e))
     {
+        if( raw === STATE_NOT_HEARD ) return raw;
         const v = raw === '' || raw === null || raw === undefined ? 'unavailable' : raw, x = f ? f(isNumber(v) ? numberOf(v) : v) : v;
         return P ? inTurn(x, P) : x;
     }
@@ -2091,11 +2092,8 @@ export class CardHistory
     // by the refreshes more than a fifth of the time, however many curves and values it shows
     scheduleAutoRefresh()
     {
-        if( this._autoRefreshTid ) return;
-        this._autoRefreshTid = setTimeout(() => {
-            this._autoRefreshTid = 0;
-            this.refresh();
-        }, Math.max(AUTO_REFRESH_MIN_MS, AUTO_REFRESH_BUILD_FACTOR * ( this._lastBuildMs ?? 0 )));
+        if( this.isWaiting('refresh') ) return;
+        this.later('refresh', Math.max(AUTO_REFRESH_MIN_MS, AUTO_REFRESH_BUILD_FACTOR * ( this._lastBuildMs ?? 0 )), () => this.refresh());
     }
 
     updateHistoryAutoRefresh()
@@ -2141,7 +2139,7 @@ export class CardHistory
         if( !this._cacheReady() ) return;
         const _now = this.askNow();
         for( const l of LAYERS ) {
-            const _name = l === 'history' ? null : this._periodName(l), _P = _name ? periodMs(_name) : 0;
+            const _name = l === 'history' ? null : l, _P = PERIOD_MS[l] ?? 0;
             for( const [id, tr] of this.cache.layers[l] ) {
                 let spans = tr.spans;
                 for( const s of tr.spans ) {

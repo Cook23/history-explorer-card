@@ -4,6 +4,45 @@ Changelog for the HA History Explorer Card.
 (Using format and definitions from https://keepachangelog.com/en/1.0.0/)
 
 
+## [v1.3.9] - 2026-12-31
+
+### Added
+- *Export ▸ Live*, in every Export menu: the values kept on this device of the entities Home Assistant doesn't record, all of them, as a CSV file
+
+### Changed
+- Timelines: a state with a color's name among its words, in the card's language or in English (`Jour rouge`, `light blue`), takes that color, else its icon's main one (🔴), no longer one worked out from its name
+- Every color option, and a color read from an entity: such a name or icon too (`color: rouge`, the same as `red`)
+- A color that blends into the card's background, wherever it comes from (the YAML, an entity, thresholds): a timeline's state outlined in its text's color, a curve's or a bar's color moved halfway to the text's, the band behind an arrowline's arrows too
+- A timeline's blocks, solid or fading out: their text light or dark, the one that contrasts the most with the color behind it (dark on orange or light green, no longer white)
+- The automatic Y axis: the hours around the window count as the curve draws them — their real minimum and maximum only where the window shows them, by its min/max band or its values drawn as recorded, not means; worked out again when the band is shown or hidden
+- Two Y axes: the left one takes one graduation more where that gives the right curves more height than the left ones lose (a power to 9 333 W, no longer 12 000)
+- The code: what was written twice merged
+- The code: one place for the card's timers, for the touches taken from the page, for what a press outside closes
+- A finger's tap on a graph: the next touch taken on the Y axis too, for the long-press duration, as on the curves and the labels
+- The code: where a curve only goes on (its last value, a silence, before a gap) worked out in one place — the curves the same
+- Smart mode: the line from a silence's end to the value that ends it dotted, no longer solid
+- French: *Exporter ▸ Historiques*, in the plural as its neighbours
+- `axisAddMarginMin`, `axisAddMarginMax`: at every level, as the other options of a Y axis
+- `showUnavailable`, `showMissingState`: at every level, as the other options of a curve
+- At every level too, those of a curve: `stateColors`, `stateColorSeed`, `stateTextMode`, `tooltip.stateTextMode`, `statistics.enabled`, `statistics.force`, `statistics.period` (an entity shown several times: the finest), `csv.exportAttributes`
+- At every level too, those of a graph: `labelsVisible`, `labelAreaWidth`, `lineGraphHeight`, `barGraphHeight`, `timelineBarHeight`, `timelineBarSpacing`, `combineSameUnits`, `timeTicks.density`, `timeTicks.dateFormat`, `uiLayout.interval` (`show`: shown again where a higher level hides it), the colors of its labels, grid, cursor line and interval selector (`uiColors`), its tooltip (`tooltip.size`, `showLabel`, `showDuration`, `showColorsLine`, `showColorsTimeline`), its header and the look of its values (`showName`, `showIcon`, `alignState`, `fontSize`…)
+- `look`: at every level; `enablePersistence`, `enableMultidevicePersistence`: in `entityOptions`, on a `group:` and on an item too; `exclude`: on the card too
+- The alert of two cards setting `defaultInfoPanel` differently: `infoPanel` and `gestures` too
+
+### Fixed
+- `legendPosition` set on an entity or in `entityOptions`: applied to its graph
+- A timeline: an entity gone from Home Assistant for a while (its integration removed, then added again) shown as `null`, in any color — now unknown, light grey
+- The automatic Y axis: the last value read before the window no longer counted as if it lasted until its right edge (an axis too high on a long window)
+- The automatic Y axis too high at times once the card is opened, until the time was moved: one worked out while the window loads is no longer kept
+- Real time lost now and then after `now`, a zoom or `>`: the time they take no longer counted
+- The window at times some minutes before the present, the card back on the screen: a state come late taken for a device whose clock is ahead
+- The info panel, from one entity to another in the same dialog: the graph of the one before kept in memory
+- The card off the page for good: its background loading and a refresh still running a few seconds
+- A curve's point (a column of pixels holding several values): its mean, minimum and maximum of the values measured in it only, no longer of the last one before it too — a zoom out showed a maximum never measured there; aggregated curves and bars unchanged
+- An arrow's direction and length, the minimum, average and maximum over a graph (`showStats`): of the values measured in its zone, in the window, only too
+- An entity not recorded: the time nothing listened to it (the page closed, the device asleep), over a minute, a hole in its curve — no longer its last value held until then, counted in the mean of the first point after
+- A touch the browser takes over after a tap: the next one no longer kept from scrolling the page
+
 ## [v1.3.8] - 2026-12-30
 
 ### Added

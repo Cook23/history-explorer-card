@@ -1,5 +1,7 @@
 
 import { numberOf } from "./history-units.js";
+import { entryOf } from "./history-arrays.js";
+import { colorNamed } from "./languages.js";
 
 // --------------------------------------------------------------------------------------
 // Default colors for line graphs
@@ -201,6 +203,19 @@ export const stateColors = {
     'weather.pouring'      : '#1565c0',
 };
 
+// The color a text gives, wherever a color is read — a state, the YAML, what an entity holds — (set by
+// the user): the one it names ('Jour rouge', 'light blue': languages.js colorNamed), else its first
+// icon's (🔴), else undefined
+export function colorIn(text)
+{
+    const _icon = String(text).match(_ICON)?.[0];
+    return colorNamed(text) ?? ( _icon && entryOf(_ICON_COLORS, _icon, () => window.HXLocal_Chart.helpers.hecMainColor(_icon)) );
+}
+
+// (an emoji, those joined to it, a flag; their colors: each worked out once)
+const _ICON = /\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|\p{Regional_Indicator}{2}/u;
+const _ICON_COLORS = new Map();
+
 // A state's color c in a dark theme (set by the user): the same, darker by the same part, whatever it is
 const _NIGHT = 0.83;
 export function nightColor(c)
@@ -213,8 +228,8 @@ export function nightColor(c)
 const _RGB_TRIPLET = /^[\[(]?\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*[\])]?$/;
 
 // A color, in any of the forms an option giving one accepts: any CSS color, a CSS variable
-// (--name), an RGB triplet ([r, g, b], or as text) → a CSS color. Thresholds (an object)
-// are returned as they are: see parseColorValue.
+// (--name), an RGB triplet ([r, g, b], or as text), a text giving one ('rouge', 🔴:
+// colorIn) → a CSS color. Thresholds (an object) are returned as they are: see parseColorValue.
 export function parseColor(c)
 {
     if( Array.isArray(c) ) return c.length >= 3 ? `rgb(${c[0]},${c[1]},${c[2]})` : undefined;
@@ -222,7 +237,7 @@ export function parseColor(c)
     c = c.trim();
     while( c.startsWith('--') ) c = getComputedStyle(document.body).getPropertyValue(c).trim();
     const t = c.match(_RGB_TRIPLET);
-    return t ? `rgb(${t[1]},${t[2]},${t[3]})` : c;
+    return t ? `rgb(${t[1]},${t[2]},${t[3]})` : _isColor(c) ? c : colorIn(c) ?? c;
 }
 
 // The defaults of uiColors' colors (the parameters): the close button's; the labels' and the

@@ -595,29 +595,29 @@ module.exports = async function()
     const _heat = p => ({ series: true, rows: { 'sensor.temp': _days(k => (22 + 2.4 * Math.sin(k / 20)).toFixed(1)), 'sensor.power': _days(p) }, states: { 'sensor.temp': { state: 22, unit: '°C', state_class: 'measurement' } } });
     const _axis = () => t.E(`(()=>{ const c = graphAt(0).chart, d = c.data.datasets[1]; return { unit: d.axisUnit, top: Math.max(...c.scales[d.yAxisID].ticks.map(l => +String(l).replace(/,/g, '') || 0)), most: Math.max(...d.data.map(p => p.yMax ?? p.y ?? 0)) }; })()`);
     const _heated = (p, extra = {}) => openCard(card({ ...extra, statistics: { enabled: true, mode: 'mean' }, defaultTimeRange: '6d', refresh: { automatic: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }] }), { mock: _heat(p) });
-    t = await _heated(k => k % 40 === 5 ? 8300 : k % 40 < 5 ? 6000 : 36);
+    t = await _heated(k => k % 40 === 5 ? 9700 : k % 40 < 5 ? 6000 : 36);
     await t.wait(4000);
     await t.step('its statistics shown, the axis up to 10 000 W: written in kW; the internal values in W, as high as the axis', async () => {
         const r = await _axis();
-        return r.unit === 'kW' && r.top >= 9 && r.top < 20 && r.most > 6000 && r.most <= 8300 ? true : JSON.stringify(r);
+        return r.unit === 'kW' && r.top >= 9 && r.top < 20 && r.most > 6000 && r.most <= 9700 ? true : JSON.stringify(r);
     });
     done(await t.close());
     t = await _heated(k => k % 40 < 5 ? 5200 : 36);
     await t.wait(4000);
     await t.step('the axis reaching 10 000 W later, the window following the present: in kW from then on', async () => {
         const before = await _axis();
-        await t.E(`setState('sensor.power', '9300')`); await t.wait(5000);
+        await t.E(`setState('sensor.power', '9700')`); await t.wait(5000);
         const after = await _axis();
         return before.unit === 'W' && before.top < 10000 && after.unit === 'kW' && after.top >= 9 && after.top < 20 ? true : JSON.stringify({ before, after });
     });
     done(await t.close());
     // (the graph off the screen as its unit changes, drawn once it comes on it)
-    t = await openCard(card({ statistics: { enabled: true, mode: 'mean' }, defaultTimeRange: '6d', graphs: [{ type: 'line', height: 900, entities: [{ entity: 'sensor.temp' }] }, { type: 'line', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }] }), { height: 500, mock: _heat(k => k % 40 === 5 ? 8300 : k % 40 < 5 ? 6000 : 36) });
+    t = await openCard(card({ statistics: { enabled: true, mode: 'mean' }, defaultTimeRange: '6d', graphs: [{ type: 'line', height: 900, entities: [{ entity: 'sensor.temp' }] }, { type: 'line', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }] }), { height: 500, mock: _heat(k => k % 40 === 5 ? 9700 : k % 40 < 5 ? 6000 : 36) });
     await t.wait(5000);
     await t.step('its graph off the screen as its unit changes: written in kW once on it, the internal values in W', async () => {
         await t.E('window.scrollTo(0, 5000)'); await t.wait(2500);
         const r = await t.E(`(()=>{ const c = graphAt(1).chart, d = c.data.datasets[1]; return { unit: d.axisUnit, top: Math.max(...c.scales[d.yAxisID].ticks.map(l => +String(l).replace(/,/g, '') || 0)), most: Math.max(...d.data.map(p => p.yMax ?? p.y ?? 0)) }; })()`);
-        return r.unit === 'kW' && r.top >= 9 && r.top < 20 && r.most > 6000 && r.most <= 8300 ? true : JSON.stringify(r);
+        return r.unit === 'kW' && r.top >= 9 && r.top < 20 && r.most > 6000 && r.most <= 9700 ? true : JSON.stringify(r);
     });
     done(await t.close());
     // (the YAML's bounds in the curve's unit, whatever the multiple written; an axis of several units: each as it is)
@@ -626,13 +626,13 @@ module.exports = async function()
         ['ymax: 12000 with siConversionFactor: 0.001 — a sensor in W written in kW: 12 kW', { ymax: 12000, entities: [{ entity: 'sensor.temp', yAxis: 'left' }, { entity: 'sensor.power', yAxis: 'right', siConversionFactor: 0.001 }] }, 'kW', 12],
         ['ymax: 12 with unit: kW — Home Assistant\'s W overwritten: 12 kW', { ymax: 12, entities: [{ entity: 'sensor.temp', yAxis: 'left' }, { entity: 'sensor.power', yAxis: 'right', unit: 'kW' }] }, 'kW', 12],
         ['one axis for °C and W: each unit as it is', { yAxis: 'left', entities: [{ entity: 'sensor.temp' }, { entity: 'sensor.power' }] }, 'W', 10000]] ) {
-        t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: '6d', graphs: [{ type: 'line', ...graph }] }), { mock: _heat(k => k % 40 === 5 ? 8300 : 36) });
+        t = await openCard(card({ statistics: { enabled: false }, defaultTimeRange: '6d', graphs: [{ type: 'line', ...graph }] }), { mock: _heat(k => k % 40 === 5 ? 9700 : 36) });
         await t.wait(3000);
         await t.step(what, async () => { const r = await _axis(); return r.unit === unit && r.top === top ? true : JSON.stringify(r); });
         done(await t.close());
     }
     // (the padlock's range, kept with the page loaded again)
-    t = await _heated(k => k % 40 === 5 ? 8300 : k % 40 < 5 ? 6000 : 36, { enablePersistence: 'entities' });
+    t = await _heated(k => k % 40 === 5 ? 9700 : k % 40 < 5 ? 6000 : 36, { enablePersistence: 'entities' });
     await t.wait(4000);
     await t.step('the padlock closed on an axis written in kW, the page loaded again: the same range', async () => {
         const at = () => t.E(`(()=>{ const c = graphAt(0).chart, s = c.scales[c.data.datasets[1].yAxisID]; return { unit: c.data.datasets[1].axisUnit, min: Math.round(s.min), max: Math.round(s.max), locked: c.hecYAxisLocked() }; })()`);

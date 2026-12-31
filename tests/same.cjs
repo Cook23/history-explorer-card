@@ -55,7 +55,7 @@ module.exports = async function()
     await Promise.all([0, 1, 2, 3].map(async () => { while( _queue.length ) await check(_queue.shift()); }));
 
     // ── A gap out of the average ──
-    const rows = { 'sensor.power': [[30*H, '100'], [20*H, 'unavailable'], [4*H, '0']] };
+    const rows = { 'sensor.power': [[30*H, '500'], [23.95*H, '100'], [20*H, 'unavailable'], [4*H, '0']] };
     const average = async more => {
         const t = await openCard(card({ ...more, graphs: [{ type: 'line', showStats: ['average'], entities: ['sensor.power'] }] }), { mock: { rows } });
         await t.wait(800);
@@ -63,10 +63,11 @@ module.exports = async function()
         done(await t.close());
         return v;
     };
-    // (100 for 4 h, 0 for 4 h; the curve going over the gap: 100 for 20 h, 0 for 4 h)
+    // (100 for 4 h, 0 for 4 h; the curve going over the gap: 100 for 20 h, 0 for 4 h; the 500 measured
+    // before the window: never counted)
     const [shown, over] = await Promise.all([average({ showUnavailable: true }), average({})]);
     const ok = Math.abs(shown - 50) < 1 && Math.abs(over - 83.3) < 1;
     if( ok ) passed++; else failed++;
-    console.log(( ok ? '  ✓ ' : '  ✗ ' ) + 'the average over the graph: a gap shown (showUnavailable) not counted; the curve going over it, its value held' + ( ok ? '' : '  -> ' + JSON.stringify([shown, over]) ));
+    console.log(( ok ? '  ✓ ' : '  ✗ ' ) + 'the average over the graph: a gap shown (showUnavailable) not counted; the curve going over it, its value held; the value before the window never counted' + ( ok ? '' : '  -> ' + JSON.stringify([shown, over]) ));
     return { passed, failed };
 };

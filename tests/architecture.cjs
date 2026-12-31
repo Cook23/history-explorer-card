@@ -16,7 +16,7 @@ const documented = name => new RegExp('\\b' + name + '\\b').test(CONTRACT);
 function code(file)
 {
     const src = read(file), out = src.split('');
-    acorn.parse(src, { ecmaVersion: 2022, sourceType: file.startsWith('src/') || /^import\s/m.test(src) ? 'module' : 'script',
+    acorn.parse(src, { ecmaVersion: 'latest', sourceType: file.startsWith('src/') || /^import\s/m.test(src) ? 'module' : 'script',
         onComment: (block, text, start, end) => { for( let i = start; i < end; i++ ) if( out[i] !== '\n' ) out[i] = ' '; } });
     return out.join('');
 }
@@ -29,7 +29,7 @@ const setIn = (s, from, to, re) => { const b = s.slice(s.indexOf(from), s.indexO
 // The lists of names written in a source (arrays of strings, at least two): { index, key, names }
 const stringLists = (s, file) => {
     const out = [];
-    walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+    walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
         // (an array of strings — with lists spread in it too: its own names counted)
         if( n.type !== 'ArrayExpression' || n.elements.length < 2 ) return;
         if( !n.elements.every(e => ( e?.type === 'Literal' && typeof e.value === 'string' ) || e?.type === 'SpreadElement') ) return;
@@ -47,12 +47,12 @@ const nameLists = s => {
     // (a row of a table — an object in a list, a property's, a call's argument: a record, its
     // keys the table's columns — is no list of names of its own)
     const _rows = new Set();
-    walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+    walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
         if( n.type === 'ArrayExpression' ) n.elements.forEach(e => e?.type === 'ObjectExpression' && _rows.add(e.start));
         if( n.type === 'Property' && n.value.type === 'ObjectExpression' ) _rows.add(n.value.start);
         if( /CallExpression|NewExpression/.test(n.type) ) n.arguments.forEach(e => e.type === 'ObjectExpression' && _rows.add(e.start));
     });
-    walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+    walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
         if( n.type === 'ArrayExpression' && n.elements.length && n.elements.every(e => e?.type === 'Literal' && typeof e.value === 'string') )
             _push(n.start, n.elements.map(e => e.value));
         else if( n.type === 'ArrayExpression' && n.elements.length && n.elements.every(e => e?.type === 'ArrayExpression' && e.elements[0]?.type === 'Literal' && typeof e.elements[0].value === 'string') )
@@ -86,7 +86,7 @@ const PARTS = (() => {
     const methods = new Map(), writes = [];
     for( const file of PART_FILES ) {
         const src = read(file);
-        const ast = acorn.parse(src, { ecmaVersion: 2022, sourceType: 'module', locations: true });
+        const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
         walk(ast, n => {
             if( n.type !== 'ClassDeclaration' ) return;
             // (the card element itself — HistoryExplorerCard — isn't a part of the state)
@@ -117,7 +117,7 @@ const CALLED_FROM_OUTSIDE = ['getCardSize', 'getStubConfig', 'connectedCallback'
 
 const RULES = [
     { id: 'method-never-called', why: "a method the card never calls (one only the tests call: they call what it calls)",
-      files: CARD, check: s => { const out = []; walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+      files: CARD, check: s => { const out = []; walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
           if( n.type === 'MethodDefinition' && NAMED.get(n.key.name) === 1 && !CALLED_FROM_OUTSIDE.includes(n.key.name) ) out.push({ index: n.start, text: n.key.name }); }); return out; } },
     // (a WebGL context of its own, never a chart's: only to read the device's graphics — the
     // performance test's report, card-tests.js)
@@ -151,10 +151,11 @@ const RULES = [
           .filter(m => !GESTURE_ANSWERS.includes(m[1])).map(m => ({ index: m.index, text: m[0] })) },
     { id: 'chart-own-parameters', why: "Chart.js never writes its parameters (options): what it changes itself — the Y lock's range, a gesture's — is its own state",
       files: ['deps/chart-hec.js'], re: /\b(?:options|opts|_t|tickOpts)\.\w+(?:\.\w+)*\s*=(?!=)/g },
-    // (one rule for every mean, the card's and Chart.js' — an arrowline's arrows: deps/timeline.js)
-    { id: 'chart-imports', why: "Chart.js imports nothing of the card but its pure rules of means (src/history-stats.js: data only — no DOM, no Chart)",
+    // (one rule for every mean, the card's and Chart.js' — an arrowline's arrows: deps/timeline.js —, one way
+    // to keep what was worked out — entryOf; both data only: pure-data below. Another file: the user's agreement)
+    { id: 'chart-imports', why: "Chart.js imports nothing of the card but its rules of means (src/history-stats.js) and its tools for lists and maps (src/history-arrays.js): data only — no DOM, no Chart",
       files: ['deps/chart-hec.js', 'deps/timeline.js'], check: s => [...s.matchAll(/^\s*import\b[^;]*?from\s*["']([^"']+)["']/gm)]
-          .filter(m => m[1] !== '../src/history-stats.js').map(m => ({ index: m.index, text: m[0] })) },
+          .filter(m => !['../src/history-stats.js', '../src/history-arrays.js'].includes(m[1])).map(m => ({ index: m.index, text: m[0] })) },
     { id: 'no-business-in-chart', why: "Chart.js never knows what an entity, Home Assistant, the store or the card's texts are",
       files: ['deps/chart-hec.js', 'deps/timeline.js'], re: /\b(entity|entities|entity_id|hass|pconfig|store|i18n|statistics?)\b/gi },
     { id: 'no-spread-push', why: "an array is never spread into a call — push, unshift, splice, Math.min, Math.max: a browser takes a limited number of arguments (some 100 000 in Chrome) — past it, 'Maximum call stack size exceeded'; one way, whatever the list's size: history-arrays.js appendAll, insertAll, minOf, maxOf",
@@ -178,6 +179,8 @@ const RULES = [
     { id: 'graph-gestures', why: "a gesture on a graph is Chart.js's: the card listens only to its own toolbars, menus and dialogs",
       files: CARD.filter(f => !['src/card-toolbar.js', 'src/card-menus.js', 'src/card-selector.js', 'src/card-tests.js'].includes(f)),
       re: /addEventListener\(\s*(?!['"](click|change|keydown|focusin|focusout|input|selectionchange)['"])/g },
+    { id: 'timers', why: "a timer the card keeps is started and stopped in one place, history-explorer-card.js (later, onFrame, whenFree, every, stopTimer): letGo stops them all — one kept in a field of its own is forgotten there",
+      files: CARD.filter(f => !['src/history-explorer-card.js', 'src/card-tests.js'].includes(f)), re: /this\.\w+(\[\w+\])?\s*(\?\?|\|\|)?=(?!=)[^;\n]*\b(setTimeout|setInterval|requestAnimationFrame|requestIdleCallback)\(/g },
     { id: 'datasets', why: "a graph's datasets are made and changed by card-charts.js (card-datasets.js fills their data); the others ask it",
       files: CARD.filter(f => !['src/card-charts.js', 'src/card-datasets.js'].includes(f)), re: /chart\??\.data\??\.datasets/g },
     { id: 'menus', why: "a menu's elements are card-menus.js's (and the selector's own)",
@@ -250,7 +253,7 @@ const RULES = [
       files: ['src/card-menus.js', 'src/card-selector.js'], check: s => {
         const ALLOWED = ['openMenu', '_fitMenuToSubmenus', 'fitCascade', 'cascadeBox', 'menuSelector', '_laidOut', '_ownWidth', 'textWidths'];
         const out = [];
-        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+        walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
             if( n.type !== 'MethodDefinition' || ALLOWED.includes(n.key.name) ) return;
             const body = s.slice(n.start, n.end);
             for( const m of body.matchAll(/\.style\.(?:width|minWidth|maxWidth)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:width|minWidth|maxWidth)\s*:/g) )
@@ -261,7 +264,7 @@ const RULES = [
     { id: 'menu-height-set', why: "a menu's height and its scrolling are set in one place, for every menu and submenu, the entity selector's lists too (card-menus.js _fitMenuHeight, from openMenu) — never a height, a max-height or an overflow given to one menu on its own, in its code or its HTML",
       files: ['src/card-menus.js', 'src/card-selector.js', 'src/card-toolbar.js', 'src/history-info-panel.js'], check: s => {
         const out = [];
-        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+        walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
             if( n.type !== 'MethodDefinition' || n.key.name === '_fitMenuHeight' ) return;
             const body = s.slice(n.start, n.end);
             for( const m of body.matchAll(/\.style\.(?:maxHeight|overflowY|overflow)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:maxHeight|overflowY|overflow)\s*:/g) )
@@ -275,7 +278,7 @@ const RULES = [
       files: ['src/card-menus.js', 'src/card-selector.js'], check: s => {
         const ALLOWED = ['openMenu', '_fitMenuHeight', '_shiftBox', '_placeBands'];
         const out = [];
-        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+        walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
             if( n.type !== 'MethodDefinition' || ALLOWED.includes(n.key.name) ) return;
             const body = s.slice(n.start, n.end);
             for( const m of body.matchAll(/\.style\.(?:top|bottom)\s*=(?!=)|Object\.assign\([^,]*\.style\s*,\s*\{[^}]*\b(?:top|bottom)\s*:/g) )
@@ -283,7 +286,7 @@ const RULES = [
         });
         // (a menu moved only to stay on what opened it: _shiftBox from followAnchor; its zone, its
         // cascade's — _zoneOf of menuEl._zoneEl —, read only where it's placed and followed)
-        walk(acorn.parse(s, { ecmaVersion: 2022, sourceType: 'module' }), n => {
+        walk(acorn.parse(s, { ecmaVersion: 'latest', sourceType: 'module' }), n => {
             if( n.type !== 'MethodDefinition' ) return;
             const body = s.slice(n.start, n.end), name = n.key.name;
             for( const m of body.matchAll(/this\._shiftBox\(/g) ) if( name !== 'followAnchor' ) out.push({ index: n.start + m.index, text: name + ': ' + m[0] });
@@ -325,7 +328,6 @@ const EXCEPTIONS = [
     ['store', 'src/history-explorer-card.js', 'pconfig.entities             =', 'the card creates the list the store then manages'],
     ['chart-redraw', 'src/card-charts.js', 'g.chart.update(duration)', "redrawChart itself: the one place a chart is drawn again"],
     ['graph-gestures', 'src/history-explorer-card.js', 'addEventListener(', "the card's background's fade when the theme switches (transitionend): no gesture — its colors read again once it's over"],
-    ['graph-gestures', 'src/card-gestures.js', 'addEventListener(', 'a mode (the cut, the magnifier): a press anywhere on the page or Escape ends it — the page, not a graph (listenOutsideGraphs)'],
     ['datasets', 'src/card-values.js', 'chart.data.datasets', "the values read a curve's own data there (its unit, its scale, its period, its color, hidden), never change it"],
     ['rendering', 'src/card-toolbar.js', 'getComputedStyle', "the toolbar's own layout"],
     ['rendering', 'src/card-menus.js', 'getComputedStyle', "a menu's own layout"],

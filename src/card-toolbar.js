@@ -55,14 +55,15 @@ function rangeControlsHtml(i, invertZoom)
     // (each magnifier twice as large under the pointer — a mouse, a pen above the screen, a
     // finger while it presses —, drawn over its neighbours, the layout unchanged, so as to see
     // what is clicked: hec-big, see wireToolbar)
+    const _magnifier = (id, symbol, margin) => `<button id="${id}" class="hec-mag" style="${BUTTON_STYLE};margin-${margin};height:30px;padding:0;vertical-align:top">${magnifierSvg(symbol, undefined, 20)}</button>`;
     return `<style>.hec-mag svg{position:relative;z-index:2;transition:transform .12s}.hec-mag.hec-big svg{transform:scale(2)}</style>` +
-        `<button id="bz_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:4px;height:30px;padding:0;vertical-align:top">${magnifierSvg('xy', undefined, 20)}</button>${menuBoxHtml(`ez_${i}`)}` +
-        `<button id="b${invertZoom ? 5 : 4}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-right:2px;height:30px;padding:0;vertical-align:top">${magnifierSvg('out', undefined, 20)}</button>` +
+        _magnifier(`bz_${i}`, 'xy', 'right:4px') + menuBoxHtml(`ez_${i}`) +
+        _magnifier(`b${invertZoom ? 5 : 4}_${i}`, 'out', 'right:2px') +
         // (the range: a button showing it, its chevron after it, opening and closing the menu of
         // the ranges — ey_N, a menu as the card's others, the chevron as the options': a click
         // confirmed single; a double-click, the default range)
         `<button id="by_${i}" style="${BUTTON_STYLE};height:30px;padding:0 2px;white-space:nowrap;vertical-align:top"><span style="display:inline-block;max-width:${RANGE_WIDTH.whole};overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:center"></span>${CHEVRON_SVG}</button>${menuBoxHtml(`ey_${i}`)}` +
-        `<button id="b${invertZoom ? 4 : 5}_${i}" class="hec-mag" style="${BUTTON_STYLE};margin-left:5px;height:30px;padding:0;vertical-align:top">${magnifierSvg('in', undefined, 20)}</button>`;
+        _magnifier(`b${invertZoom ? 4 : 5}_${i}`, 'in', 'left:5px');
 }
 
 // Toolbar i (#tb_N), the card's or the info panel's: a CSS grid of its time buttons and range
@@ -329,16 +330,14 @@ export class CardToolbar
     // the range in the form chosen, and in the shortest one
     _fitDateForm(i, tbw, dl, dr, bxEl, byEl)
     {
-        const _mw = el => this._naturalWidth(el);
         // (measured long, then short)
-        if( bxEl && this.i18n._styleDateLong ) this._showStartDate(bxEl, this.i18n._styleDateLong);
-        if( byEl ) byEl.style.maxWidth = RANGE_WIDTH.whole;
-        const dlwLong = _mw(dl);
-        const drwLong = _mw(dr);
-        if( bxEl && this.i18n._styleDateShort ) this._showStartDate(bxEl, this.i18n._styleDateShort);
-        if( byEl ) byEl.style.maxWidth = RANGE_WIDTH.short;
-        const dlwShort = _mw(dl);
-        const drwShort = _mw(dr);
+        const _measured = (fmt, range) => {
+            if( bxEl && fmt ) this._showStartDate(bxEl, fmt);
+            if( byEl ) byEl.style.maxWidth = range;
+            return [dl, dr].map(el => this._naturalWidth(el));
+        };
+        const [dlwLong, drwLong] = _measured(this.i18n._styleDateLong, RANGE_WIDTH.whole);
+        const [dlwShort, drwShort] = _measured(this.i18n._styleDateShort, RANGE_WIDTH.short);
 
         const _forms = [{ need: dlwLong + drwLong, fmt: this.i18n._styleDateLong, range: RANGE_WIDTH.whole, dlw: dlwLong, drw: drwLong },
                         { need: dlwShort + drwLong, fmt: this.i18n._styleDateShort, range: RANGE_WIDTH.whole, dlw: dlwShort, drw: drwLong },
@@ -458,6 +457,13 @@ export class CardToolbar
     exportFile(ids, at)
     {
         this.csvExporter.exportFile(this, ids, at);
+    }
+
+    // The states kept on this device of entities ids, not recorded, exported to a file, a message as
+    // exportFile's
+    exportKept(ids, at)
+    {
+        this.keptExporter.exportFile(this, ids, at);
     }
 
     // The list of entities ids — what the entity selector knows of each, now — exported to a
@@ -592,10 +598,10 @@ export class CardToolbar
     // A bar graph's interval button — its interval, a chevron: it opens the interval menu
     // (listenMenuButton, as the range's) — placed by its chart, in its top row (Chart.js
     // hecTopControl)
-    createIntervalSelectorHtml(gid, selected)
+    createIntervalSelectorHtml(gid, config)
     {
-        return `<button id='bd-${gid}' style="${BUTTON_STYLE};position:absolute;left:0;top:0;width:${this.intervalSelectorWidth()}px;padding:0 2px;white-space:nowrap;background-color:${this.pconfig.closeButtonColor}">` +
-            `<span style="display:inline-block;max-width:${this.intervalSelectorWidth() - 22}px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle">${this._intervalLabel(selected)}</span>${CHEVRON_SVG}</button>`;
+        return `<button id='bd-${gid}' style="${BUTTON_STYLE};position:absolute;left:0;top:0;width:${this.intervalSelectorWidth()}px;padding:0 2px;white-space:nowrap;background-color:${this.graphColors(config).closeButton}">` +
+            `<span style="display:inline-block;max-width:${this.intervalSelectorWidth() - 22}px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle">${this._intervalLabel(config._graphInterval)}</span>${CHEVRON_SVG}</button>`;
     }
 
 }

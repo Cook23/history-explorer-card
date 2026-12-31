@@ -17,7 +17,7 @@
             "incompatible_type": "Incompatibel",
             "add": "Toevoegen",
             "duplicate": "Dupliceren",
-            "infopanel_conflict": "Conflict met de YAML-parameter defaultInfoPanel:",
+            "options_conflict": "Opties voor alle kaarten, op meerdere daarvan verschillend ingesteld — stel ze op één kaart in:",
             "new_version": "nieuw"
         },
         "menu": {
@@ -25,6 +25,7 @@
             "export_entities": "Lijst entiteiten",
             "export_all_entities": "Lijst alle entiteiten",
             "export_stats": "Statistieken",
+            "export_kept": "Live",
             "export_none": "Geen gegevens in deze periode",
             "export_failed": "Export mislukt, probeer opnieuw",
             "export_yaml": "YAML",
@@ -175,5 +176,19 @@
             "monthly": "Maand",
             "rawline": "Ruw"
         }
+    },
+    "colors": {
+        "red": "rood",
+        "green": "groen",
+        "blue": "blauw",
+        "yellow": "geel",
+        "orange": "oranje",
+        "purple": "paars",
+        "pink": "roze",
+        "brown": "bruin",
+        "white": "wit",
+        "black": "zwart",
+        "grey": "grijs",
+        "turquoise": "turkoois, turquoise, cyaan"
     }
 }

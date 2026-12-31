@@ -6,8 +6,8 @@ import "../deps/timeline.js";
 import "../deps/md5.js"
 import "../deps/FileSaver.js"
 
-import { HistoryCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "./history-csv-exporter.js";
-import { parseColor, buttonsColor, UI_COLOR_DEFAULTS, TRANSPARENT } from "./history-default-colors.js";
+import { HistoryCSVExporter, KeptCSVExporter, StatisticsCSVExporter, EntitiesCSVExporter } from "./history-csv-exporter.js";
+import { parseColor, buttonsColor, UI_COLOR_DEFAULTS } from "./history-default-colors.js";
 import { setLanguage, i18n } from "./languages.js";
 import { EntityStore } from "./history-entity-store.js";
 import { CardConfig, namesGiven } from "./card-config.js";
@@ -25,7 +25,7 @@ import { CardMenus, watchDensity, repaintMagnifierStrokes, MENU_MAX_HEIGHT_VH } 
 import { CardStorage, localGestures, versionIsNew, unrecordedEntities } from "./card-storage.js";
 import { CardValues } from "./card-values.js";
 import { CardYaml } from "./card-yaml.js";
-import { withLook, OPTION_DEFAULTS, PERSISTENCE_CATEGORIES, UI_PLACES, CARD_SETTINGS, TOOLBARS } from "./history-options.js";
+import { lookParts, OPTION_DEFAULTS, PERSISTENCE_CATEGORIES, UI_PLACES, CARD_SETTINGS, TOOLBARS } from "./history-options.js";
 import { GESTURE_SETTINGS, clampGesture, applyGestures } from "./gesture-settings.js";
 import "./history-info-panel.js"
 import { Version } from "./version.js";
@@ -48,6 +48,7 @@ export class HistoryCardState {
         this.stateMap = new Map();
 
         this.csvExporter = new HistoryCSVExporter();
+        this.keptExporter = new KeptCSVExporter();
         this.statsExporter = new StatisticsCSVExporter();
         this.entitiesExporter = new EntitiesCSVExporter();
 
@@ -59,7 +60,6 @@ export class HistoryCardState {
         this.ui.inputField    = [];
         this.ui.darkMode      = false;
         this.ui.hideHeader    = false;
-        this.ui.hideInterval  = false;
         this.ui.hideSelector  = false;
         this.ui.stickyTools   = 0;
         this.ui.wideInterval  = false;
@@ -68,15 +68,9 @@ export class HistoryCardState {
         this.i18n.valid                = false;
         this.i18n.styleTimeTicks       = '';
         this.i18n.styleDateTicks       = '';
-        this.i18n.styleDateTimeTooltip = '';
         this.i18n.styleTimeTooltip     = '';
 
         this.pconfig = {};
-        this.pconfig.graphLabelColor      = '#333';
-        this.pconfig.graphGridColor       = TRANSPARENT;
-        this.pconfig.cursorLineColor      = TRANSPARENT;
-        this.pconfig.showTooltipColors    = [true, true];
-        this.pconfig.closeButtonColor     = undefined;
         this.pconfig.graphs               = {};
         this.pconfig.groups               = {};
         this.pconfig.nextDefaultColor     = 0;
@@ -108,14 +102,12 @@ export class HistoryCardState {
 
         this._drag = null;   // label or graph being dragged (_onDragStart)
         this._lastBuildMs = 0;   // what drawing the graphs again last took (scheduleAutoRefresh)
-        this._drawTid = 0;       // the graphs to be drawn again from the cache (_drawSoon)
+        this._timers = new Map();   // the timers waiting (see later)
 
-        // (the time range, in minutes, and the time labels' step asked for it: card-timerange.js)
-        this.activeRange = { minutes: 24 * 60, tickStepSize: 1, tickStepUnit: 'hour' };
-
-        this.statistics = {};
-        this.statistics.enabled = false;
-        this.statistics.period = undefined;
+        // (the time range, in minutes; the time labels' step each graph was drawn with, by its options:
+        // card-timerange.js)
+        this.activeRange = { minutes: 24 * 60 };
+        this._timeTicksApplied = new WeakMap();
 
         this.id = "";
 
@@ -130,8 +122,6 @@ export class HistoryCardState {
         this._this = null;
         this.contentValid = false;
         this.entitiesPopulated = false;
-        this.iid = 0;
-        this._autoRefreshTid = 0;
         this.lastWidth = 0;
 
         this.databaseCallback = null;
@@ -154,17 +144,20 @@ export class HistoryCardState {
     // --------------------------------------------------------------------------------------
 
     // Dark or light: Home Assistant's theme (or a dark background behind the card), unless
-    // uimode says; then the colors of the labels, grid and cursor line (uiColors, else the
-    // mode's)
+    // uimode says
     applyTheme(darkBackground = false)
     {
-        const P = this.pconfig;
         this.ui.darkMode = this.themeIsDark(darkBackground);
+    }
 
+    // The colors of a graph of options config — its labels', its grid lines', its cursor line's, its
+    // interval selector's (uiColors, else dark or light mode's; the cursor line's: the grid lines')
+    graphColors(config)
+    {
         const _theme = this.ui.darkMode ? 'dark' : 'light';
-        P.graphLabelColor = parseColor(P.uiColors.labels ?? UI_COLOR_DEFAULTS.labels[_theme]);
-        P.graphGridColor  = parseColor(P.uiColors.gridLines ?? UI_COLOR_DEFAULTS.gridLines[_theme]);
-        P.cursorLineColor = parseColor(P.uiColors.cursorLine ?? P.graphGridColor);
+        const gridLines = parseColor(config.gridLinesColor ?? UI_COLOR_DEFAULTS.gridLines[_theme]);
+        return { labels: parseColor(config.labelsColor ?? UI_COLOR_DEFAULTS.labels[_theme]), gridLines, cursorLine: parseColor(config.cursorLineColor) ?? gridLines,
+                 closeButton: parseColor(config.closeButtonColor ?? UI_COLOR_DEFAULTS.closeButton) };
     }
 
     // Dark or not: Home Assistant's theme (or a dark background behind the card), unless
@@ -264,21 +257,21 @@ export class HistoryCardState {
             this._densityWatch = watchDensity(() => repaintMagnifierStrokes(this._this));
 
             // Set auto refresh interval, if any (the content's own, as above)
-            clearInterval(this._refreshTimer);
-            this._refreshTimer = this.pconfig.refreshInterval ? setInterval(this.refresh.bind(this), this.pconfig.refreshInterval * 1000) : null;
+            if( this.pconfig.refreshInterval ) this.every('refreshInterval', this.pconfig.refreshInterval * 1000, () => this.refresh());
 
         }
     }
 
     // The card let go — off the page for good, see HistoryExplorerCard disconnectedCallback —:
-    // what its content started stopped (its timers, its observers), its graphs' charts
-    // destroyed — nothing of it left running
+    // what its content started stopped (its timers, its modes, its observers), its graphs' charts
+    // destroyed — nothing of it left running. What waited to be saved is
     letGo()
     {
-        clearInterval(this.iid); this.iid = null;
-        clearTimeout(this._buildAgainTid);
-        clearTimeout(this._readAgainTid);
-        clearInterval(this._refreshTimer); this._refreshTimer = null;
+        if( this.isWaiting('save') ) this.writeLocalState();
+        this.endCut();
+        this.endZoomMode();
+        for( const name of [...this._timers.keys()] ) this.stopTimer(name);
+        this._timers = null;
         this._densityWatch?.(); this._densityWatch = null;
         this._layoutWatch?.(); this._layoutWatch = null;
         this.clearGraphs();
@@ -287,21 +280,78 @@ export class HistoryCardState {
         this.contentValid = false;
     }
 
+    // --------------------------------------------------------------------------------------
+    // The card's timers: started and stopped here only, each by its name — started again, the
+    // one waiting under that name replaced —, all stopped by letGo, none started after it
+    // --------------------------------------------------------------------------------------
+
+    // fn once, ms from now
+    later(name, ms, fn)
+    {
+        this._startTimer(name, fn, f => { const id = setTimeout(f, ms); return () => clearTimeout(id); });
+    }
+
+    // fn once, at the page's next frame
+    onFrame(name, fn)
+    {
+        this._startTimer(name, fn, f => { const id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); });
+    }
+
+    // fn once, when the page is free, max ms from now at the latest (a browser that can't tell:
+    // a frame later)
+    whenFree(name, max, fn)
+    {
+        if( typeof window.requestIdleCallback !== 'function' ) return this.later(name, 16, fn);
+        this._startTimer(name, fn, f => { const id = window.requestIdleCallback(f, { timeout: max }); return () => window.cancelIdleCallback(id); });
+    }
+
+    // fn every ms, until stopped
+    every(name, ms, fn)
+    {
+        this.stopTimer(name);
+        if( !this._timers ) return;
+        const id = setInterval(fn, ms);
+        this._timers.set(name, () => clearInterval(id));
+    }
+
+    // Let go (letGo): nothing of it runs any more
+    isLetGo()
+    {
+        return !this._timers;
+    }
+
+    // Is a timer of that name waiting?
+    isWaiting(name)
+    {
+        return !!this._timers?.has(name);
+    }
+
+    stopTimer(name)
+    {
+        this._timers?.get(name)?.();
+        this._timers?.delete(name);
+    }
+
+    _startTimer(name, fn, start)
+    {
+        this.stopTimer(name);
+        this._timers?.set(name, start(() => { this._timers.delete(name); fn(); }));
+    }
+
     updateContent()
     {
         if( !this.contentValid ) {
             let width = this.cardWidth();
             if( width > 0 && namesGiven(this._hass) ) {
-                clearInterval(this.iid);
+                this.stopTimer('width');
                 // (an error: made again later, never left half made — see buildAgain)
                 const _card = this._this;
                 this.createContent().then(() => { _card.failures = 0; }, e => {
                     console.error('history-explorer-card createContent error:', e);
                     if( !this.contentValid ) return;
                     _card.failures++;
-                    this._buildAgainTid = setTimeout(() => _card.buildAgain(), pauseAfter(_card.failures, TRY_AGAIN_MS));
+                    this.later('buildAgain', pauseAfter(_card.failures, TRY_AGAIN_MS), () => _card.buildAgain());
                 });
-                this.iid = null;
             }
         }
     }
@@ -314,9 +364,8 @@ export class HistoryCardState {
     {
         if( this.i18n.valid ) return;
 
-        let locale = this._hass.language ? this._hass.language : 'en-GB';
+        let locale = this._hass.language || 'en-GB';
 
-        setLanguage(locale);
         showTimesIn(shownTimeZone(this._hass));
         // (the default title in the user's language: "(new)" translated)
         if( this.ui.defaultTitle && versionIsNew ) this.byId('maincard')?.setAttribute('header', defaultTitle());
@@ -325,7 +374,7 @@ export class HistoryCardState {
 
         const ds = getLocalizedDateString(locale, { dateStyle: 'medium' });
         const dt = ( ds[0] == 'D' ) ? 'D MMM' : 'MMM D';
-        this.i18n.styleDateTicks = this.pconfig.timeTickShortDate ? 'D' : dt;
+        this.i18n.styleDateTicks = dt;
         this.i18n._styleDateLong = ds;
         this.i18n._styleDateShort = dt;
 
@@ -338,7 +387,6 @@ export class HistoryCardState {
 
         this.i18n.styleTimeTicks = getLocalizedDateString(locale, { timeStyle: 'short' });
         this.i18n.styleTimeTooltip = getLocalizedDateString(locale, { timeStyle: 'medium' });
-        this.i18n.styleDateTimeTooltip = this.i18n.styleDateTicks + ', ' + this.i18n.styleTimeTooltip;
 
         this.i18n.valid = true;
     }
@@ -619,8 +667,8 @@ class HistoryExplorerCard extends HTMLElement
         if( !this.instance.i18n.valid )
             this.instance.initLocalization();
 
-        if( !this.instance.contentValid && !this.instance.iid )
-            this.instance.iid = setInterval(this.instance.updateContent.bind(this.instance), 100);
+        if( !this.instance.contentValid && !this.instance.isWaiting('width') )
+            this.instance.every('width', 100, () => this.instance.updateContent());
 
         this.instance.onStatesChanged();
 
@@ -635,7 +683,7 @@ class HistoryExplorerCard extends HTMLElement
     setConfig(config)
     {
         // (look: a set of options given at once — see history-options.js)
-        this.config = withLook(config);
+        this.config = lookParts(config).card;
         // (as written — what the YAML export compares with, see card-yaml.js)
         this.yamlConfig = config;
         this.configSet = true;
@@ -655,24 +703,25 @@ class HistoryExplorerCard extends HTMLElement
             this.instance = new HistoryCardState();
 
         this.instance._hass = hass;
+        // (before the configuration: a color's name in it is read in the card's language)
+        setLanguage(hass.language);
 
         this.instance.g_id = 0;
 
         this.instance.pconfig.graphs = {};
         this.instance.pconfig.groups = {};
 
+        this.instance.applyConfig(config);
+
         const _graphs = this.instance.yamlGraphs(config);
         if( _graphs )
             this.instance.buildGraphListFromConfig(_graphs);
 
-        this.instance.applyConfig(config);
         // (the card's own: what's saved and how, the info panel)
         this.instance.pconfig.yamlDefaultTimeRange =   config.defaultTimeRange;
         this.instance.pconfig.yamlSettings = Object.fromEntries(Object.values(CARD_SETTINGS).map(({ option, yaml }) => [option, yaml ? yaml(config) : config[option]]));
         this.instance.pconfig.enableMultidevicePersistence = this.instance.normalizePersistenceCategories(config.enableMultidevicePersistence, PERSISTENCE_CATEGORIES, 'enableMultidevicePersistence');
         this.instance.pconfig.enablePersistence = this.instance.normalizePersistenceCategories(config.enablePersistence, PERSISTENCE_CATEGORIES, 'enablePersistence');
-
-        this.instance.pconfig.closeButtonColor = parseColor(config.uiColors?.closeButton ?? UI_COLOR_DEFAULTS.closeButton);
 
         this.instance.pconfig.infoPanelConfig = config.infoPanel;
         this.instance.pconfig.defaultInfoPanel = config.defaultInfoPanel;
@@ -707,7 +756,6 @@ class HistoryExplorerCard extends HTMLElement
                          : `style="color:var(--primary-text-color);background-color:var(--card-background-color);border:1px solid var(--secondary-text-color,#888);border-radius:2px"`;
 
         this.instance.ui.hideHeader = header === 'hide';
-        this.instance.ui.hideInterval = config.uiLayout?.interval === 'hide';
 
         // Generate card html
 

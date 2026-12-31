@@ -57,16 +57,17 @@ function _heard(st)
 
 // Home Assistant's message (subscribe_entities, its compressed form): a, the states as they are
 // at first; c, what changed of one — s its state, a its attributes, lc, lu when (s): lc alone,
-// both —, '-' the attributes gone
+// both —, '-' the attributes gone. The first ones: others may have been missed since the last one heard
+// (heardUntil: its time) — the page closed, the device asleep
 function _message({ a, c })
 {
     for( const [id, x] of Object.entries(a ?? {}) )
-        _heard({ entity_id: id, state: x.s, attributes: x.a, last_changed: _iso(x.lc), last_updated: _iso(x.lu ?? x.lc) });
+        _heard({ entity_id: id, state: x.s, attributes: x.a, last_changed: _iso(x.lc), last_updated: _iso(x.lu ?? x.lc), heardUntil: STATES.get(id)?.at(-1)?.last_updated });
     for( const [id, { '+': x = {}, '-': gone }] of Object.entries(c ?? {}) ) {
         const p = STATES.get(id)?.at(-1);
         if( !p ) continue;
         const _gone = gone?.a ?? [], attributes = Object.fromEntries(Object.entries({ ...p.attributes, ...x.a }).filter(([k]) => !_gone.includes(k)));
-        _heard({ ...p, state: x.s ?? p.state, attributes, last_changed: x.lc ? _iso(x.lc) : p.last_changed, last_updated: x.lc ?? x.lu ? _iso(x.lc ?? x.lu) : p.last_updated });
+        _heard({ ...p, heardUntil: undefined, state: x.s ?? p.state, attributes, last_changed: x.lc ? _iso(x.lc) : p.last_changed, last_updated: x.lc ?? x.lu ? _iso(x.lc ?? x.lu) : p.last_updated });
     }
 }
 

@@ -3,11 +3,28 @@
 // Y axis' margins, the sizes, the theme, the toolbar, the entity selector's filters, the
 // present's offset, the time ranges, the entity options' priorities, an angle by its state
 // class, the statistics' period
+const fs = require('fs');
+const path = require('path');
 const { openCard } = require('./lib.cjs');
 
 const H = 3600;
 // (a color as the browser writes it: to compare two written differently)
 const CSS = `const css = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; return x.fillStyle; };`;
+
+// The five icons a README's options table ends each option with — where it can be set, empty
+// elsewhere (tools/docs-images/level-icons.cjs): the card, entityOptions, beside a group:, an item, an entity —, as the
+// lists of history-options.js (O) say; the options that aren't in them: their own
+const OWN_SCOPES = { look: 'COGIE', title: 'I', entities: 'I', group: 'I', options: 'GI', entity: 'E', attribute: 'E', show: 'COGIE', type: 'OIE', exclude: 'CGIE',
+                     defaultInfoPanel: 'A', infoPanel: 'A' };
+function scopeBoxes(option, O)
+{
+    const [block, key] = option.split('.');
+    const k = !key ? option : O.BLOCK_KEYS[block]?.[key] ?? ( block === 'tooltip' ? key === 'behavior' ? 'tooltipBehavior' : O.CURVE_TOOLTIP_FIELDS.find(f => f === key + 'Tooltip') : undefined );
+    const s = OWN_SCOPES[option] ?? ( block === 'gestures' ? 'A' : null ) ?? ( O.ENTITY_ONLY_KEYS.includes(k) ? 'OE' : O.GRAPH_ONLY_KEYS.includes(k) ? 'CGI' : O.GRAPH_OPTION_KEYS.includes(k) ? 'COGIE' : 'C' );
+    if( s === 'A' ) return null;
+    const _levels = c => [...'COGIE'].map(b => s.includes(b) ? b : c);
+    return `<img src="https://github.com/Cook23/history-explorer-card/raw/v1.3-dev/images/levels/${_levels('-').join('')}.svg" alt="${_levels('·').join(' ')}" height="16">`;
+}
 
 module.exports = async function()
 {
@@ -81,7 +98,7 @@ module.exports = async function()
             return r.line === 180 && r.bar === 144 && r.bars === 14 ? true : JSON.stringify(r);
         });
         await t.step('uimode: dark — the dark theme\'s colors, whatever Home Assistant\'s', async () => {
-            const r = await t.E(`({ dark: el.instance.ui.darkMode, labels: el.instance.pconfig.graphLabelColor })`);
+            const r = await t.E(`({ dark: el.instance.ui.darkMode, labels: el.instance.graphColors(graphAt(0).graphConfig).labels })`);
             return r.dark === true ? true : JSON.stringify(r);
         });
         await t.step('uiLayout.invertZoom: the magnifiers − and + work the other way round — the left one zooms in', async () => {
@@ -182,7 +199,7 @@ module.exports = async function()
             const r = await t.E(`(()=>{ const gs = el.instance.graphsInDisplayOrder(), I = el.instance;
                 return { n: gs.length, linked: I.sameGroup(gs[0], gs[1]), apart: I.sameGroup(gs[1], gs[2]),
                          titles: gs.map(g => I.graphConfig(g)?.title), ymax: gs.map(g => I.graphOption(g, 'ymax') ?? null),
-                         height: gs.map(g => I.graphOption(g, 'height') ?? null), chain: !!gs[1].chart.options.linkMarkerVisible && !gs[2].chart.options.linkMarkerVisible }; })()`);
+                         height: gs.map(g => I.graphOption(g, 'lineGraphHeight') ?? null), chain: !!gs[1].chart.options.linkMarkerVisible && !gs[2].chart.options.linkMarkerVisible }; })()`);
             return r.n === 3 && r.linked && !r.apart && r.titles.join() === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]'
                 && r.height[0] === 90 && r.height[1] === 90 && r.height[2] !== 90 && r.chain ? true : JSON.stringify(r);
         });
@@ -365,7 +382,7 @@ module.exports = async function()
         await t.step('the export of a group: read again, the same block, each graph its options, the group\'s alignment the block\'s, its graphs lined up with each other', async () => {
             const r = await t.E(`(()=>{ const gs = el.instance.graphsInDisplayOrder(), I = el.instance;
                 return { n: gs.length, linked: I.sameGroup(gs[0], gs[1]), apart: I.sameGroup(gs[1], gs[2]), titles: gs.map(g => I.graphConfig(g)?.title).join(),
-                         ymax: gs.map(g => I.graphOption(g, 'ymax') ?? null), height: gs.map(g => I.graphOption(g, 'height') ?? null),
+                         ymax: gs.map(g => I.graphOption(g, 'ymax') ?? null), height: gs.map(g => I.graphOption(g, 'lineGraphHeight') ?? null),
                          block: I.groupConfig(gs[0])?.alignment, inner: gs.slice(0, 2).map(g => I.graphConfig(g)?.alignment ?? null),
                          width: gs.map(g => g.entities[0].width) }; })()`);
             return r.n === 3 && r.linked && !r.apart && r.titles === 'Power,Doors,Tank' && JSON.stringify(r.ymax) === '[5000,null,77]' && r.height[0] === 90 && r.height[1] === 90
@@ -623,10 +640,38 @@ module.exports = async function()
             return JSON.stringify(r) === '[[59,59],[10,10]]' ? true : JSON.stringify(r);
         });
         await d.step('timeTicks.density: auto, the default — low, medium, then high as the card is wider; one set, itself at any width', async () => {
-            const r = await d.E(`(()=>{ const I = el.instance, P = I.pconfig, at = () => [400, 1000, 1500].map(w => I.computeTickDensity(w)), a = [P.timeTickDensity, ...at()]; P.timeTickDensity = 'higher'; const b = at(); P.timeTickDensity = 'auto'; return [a, b]; })()`);
+            const r = await d.E(`(()=>{ const I = el.instance, at = v => [400, 1000, 1500].map(w => I.computeTickDensity(w, v)), a = graphAt(0).graphConfig.timeTickDensity; return [[a, ...at(a)], at('higher')]; })()`);
             return JSON.stringify(r) === '[["auto",4,3,2],[1,1,1]]' ? true : JSON.stringify(r);
         });
         done(await c.close()); done(await d.close());
+    }
+
+    // ── The scope of each option ──
+    {
+        const O = await import('../src/history-options.js'), _wrong = [];
+        for( const f of ['README.md', 'README_Full.md'] )
+            for( const table of fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('| Option | Description |').slice(1) ) {
+                // (the options for all the cards: their own table, without icons)
+                const _all = table.includes('`infoPanel`');
+                for( const l of table.split('\n').slice(2, table.split('\n').findIndex(( x, i ) => i > 0 && !x.startsWith('|'))) )
+                    for( const [, o] of l.split(' | ')[0].split('<br>')[0].matchAll(/`([^`]+)`/g) ) {
+                        const _boxes = scopeBoxes(o, O), _cell = l.split(' | ')[0];
+                        if( _boxes ? !_cell.endsWith(`<br>${_boxes}`) || !fs.existsSync(path.join(__dirname, '..', _boxes.match(/images[^"]+/)[0])) : /images\/levels/.test(_cell) || !_all ) _wrong.push(`${f} ${o}: ${_boxes ?? 'for all the cards'}`);
+                    }
+            }
+        if( _wrong.length ) failed++; else passed++;
+        console.log(`  ${_wrong.length ? '✗' : '✓'} the READMEs' options tables: each option's icons, the levels the card takes it at, their images there${_wrong.length ? '\n      ' + _wrong.join('\n      ') : ''}`);
+
+        // (a graph's options set on an entity, in entityOptions: its graph's)
+        const own = { axisAddMarginMin: true, axisAddMarginMax: true, legendPosition: 'left' };
+        const t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24h', entityOptions: { 'sensor.power_kw': own },
+            graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', ...own }] }, { type: 'line', entities: [{ entity: 'sensor.power_kw' }] }, { type: 'line', options: own, entities: [{ entity: 'sensor.rain' }] },
+                     { type: 'line', entities: [{ entity: 'sensor.tank' }] }] }, { mock: { series: true } });
+        await t.step('axisAddMarginMin / Max, legendPosition: on an entity, in entityOptions, on an item — that graph only', async () => {
+            const r = await t.E(`[0, 1, 2, 3].map(i => { const o = graphAt(i).chart.options, k = o.scales.yAxes[0].ticks; return [k.hecMarginMin, k.hecMarginMax, o.legend.hecPosition].join(); })`);
+            return JSON.stringify(r) === '["true,true,left","true,true,left","true,true,left","false,false,top"]' ? true : JSON.stringify(r);
+        });
+        done(await t.close());
     }
 
     return { passed, failed };

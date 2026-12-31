@@ -38,7 +38,7 @@ module.exports = async function()
             const a = I.exportAvailability(g.entities.map(e => e.entity)).history, f = await file();
             const type = window.__saved?.type;
             const past = (() => { const w = [I.startTime, I.endTime]; [I.startTime, I.endTime] = w.map(x => window.HXLocal_moment(x).subtract(3, 'hour').format()); const n = I.exportAvailability(g.entities.map(e => e.entity)).history; [I.startTime, I.endTime] = w; return n; })();
-            I.pconfig.exportAttributes = true; const fa = await file(); I.pconfig.exportAttributes = false;
+            I.pconfig.cardOptions.exportAttributes = true; const fa = await file(); I.pconfig.cardOptions.exportAttributes = false;
             return { a, past, type, heads: f.filter(x => /^climate/.test(x)), num: _num(f), headsA: fa.filter(x => /^climate/.test(x)), numA: _num(fa) }; })()`);
         return r.a >= 1 && r.past === 1 && /^text\/csv/.test(r.type ?? '') && r.heads.join() === 'climate.salon.current_temperature' && r.num > 10
             && r.headsA.join() === 'climate.salon.current_temperature' && r.numA > 10 ? true : JSON.stringify(r);

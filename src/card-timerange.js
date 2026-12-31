@@ -3,12 +3,12 @@
 // the room kept on the right for linked graphs). Part of HistoryCardState (added to it in
 // history-explorer-card.js).
 
-import { maxOf } from "./history-arrays.js";
+import { maxOf, minOf } from "./history-arrays.js";
 import { paintMagnifier } from "./card-menus.js";
 import { perf } from "./card-perf.js";
 import { i18n } from "./languages.js";
 import { HOUR_MS, utcText } from "./history-series.js";
-import { ZOOM_BOX_MODES, TICK_DENSITIES, TIME_RANGES, YEAR_HOURS, GROUP_ALIGNMENT } from "./history-options.js";
+import { ZOOM_BOX_MODES, TICK_DENSITIES, TIME_RANGES, YEAR_HOURS, GROUP_ALIGNMENT, GRAPH_DEFAULTS } from "./history-options.js";
 const moment = window.HXLocal_moment;
 const Chart = window.HXLocal_Chart;
 
@@ -47,7 +47,7 @@ const REAL_TIME_STEPS = {
 
 // The time labels' step — a number and its unit (m: minutes, h: hours, d: days, o: months) —,
 // by density (TICK_DENSITIES: from the most labels to the fewest), one per range of TICK_RANGES
-// (hours); beyond them, see setStepSize
+// (hours); beyond them, see timeTicksAsked
 const _columns = s => s.trim().split(/ +/);
 const TICK_RANGES = _columns(
     '  1   2   3   4   5   6   7   8   9  10  11  12  24  48  72 96 120 144 168 336 504 720 2184 4368 8760').map(Number);
@@ -102,19 +102,20 @@ export class CardTimeRange
     // time; set before the graphs are first built, so their time axis has it from the start
     setEndWindow(gap = 0, follow = false)
     {
-        const t1 = Math.floor(( this.realTimeEnd() + gap ) / 1000) * 1000;
-        this._setWindow(t1 - this.rangeMs(), t1, follow);
+        const P = this.realTimeEnd(), t1 = Math.floor(( P + gap ) / 1000) * 1000;
+        this._setWindow(t1 - this.rangeMs(), t1, P, follow);
     }
 
     // The window set from t0 to t1 (ms; to the second, UTC: utcText), then settled (_settleWindow)
-    // — follow: the window following the present (real time), not one the user sets (see
-    // windowSets)
-    _setWindow(t0, t1, follow = false)
+    // — end: the end (realTimeEnd) it was placed from, read once: read again, the time passed
+    // since would count; follow: the window following the present (real time), not one the user
+    // sets (see windowSets)
+    _setWindow(t0, t1, end = this.realTimeEnd(), follow = false)
     {
         this.startTime = utcText(t0);
         this.endTime = utcText(t1);
         if( !follow ) this._windowSets = this.windowSets() + 1;
-        this._settleWindow();
+        this._settleWindow(end);
     }
 
     // Until when the window has something to show (ms): its end, or now when that's before it
@@ -138,9 +139,9 @@ export class CardTimeRange
     // none: now; negative: the end, before now) —, the window following them as they
     // come with the time it shows after the end kept (state.realTimeGap); else the
     // history, the window staying where it is. The toolbar shows both (showRealTime)
-    _settleWindow()
+    _settleWindow(_end)
     {
-        const _end = this.realTimeEnd(), _limit = _end + this.graduationMs(), [_t0, _t1] = this.windowTimes();
+        const _limit = _end + this.graduationMs(), [_t0, _t1] = this.windowTimes();
         if( _t1 > _limit ) {
             this.startTime = utcText(_t0 - ( _t1 - _limit ));
             this.endTime = utcText(_limit);
@@ -152,11 +153,12 @@ export class CardTimeRange
         this.showRealTime();
     }
 
-    // A graduation of the time axis, in ms: its step, as Chart.js drew it (timeTickStep)
+    // A graduation of the time axis, in ms: its step, as Chart.js drew it (timeTickStep) — the
+    // shortest of the graphs' (each its own density: timeTicks.density)
     graduationMs()
     {
-        const [n, unit] = this.timeTickStep();
-        return moment.duration(n, unit).asMilliseconds() || 0;
+        const _steps = ( this.graphs.length ? this.graphs.map(g => g.graphConfig) : [GRAPH_DEFAULTS] ).map(c => this.timeTickStep(c));
+        return minOf(_steps.map(s => moment.duration(s.stepSize, s.unit).asMilliseconds())) || 0;
     }
 
     // The window starting at the start of day (YYYY-MM-DD, the calendar — openCalendar), as
@@ -202,7 +204,7 @@ export class CardTimeRange
             // it: on it, a move too small for another '>')
             end = dir > 0 ? ( P - ( start + span ) < ( 1 - STEP_LEAST ) * span ? P : start + span ) : start + span;
         }
-        this._setWindow(end - span, end);
+        this._setWindow(end - span, end, P);
 
         this.updateHistory(true);
     }
@@ -346,54 +348,59 @@ export class CardTimeRange
         return this.isLive() ? this.endAnchor() : [( t0 + t1 ) / 2, 0.5];
     }
 
-    // The end (realTimeEnd) and where it is along the window — [time, position]: on the right, or
-    // before the time shown after it (state.realTimeGap)
+    // The end (realTimeEnd) and where it is along the window — [time, position, the end: see
+    // _setWindow]: on the right, or before the time shown after it (state.realTimeGap)
     endAnchor()
     {
         const [t0, t1] = this.windowTimes(), P = this.realTimeEnd();
-        return [P, t1 > t0 ? Math.min(1, Math.max(0, ( P - t0 ) / ( t1 - t0 ))) : 1.0];
+        return [P, t1 > t0 ? Math.min(1, Math.max(0, ( P - t0 ) / ( t1 - t0 ))) : 1.0, P];
     }
 
     // --------------------------------------------------------------------------------------
     // Stepped zooming
     // --------------------------------------------------------------------------------------
 
-    // A longer range: under an hour, twice as long, then the next one (RANGES)
-    zoomOutStep(t_center = null, t_position = 0.5)
+    // A longer range: under an hour, twice as long, then the next one (RANGES) — at: the point it
+    // keeps in place (setRange's: [time, position], endAnchor), none: _rangeAnchor's
+    zoomOutStep(at = [])
     {
         const m = this.activeRange.minutes, _next = 2 * m < 60 ? 2 * m : RANGES.find(r => r > m);
-        if( _next ) this.setRange(_next, true, t_center, t_position);
+        if( _next ) this.setRange(_next, true, ...at);
     }
 
     // A shorter one: the one before, half as long from an hour on
-    zoomInStep(t_center = null, t_position = 0.5)
+    zoomInStep(at = [])
     {
         const m = this.activeRange.minutes;
-        this.setRange(RANGES.findLast(r => r < m) ?? m / 2, true, t_center, t_position);
+        this.setRange(RANGES.findLast(r => r < m) ?? m / 2, true, ...at);
     }
 
     // --------------------------------------------------------------------------------------
     // Time ticks and step size
     // --------------------------------------------------------------------------------------
 
-    // The time labels' density (TICK_DENSITIES' level) on a card width px wide: timeTicks.density,
-    // auto: by that width — the step it asks for, a longer one where its labels don't fit side by
+    // The time labels' density (TICK_DENSITIES' level) on a card width px wide: density
+    // (timeTicks.density), auto: by that width — the step it asks for, a longer one where its labels don't fit side by
     // side (Chart.js: see timeTickStep)
-    computeTickDensity(width)
+    computeTickDensity(width, density)
     {
         const _auto = width < 650 ? 'low' : width < 1100 ? 'medium' : 'high';
-        return TICK_DENSITIES[this.pconfig.timeTickDensity] ?? TICK_DENSITIES[_auto];
+        return TICK_DENSITIES[density] ?? TICK_DENSITIES[_auto];
     }
 
-    // The time axis' step asked for the range now set — the step Chart.js drew the one before
-    // with let go (timeTickStep: this one's until it draws it, its graduation the window's
-    // limit, see _settleWindow)
+    // The time axes' steps for the range now set, the card as wide as it is: those Chart.js drew
+    // the one before with let go (timeTickStep: the ones asked until it draws them, their
+    // graduation the window's limit, see _settleWindow)
     setStepSize(update)
     {
-        this.timeTicksAsked();
-        const width = this.cardWidth();
+        this._timeTicksApplied = new WeakMap();
+        if( update ) this.applyTimeAxes();
+    }
 
-        const tdensity = this.computeTickDensity(width);
+    // The time axis' step asked for a graph of options config over the range set → { unit, stepSize }
+    timeTicksAsked(config)
+    {
+        const tdensity = this.computeTickDensity(this.cardWidth(), config.timeTickDensity);
 
         if( this.activeRange.minutes >= 60 ) {
 
@@ -403,27 +410,20 @@ export class CardTimeRange
             // year as a year's own at this density, spread over the years)
             const _perYear = [12, 12, 8, 6, 4][tdensity], _years = range / YEAR_HOURS;
             const _step = TICK_STEPS[tdensity][TICK_RANGES.indexOf(range)] ?? ( [1, 2, 3, 6, 12].find(m => 12 / m * _years <= _perYear * 1.5) ?? 12 ) + 'o';
-            this.activeRange.tickStepSize = _step.slice(0, -1);
-            this.activeRange.tickStepUnit = { m: 'minute', h: 'hour', d: 'day', o: 'month' }[_step.slice(-1)];
-
-        } else {
-
-            const _minutes = this.activeRange.minutes, { every1UpTo, every10From } = MINUTE_STEPS[tdensity];
-            this.activeRange.tickStepSize = _minutes <= every1UpTo ? 1 : _minutes < every10From ? 5 : 10;
-            this.activeRange.tickStepUnit = 'minute';
+            return { unit: { m: 'minute', h: 'hour', d: 'day', o: 'month' }[_step.slice(-1)], stepSize: +_step.slice(0, -1) };
 
         }
 
-        if( update ) this.applyTimeAxes();
+        const _minutes = this.activeRange.minutes, { every1UpTo, every10From } = MINUTE_STEPS[tdensity];
+        return { unit: 'minute', stepSize: _minutes <= every1UpTo ? 1 : _minutes < every10From ? 5 : 10 };
     }
 
-    // The time labels' step drawn: Chart.js' — the one asked (setStepSize), unless its labels
-    // don't fit side by side along the plot: a longer one (time.hecTicksApplied) —, else the
-    // one asked → [stepSize, unit]
-    timeTickStep()
+    // The time labels' step drawn on a graph of options config: Chart.js' — the one asked
+    // (timeTicksAsked), unless its labels don't fit side by side along the plot: a longer one
+    // (time.hecTicksApplied) —, else the one asked → { unit, stepSize }
+    timeTickStep(config)
     {
-        const a = this._timeTickApplied;
-        return a ? [a.stepSize, a.unit] : [+this.activeRange.tickStepSize, this.activeRange.tickStepUnit];
+        return this._timeTicksApplied.get(config) ?? this.timeTicksAsked(config);
     }
 
     // --------------------------------------------------------------------------------------
@@ -441,10 +441,11 @@ export class CardTimeRange
     // (rangeText) — from the toolbar, a gesture, the saved state (card-storage.js),
     // whatever is loading: a change asked is always applied, never dropped (the last one to
     // speak wins; the loading follows the window shown). update: the window changed too — around t_center, at
-    // t_position along it, else where _rangeAnchor keeps it
-    setRange(minutes, update, t_center = null, t_position = 0.5)
+    // t_position along it (end: the end it was read with, see _setWindow), else where
+    // _rangeAnchor keeps it
+    setRange(minutes, update, t_center = null, t_position = 0.5, end = undefined)
     {
-        if( update && !t_center ) [t_center, t_position] = this._rangeAnchor();
+        if( update && !t_center ) [t_center, t_position, end] = this._rangeAnchor();
 
         t_position = Math.min(Math.max(t_position, 0.0), 1.0);
 
@@ -457,7 +458,7 @@ export class CardTimeRange
         if( update ) {
 
             const t1 = t_center + this.rangeMs() * ( 1 - t_position );
-            this._setWindow(t1 - this.rangeMs(), t1);
+            this._setWindow(t1 - this.rangeMs(), t1, end);
 
             // (each graph's time axis set as it's drawn with its data — applyTimeAxis, from
             // buildChartData —: drawn once, never first with the data it had)
@@ -473,8 +474,7 @@ export class CardTimeRange
     {
         const _o = g.chart.options, _time = _o.scales.xAxes[0].time, _was = JSON.stringify([_o.hecAxisRoom, _time]);
         _o.hecAxisRoom = { left: this._axisRoom(g, 'left'), right: this._axisRoom(g, 'right') };
-        _time.unit = this.activeRange.tickStepUnit;
-        _time.stepSize = this.activeRange.tickStepSize;
+        Object.assign(_time, this.timeTicksAsked(g.graphConfig));
         _time.min = this.startTime;
         _time.max = this.endTime;
         _time.hecStepRoom = this._timeStepRoom();

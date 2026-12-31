@@ -47,8 +47,8 @@ module.exports = async function()
             I._mergeLayer('history', id, [H(0, 1), H(60 * M, 2)], T, T + 60 * M, T + 500 * M);
             I._mergeLayer('history', id, [H(60 * M, 2), H(90 * M, 3)], T + 60 * M, T + 120 * M, T + 500 * M);
             const S = (t, v) => ({ last_changed: T + t, state: v, statistics: { end: T + t + 3600e3, min: v, mean: v, max: v } });
-            I._mergeLayer('stats', id, [S(-30 * M, 4), S(30 * M, 5)], T, T + 120 * M, T + 500 * M);
-            return { hist: rowsOf('history', id), stats: rowsOf('stats', id) }; })()`);
+            I._mergeLayer('hour', id, [S(-30 * M, 4), S(30 * M, 5)], T, T + 120 * M, T + 500 * M);
+            return { hist: rowsOf('history', id), stats: rowsOf('hour', id) }; })()`);
         const ok = JSON.stringify(r.hist.map(x => [x.t, x.v])) === '[[0,1],[60,2],[90,3]]' && JSON.stringify(r.stats.map(x => x.t)) === '[30]';
         return ok ? true : JSON.stringify(r);
     });
@@ -84,6 +84,22 @@ module.exports = async function()
         const r = { found: await end() }; await t.E(`(()=>{ window.hassTargets = []; MOCK.fail = ['history/history_during_period', 'recorder/statistics_during_period']; })()`);
         await t.wait(6000); await t.E('el.instance.refresh()'); await t.wait(500); r.alone = await end();
         return Math.abs(r.found + 3600) < 15 && Math.abs(r.alone + 3600) < 15 ? true : JSON.stringify(r);
+    });
+    done(await t.close());
+
+    // ── A device on time: the present is its own, whatever Home Assistant's states tell late ──
+    t = await openCard(card(), { mock: {}, clock: '2026-11-20T12:00:00Z' });
+    await t.wait(1500);
+    await t.step('new states come late, one after the other (the card off the page, the device asleep), Home Assistant quiet: the present still this device\'s; an hour ahead: that hour, a state later still telling nothing, back on time at once', async () => {
+        const late = () => t.E('Math.round(( Date.now() - el.instance.askNow() ) / 1000)'), r = {};
+        const give = async (v, age) => { await t.page.clock.fastForward(61e3); await t.E(`setState('sensor.power', ${v}, undefined, Date.now() - ${age * 1000})`); await t.wait(200); return late(); };
+        r.off = [await give(1, 50), await give(2, 30), await give(3, 45)];
+        await t.page.clock.fastForward(3 * 3600e3);
+        r.asleep = [await give(4, 9000), await give(5, 5400), await give(6, 0)];
+        r.ahead = []; for( const [v, age] of [[7, 3600], [8, 3600], [9, 3600 + 40], [10, 3600]] ) { if( v === 7 ) await t.page.clock.setSystemTime(await t.E('Date.now() + 3600e3')); r.ahead.push(await give(v, age)); }
+        await t.page.clock.setSystemTime(await t.E('Date.now() - 3600e3')); r.back = await give(11, 0);
+        const near = (l, want) => l.every((x, k) => Math.abs(x - want[k]) <= 5);
+        return near(r.off, [0, 0, 0]) && near(r.asleep, [0, 0, 0]) && near(r.ahead, [0, 3600, 3600, 3600]) && Math.abs(r.back) <= 5 ? true : JSON.stringify(r);
     });
     done(await t.close());
 
@@ -170,7 +186,7 @@ module.exports = async function()
     // for; elsewhere the one below it, cut at the edges, the history's value in force again ──
     const SEAMS = `window.seam = (range) => {
         const I = el.instance, id = 'sensor.rain', now = Date.now(), M = window.HXLocal_moment;
-        for( const l of ['history', 'fine', 'stats', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
+        for( const l of ['history', '5minute', 'hour', 'day', 'week', 'month'] ) I.cache.layers[l].delete(id);
         const at = (ch, t) => { let v = null; for( const [x, y] of ch ) if( x <= t ) v = y; return v; };
         const hist = (ch, a, b) => ch.filter(([x]) => x >= a && x < b).map(([x, y]) => ({ last_changed: x, state: String(y) }));
         const stats = (ch, a, b, P) => { const r = []; for( let p = a; p < b; p += P ) {
@@ -188,10 +204,10 @@ module.exports = async function()
             const P = 300e3, end = Math.floor(( now - 150e3 ) / P) * P, d0 = M().subtract(6, 'day').startOf('day').valueOf();
             const ch = []; for( let x = d0; x < end - 150e3; x += 37 * 60e3 ) ch.push([x, 10 + ( ch.length % 4 ) * 10]); ch.push([end - 150e3, 99]);
             I._mergeLayer('history', id, hist(ch, d0, now), d0, now, now);
-            I._mergeLayer('fine', id, stats(ch, d0, end, P), d0, end, now);
+            I._mergeLayer('5minute', id, stats(ch, d0, end, P), d0, end, now);
             const d = draw().filter(p => p.y != null), last = d[d.length - 1], after = d.filter(p => tx(p) >= end);
             return { source: sourceNeeded(I), last: last.y, atNow: tx(last) >= now - 60e3, after: after.map(p => p.y), virtual: after.filter(p => p.hecVirtual).length, lastMean: stats(ch, d0, end, P).pop().state }; })()`);
-        return r.source === 'fine' && r.last === 99 && r.atNow && r.after.every(y => y === 99) ? true : JSON.stringify(r);
+        return r.source === '5minute' && r.last === 99 && r.atNow && r.after.every(y => y === 99) ? true : JSON.stringify(r);
     });
     done(await t.close());
     t = await openCard(seamCard('30d'), { height: 900, mock: { series: true, fail: SEAM_FAIL }, clock: '2026-12-05T12:02:40Z', init: SEAMS });
@@ -200,8 +216,8 @@ module.exports = async function()
         const r = await t.E(`(()=>{ const { I, id, now, M, at, hist, stats, tx, draw } = seam();
             const P = 300e3, Hr = 3600e3, f = Math.floor(( now - 9 * 86400e3 ) / Hr) * Hr + 25 * 60e3, d0 = M().subtract(30, 'day').startOf('day').valueOf(), end = Math.floor(( now - 150e3 ) / P) * P, h1 = Math.floor(now / Hr) * Hr - Hr;
             const ch = []; for( let x = d0; x < now; x += 37 * 60e3 ) ch.push([x, 10 + ( ch.length % 4 ) * 10]);
-            I._mergeLayer('stats', id, stats(ch, d0, h1, Hr), d0, h1, now);
-            I._mergeLayer('fine', id, stats(ch, f, end, P), f, end, now);
+            I._mergeLayer('hour', id, stats(ch, d0, h1, Hr), d0, h1, now);
+            I._mergeLayer('5minute', id, stats(ch, f, end, P), f, end, now);
             const h = Math.floor(f / Hr) * Hr, d = draw();
             return { hole: d.filter(p => tx(p) >= h && tx(p) < f && p.y != null).length }; })()`);
         return r.hole >= 1 ? true : JSON.stringify(r);

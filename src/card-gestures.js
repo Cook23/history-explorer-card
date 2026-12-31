@@ -53,7 +53,7 @@ export class CardGestures
                 if( info.gestureType === 'dragend' ) return info.swipe && this._onCutButton(info, g, info.swipe === 'up' ? 'above' : 'below');
                 if( _action ) return;
             }
-            else if( _action ) this._endCut();
+            else if( _action ) this.endCut();
         }
         // (the magnifier on: any gesture on a graph but the elastic box's drag ends it, and
         // goes on as usual — a drag on the plot area is the box's, ended at its dragend; a
@@ -194,14 +194,8 @@ export class CardGestures
             return info.curveIndex >= 0 && !this.isRowGraph(g) ? this.toggleCurvePoints(g, [g.entities[info.curveIndex]]) : undefined;
         const _r = info.labelRect;
         if( !_r ) return;
-        if( info.legendIndex >= 0 && !this.isRowGraph(g) ) {
-            const _entity = g.entities[info.legendIndex];
-            if( _entity )
-                this.showEntityCurveMenu(0, _entity.entity, g, { from: 'label', clientX: _r.left + 30, clientY: _r.bottom });
-        } else if( info.yAxisIndex >= 0 && this.isRowGraph(g) ) {
-            const _entity = g.entities[info.yAxisIndex];
-            if( _entity ) this.showEntityCurveMenu(0, _entity.entity, g, { from: 'label', clientX: _r.left + 30, clientY: info.clientY });
-        }
+        const _row = this.isRowGraph(g), _entity = g.entities[_row ? info.yAxisIndex : info.legendIndex];
+        if( _entity ) this.showEntityCurveMenu(0, _entity.entity, g, { from: 'label', clientX: _r.left + 30, clientY: _row ? info.clientY : _r.bottom });
     }
 
     // A drag starts: a curve (legend label), a timeline row, a whole graph (lock+handle), or a
@@ -334,8 +328,8 @@ export class CardGestures
     {
         if( info.centerFactor === undefined ) return;
         const _live = info.source === 'pinch' ? this._pinchLive : this.isLive();
-        const [tc, tp] = ( _live && this._keepsEnd(info) ) ? this.endAnchor() : [this.factorToTimecode(info.centerFactor), info.centerFactor];
-        if( info.step > 0 ) this.zoomInStep(tc, tp); else this.zoomOutStep(tc, tp);
+        const at = ( _live && this._keepsEnd(info) ) ? this.endAnchor() : [this.factorToTimecode(info.centerFactor), info.centerFactor];
+        if( info.step > 0 ) this.zoomInStep(at); else this.zoomOutStep(at);
     }
 
     // A short message near a point (Chart.hecUi.showMessage), kept within the card
@@ -367,14 +361,14 @@ export class CardGestures
             else if( _y > _viewH - _threshold )
                 _speed = Math.round((_threshold - (_viewH - _y)) / 4);
             if( _speed !== 0 ) document.scrollingElement.scrollTop += _speed;
-            this._autoScrollRaf = requestAnimationFrame(_scroll);
+            this.onFrame('autoScroll', _scroll);
         };
         this._autoScrollY = clientY;
-        this._autoScrollRaf = requestAnimationFrame(_scroll);
+        this.onFrame('autoScroll', _scroll);
     }
 
     _stopAutoScroll() {
-        cancelAnimationFrame(this._autoScrollRaf);
+        this.stopTimer('autoScroll');
     }
 
     // --------------------------------------------------------------------------------------
@@ -388,30 +382,24 @@ export class CardGestures
     // Escape, cancels.
     startCut(g, idx)
     {
-        this._endCut();
+        this.endCut();
         this._cut = { g, idx };
         for( const _g of this.graphs ) {
             _g.chart.options.handleButtons = this._cutButtons(_g);
             this.redrawChart(_g);
         }
-        this._cutStop = this.listenOutsideGraphs(() => this._endCut());
+        this._cutStop = this.listenOutsideGraphs(() => this.endCut());
     }
 
     // A mode of the card (the cut, the magnifier) ended by a press outside the graphs — but on
-    // the elements keep (the button turning it on and off) — or Escape: end() called; listened
-    // to once the click that started the mode is over. → stops listening
+    // the elements keep (the button turning it on and off), as a menu is closed
+    // (card-menus.js closeWhenPointedOut) — or Escape: end() called. → stops listening
     listenOutsideGraphs(end, keep = [])
     {
-        const _on = {
-            pointerdown: (e) => {
-                const _path = e.composedPath();
-                if( !this.graphs.some(g => _path.includes(this.graphDiv(g))) && !keep.some(k => k && _path.includes(k)) ) end();
-            },
-            keydown: (e) => { if( e.key === 'Escape' ) end(); },
-        };
-        let _listening = true;
-        setTimeout(() => { if( _listening ) for( const t in _on ) document.addEventListener(t, _on[t], true); }, 0);
-        return () => { _listening = false; for( const t in _on ) document.removeEventListener(t, _on[t], true); };
+        const _since = performance.now(), _stop = this.closeWhenPointedOut(end, () => [...this.graphs.map(g => this.graphDiv(g)), ...keep], end, () => _since);
+        const _escape = e => { if( e.key === 'Escape' ) end(); };
+        document.addEventListener('keydown', _escape, true);
+        return () => { _stop(); document.removeEventListener('keydown', _escape, true); };
     }
 
     // The buttons of graph g's lock+handle zone during the cut: disabled (struck through)
@@ -433,17 +421,17 @@ export class CardGestures
         const _btn = this._cutButtons(g).find(b => b.id === id);
         if( !_btn || id === 'clipboard' ) return;
         // (what was cut no longer shown — its graph deleted meanwhile)
-        if( !this.graphs.includes(src) ) return this._endCut();
+        if( !this.graphs.includes(src) ) return this.endCut();
         // (a graph: as a drop at that graph's top or bottom edge — graphDropPlace)
         const _place = idx === null ? this.graphDropPlace(src, g, id === 'above' ? 0 : 1) : null;
         if( _btn.disabled ) return this.sayRefused(this.curveMoveRefusal(src, idx, g), info, g);
-        this._endCut();
+        this.endCut();
         if( id === 'paste' ) this.sayRefused(this.moveCurve(src, idx, g, -1), info, g);
         else if( id !== 'cancel' ) this.moveGraph(src, g, _place.before, _place.linked);
     }
 
     // The cut over: the graphs' zones back to their handle and padlock
-    _endCut()
+    endCut()
     {
         if( !this._cut ) return;
         this._cut = null;

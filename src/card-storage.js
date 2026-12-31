@@ -8,7 +8,7 @@ import { keyOf, inYamlGroup, takeField, PLACEMENT_FIELDS, copiesOf } from "./his
 import { GESTURE_SETTINGS, clampGesture, gestureSettings, applyGestures } from "./gesture-settings.js";
 import { DAY_MS } from "./history-series.js";
 import { askHa, TRY_AGAIN_MS } from "./ha-requests.js";
-import { PERSISTENCE_CATEGORIES, CARD_SETTINGS, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField, sameValue } from "./history-options.js";
+import { PERSISTENCE_CATEGORIES, CARD_SETTINGS, ENTRY_OPTION_FIELDS, CURVE_TOOLTIP_FIELDS, listOf, namesOfField, sameValue, splitHeight } from "./history-options.js";
 import { Version } from "./version.js";
 
 // --------------------------------------------------------------------------------------
@@ -20,7 +20,7 @@ import { Version } from "./version.js";
 const GESTURES_KEY = 'history-explorer-gestures';
 // (the info panel's config, { enabled, config }: none when it's off)
 const INFO_PANEL_KEY = 'history-explorer-info-panel';
-// (Home Assistant only: the switch { enabled }, and the registry of the cards' defaultInfoPanel)
+// (Home Assistant only: the switch { enabled }, and the options for all the cards each one sets)
 const INFO_PANEL_SWITCH_KEY = 'history-explorer-infopanel-enabled';
 
 // The images this device keeps of Home Assistant's user data (saved as ha_*): the card's — its
@@ -385,7 +385,7 @@ export class CardStorage
         const _haRead = this._readHaSaved();
         if( !_ls ) {
             const _infoPanelChanged = this._restoreSaved(null, await _haRead);
-            this._registerInfoPanelDefault();
+            this._registerOptionsForAll();
             await this.writeLocalState();
             if( _infoPanelChanged ) this.applyInfoPanelState();
             return;
@@ -411,7 +411,7 @@ export class CardStorage
             if( _infoPanel ) this.applyInfoPanelState();
         });
         // (then saved — writeLocalState waited for it until here)
-        this._haSavedRead.then(() => { this._haSavedRead = null; this.writeLocalState(); this._registerInfoPanelDefault(); });
+        this._haSavedRead.then(() => { this._haSavedRead = null; this.writeLocalState(); this._registerOptionsForAll(); });
         const _infoPanelChanged = this._restoreSaved(_ls, this._haAsLastSeen(_ls));
         if( _infoPanelChanged ) this.applyInfoPanelState();
     }
@@ -488,7 +488,7 @@ export class CardStorage
         keepGestures(d.gestures);
         const _infoPanelChanged = d.infoPanel !== null && d.infoPanel.on !== infoPanelEnabled;
         if( _infoPanelChanged ) infoPanelEnabled = d.infoPanel.on;
-        // (the YAML's: Home Assistant's too, once merged — see _registerInfoPanelDefault)
+        // (the YAML's: Home Assistant's too, once merged — see _registerOptionsForAll)
         if( d.infoPanel?.fromYaml ) this._infoPanelFromYaml = true;
         // (HA's images, for the next writeLocalState)
         this._keepHaImages(...d.images);
@@ -570,7 +570,7 @@ export class CardStorage
         // is the YAML's, whatever was saved)
         const _yamlEntities = this.store.statics();
         const _unsettable = this.unsettableFields();
-        const _read = list => ( list ?? [] ).map(e => this.settableEntry(typeof e === 'string' ? { entity: e } : e, _yamlEntities, _unsettable));
+        const _read = list => ( list ?? [] ).map(e => this.settableEntry(splitHeight(typeof e === 'string' ? { entity: e } : { ...e }), _yamlEntities, _unsettable));
         const _lsEntities   = _read(_ls?.entities);
         const _haEntities   = _read(_haCard?.entities);
         // The YAML's entries as they are (pure, pre-merge, a copy: the entries themselves go
@@ -693,12 +693,12 @@ export class CardStorage
         // (its placement — PLACEMENT_FIELDS, a whole: any of them another device changed, all
         // of its —; the YAML changed it: the YAML's, below. In its YAML group, a YAML curve keeps
         // only what the card can set — see settableEntry)
-        const _placement = this._persistedFieldSets(_yamlE, false);
+        const _e = _yamlE ?? { entity: _localE.entity }, _placement = this._persistedFieldSets(_e, false);
         const _keySrc = ( _placement.multi.has('groupId') && _haSpoke.some(f => PLACEMENT_FIELDS.includes(f)) ) ? _haE :
                         ( _placement.multi.has('groupId') || _placement.local.has('groupId') ? _localE : null );
         const _placed = _yamlSpoke.some(f => PLACEMENT_FIELDS.includes(f));
         const _atYamlHome = !!_yamlE && ( _placed || !_keySrc || inYamlGroup(_keySrc, [_yamlE]) === true );
-        const { multi: _multiFields, local: _localFields } = this._persistedFieldSets(_yamlE, _atYamlHome);
+        const { multi: _multiFields, local: _localFields } = this._persistedFieldSets(_e, _atYamlHome);
         const _enabledFields = new Set([..._multiFields, ..._localFields]);
 
         // Base: the YAML value for every field — nothing persists unless explicitly
@@ -805,43 +805,36 @@ export class CardStorage
         _writeHa(this._hass, GESTURES_KEY, _v).then(() => { this._noteHa({ gestures: _v }); this._keepLocal(); }, () => {});
     }
 
-    // Register defaultInfoPanel with HA user key and detect conflicts across cards.
+    // The options for all the cards this card's YAML sets: { name: value } — infoPanel whole, as the
+    // panel takes it from one card (writeInfoPanelConfig); each gesture on its own (_resolveGestures)
+    _optionsForAll()
+    {
+        const P = this.pconfig, _set = { defaultInfoPanel: P.defaultInfoPanel, infoPanel: P.infoPanelConfig, ...Object.fromEntries(Object.entries(P.gestures).map(([k, v]) => [`gestures.${k}`, v])) };
+        return Object.fromEntries(Object.entries(_set).filter(([, v]) => v !== undefined && v !== null));
+    }
+
+    // Register the options for all the cards (_optionsForAll) with HA user key and detect
+    // conflicts across cards: an option two of them set differently, an alert.
     // This re-registers with a fresh timestamp on every load, unconditionally — that's
     // required for cleanup of stale/removed cards to work at all (deleting a card/view
     // generates no HA event, so only surviving cards reasserting themselves can ever
-    // detect and clean up a stale entry). Once the saved state is merged: the switch as the
-    // YAML just set it (_infoPanelFromYaml) saved with it, for the user's other devices — as
+    // detect and clean up a stale entry). Once the saved state is merged: the info panel's switch
+    // as the YAML just set it (_infoPanelFromYaml) saved with it, for the user's other devices — as
     // when it's clicked (toggleInfoPanel).
-    async _registerInfoPanelDefault()
+    async _registerOptionsForAll()
     {
         try {
-            const _globalData = await _readHa(this._hass, INFO_PANEL_SWITCH_KEY) || {};
-            if( !_globalData.registry ) _globalData.registry = {};
-
-            const _yamlActiveVal = this.pconfig.defaultInfoPanel;
-            let _registryChanged = false;
-
-            if( _yamlActiveVal === undefined ) {
-                if( this.id in _globalData.registry ) {
-                    delete _globalData.registry[this.id];
-                    _registryChanged = true;
-                }
-            } else {
-                _globalData.registry[this.id] = { value: _yamlActiveVal, ts: this.askNow() };
-                _registryChanged = true;
-
-                const _entries = Object.entries(_globalData.registry);
-                const _vals = _entries.map(([, e]) => e.value);
-                const _hasConflict = _vals.some(v => v !== _vals[0]);
-                if( _hasConflict ) {
-                    const _conflictList = _entries.map(([id, e]) => id + ': ' + e.value).join('\n');
-                    alert(i18n('ui.label.infopanel_conflict') + '\n' + _conflictList);
-                    const _conflicting = _entries.filter(([id, e]) => id !== this.id && e.value !== _yamlActiveVal);
-                    if( _conflicting.length ) {
-                        const _oldest = _conflicting.reduce((a, b) => a[1].ts < b[1].ts ? a : b);
-                        delete _globalData.registry[_oldest[0]];
-                    }
-                }
+            const { enabled, cards = {} } = await _readHa(this._hass, INFO_PANEL_SWITCH_KEY) || {}, _globalData = { enabled, cards };
+            const _mine = this._optionsForAll(), _registered = this.id in cards;
+            delete cards[this.id];
+            const _differs = c => Object.keys(_mine).filter(k => k in c.options && !sameValue(c.options[k], _mine[k]));
+            const _others = Object.entries(cards).filter(([, c]) => _differs(c).length);
+            const _registryChanged = _registered || Object.keys(_mine).length > 0;
+            if( Object.keys(_mine).length ) cards[this.id] = { options: _mine, ts: this.askNow() };
+            if( _others.length ) {
+                const _options = [...new Set(_others.flatMap(([, c]) => _differs(c)))];
+                alert([i18n('ui.label.options_conflict'), ..._options.flatMap(k => ['', k, ...Object.entries(cards).filter(([, c]) => k in c.options).map(([id, c]) => `  ${id}: ${JSON.stringify(c.options[k])}`)])].join('\n'));
+                delete cards[_others.reduce((a, b) => a[1].ts < b[1].ts ? a : b)[0]];
             }
 
             const _fromYaml = this._infoPanelFromYaml, _on = infoPanelEnabled;
@@ -854,22 +847,25 @@ export class CardStorage
 
     // The fields of an entity whose value is saved: { multi (synced across devices —
     // enable_multidevice_persistence), local (kept on this device — enable_persistence) } —
-    // the YAML entity's own enable_* options (staticEntry), else the card's 'entities'
-    // switch, which defaults to every field for an entity added from the card (no YAML
-    // value to fall back to) and to none for a YAML one. A 'local' field (never synced) is
+    // the enable_* options of entry e — a YAML entity's own, else its graph's, its group's; any's,
+    // entityOptions' (resolveOption) —, else the card's 'entities' switch, which defaults to every
+    // field for an entity added from the card (no YAML value to fall back to) and to none for a
+    // YAML one. A 'local' field (never synced) is
     // never in multi: kept on this device by enable_persistence only. atYamlHome: a YAML curve
     // in its YAML group — a parameter the card can't set (unsettableFields) in neither (see
     // settableEntry)
-    _persistedFieldSets(staticEntry, atYamlHome)
+    _persistedFieldSets(e, atYamlHome)
     {
-        const _resolve = (_entityFields, _cardRaw) => {
-            if( _entityFields !== undefined ) return _entityFields;
-            const _cardSet = this._resolvePersistenceDefault(_cardRaw, !staticEntry);
+        const _at = e.isStatic ? e : { entity: e.entity };
+        const _resolve = option => {
+            const _own = this.resolveOption(_at, option);
+            if( _own !== undefined ) return this.resolveEntityPersistenceFields(_own, option);
+            const _cardSet = this._resolvePersistenceDefault(this.pconfig[option], !e.isStatic);
             return _cardSet.has('entities') ? new Set(Object.keys(ENTITY_FIELD_SCOPE)) : new Set();
         };
-        const _multi = new Set(_resolve(staticEntry?.enableMultidevicePersistence, this.pconfig.enableMultidevicePersistence));
+        const _multi = new Set(_resolve('enableMultidevicePersistence'));
         for( const _f of LOCAL_ONLY_FIELDS ) _multi.delete(_f);
-        const _local = new Set(_resolve(staticEntry?.enablePersistence, this.pconfig.enablePersistence));
+        const _local = new Set(_resolve('enablePersistence'));
         if( atYamlHome ) for( const _f of this.unsettableFields() ) { _multi.delete(_f); _local.delete(_f); }
         return { multi: _multi, local: _local };
     }
@@ -879,8 +875,7 @@ export class CardStorage
     // from the card is
     graphPlacementPersisted(g)
     {
-        const _e = g.entities.find(e => e.isStatic);
-        const { multi, local } = this._persistedFieldSets(_e ?? null);
+        const { multi, local } = this._persistedFieldSets(g.entities.find(e => e.isStatic) ?? g.entities[0]);
         return multi.has('groupId') || local.has('groupId');
     }
 
@@ -891,7 +886,7 @@ export class CardStorage
         infoPanelEnabled = !infoPanelEnabled;
         // (HA's image: what it holds, once written — see writeLocalState)
         const _v = infoPanelEnabled;
-        // (beside it: the cards' defaultInfoPanel, kept — _registerInfoPanelDefault)
+        // (beside it: the options for all the cards each one sets, kept — _registerOptionsForAll)
         _readHa(this._hass, INFO_PANEL_SWITCH_KEY).then(d => _writeHa(this._hass, INFO_PANEL_SWITCH_KEY, { ...d, enabled: _v })).then(() => { this._noteHa({ infoPanelEnabled: _v }); this._keepLocal(); }, () => {});
         this.applyInfoPanelState();
     }

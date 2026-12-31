@@ -1,5 +1,6 @@
 
-import { meanOf, wrapDiff } from "../src/history-stats.js";
+import { meanOf, measuredOf, wrapDiff } from "../src/history-stats.js";
+import { entryOf } from "../src/history-arrays.js";
 
 var Chart = window.HXLocal_Chart;
 var moment = window.HXLocal_moment;
@@ -25,11 +26,17 @@ Chart.scaleService.registerScaleType('timeline', Chart.scaleService.getScaleCons
 
 }), Chart.scaleService.getScaleDefaults('time'));
 
-// The page's text color, for what is drawn on a chart's background
-function textColorOf(chart)
-{
-    return getComputedStyle(chart.canvas).getPropertyValue('--primary-text-color').trim() || '#000';
-}
+// The texts of a solid block — a fading out one's: the page's too, its background seen through —, and
+// the one read best on a block (set by the user): the one contrasting the most (WCAG's ratio) with what
+// is seen behind it (parsed, opaque), the first one if equal
+const BLOCK_TEXTS = ['#ffffff', '#333333'];
+const _contrast = (a, b) => ( Math.max(a, b) + 0.05 ) / ( Math.min(a, b) + 0.05 );
+const textOn = (seen, texts) => {
+    const ratio = c => _contrast(_color(c).luminosity(), seen.luminosity());
+    return texts.reduce((best, c) => ratio(c) > ratio(best) ? c : best);
+};
+// (the part of a block's color seen behind its text, at its middle, by fill)
+const SEEN_BEHIND = { solid: 1, fade: 0.5 };
 
 // A block of a row: a rectangle from its top left corner
 const Block = Chart.elements.Rectangle.extend({
@@ -46,7 +53,7 @@ const Block = Chart.elements.Rectangle.extend({
 
     // Its fill (fill): solid — the rectangle drawn with Alpha-Mix —; light — its color, as
     // transparent as a curve's light fill —; fade — its color fading out downwards —; none —
-    // nothing; then, whatever its fill, its outline in its color, and its text where it fits
+    // nothing; then, whatever its fill, its outline, and its text where it fits
     draw: function() {
         const ctx = this._chart.ctx, v = this._view, o = this._chart.options.elements;
         const alpha = ctx.globalAlpha, operation = ctx.globalCompositeOperation;
@@ -67,7 +74,7 @@ const Block = Chart.elements.Rectangle.extend({
         }
         ctx.globalAlpha = alpha;
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = v.backgroundColor;
+        ctx.strokeStyle = v.outlineColor;
         ctx.lineWidth = 1;
         ctx.strokeRect(v.x + 0.5, v.y + 0.5, Math.max(0, v.width - 1), Math.max(0, v.height - 1));
         ctx.globalCompositeOperation = operation;
@@ -130,17 +137,22 @@ Chart.controllers.timeline = Chart.controllers.bar.extend({
     },
 
     // What a block shows: its color, its text, its fill (its dataset's blockFills, each block's,
-    // else its blockFill — solid by default; a block not solid: its text in the page's color)
+    // else its blockFill — solid by default), its text's color (textOn what is behind it, SEEN_BEHIND;
+    // light or none: the page's), its outline: its color, its text's where that one blends into the
+    // card's background
     look: function(row, index) {
         const me = this, ds = me.getDataset(), sets = me.chart.data.datasets, o = me.chart.options.elements;
         const text = o.textFunction(row[2], sets, me.index), fill = ds.blockFills?.[index] ?? ds.blockFill ?? 'solid';
-        // (each state's color, parsed once for a configuration)
+        // (each state's colors, worked out once for a configuration and a fill)
         if( me._colorsOf !== o.colorFunction ) { me._colorsOf = o.colorFunction; me._colors = new Map(); }
-        const key = row[2] + '|' + me.index;
-        if( !me._colors.has(key) ) me._colors.set(key, _color(o.colorFunction(text, row, sets, me.index)));
-        const color = me._colors.get(key);
-        return { backgroundColor: color.rgbaString(), text: text, fill: fill,
-                 textColor: fill !== 'solid' ? textColorOf(me.chart) : color.luminosity() > 0.5 ? '#333333' : '#ffffff' };
+        const key = row[2] + '|' + me.index + '|' + fill;
+        const colors = entryOf(me._colors, key, () => {
+            const c = o.colorFunction(text, row, sets, me.index), page = helpers.hecPageColors(me.chart.canvas);
+            const own = _color(c).rgbaString(), part = SEEN_BEHIND[fill], pageText = page.text.rgbString();
+            const textColor = !part ? pageText : textOn(helpers.hecOver(helpers.hecAlpha(c, _color(c).alpha() * part), page.background), fill === 'solid' ? BLOCK_TEXTS : [pageText, ...BLOCK_TEXTS]);
+            return { backgroundColor: own, outlineColor: helpers.hecBlendsIn(c, page.background) ? textColor : own, textColor };
+        });
+        return { ...colors, text, fill };
     },
 
     draw: function() {
@@ -186,14 +198,14 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
     // (the tooltip's color box: the arrow's color — its block's, else the dataset's)
     look: function(row, index) {
         const ds = this.getDataset();
-        return { backgroundColor: ds.arrowColors?.[index] ?? ds.arrowColor ?? textColorOf(this.chart), text: row[2] };
+        return { backgroundColor: ds.arrowColors?.[index] ?? ds.arrowColor ?? helpers.hecPageColors(this.chart.canvas).text.rgbString(), text: row[2] };
     },
 
     draw: function() {
 
         const ds = this.getDataset();
-        const arrowColor = ds.arrowColor ?? textColorOf(this.chart);
-        const fill = ds.arrowBackground;
+        const page = helpers.hecPageColors(this.chart.canvas), arrowColor = ds.arrowColor ?? page.text.rgbString();
+        const _all = ds.arrowFade ? { fade: ds.arrowFade } : ds.arrowBackground;
 
         const metaData = this.getMeta().data;
 
@@ -217,16 +229,26 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
         // (a fill fading out — { fade: color }, the dataset's arrowFade —: as a curve's, over the
         // band's height)
         const _style = f => typeof f === 'object' ? helpers.hecFading(ctx, { top: y0 - 3, bottom: y0 + ARROW_BOX + 3 }, f.fade) : f;
+        // (an arrow's color blending into the band — its fill over the card's background; fading out,
+        // that one —: the band's halfway to the page's text color instead)
+        const _bands = new Map();
+        const _band = (f, c) => entryOf(_bands, ( f?.fade ?? f ) + '|' + c, () => {
+            const fill = typeof f === 'string' ? f : 'transparent';
+            return helpers.hecBlendsIn(c, helpers.hecOver(fill, page.background)) ? helpers.hecHalfToText(fill, page) : f;
+        });
         if( ds.arrowBackgrounds ) {
             metaData.forEach((m, k) => {
-                const f = ds.arrowBackgrounds[k], x0 = Math.round(Math.max(area.left, left(m))), x1 = Math.round(Math.min(area.right, right(m)));
+                const f = _band(ds.arrowBackgrounds[k], ds.arrowColors?.[k] ?? arrowColor), x0 = Math.round(Math.max(area.left, left(m))), x1 = Math.round(Math.min(area.right, right(m)));
                 if( !f || x1 <= x0 ) return;
                 ctx.fillStyle = _style(f);
                 ctx.fillRect(x0, y0-3, x1 - x0, ARROW_BOX+6);
             });
-        } else if( ds.arrowFade || fill ) {
-            ctx.fillStyle = _style(ds.arrowFade ? { fade: ds.arrowFade } : fill);
-            ctx.fillRect(area.left, y0-3, area.right - area.left, ARROW_BOX+6);
+        } else {
+            const f = _band(_all, arrowColor);
+            if( f ) {
+                ctx.fillStyle = _style(f);
+                ctx.fillRect(area.left, y0-3, area.right - area.left, ARROW_BOX+6);
+            }
         }
 
         const origMatrix = ctx.getTransform();
@@ -269,17 +291,21 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
             // part of it there, f)
             const za = xmid - arrow_spacing / 2, zb = xmid + arrow_spacing / 2;
             while( j < metaData.length && right(metaData[j]) <= za ) j++;
-            const items = [];
+            const _rows = [];
             let at = -1;
             for( let k = j; k < metaData.length; k++ ) {
                 const p0 = left(metaData[k]), p1 = right(metaData[k]);
                 if( p0 >= zb ) break;
                 const f = p1 > p0 ? ( Math.min(p1, zb) - Math.max(p0, za) ) / ( p1 - p0 ) : 1;
-                if( f > 0 ) items.push({ r: ds.data[k], f });
+                if( f > 0 ) _rows.push({ r: ds.data[k], f });
                 if( p0 <= xmid && xmid < p1 ) at = k;
             }
             // (no row under its middle: no arrow — a gap, before the first value, after now)
-            if( at < 0 || !items.length ) continue;
+            if( at < 0 || !_rows.length ) continue;
+
+            // (those that count: measured in its zone, else the one in force there — measuredOf)
+            const ta = +xScale.getValueForPixel(za), tb = +xScale.getValueForPixel(zb);
+            const items = measuredOf(_rows, it => it.r[4].measured, ta, tb);
 
             // (its direction: the mean of the rows in its zone — the one rule, _mean —,
             // each weighted by how long its values last there, times their length when the
@@ -290,7 +316,7 @@ Chart.controllers.arrowline = Chart.controllers.timeline.extend({
                 : _mean(items, it => it.r[2], it => it.f * it.r[4].span);
             // (its length: the mean of those known there, each weighted by how long; its
             // highest, the extremes')
-            const _known = items.filter(it => it.r[3] !== undefined && it.r[4].lenSpan > 0);
+            const _known = measuredOf(_rows.filter(it => it.r[3] !== undefined && it.r[4].lenSpan > 0), it => it.r[4].lenMeasured, ta, tb);
             const _lenMean = _known.length ? meanOf(_known, 0, it => it.r[3], it => it.f * it.r[4].lenSpan).mean : undefined;
             const _max = _known.length ? _known.reduce((m, it) => Math.max(m, it.r[4].lenMax), -Infinity) : undefined;
 

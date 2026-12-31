@@ -238,15 +238,14 @@ export class EntityStore
         if( last >= 0 ) this.list.splice(last + 1, 0, entry); else this.list.push(entry);
     }
 
-    // The entries of one graph in a new order (entries: them all, so ordered). Only they move,
-    // at the place of the first of them: their group can hold several graphs (a type change
-    // keeps the group, to allow combining again later).
+    // The entries of one graph, or of one group, in a new order (entries: them all, so ordered).
+    // Only they move, at the place of the first of them: their group can hold several graphs (a
+    // type change keeps the group, to allow combining again later).
     setGraphOrder(entries)
     {
-        const first = this.list.findIndex(e => entries.includes(e));
+        const at = this.list.findIndex(e => entries.includes(e));
         const rest = this.list.filter(e => !entries.includes(e));
-        insertAll(rest, first, entries);
-        this.list = rest;
+        this.list = insertAll(rest, at, entries);
     }
 
     // The entries of group groupId in the order they're shown in (shownKeys: their keys,
@@ -256,13 +255,8 @@ export class EntityStore
     {
         if( !isGroup(groupId) ) return;
         const mine = e => e.groupId === groupId;
-        const first = this.list.findIndex(mine);
-        if( first < 0 ) return;
         const rank = e => { const i = shownKeys.indexOf(keyOf(e)); return i < 0 ? Infinity : i; };
-        const entries = this.list.filter(mine).sort((a, b) => rank(a) - rank(b));
-        const rest = this.list.filter(e => !mine(e));
-        insertAll(rest, first, entries);
-        this.list = rest;
+        this.setGraphOrder(this.list.filter(mine).sort((a, b) => rank(a) - rank(b)));
     }
 
     // Moves the entries movedKeys (their keys) right before (before) or after the entries

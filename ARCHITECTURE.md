@@ -44,7 +44,7 @@ show it, and the conductor starts the card and wires the parts together.
 | Part | Role |
 |---|---|
 | **Conductor** | |
-| `src/history-explorer-card.js` | The card itself (`HistoryExplorerCard`) and its state (`HistoryCardState`): its life cycle — a card made again by Home Assistant taking back, once put on the page, the one it replaces, drawn —, its content made, the theme, localization, Home Assistant's updates passed on. The state's methods are spread over the `card-*.js` files below, one part each, added to the class at the end of this file. |
+| `src/history-explorer-card.js` | The card itself (`HistoryExplorerCard`) and its state (`HistoryCardState`): its life cycle — a card made again by Home Assistant taking back, once put on the page, the one it replaces, drawn —, its content made, the theme, localization, Home Assistant's updates passed on, its timers (every one it keeps: `later`, `every`…, all stopped once it's let go). The state's methods are spread over the `card-*.js` files below, one part each, added to the class at the end of this file. |
 | **Inputs** — what the user asks; they ask the business parts, never change what's shown themselves | |
 | `src/card-gestures.js` | What a gesture on a graph means (from Chart.js's `customEvent`, `panX`, `zoomX`): a curve shown or hidden, a drop, a split, a merge, the time moved, the cut mode — and a refusal said where the gesture was (`showMessage`). |
 | `src/card-menus.js` | The curve menu (the same for a graph), the options menu: their lines, their keyboard navigation, the choice made asked of the operations. |
@@ -66,8 +66,8 @@ show it, and the conductor starts the card and wires the parts together.
 | **Tools of the business program** — pure, no state | |
 | `src/history-options.js` | The options: interpolation algorithms, line modes, which types share a graph, bar intervals, the synonyms of option names, which options can be set at which level. |
 | `src/history-series.js` | What a curve shows: an entity's state, or one of its attributes — its id, its state, its history. |
-| `src/history-stats.js` | How a run of values gives its mean, as Home Assistant compiles its statistics (each value weighted by how long it lasted) — an angle's by Home Assistant's circular mean (each value a unit vector at its angle): the one rule of the points drawn, their groups and the average over a graph. |
-| `src/history-arrays.js` | Arrays of any length: an array appended to another (`appendAll`), the smallest and the largest of a list (`minOf`, `maxOf`) — never spread into a call's arguments, which a browser limits (some 100 000). |
+| `src/history-stats.js` | How a run of values gives its mean, as Home Assistant compiles its statistics (each value weighted by how long it lasted) — an angle's by Home Assistant's circular mean (each value a unit vector at its angle): the one rule of the points drawn, their groups and the average over a graph; which values count over a time (`measuredOf`: those measured in it only, not the one in force at its start — a curve's point, an arrow, the values over a graph; an aggregated group: all, as Home Assistant); where a curve has nothing new (`stretchesOf`, its silences: `silencesOf`). |
+| `src/history-arrays.js` | Arrays of any length: an array appended to another (`appendAll`), the smallest and the largest of a list (`minOf`, `maxOf`) — never spread into a call's arguments, which a browser limits (some 100 000); the entry of a map, made when there is none (`entryOf`). Chart.js uses it too. |
 | `src/history-units.js` | SI prefixes: which units share an axis, the prefix an axis is shown in. |
 | `src/clipboard.js` | A text copied to the clipboard, wherever the page may write there. |
 | `src/card-perf.js` | The performance test's recorder, one for the page: every card's steps reported to it while the test records (a card made again by Home Assistant too). Data only. |

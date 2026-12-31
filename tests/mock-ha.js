@@ -210,12 +210,16 @@ function historyOf(d){
 // the compiling, MOCK.statsLag, 10 min by default), from the mocked history — a
 // measurement its mean (weighted by time, the state in force at its start included), min
 // and max, an angle (measurement_angle) its circular mean alone, a total its state at the
-// period's end and its sum; none for a period not ended. The hourly ones kept for ever, the 5-minute ones as
-// long as the history (historyDays). MOCK.noStatistics: entities without any
+// period's end and its sum; none for an hour or 5 minutes not ended. A day, a week, a month: made of its
+// hours compiled so far — the one under way too, and the one the request's start or end falls in, whole
+// (statistics.py _statistics_during_period_with_session, _reduce_statistic). The hourly ones kept
+// for ever, the 5-minute ones as long as the history (historyDays). MOCK.noStatistics: entities without any
 function statistics(d){
   const P={ '5minute':300e3, hour:3600e3, day:86400e3, week:7*86400e3, month:30*86400e3 }[d.period] ?? 3600e3;
   const kept=P<3600e3&&MOCK.historyDays ? Date.now()-MOCK.historyDays*86400e3 : -Infinity;
-  const t0=Math.max(Date.parse(d.start_time), kept), t1=Math.min(Date.parse(d.end_time), Date.now()-(MOCK.statsLag??600)*1000), r={};
+  const compiled=Date.now()-(MOCK.statsLag??600)*1000, whole=P>3600e3, asked=[Date.parse(d.start_time), Date.parse(d.end_time)];
+  const t0=whole ? Math.floor(asked[0]/P)*P : Math.max(asked[0], kept);
+  const t1=whole ? Math.min((Math.floor(asked[1]/P)+1)*P, Math.floor(compiled/3600e3)*3600e3) : Math.min(asked[1], compiled), r={};
   for(const e of d.statistic_ids){
     // (statistics stopped — statsUntil —, its state class gone since: its former ones)
     const sc=STATES[e]?.attributes.state_class ?? (MOCK.statsUntil?.[e]!==undefined ? 'measurement' : undefined);
@@ -224,28 +228,30 @@ function statistics(d){
     // (MOCK.statsUntil: an entity's statistics stopping that many hours ago — no valid number since)
     const until=MOCK.statsUntil?.[e]!==undefined ? Date.now()-MOCK.statsUntil[e]*3600e3 : Infinity;
     if(!sc||!isNum(e)||(MOCK.noStatistics||[]).includes(e)) continue;
-    const pts=[]; for(let t=Math.ceil(Math.max(t0, from)/P)*P; t+P<=Math.min(t1, until); t+=P){
+    const pts=[]; for(let t=Math.ceil(Math.max(t0, from)/P)*P; ( whole ? t : t+P-1 )<Math.min(t1, until); t+=P){
+      // (until: the end of what's compiled of it)
+      const T=Math.min(t+P, whole ? Math.min(t1, until) : Infinity);
       if(sc==='measurement' && MOCK.fastStats){ const m=base(e)*(1+0.5*Math.sin((t+P/2)/3600e3)); pts.push({start:t,end:t+P,mean:m,min:m*0.9,max:m*1.1}); continue; }
       if(sc==='measurement'){
         // (as Home Assistant compiles them — sensor/recorder.py: the history's states over
         // the period, the one in force at its start included; the mean weighted by how long
         // each lasted, from the start to the end; their min and max)
-        const h=(historyOf({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(t+P).toISOString(), no_attributes:true, compiling:true})[e]||[])
+        const h=(historyOf({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(T).toISOString(), no_attributes:true, compiling:true})[e]||[])
           .map(x=>({t:x.lu*1000, v:Number(x.s)})).filter(x=>!isNaN(x.v));
         if(!h.length) continue;
-        let acc=0; h.forEach((x,i)=>{ acc+=x.v*((i+1<h.length?h[i+1].t:t+P)-x.t); });
+        let acc=0; h.forEach((x,i)=>{ acc+=x.v*((i+1<h.length?h[i+1].t:T)-x.t); });
         const v=h.map(x=>x.v);
-        pts.push({start:t,end:t+P,mean:acc/(t+P-h[0].t),min:Math.min(...v),max:Math.max(...v)}); }
+        pts.push({start:t,end:t+P,mean:acc/(T-h[0].t),min:Math.min(...v),max:Math.max(...v)}); }
       else if(sc==='measurement_angle'){
         // (an angle, as Home Assistant compiles it — sensor/recorder.py DEFAULT_STATISTICS: its
         // mean alone, circular — the mean of the unit vectors, each weighted by how long —, no min
         // nor max)
-        const h=(historyOf({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(t+P).toISOString(), no_attributes:true, compiling:true})[e]||[])
+        const h=(historyOf({entity_ids:[e], start_time:new Date(t).toISOString(), end_time:new Date(T).toISOString(), no_attributes:true, compiling:true})[e]||[])
           .map(x=>({t:x.lu*1000, v:Number(x.s)})).filter(x=>!isNaN(x.v));
         if(!h.length) continue;
-        let sx=0, sy=0; h.forEach((x,i)=>{ const w=(i+1<h.length?h[i+1].t:t+P)-x.t; sx+=w*Math.cos(x.v*Math.PI/180); sy+=w*Math.sin(x.v*Math.PI/180); });
+        let sx=0, sy=0; h.forEach((x,i)=>{ const w=(i+1<h.length?h[i+1].t:T)-x.t; sx+=w*Math.cos(x.v*Math.PI/180); sy+=w*Math.sin(x.v*Math.PI/180); });
         pts.push({start:t,end:t+P,mean:((Math.atan2(sy,sx)*180/Math.PI)+360)%360}); }
-      else { const v=Number(valueAt(e,(t+P)/1000)); pts.push({start:t,end:t+P,state:v,sum:v}); } }
+      else { const v=Number(valueAt(e,T/1000)); pts.push({start:t,end:t+P,state:v,sum:v}); } }
     if(pts.length) r[e]=pts;
   }
   return r;

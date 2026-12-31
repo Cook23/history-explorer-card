@@ -4,7 +4,8 @@
 //
 // 1. Its envelope: the values shown, and what is around the window within a zone on each side
 //    (zoneOf): each hour there goes beyond the values shown by its mean and by its real min or
-//    max — (1 - share) × the one + share × the other —, the furthest one kept, each way. The
+//    max, as the curve draws them (drawnHour) — (1 - share) × the one + share × the other —,
+//    the furthest one kept, each way. The
 //    nearer the hour, the more it counts (its weight: 1 at the window's edge, 0 at the zone's
 //    end) and the more its real min and max do (share: 1 at the edge, steady at the zone's end)
 //    — a peak about to show already counts whole, so that nothing jumps as it comes in; far
@@ -145,4 +146,26 @@ export function hourly(values, until)
         const { mean, lo, hi } = meanOf(parts, 0, p => p.v.y, p => p.b - p.a, p => _or(p.v.min, p), p => _or(p.v.max, p));
         return { from: parts[0].a, to: maxOf(parts.map(p => p.b)), mean, lo, hi };
     });
+}
+
+// How the points of a curve shown (_lineSamples') draw its values: { means: the part of them that are
+// the mean of several — the others, a value as recorded —, width: how long the values of those last,
+// sides: the ones its min/max band draws ({ min, max }), as given, null while it draws none }
+export function drawnAs(points, sides)
+{
+    const _own = points.filter(p => !p.hecVirtual && p.y !== null), _means = _own.filter(p => p.columnMin !== undefined);
+    return { means: _own.length ? _means.length / _own.length : 0, sides: _means.some(p => p.yMax !== undefined) ? sides : null,
+             width: _means.reduce((s, p) => s + p.columnTo - p.columnFrom, 0) / ( _means.length || 1 ) };
+}
+
+// An hour (hourly's) as the curve shown would draw it (drawnAs) — set by the user: the axis is worked
+// out from what is shown —: its real min and max on the sides its band draws; on the others, as much as
+// values are drawn as recorded, else as far as a mean goes — the furthest the hour's mean lets one go,
+// the rest of the hour at its other end: the real one for a short mean, the hour's for one as long
+export function drawnHour(h, { means, width, sides })
+{
+    if( !means || !width ) return h;
+    const n = Math.max(1, ( h.to - h.from ) / width), _of = (real, mean) => real + means * ( mean - real );
+    return { ...h, lo: sides?.min ? h.lo : _of(h.lo, Math.max(h.lo, h.hi - ( h.hi - h.mean ) * n)),
+                   hi: sides?.max ? h.hi : _of(h.hi, Math.min(h.hi, h.lo + ( h.mean - h.lo ) * n)) };
 }

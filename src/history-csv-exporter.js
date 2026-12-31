@@ -5,6 +5,8 @@ import { HA_ATTRIBUTES, PERIOD_MS } from "./history-series.js";
 import { i18n } from "./languages.js";
 import { isNumber, numberOf } from "./history-units.js";
 import { inTime, EXPORT_ANSWER_MAX_MS } from "./ha-requests.js";
+import { heardStates } from "./live-states.js";
+import { minOf, maxOf } from "./history-arrays.js";
 
 const moment = window.HXLocal_moment;
 
@@ -141,15 +143,16 @@ export class HistoryCSVExporter extends CSVExporter {
 
     exportFile(cardstate, ids, at)
     {
-        this.saveAttributes = cardstate.pconfig.exportAttributes;
+        // (the entities exported with their attributes: csv.exportAttributes)
+        this.withAttributes = ids.filter(id => cardstate.seriesHas(id, 'exportAttributes'));
         this._hass = cardstate._hass;
         super.exportFile(cardstate, ids, at);
     }
 
-    // (from the cache first, what it lacks asked to Home Assistant — with the attributes, all)
+    // (from the cache first, what it lacks asked to Home Assistant — those with their attributes, all)
     _request(cardstate, l)
     {
-        return cardstate.exportRows('history', l, this.saveAttributes);
+        return cardstate.exportRows('history', l, this.withAttributes);
     }
 
     // (the file's source: History)
@@ -160,10 +163,34 @@ export class HistoryCSVExporter extends CSVExporter {
 
     exportCallback(result)
     {
-        const _attributes = this.saveAttributes ? entity => this._hass.states[entity]?.attributes : () => null;
+        const _attributes = entity => this.withAttributes.includes(entity) ? this._hass.states[entity]?.attributes : null;
         this._saveSeries(result, ['State'],
             entity => _attributes(entity) ? ['State', ...Object.keys(_attributes(entity)).filter(a => !HA_ATTRIBUTES.includes(a))] : [],
             (e, titles) => [e.lu * 1000, e.s, ...titles.slice(1).map(a => e.a?.[a])]);
+    }
+
+}
+
+// --------------------------------------------------------------------------------------
+// Export CSV : the states kept on this device of the entities Home Assistant doesn't record
+// (live-states.js) — all of them, whatever the window shown, as they were heard
+// --------------------------------------------------------------------------------------
+
+export class KeptCSVExporter extends HistoryCSVExporter {
+
+    // (l: entity ids; the file's times: the first state's, the last one's)
+    _request(cardstate, l)
+    {
+        const r = Object.fromEntries(l.map(id => [id, heardStates(id).map(st => ({ lu: Date.parse(st.last_updated) / 1000, s: st.state, a: st.attributes }))]));
+        const _times = Object.values(r).flatMap(x => x.map(e => e.lu * 1000));
+        this.window = [minOf(_times), maxOf(_times)];
+        return Promise.resolve(r);
+    }
+
+    // (the file's source, as the tooltip says it: Live)
+    sourceOf(cardstate)
+    {
+        return i18n('ui.label.source_live');
     }
 
 }

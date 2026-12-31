@@ -3,9 +3,9 @@
 // statistics: the rows (internal values: card-history.js internalRows) → the values, how long each
 // lasts (heldValues) → their groups of time (groupValues) → what each group gives (groupOf, meanOf)
 
-import { isNumber, numberOf } from "./history-units.js";
+import { isNumber, numberOf, STATE_NOT_HEARD } from "./history-units.js";
 import { msOf, timeOf } from "./history-series.js";
-import { maxOf } from "./history-arrays.js";
+import { minOf, maxOf } from "./history-arrays.js";
 
 // What a state is as a number, undefined when it isn't one (heldValues' read)
 const _number = s => isNumber(s) ? numberOf(s) : undefined;
@@ -13,9 +13,9 @@ const _number = s => isNumber(s) ? numberOf(s) : undefined;
 // The values of a series' rows (in time order, internal values) and how long each lasts — the one
 // rule, for all that is worked out from them —: a value lasts until the next one, the last one until
 // `until` (ms), a period of statistics until its own end; none past a gap — a row without a value for
-// which isGap(its state), or a time not loaded yet (rows.notLoaded); over any other, the value before
-// it goes on. read: a state's value, undefined for none — a number by default; a timeline's, its
-// state as it is → { values: [{ t, end, y, min, max (statistics': theirs, else y), before (the value
+// which isGap(its state), one not heard (STATE_NOT_HEARD), or a time not loaded yet (rows.notLoaded);
+// over any other, the value before it goes on. read: a state's value, undefined for none — a number by
+// default; a timeline's, its state as it is → { values: [{ t, end, y, min, max (statistics': theirs, else y), before (the value
 // before it), stat, period (statistics': its length), held (see card-history.js heldRuns), carried
 // (see cachedHistory), live (given by Home Assistant as it changed, not read back from its history: see
 // card-history.js addLiveState), undated (in force from t on, given earlier: Home Assistant doesn't say
@@ -25,9 +25,9 @@ export function heldValues(rows, until, isGap = () => false, read = _number)
 {
     const values = [], gaps = [];
     for( const r of rows ) {
-        const t = timeOf(r), y = read(r.state), st = r.statistics, last = values[values.length - 1];
+        const t = timeOf(r), _heard = r.state !== STATE_NOT_HEARD, y = _heard ? read(r.state) : undefined, st = r.statistics, last = values[values.length - 1];
         if( y === undefined ) {
-            if( last && !( gaps[gaps.length - 1] > last.t ) && isGap(r.state) ) gaps.push(t);
+            if( last && !( gaps[gaps.length - 1] > last.t ) && ( !_heard || isGap(r.state) ) ) gaps.push(t);
             continue;
         }
         values.push(st ? { t, end: msOf(st.end), y, min: Math.min(numberOf(st.min), y), max: Math.max(numberOf(st.max), y), before: last?.y, stat: true, period: st.period ?? msOf(st.end) - t, held: !!st.held, carried: false }
@@ -92,9 +92,83 @@ export function sourceOf(parts)
 // what a tooltip may show
 export const measuredIn = parts => parts.some(p => p.own && !p.v.undated);
 
+// When value v (heldValues') was measured: [from, to] — a statistic, over its period; null: not known.
+// A value cut in pieces (card-datasets.js _arrowColumns) keeps its own time, at
+export const measuredAt = v => v.undated ? null : [v.at ?? v.t, v.stat ? v.t + v.period : v.at ?? v.t];
+
+// Those of items — parts of values, a row of them — that count in a mean, a minimum or a maximum over
+// [from, to]: the ones measured there (when(item): measuredAt's), never one only in force since before;
+// none measured there: all, as they are — the one rule of a curve's point, an arrow, the values over a
+// graph. An aggregated group (groupOf) counts them all, as Home Assistant's statistics
+export function measuredOf(items, when, from, to)
+{
+    const l = items.filter(x => { const m = when(x); return m && m[1] >= from && m[0] <= to; });
+    return l.length ? l : items;
+}
+
+// The time from the first of several measuredAt's to the last one, null without any
+export function measuredSpan(l)
+{
+    const _known = l.filter(m => m);
+    return _known.length ? [minOf(_known.map(m => m[0])), maxOf(_known.map(m => m[1]))] : null;
+}
+
 // Value v (heldValues') as a curve's point, at its own time — drawing only (hecVirtual) when that one
 // isn't known
 export const pointOf = v => ( { x: v.t, y: v.y, ...sourceOf([{ v, own: true }]), hecVirtual: v.undated } );
+
+// The silences of a source, from its values (in time order: { t, y, afterGap: not known since the one
+// before: no interval of the source, neither a silence nor counted }) — the rule of the lowpass_dt
+// integration:
+// - the source's usual interval between values is an EMA (alpha 0.1) of the intervals, seeded with
+//   their median (and σ with their median absolute deviation) so that a first long interval can't
+//   skew it;
+// - an interval longer than mean + 3σ + 0.1 s (never under 1 s) is a silence, and only counts as that
+//   limit in the EMA (lowpass_dt's first-sample-after-silence rule);
+// - it ends one usual interval before the value that ends it: a spline only ever joins values the
+//   source actually reported at its usual rhythm.
+// Home Assistant only records a value when it changes: a "silence" is "no new value recorded" — a
+// steady source looks the same, its last value still holds.
+// → [{ v: the value before it, end, next: when the value ending it comes }]
+export function silencesOf(values)
+{
+    const _gapOf = k => values[k].afterGap ? 0 : values[k].t - values[k - 1].t;
+    const _dts = values.slice(1).map((v, k) => _gapOf(k + 1)).filter(dt => dt > 0).sort((a, b) => a - b), _median = l => l[Math.floor(l.length / 2)];
+    if( _dts.length < 2 ) return [];
+    let mean = _median(_dts);
+    // (σ from the median absolute deviation, ×1.4826: its ratio to σ for normally distributed
+    // values — not 0, which would turn the first bit of timing jitter into a silence)
+    const _sigma = 1.4826 * _median(_dts.map(d => Math.abs(d - mean)).sort((a, b) => a - b)), out = [];
+    let m2 = mean * mean + _sigma * _sigma;
+    for( let k = 1; k < values.length; k++ ) {
+        const dt = _gapOf(k), limit = Math.max(mean + 3 * Math.sqrt(Math.max(0, m2 - mean * mean)) + 100, 1000);
+        if( !( dt > 0 ) ) continue;
+        if( dt > limit ) out.push({ v: values[k - 1], end: values[k].t - mean, next: values[k].t });
+        const d = Math.min(dt, limit);
+        mean = 0.9 * mean + 0.1 * d;
+        m2   = 0.9 * m2   + 0.1 * d * d;
+    }
+    return out;
+}
+
+// The stretches of time where a curve has nothing new, its value only going on (held: heldValues'; until:
+// the end of what's drawn), each told once, in the order they are drawn: the last value's, until until; in
+// smart mode (silences: silencesOf's — null: not in it) each silence, then each run of statistics Home
+// Assistant made up (card-history.js heldRuns), a silence the history may not tell; the value's before a
+// gap, until it, then nothing until resume — last: nothing else drawn there
+// → [{ v, end, next (when the value ending it comes; undefined: none), exact (a silence of the history:
+// v's time is its start), run, gap, resume }]
+export function stretchesOf({ values, gaps }, until, silences)
+{
+    const _broken = gaps.map(end => { const k = values.findIndex(v => v.t > end); return { v: k < 0 ? values[values.length - 1] : values[k - 1], end, gap: true, resume: values[k]?.t ?? until }; });
+    const _last = values[values.length - 1], _open = _last && !gaps.some(t => t > _last.t && t < until);
+    return [
+        ...( _open ? [{ v: _last, end: until }] : [] ),
+        ...( silences ?? [] ).map(s => ({ ...s, exact: true })),
+        ...( silences ? values.filter(v => v.held) : [] ).map(v => ({ v, end: Math.min(v.end, until), next: Math.min(v.end, until), run: true })),
+        ..._broken,
+    ];
+}
 
 // Groups (groupValues'), with the ones holding no value between them and after them, from from (a group's
 // start) up to until: their parts empty

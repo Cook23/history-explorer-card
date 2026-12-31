@@ -17,7 +17,7 @@
             "incompatible_type": "Inkompatibel",
             "add": "Lägg till",
             "duplicate": "Duplicera",
-            "infopanel_conflict": "YAML-parameter defaultInfoPanel konflikt:",
+            "options_conflict": "Alternativ för alla kort, olika inställda på flera av dem — ställ in dem på ett enda kort:",
             "new_version": "ny"
         },
         "menu": {
@@ -25,6 +25,7 @@
             "export_entities": "Entitetslista",
             "export_all_entities": "Lista över alla entiteter",
             "export_stats": "Statistik",
+            "export_kept": "Live",
             "export_none": "Inga data för denna period",
             "export_failed": "Exporten misslyckades, försök igen",
             "export_yaml": "YAML",
@@ -175,5 +176,19 @@
             "monthly": "Månad",
             "rawline": "Rå"
         }
+    },
+    "colors": {
+        "red": "röd, rött",
+        "green": "grön, grönt",
+        "blue": "blå, blått",
+        "yellow": "gul, gult",
+        "orange": "orange",
+        "purple": "lila, violett",
+        "pink": "rosa",
+        "brown": "brun, brunt",
+        "white": "vit, vitt",
+        "black": "svart",
+        "grey": "grå, grått",
+        "turquoise": "turkos, cyan"
     }
 }

@@ -18,7 +18,9 @@ between the left ones and the right ones** ("je veux avoir une graduation droite
 agréablement et où il y a un lien entre les graduations entre gauche et droite"). Never 7
 graduations on one side and 8 on the other, only the first and the last ones facing; never a
 right axis almost without graduations, for the rule to be kept; never 3/4 nor 4/3. The left axis
-never changes for it; the grid shown or not; labels never overlapping. How (Claude's, to get
+never changes for it, but by **one graduation more, one only** (set by the user: "une graduation de
+plus mais une seule"), where the right curves gain more height by it than the left ones lose
+(`_hecOneMore`): 19–25 °C left the right axis to 12 kW for 9.2, 19–26 to 9.33; the grid shown or not; labels never overlapping. How (Claude's, to get
 that: `deps/chart-hec.js` `gridTicks`): one right graduation every 1/2, 2/3, 1, 3/2 or 2 left
 ones, on round steps, three at least facing a left one (all, where the left axis has fewer);
 among those, the right curves the highest. (Nothing to do with `alignment`, between graphs.)
@@ -146,3 +148,16 @@ medium grey, at rest; a bright color, active; bright red, an alert or an error o
 the same colors, all multiplied by the same number, the greys too (`history-default-colors.js`
 `nightColor`) — never a color of its own by night, never a second list;
 the YAML's colors as they are.
+
+**A color given by a text** — its name among the text's words, whole ones, in the card's language or in
+English (`Jour rouge`), else its icon's main color (🔴) — is read the same way everywhere, by one code
+(`history-default-colors.js` `colorIn`): a timeline's state, every color option, a color read from an
+entity. `rouge` is CSS's `red`, one color everywhere.
+
+**A color is always seen on what is behind it** — a general rule, set by the user, whatever gives the
+color: the YAML, an entity, thresholds, the card's lists. Being seen comes before being the color
+asked, a transparent one too. One test (`deps/chart-hec.js` `hecBlendsIn`); a color that blends in:
+a timeline's block is outlined in its text's color; a curve's or a bar's color is moved halfway to the
+page's text color; an arrow keeps its color, the band behind it is moved so.
+The text of a block solid or fading out is white or dark grey — fading out, or the theme's —: the one
+that contrasts the most with the color behind it.

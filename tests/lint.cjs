@@ -51,38 +51,41 @@ function children(n)
 
 // Names declared in a function's (or the program's) own scope — var/let/const, function
 // declarations, classes, imports, parameters, catch parameters; nested functions excluded
+// (names.constant: those that can't be assigned to — const, imports; one also declared otherwise in a
+// block of the function left out)
 function scopeNames(fn)
 {
-    const names = new Set();
+    const names = new Set(), constant = new Set(), variable = new Set();
     (fn.params || []).forEach(p => patternNames(p, names));
     if( fn.type === 'FunctionExpression' && fn.id ) names.add(fn.id.name);
     const walk = (n, top) => {
         if( !n || typeof n.type !== 'string' ) return;
         if( n.type === 'FunctionDeclaration' && !top ) { if( n.id ) names.add(n.id.name); return; }
         if( /Function/.test(n.type) && !top ) return;
-        if( n.type === 'VariableDeclaration' ) n.declarations.forEach(d => patternNames(d.id, names));
-        if( n.type === 'ImportDeclaration' ) n.specifiers.forEach(s => names.add(s.local.name));
+        if( n.type === 'VariableDeclaration' ) n.declarations.forEach(d => [names, n.kind === 'const' ? constant : variable].forEach(l => patternNames(d.id, l)));
+        if( n.type === 'ImportDeclaration' ) n.specifiers.forEach(s => [names, constant].forEach(l => l.add(s.local.name)));
         if( n.type === 'ClassDeclaration' && n.id ) names.add(n.id.name);
         if( n.type === 'CatchClause' ) patternNames(n.param, names);
         children(n).forEach(c => walk(c, false));
     };
+    (fn.params || []).forEach(p => patternNames(p, variable));
     walk(fn.type === 'Program' ? fn : fn.body, true);
+    names.constant = new Set([...constant].filter(x => !variable.has(x)));
     return names;
 }
 
-// Identifiers read but declared in no enclosing scope; imports assigned to (an imported
-// binding is read-only: the assignment throws at run time)
+// Identifiers read but declared in no enclosing scope; constants assigned to — a const, an import —
+// (the assignment throws at run time)
 function problems(ast)
 {
     const missing = new Set(), assigned = new Set();
-    const imports = new Set();
-    ast.body.filter(n => n.type === 'ImportDeclaration').forEach(n => n.specifiers.forEach(s => imports.add(s.local.name)));
     const visit = (n, scopes, parent, key) => {
         if( /Function|Program/.test(n.type) ) scopes = scopes.concat([scopeNames(n)]);
         const target = n.type === 'AssignmentExpression' ? n.left : n.type === 'UpdateExpression' ? n.argument : null;
-        // (an import not shadowed by a local declaration of the same name)
-        if( target?.type === 'Identifier' && imports.has(target.name) && !scopes.slice(1).some(s => s.has(target.name)) )
-            assigned.add(target.name);
+        const _targets = new Set();
+        patternNames(target, _targets);
+        // (the nearest declaration of that name)
+        for( const x of _targets ) if( scopes.findLast(s => s.has(x))?.constant.has(x) ) assigned.add(x);
         if( n.type === 'Identifier' ) {
             const notARead = (parent.type === 'MemberExpression' && key === 'property' && !parent.computed) ||
                 (/^(Property|MethodDefinition|PropertyDefinition)$/.test(parent.type) && key === 'key' && !parent.computed) ||
@@ -97,7 +100,7 @@ function problems(ast)
         }
     };
     visit(ast, [], null, null);
-    return [...[...missing].map(m => 'undeclared: ' + m), ...[...assigned].map(a => 'import assigned: ' + a), ...unused(ast).map(u => 'never read: ' + u)];
+    return [...[...missing].map(m => 'undeclared: ' + m), ...[...assigned].map(a => 'constant assigned: ' + a), ...unused(ast).map(u => 'never read: ' + u)];
 }
 
 // Variables (var, let, const — a plain name) and imports a function (or the program)
@@ -147,7 +150,7 @@ module.exports = async function()
     let passed = 0, failed = 0;
     for( const [file, sourceType] of FILES ) {
         const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-        const found = problems(acorn.parse(src, { ecmaVersion: 2022, sourceType }));
+        const found = problems(acorn.parse(src, { ecmaVersion: 'latest', sourceType }));
         if( found.length ) failed++; else passed++;
         console.log((found.length ? '  ✗ ' : '  ✓ ') + file + (found.length ? '  -> ' + found.join(', ') : ''));
     }

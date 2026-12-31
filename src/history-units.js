@@ -55,8 +55,13 @@ export function formatNumber(v, rounding, nl)
     return rounding !== undefined ? localNumber(Number(v), nl, rounding, true) : localNumber(Number(v), nl, 2);
 }
 
-// Whether a state tells nothing of its entity: unavailable, unknown (Home Assistant's), empty, none
-export const isMissingState = s => s === undefined || s === null || s === '' || s === 'unavailable' || s === 'unknown';
+// The state of an entity Home Assistant doesn't record while no page listened to it (card-history.js
+// _takeLiveStates): nothing known, its curve broken there whatever its options (history-stats.js heldValues)
+export const STATE_NOT_HEARD = '\u0000not heard';
+
+// Whether a state tells nothing of its entity: unavailable, unknown (Home Assistant's), empty, none,
+// not heard
+export const isMissingState = s => s === STATE_NOT_HEARD || s === undefined || s === null || s === '' || s === 'unavailable' || s === 'unknown';
 
 // A state as a number — the one way to read one: a text that isn't one (unavailable, '' or none), NaN
 export const numberOf = s => typeof s === 'number' ? s : typeof s === 'boolean' || typeof s === 'string' && s.trim() !== '' ? Number(s) : NaN;

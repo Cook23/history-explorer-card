@@ -8,19 +8,19 @@ import { i18n } from "./languages.js";
 import { formatNumber, humanValues, numberOf, significant, MEASURE_DIGITS, TOTAL_DIGITS, withUnit, isNumber } from "./history-units.js";
 import { msOf, DAY_MS } from "./history-series.js";
 import { asList } from "./history-arrays.js";
-import { meanOf, wrap } from "./history-stats.js";
+import { meanOf, measuredAt, measuredOf, wrap } from "./history-stats.js";
 import { stateLabel, CHOICE_DOMAINS } from "./history-options.js";
 const moment = window.HXLocal_moment;
 
 // A curve's minimum, average (weighted by time: each value counts for as long as it lasted; an
 // angle's — P its period —, Home Assistant's circular mean, in [0, P)) and maximum over [t0, t1]
-// (ms) — values: heldValues', the first one possibly before t0 (the value in effect at t0) —,
-// meanOf's; null when there's none
+// (ms), of the values measured there, else of the one in effect at t0 (measuredOf) — values:
+// heldValues', the first one possibly before t0 —, meanOf's; null when there's none
 function curveStats(values, t0, t1, P)
 {
-    // (each value over the part of [t0, t1] it lasted: from the one in effect at t0 on)
-    const _parts = values.map(v => ({ v, a: Math.max(v.t, t0), b: v.open ? Math.max(v.t, t1) : Math.min(v.end, t1) }))
-                         .filter(p => p.b > p.a || ( p.b === p.a && p.v.t >= t0 ));
+    // (each value over the part of [t0, t1] it lasted)
+    const _parts = measuredOf(values.map(v => ({ v, a: Math.max(v.t, t0), b: v.open ? Math.max(v.t, t1) : Math.min(v.end, t1) }))
+                         .filter(p => p.b > p.a || ( p.b === p.a && p.v.t >= t0 )), p => measuredAt(p.v), t0, t1);
     const m = meanOf(_parts, P, p => p.v.y, p => p.b - p.a, p => p.v.min, p => p.v.max), _shown = v => P ? wrap(v, P) : v;
     return m && { min: { v: _shown(m.lo), t: _parts[m.iLo].a }, max: { v: _shown(m.hi), t: _parts[m.iHi].a }, average: { v: _shown(m.mean) } };
 }
@@ -57,15 +57,15 @@ export class CardValues
         const _stats = _entities.map(x => ({ ...x, which: _show(x, 'showStats', 'showStatsFor') ?? [] })).filter(x => x.which.length);
         if( !_states.length && !_stats.length ) { g.chart.hecSetValues(null); return; }
         // (its curve's color — or with stateAdaptiveColor: false, the text's)
-        const _curveColor = x => typeof x.d.borderColor === 'string' ? x.d.borderColor : this.entityColor(x.e);
+        const _curveColor = x => typeof x.d.borderColor === 'string' ? x.d.borderColor : this.shownColor(x.e);
         const _color = x => this.resolveOption(x.e, 'stateAdaptiveColor') ? _curveColor(x) : 'var(--primary-text-color)';
         const [t0] = this.windowTimes(), t1 = this.shownUntil();
         // (a time as the time axis writes it — the card's clock: hour24, else Home Assistant's)
-        const _time = t => moment(t).format(t1 - t0 <= DAY_MS ? this.i18n.styleTimeTicks : this.i18n.styleDateTicks + ', ' + this.i18n.styleTimeTicks);
+        const _time = t => moment(t).format(t1 - t0 <= DAY_MS ? this.i18n.styleTimeTicks : this.dateStyle(g.graphConfig) + ', ' + this.i18n.styleTimeTicks);
         const states = _states.map(x => {
             // (show_indicator: a dot in its curve's color before it)
             const _ind = this.resolveOption(x.e, 'showIndicator') ? _curveColor(x) : false;
-            return { curve: x.j, key: x.e.entity, color: _color(x), indicator: _ind, ...this.valueText(x.d, this.valueNow(x.e), { named: this.pconfig.stateTextMode !== 'raw' }) };
+            return { curve: x.j, key: x.e.entity, color: _color(x), indicator: _ind, ...this.valueText(x.d, this.valueNow(x.e), { named: x.d.stateTextMode !== 'raw' }) };
         });
         const stats = _stats.map(x => {
             const st = curveStats(g.valueSamples?.[x.j] ?? [], t0, t1, this.circularPeriodOf(x.e) ?? 0);
@@ -83,7 +83,7 @@ export class CardValues
         // (the icon with them, alignIcon: state; their place, alignState; their size, fontSize
         // — mini-graph-card's)
         g.chart.hecSetValues({ layout: this.narrowCard() ? 'narrow' : 'row', states, stats, format,
-            align: o('alignState'), fontSize: o('fontSize'), icon: this.graphStateIcon(g) });
+            align: g.graphConfig.alignState, fontSize: g.graphConfig.fontSize, icon: this.graphStateIcon(g) });
     }
 
     // What dataset d's internal values vs (one, or several in one unit) are written as, wherever they're

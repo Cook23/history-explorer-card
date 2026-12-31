@@ -13,7 +13,7 @@
 //               what they give it; each curve its name, as it's shown
 
 import { isBlock, sameValue, OPTION_DEFAULTS, ENTITY_ONLY_KEYS, GRAPH_STORED_KEYS, GRAPH_SCOPE_KEYS, BAR_INTERVALS, CURVE_GRAPH_KEYS, GROUP_ALIGNMENT, typesCompatible,
-         CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, GRAPH_BLOCK_KEYS, GRAPH_BLOCK_FIELDS } from "./history-options.js";
+         CURVE_LOOK_KEYS, CURVE_FIELD_OF, lookParts, minMaxValue, BOUND_OPTIONS, boundText, INDIRECT_OPTIONS, BLOCK_KEYS, BLOCK_FIELDS, HEIGHT_KEYS } from "./history-options.js";
 import { LOCAL_ONLY_FIELDS } from "./card-storage.js";
 import { seriesOf } from "./history-series.js";
 import { TRANSPARENT, indirectYaml, defaultFill } from "./history-default-colors.js";
@@ -40,12 +40,15 @@ function _diff(v, base)
 }
 // (a bar interval's YAML name)
 const _intervalName = code => BAR_INTERVALS.find(i => i.code === code)?.yaml;
-// (a graph's options kept under names of their own — cursorMode… — written in their block:
-// cursor.mode…, see GRAPH_BLOCK_KEYS; the card's, as its YAML writes them: its blocks)
+// (the options kept under names of their own — cursorMode… — written in their block:
+// cursor.mode…, see BLOCK_KEYS; the card's, as its YAML writes them: its blocks —; its two heights,
+// when they're the same, as `height`)
 function _inBlocks(o)
 {
-    for( const [block, keys] of Object.entries(GRAPH_BLOCK_KEYS) )
+    for( const [block, keys] of Object.entries(BLOCK_KEYS) )
         for( const [k, name] of Object.entries(keys) ) if( o[name] !== undefined ) { o[block] = { ...( o[block] ?? {} ), [k]: o[name] }; delete o[name]; }
+    const [h, b] = HEIGHT_KEYS.map(k => o[k]);
+    if( h !== undefined && h === b ) { o.height = h; for( const k of HEIGHT_KEYS ) delete o[k]; }
     return o;
 }
 // (option k's value v as the YAML writes it: a bar interval by its name, a soft bound with its
@@ -86,11 +89,12 @@ export class CardYaml
         // its name and show_graph, written as that graph's)
         const _ownGraph = Array.isArray(x.raw.entities) ? ['name', 'showGraph'] : [];
         for( const k in _src ) {
-            if( CARD_APART.has(k) || _ownGraph.includes(k) || GRAPH_BLOCK_FIELDS.includes(k) ) continue;
+            if( CARD_APART.has(k) || _ownGraph.includes(k) || BLOCK_FIELDS.includes(k) ) continue;
             const _base = x.full ? OPTION_DEFAULTS[k] : isBlock(x.look[k]) ? { ...OPTION_DEFAULTS[k], ...x.look[k] } : x.look[k] ?? OPTION_DEFAULTS[k];
             const v = x.full && k in x.look ? _src[k] : _diff(_src[k], _base);
             if( v !== undefined ) o[k] = _yamlValue(k, v);
         }
+        _inBlocks(o);
         if( !x.full && x.raw.entityOptions !== undefined ) o.entityOptions = x.raw.entityOptions;
         // (linked graphs — one group, several graphs —: a group:, its options beside it, each
         // graph its own)

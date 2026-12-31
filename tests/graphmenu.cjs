@@ -58,7 +58,7 @@ module.exports = async function()
         r.locked = await t.E(`lockOf(${await gi('rain')})`);
         await graphMenu('rain'); await click('behavior'); await click('behavior_yaxis'); r.on = await sw(); await click('ylock');
         r.released = await t.E(`lockOf(${await gi('rain')})`);
-        return r.off === 'false' && r.label === 'Locked' && r.locked === 1 && r.on === 'true' && r.released === 0 ? true : JSON.stringify(r);
+        return r.off === 'false' && r.label === 'Locked' && r.locked && r.on === 'true' && r.released === 0 ? true : JSON.stringify(r);
     });
     await t.step('a right click on the zone opens the same menu', async () => {
         await t.contextMenu(await t.E(`moPt(${await gi('tank')})`)); await t.wait(500);

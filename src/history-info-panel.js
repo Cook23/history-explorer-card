@@ -5,7 +5,7 @@ import { domainOf } from "./history-series.js";
 import { getDeviceClassPure, namesGiven } from "./card-config.js";
 import { graphMenusHtml, sourceSvg, COG_SVG } from "./card-menus.js";
 import { toolbarHtml } from "./card-toolbar.js";
-import { i18n } from "./languages.js";
+import { i18n, setLanguage } from "./languages.js";
 import { infoPanelData, fetchInfoPanelData, takeInfoLook } from "./card-storage.js";
 
 // The room between the graph's right edge and the dialog's (#341): never past it — a negative
@@ -168,14 +168,15 @@ function hxHookInfoPanel()
             width    : _look.width ?? entityOptions?.lineWidth,
             isStatic : true,
         };
+        // (the graph of the entity shown before: taken out)
+        for( const g of [...instance.graphs] ) instance.detachGraph(g);
         instance.store.reset([_pcEntry]);
-
-        instance.graphs = [];
         instance.addGraph(_pcEntry);
     }
 
     __fn.prototype._injectHistoryExplorer = function(instance)
     {
+        setLanguage(instance._hass.language);
         instance.initLocalization();
 
         // (always small by its room: its curve's tooltip as smallChartTooltip says, else its screen's)
@@ -204,11 +205,10 @@ function hxHookInfoPanel()
         instance.applyConfig(config, {
             defaults: { cursorMode: 'hide', cursorTypes: ['all'], tooltipShowDuration: true, lineMode: 'lines', lineWidth: 1.001 },
             fixed: { labelsVisible: false, legendVisible: false, showCurrentValues: false, recordedEntitiesOnly: false,
-                     filterEntities: null, excludeFilterEntities: null, combineSameUnits: false, timelineBarSpacing: 40,
+                     filterEntities: null, excludeFilterEntities: null, combineSameUnits: false, timelineBarSpacing: 40, statisticsForce: undefined,
                      // (no refresh.interval: the panel only lives while its dialog is open)
                      refreshInterval: undefined },
         });
-        instance.statistics.force = undefined;
 
         instance.applyTheme();
 

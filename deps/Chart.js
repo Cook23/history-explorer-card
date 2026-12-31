@@ -831,11 +831,11 @@
             point._datasetIndex = datasetIndex;
             point._index = index;
 
-            // Silence plateaus ('smart' line mode, see the card's _applySilencePlateaus):
-            // a data point flagged hecPlateauEnd ends a flat stretch drawn as a straight,
-            // dashed segment from the previous point; a hecVirtual point only exists to
-            // shape the curve (never drawn as a dot, never hovered).
-            var hecPlateauEnd = !!(value && value.hecPlateauEnd);
+            // Silence plateaus ('smart' line mode, see the card's _withStretches):
+            // a data point flagged hecPlateauEnd ends a flat stretch: a straight, dashed segment from
+            // the previous point — 'dotted': the value coming after one, dotted —; a hecVirtual point
+            // only exists to shape the curve (never drawn as a dot, never hovered).
+            var hecPlateauEnd = value && value.hecPlateauEnd || false;
             var hecVirtual = !!(value && value.hecVirtual);
 
             // Desired view properties
@@ -5323,7 +5323,7 @@
           ctx.hecBsplineMid = false;
           lastDrawnIndex = -1;
           // Silence plateaus ('smart' line mode): left out of this solid pass, collected
-          // and stroked dashed afterwards (a canvas path has a single dash pattern)
+          // and stroked afterwards, dashed, then dotted (a canvas path has a single dash pattern)
           var plateaus = [];
 
           for (index = 0; index < points.length; ++index) {
@@ -5365,18 +5365,18 @@
 
           ctx.stroke();
 
-          if (plateaus.length) {
-            if (ctx.setLineDash) {
-              ctx.setLineDash([4, 4]);
-            }
+          [[true, [4, 4]], ['dotted', [2, 3]]].forEach(function (style) {
+            var segments = plateaus.filter(function (p) { return p[1].hecPlateauEnd === style[0]; });
+            if (!segments.length) return;
+            ctx.setLineDash(style[1]);
             ctx.lineDashOffset = 0;
             ctx.beginPath();
-            for (index = 0; index < plateaus.length; ++index) {
-              ctx.moveTo(plateaus[index][0].x, plateaus[index][0].y);
-              ctx.lineTo(plateaus[index][1].x, plateaus[index][1].y);
-            }
+            segments.forEach(function (p) {
+              ctx.moveTo(p[0].x, p[0].y);
+              ctx.lineTo(p[1].x, p[1].y);
+            });
             ctx.stroke();
-          }
+          });
 
           ctx.restore();
         } });
@@ -7558,9 +7558,7 @@
             // data's. The step applied kept (_hecStep), told once the layout is done
             // (ticks.hecTicksApplied)
             // — fewer when a label takes several lines (Chart.hecTickLinesMax)
-            var _ticksOf = function (limit) { return Chart.hecAxisTicks({ dataMin: tickOpts.dataMin, dataMax: tickOpts.dataMax, min: tickOpts.min, max: tickOpts.max,
-              minRange: tickOpts.hecMinRange, marginMin: tickOpts.hecMarginMin, marginMax: tickOpts.hecMarginMax, stepSize: numericGeneratorOptions.stepSize, digits: tickOpts.hecDigits,
-              bareEnds: tickOpts.hecBareEnds, grid: me._hecGrid(), length: me._hecLength }, limit, me.min, me.max); };
+            var _ticksOf = function (limit) { return me._hecOneMore(me._hecTicksOf(limit, me._hecGrid(), me._hecLength), limit); };
             // (a wider step may bring a larger number, on more lines: until they fit)
             var _hec = _ticksOf(maxTicks);
             for (var _room = 1, _lines; _hec && (_lines = Chart.hecTickLinesMax(me, _hec)) > _room; _room = _lines) {

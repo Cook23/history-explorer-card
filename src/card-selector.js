@@ -8,7 +8,7 @@ import { seriesAttributes, isAttributeGroup, seriesId, attributeLabel, readableN
 import { configWarning, BINARY_DOMAINS, sameValue, TOOLBARS } from "./history-options.js";
 import { UNIT_CLASSES } from "./history-default-colors.js";
 import { foldText } from "./legend-names.js";
-import { maxOf, naturalOrder } from "./history-arrays.js";
+import { maxOf, naturalOrder, entryOf } from "./history-arrays.js";
 import { LEAD_EM, LINE_TEXT_GAP_EM, LINE_PAD_EM, emOf, flatWidths, MENU_Z, elementOf } from "./card-menus.js";
 import { unrecordedEntities } from "./card-storage.js";
 import { listenStates } from "./live-states.js";
@@ -572,10 +572,10 @@ export class CardSelector
     {
         const _types = new Map();
         for( const id of ids ) {
-            const t = this._typeOfEntity(id), _e = _types.get(t.key) ?? _types.set(t.key, { ...t, binary: true }).get(t.key);
+            const t = this._typeOfEntity(id), _e = entryOf(_types, t.key, () => ({ ...t, binary: true }));
             _e.binary &&= domainOf(id) === 'binary_sensor';
         }
-        const _byName = list => { const m = new Map(); for( const t of list ) m.set(t.name, [...( m.get(t.name) ?? [] ), t]); return [...m.values()]; };
+        const _byName = list => { const m = new Map(); for( const t of list ) entryOf(m, t.name).push(t); return [...m.values()]; };
         const _aliases = new Map();
         for( const same of _byName([..._types.values()]) ) if( same.length > 1 )
             for( const t of same ) if( t.binary ) _aliases.set(t.key, { key: t.key, name: `${t.name} (${this.integrationName('binary_sensor')})` });
@@ -600,7 +600,7 @@ export class CardSelector
     {
         const _groups = new Map();
         for( const id of ids ) {
-            const g = groupOf(id), _g = _groups.get(g.key) ?? _groups.set(g.key, { ...g, entities: [] }).get(g.key);
+            const g = groupOf(id), _g = entryOf(_groups, g.key, () => ({ ...g, entities: [] }));
             _g.rank = Math.min(_g.rank, g.rank);
             _g.entities.push(id);
         }
@@ -937,7 +937,7 @@ export class CardSelector
         for( let _changed = true; _changed; ) {
             _changed = false;
             const _seen = new Map();
-            F.forEach((f, k) => { const t = f[_step[k]].text; _seen.set(t, [...( _seen.get(t) ?? [] ), k]); });
+            F.forEach((f, k) => entryOf(_seen, f[_step[k]].text).push(k));
             for( const ks of _seen.values() ) if( ks.length > 1 )
                 for( const k of ks ) if( _step[k] > 0 ) { _step[k]--; _changed = true; }
         }

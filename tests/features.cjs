@@ -112,7 +112,7 @@ module.exports = async function()
     await t.step('a year: drawn from the hourly statistics (a column of pixels holds an hour, not a day), in 3 blocks over the window and a month before it — nothing coarser asked', async () => {
         const r = { source: await t.E('sourceNeeded(el.instance)'), day: await dayAsked(), month: await t.E(`window.__ws.some(w => w.period === 'month')`),
                     hour: await t.E(`window.__ws.filter(w => w.period === 'hour').map(w => Math.round(( Date.parse(el.instance.startTime) - Date.parse(w.start) ) / 864e5))`) };
-        return r.source === 'stats' && !r.month && !r.day && r.hour.length >= 3 && r.hour[2] >= 29 && r.hour[2] <= 32 ? true : JSON.stringify(r);
+        return r.source === 'hour' && !r.month && !r.day && r.hour.length >= 3 && r.hour[2] >= 29 && r.hour[2] <= 32 ? true : JSON.stringify(r);
     });
     await t.step('the magnifier\'s zoom out (−): a year at a time, 2 to 10 years, then no further', async () => {
         const r = [];
@@ -128,7 +128,7 @@ module.exports = async function()
             const x = p => typeof p.x === 'number' ? p.x : Date.parse(p.x), s = Date.parse(I.startTime), w = d.filter(p => x(p) >= s);
             const column = ( Date.parse(I.endTime) - s ) / I.graphs[0].chart.hecPlotWidth();
             return { source: sourceNeeded(I), reaches: I.cache.from <= s, n: d.length, first: w.length ? ( x(w[0]) - s ) / column : null,
-                     title: p ? I._tooltipTitle(p, '') : null }; })()`);
+                     title: p ? I._tooltipTitle(p, '', I.graphs[0].graphConfig) : null }; })()`);
         r.day = await dayAsked();
         return r.source === 'day' && r.reaches && r.n > 300 && r.first !== null && r.first <= 1 && r.day && /^Statistics 1 d: /.test(r.title ?? '') ? true : JSON.stringify(r);
     });
@@ -158,7 +158,7 @@ module.exports = async function()
                 const r = await t.E(`(()=>{ const c=graphAt(0).chart, s=c.scales['x-axis-0'], ctx=c.ctx;
                     ctx.save(); ctx.font = s.options.ticks.fontSize + 'px ' + window.HXLocal_Chart.defaults.global.defaultFontFamily;
                     const labels = (s.ticks || []).filter(l => l !== undefined && l !== null && l !== ''), w = Math.max(0, ...labels.map(l => ctx.measureText(String(l)).width)); ctx.restore();
-                    return { n: labels.length, w: Math.round(w), width: Math.round(s.width), step: el.instance.timeTickStep().join(' ') }; })()`);
+                    return { n: labels.length, w: Math.round(w), width: Math.round(s.width), step: (s => s.stepSize + ' ' + s.unit)(el.instance.timeTickStep(graphAt(0).graphConfig)) }; })()`);
                 if( r.n * ( r.w + 8 ) > r.width + 2 ) bad.push(`${range}: ${r.n} labels of ${r.w} px on ${r.width} px (${r.step})`);
             }
             return bad.length ? bad.join(' / ') : true;
@@ -623,7 +623,7 @@ module.exports = async function()
     });
     await t.step('Export ▸ Statistics ▸ Hour, the cache emptied of them: the days asked, the file saved — named "Statistics 1 h - …"', async () => {
         const n0 = await t.E(`__ws.filter(w => w.period === 'hour').length`);
-        await t.E(`el.instance.cache.layers.stats.delete('sensor.power')`);
+        await t.E(`el.instance.cache.layers.hour.delete('sensor.power')`);
         await t.E('captureSave()'); await t.E(`el.instance.exportStatistics('hour', ${SHOWN})`);
         for( let i = 0; i < 30 && !(await t.E('__saved')); i++ ) await t.wait(100);
         const r = await t.E(`({ asked: __ws.filter(w => w.period === 'hour').length - ${n0}, name: __saved?.name, rows: __saved?.text.split('\\n').filter(l => /^\\d{4}-/.test(l)).length })`);
@@ -673,17 +673,17 @@ module.exports = async function()
             return t.E(`({ file: !!__saved, said: __said, spinner: !!document.querySelector('body > div > svg circle[stroke-opacity]') })`); };
         await at(48);
         await t.step('an export failed (Home Assistant busy, restarting): a message says so, no file, the line still offered', async () => {
-            await t.E(`(el.instance.cache.layers.fine.delete('sensor.stopped'), MOCK.fail = ['recorder/statistics_during_period'], 0)`);
+            await t.E(`(el.instance.cache.layers['5minute'].delete('sensor.stopped'), MOCK.fail = ['recorder/statistics_during_period'], 0)`);
             const r = await exported(), after = await fine(); await t.E('(MOCK.fail = [], 0)');
             return !r.file && r.said === 'Export failed, try again' && !r.spinner && after === 1 ? true : JSON.stringify({ r, after });
         });
         await t.step('an export come empty: a message says so, no file; Home Assistant never having given any: a doubt, still offered', async () => {
-            await t.E(`el.instance.cache.layers.fine.delete('sensor.stopped')`);
+            await t.E(`el.instance.cache.layers['5minute'].delete('sensor.stopped')`);
             const r = await exported(), after = await fine();
             return !r.file && r.said === 'No data for this period' && !r.spinner && after === 1 ? true : JSON.stringify({ r, after });
         });
         await t.step('the days before given, that time answered for good, with nothing: greyed, certain', async () => {
-            await t.E(`el.instance._askSpan('fine', 'sensor.stopped', ${NOW} - 144 * 3600e3, ${NOW} - 30 * 3600e3).then(() => 0)`); await t.wait(500);
+            await t.E(`el.instance._askSpan('5minute', 'sensor.stopped', ${NOW} - 144 * 3600e3, ${NOW} - 30 * 3600e3).then(() => 0)`); await t.wait(500);
             const r = await fine();
             return r === 0 ? true : String(r);
         });
@@ -1436,7 +1436,7 @@ module.exports = async function()
             if( lockAfterFirst && trace.length === 1 && !trace.locked ) { await t.E('el.instance.graphs[0].chart._hecToggleYAxisLock()'); trace.locked = true; await t.wait(50); }
             trace.push(await t.E(`(()=>{ const c=el.instance.graphs[0]?.chart, d=c?.data.datasets[0]?.data||[]; if( !d.length ) return null;
                 const y=c.scales[c.options.scales.yAxes[0].id], v=d.map(p=>+p.y).filter(Number.isFinite);
-                return { first: +new Date(d[0].x), n: d.length, min: y.min, max: y.max, vmin: Math.min(...v), vmax: Math.max(...v) }; })()`));
+                return { first: +new Date(d[0].x), n: d.length, min: y.min, max: y.max, px: ( y.max - y.min ) / y.height, vmin: Math.min(...v), vmax: Math.max(...v) }; })()`));
         }
         const pts = await t.E(`el.instance.graphs[0].chart.data.datasets[0].data.map(p=>[+new Date(p.x), +p.y])`);
         const ws = await t.E(`__ws.filter(w=>w.type==='history/history_during_period'||w.type==='recorder/statistics_during_period').filter(${OWN}).map(w=>[({ '5minute': 'f', day: 'd', week: 'w', month: 'm' })[w.period] ?? w.type[0], w.start, w.end])`);
@@ -1453,8 +1453,8 @@ module.exports = async function()
         const joined = gaps.every(g => g > 0) && gaps[gaps.length - 1] <= Math.max(3 * gaps[gaps.length >> 1], 2 * column) + 1;
         // (each request's period asked once; history then statistics, each the most recent first)
         const once = new Set(ws.map(w => w[0] + w[1])).size === ws.length;
-        // (the Y scale holding the values loaded each time — or kept as it was, locked)
-        const fits = seen.every(x => x.min <= x.vmin && x.max >= x.vmax);
+        // (the Y scale holding the values loaded each time, but for less than a pixel — README_Full.md, A pixel —, or kept as it was, locked)
+        const fits = seen.every(x => x.min < x.vmin + x.px && x.max > x.vmax - x.px);
         return { seen, pts, ws, start, joined, once, fits };
     };
     t = await openCard(card(), { mock: { series: true } });
@@ -1624,6 +1624,16 @@ module.exports = async function()
         await t.E('el.instance.zoomIn()'); const back = await liveWin();
         return out.live && back.live && atPresent(out, 0) && atPresent(back, 0) && out.span === 2 * 86400 && back.span === 86400 ? true : JSON.stringify({ out, back });
     });
+    // (the present read once by an action: the window's end is set to the second, its last milliseconds passing meanwhile)
+    await t.step('today, a zoom (buttons, wheel), \'>\' at the very end of a second, the time passing while they run: real time kept', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, D = Date.now, out = {};
+            const at = (name, run) => { I.today(); let n = 0; const s = Math.floor(D() / 1000) * 1000 + 998; Date.now = () => s + 3 * n++;
+                try { run(); } finally { Date.now = D; } out[name] = [!!I.state.autoScroll, !!I.state.nothingAfter]; };
+            at('today', () => I.today()); at('zoomOut', () => I.zoomOut()); at('zoomIn', () => I.zoomIn());
+            at('wheel', () => I.onTimeZoom({ source: 'wheel', step: 1, centerFactor: 0.99, pointerFactors: [0.99] })); at('next', () => I.stepDay(1));
+            I.today(); return out; })()`);
+        return Object.entries(r).every(([k, [live, after]]) => live && after === ( k === 'next' )) ? true : JSON.stringify(r);
+    });
     await t.step('zoomed out then in, in real time with some time empty after the present (less than a graduation): the present kept where it is on screen', async () => {
         await t.E('el.instance.today()');
         // (the present at three quarters of a graduation from the right edge)
@@ -1730,9 +1740,9 @@ module.exports = async function()
                 const ticks=sc._ticks.map(k=>({ v:k.value, major:k.major, at:at(k.value) }));
                 const nights=[], d=new Date(I.startTime); d.setHours(0,0,0,0);
                 for( d.setDate(d.getDate()+1); +d<+new Date(I.endTime); d.setDate(d.getDate()+1) ) nights.push(+d);
-                return { step: I.timeTickStep().join(''), at: ticks.map(k=>k.at),
+                return { step: (s => s.stepSize + s.unit)(I.timeTickStep(graphAt(0).graphConfig)), at: ticks.map(k=>k.at),
                          missing: nights.filter(n=>!ticks.some(k=>k.v===n && k.major)).map(at),
-                         offClock: ticks.filter(k=>new Date(k.v).getHours() % +I.timeTickStep()[0] || new Date(k.v).getMinutes()).map(k=>k.at) }; })()`);
+                         offClock: ticks.filter(k=>new Date(k.v).getHours() % I.timeTickStep(graphAt(0).graphConfig).stepSize || new Date(k.v).getMinutes()).map(k=>k.at) }; })()`);
             return r.missing.length === 0 && r.offClock.length === 0 && /h|hour/.test(r.step) ? true : JSON.stringify(r);
         });
         done(await t.close());
@@ -1794,7 +1804,7 @@ module.exports = async function()
     const tipAt = (w) => t.E(`(async()=>{ el.style.display='block'; el.style.width='${w}'; await new Promise(r=>setTimeout(r,400));
         const I=el.instance, c=graphAt(0).chart, cb=c.options.tooltips.callbacks, ds=c.data.datasets[0], i=Math.floor(ds.data.length/2);
         const it={ datasetIndex:0, index:i, xLabel:'X', yLabel:ds.data[i].y };
-        return { size: I.tooltipSize(), title: cb.title([it], c.data), label: cb.label(it, c.data), firstOnly: !!c.options.tooltips.hecFirstOnly }; })()`);
+        return { size: I.tooltipSize(graphAt(0).graphConfig), title: cb.title([it], c.data), label: cb.label(it, c.data), firstOnly: !!c.options.tooltips.hecFirstOnly }; })()`);
     await t.step('auto, a large screen (600 px or more): full — the source and the time, the whole name and the value', async () => {
         const r = await tipAt('');
         return r.size === 'full' && r.title === 'History: X' && /^Météo-France Villeveyrac Temperature \(Filtered\): /.test(r.label) && !r.firstOnly ? true : JSON.stringify(r);
@@ -1814,9 +1824,9 @@ module.exports = async function()
         return r === 1 ? true : JSON.stringify(r);
     });
     await t.step('tooltip.size set: the same at every width', async () => {
-        await t.E(`(()=>{ el.instance.pconfig.tooltipSize='compact'; })()`);
+        await t.E(`(()=>{ graphAt(0).graphConfig.tooltipSize='compact'; })()`);
         const a = await tipAt(''), b = await tipAt('280px');
-        await t.E(`(()=>{ el.instance.pconfig.tooltipSize='auto'; el.style.width=''; })()`);
+        await t.E(`(()=>{ graphAt(0).graphConfig.tooltipSize='auto'; el.style.width=''; })()`);
         return a.size === 'compact' && b.size === 'compact' && !b.firstOnly ? true : JSON.stringify({ a, b });
     });
     done(await t.close());
@@ -1864,7 +1874,7 @@ module.exports = async function()
         await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300); await t.E(`el.instance._openFirstSubmenu(el.instance._optionsMenu(0), 'export')`); await t.wait(200);
         const txt = await t.E(`el.querySelector('#eo_0_csv')?.textContent`);
         await t.page.keyboard.press('Escape'); await t.page.keyboard.press('Escape'); await t.wait(300);
-        return /^Historique \(\d+\)$/.test(txt ?? '') ? true : JSON.stringify(txt);
+        return /^Historiques \(\d+\)$/.test(txt ?? '') ? true : JSON.stringify(txt);
     });
     done(await t.close());
 
@@ -2005,7 +2015,7 @@ module.exports = async function()
                         { type: 'line', entities: [{ entity: 'climate.salon', lineMode: 'stepped', stateMap: ['off', 'heat'] }] }];
         // (each curve's points: hours ago, value — null: the curve broken there)
         const points = t => t.E(`[0, 1].map(gi => graphAt(gi).chart.data.datasets[0].data.map(p => Math.round((Date.now() - p.x) / 36e5) + 'h:' + p.y).join(' '))`);
-        const open = opts => openCard(card({ defaultTimeRange: '24', statistics: { enabled: false }, ...opts, graphs }), { height: 900, mock: { rows } });
+        const open = opts => openCard(card({ defaultTimeRange: '24', statistics: { enabled: false }, graphs, ...opts }), { height: 900, mock: { rows } });
         const gap = s => /6h:\S+ 6h:null/.test(s);
         const over = s => !/null/.test(s);
         const t = await open({});
@@ -2016,6 +2026,15 @@ module.exports = async function()
                 const o = await open(opts); await o.wait(1500); r[k] = await points(o); await o.close();
             }
             return over(byDefault[0]) && over(byDefault[1]) && gap(r.unavailable[0]) && over(r.unavailable[1]) && over(r.missing[0]) && gap(r.missing[1]) ? true : JSON.stringify(r);
+        });
+        await t.step('showUnavailable, showMissingState: at every level, the most precise one wins — on an entity, in entityOptions, on an item, beside a group; false on an entity, the card\'s true', async () => {
+            const [a, b] = graphs, r = {}, on = { showUnavailable: true, showMissingState: true }, off = { showUnavailable: false, showMissingState: false };
+            const of = (g, o) => ({ ...g, entities: [{ ...g.entities[0], ...o }] });
+            for( const [k, opts, ok] of [['entity', { graphs: [of(a, on), of(b, on)] }, gap], ['entityOptions', { entityOptions: { 'sensor.power_kw': on, 'climate.salon': on } }, gap], ['item', { graphs: [{ ...a, options: on }, { ...b, options: on }] }, gap],
+                ['group', { graphs: [{ group: [a, b], ...on }] }, gap], ['off', { ...on, graphs: [of(a, off), of(b, off)] }, over]] ) {
+                const o = await open(opts); await o.wait(1500); const p = await points(o); await o.close(); if( !p.every(ok) ) r[k] = p;
+            }
+            return Object.keys(r).length ? JSON.stringify(r) : true;
         });
         done(await t.close());
     }
@@ -2308,8 +2327,8 @@ module.exports = async function()
             const st = document.createElement('style'); st.id = 'hec-test-width'; st.textContent = 'body, #host { width: ${w}px !important; }'; document.head.appendChild(st); }, true);`;
         // (the points from 00:55 to 02:50: their time, their value)
         const pts = `graphAt(0).chart.data.datasets[0].data.filter(p => p.y !== null && +new Date(p.x) >= ${at('2026-11-14T00:55:00')} && +new Date(p.x) <= ${at('2026-11-14T02:50:00')}).map(p => [+new Date(p.x), Math.round(p.y * 100) / 100])`;
-        // (the mean of 01:02:47–01:05:35, then 0 drawn before the column of 02:27)
-        const zeroAfterMean = r => r.some(([, y]) => y > 20 && y < 25) && r.some(([x, y]) => y === 0 && x > at('2026-11-14T01:05:35') && x < at('2026-11-14T02:20:00'));
+        // (the mean of 01:03:26–01:05:35 — the 30, then the 0; never the 0 in force before them —, then 0 drawn before the column of 02:27)
+        const zeroAfterMean = r => r.some(([, y]) => y > 25 && y < 30) && r.some(([x, y]) => y === 0 && x > at('2026-11-14T01:05:35') && x < at('2026-11-14T02:20:00'));
         for( const mode of ['lines', 'stepped'] ) {
             t = await openCard(card({ statistics: { enabled: false }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.pulse', lineMode: mode }] }] }),
                 { mock, clock: new Date(NOW).toISOString(), timezone: 'Europe/Berlin', init: width(571) });
@@ -2327,7 +2346,7 @@ module.exports = async function()
         await t.E(`(()=>{ document.body.style.width = '571px'; document.getElementById('host').style.width = '571px'; })()`); await t.wait(2000);
         await t.step('the card narrower (a plot of 941 px, then 514): the columns worked out again — the 30 and the 0 in one, its mean, then 0', async () => {
             const r = { before, after: await t.E(pts) };
-            return !before.some(([, y]) => y > 20 && y < 25) && zeroAfterMean(r.after) ? true : JSON.stringify(r);
+            return !before.some(([, y]) => y > 25 && y < 30) && zeroAfterMean(r.after) ? true : JSON.stringify(r);
         });
         done(await t.close());
     }
@@ -2502,7 +2521,7 @@ module.exports = async function()
         t = await openCard(card({ defaultTimeRange: '1w', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] }),
             { mock: { series: true, statsLag: 900 }, clock: d.toISOString() });
         await t.wait(3000);
-        const _nine = () => t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.stats.get('sensor.power')?.rows ?? [] ).some(x => +new Date(x.last_changed) === ${nine}); })()`);
+        const _nine = () => t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.hour.get('sensor.power')?.rows ?? [] ).some(x => +new Date(x.last_changed) === ${nine}); })()`);
         const before = await _nine();
         await t.page.clock.fastForward('04:00');
         await t.E(`setState('sensor.power2', '302')`); await t.wait(4000);   // (a curve shown changing: a refresh)
@@ -2521,11 +2540,11 @@ module.exports = async function()
         t = await openCard(card({ defaultTimeRange: '1w', statistics: { enabled: true }, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }, { type: 'line', entities: [{ entity: 'sensor.power2' }] }] }),
             { mock: { series: true, statsLag: 900 }, clock: d.toISOString() });
         await t.wait(3000);
-        const _nine = id => t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.stats.get('${id}')?.rows ?? [] ).some(x => +new Date(x.last_changed) === ${nine}); })()`);
+        const _nine = id => t.E(`(()=>{ const I = el.instance; return ( I.cache.layers.hour.get('${id}')?.rows ?? [] ).some(x => +new Date(x.last_changed) === ${nine}); })()`);
         const before = await _nine('sensor.power');
         await t.page.clock.fastForward('04:00');
         // (only the second entity's statistics asked once the hour is compiled: the card sees it compiled)
-        await t.E(`el.instance._ask('stats', ${nine} - 3600e3, Date.now(), ['sensor.power2'], { phase: 2 })`); await t.wait(1500);
+        await t.E(`el.instance._ask('hour', ${nine} - 3600e3, Date.now(), ['sensor.power2'], { phase: 2 })`); await t.wait(1500);
         const seen = await _nine('sensor.power2');
         await t.E(`setState('sensor.power2', '303')`); await t.wait(4000);   // (a curve shown changing: a refresh)
         await t.step('an hour compiled between the requests of two entities: the one asked before asked again at the next refresh — its row there', async () => {

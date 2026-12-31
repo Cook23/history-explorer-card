@@ -34,19 +34,19 @@ export class CardGraphs
     // Graphs in the display order
     // --------------------------------------------------------------------------------------
 
-    // The height of a graph of type with n entities, its options config (px): its height —
-    // else the card's for its type —, its interval selector's, its units' row's (unitsRowHeight).
+    // The height of a graph of type with n entities, its options config (px): its type's
+    // (lineGraphHeight, barGraphHeight), its interval selector's, its units' row's (unitsRowHeight).
     // (a mixed bar/line graph is sized like a line graph, plus the interval selector)
     calcGraphHeight(type, n, config)
     {
-        const h = config.height, _units = this.unitsRowHeight(type, config);
+        const _units = this.unitsRowHeight(type, config);
         switch( type ) {
-            case 'line': return ( h ? h : this.pconfig.lineGraphHeight ) + _units;
-            case 'bar':  return ( h ? h : config._mixed ? this.pconfig.lineGraphHeight : this.pconfig.barGraphHeight ) + 24 + _units;
+            case 'line': return config.lineGraphHeight + _units;
+            case 'bar':  return config[config._mixed ? 'lineGraphHeight' : 'barGraphHeight'] + 24 + _units;
             default:
                 // (room for its tooltip, as large as its size says — see tooltipSize; its rows
                 // moved down when they fill it — rowsTopRoom)
-                return Math.max(this._rowsHeight(type, n, config), this._rowsGraphMinHeight()) + this.rowsTopRoom(type, n, config);
+                return Math.max(this._rowsHeight(type, n, config), this._rowsGraphMinHeight(config)) + this.rowsTopRoom(type, n, config);
         }
     }
 
@@ -66,15 +66,15 @@ export class CardGraphs
     // row's (timelineBarSpacing), at least its band's and its name's above it
     _rowsHeight(type, n, config)
     {
-        const _band = type === 'arrowline' ? ARROW_BAND_PX : this.pconfig.timelineBarHeight;
-        return 34 + n * Math.max(this.pconfig.timelineBarSpacing, this.rowMinHeight(_band, type, config));
+        const _band = type === 'arrowline' ? ARROW_BAND_PX : config.timelineBarHeight;
+        return 34 + n * Math.max(config.timelineBarSpacing, this.rowMinHeight(_band, type, config));
     }
 
     // A timeline's or arrowline's least height: room for its tooltip, as large as its size
     // says (tooltipSize)
-    _rowsGraphMinHeight()
+    _rowsGraphMinHeight(config)
     {
-        return { full: 130, compact: 115, slim: 90 }[this.tooltipSize()];
+        return { full: 130, compact: 115, slim: 90 }[this.tooltipSize(config)];
     }
 
     // The room above a timeline's or arrowline's n rows, in px: when they fill the graph (its
@@ -83,7 +83,7 @@ export class CardGraphs
     // else none
     rowsTopRoom(type, n, config)
     {
-        return this._rowsHeight(type, n, config) >= this._rowsGraphMinHeight() ? ROWS_TOP_ROOM : 0;
+        return this._rowsHeight(type, n, config) >= this._rowsGraphMinHeight(config) ? ROWS_TOP_ROOM : 0;
     }
 
     // The top padding of a timeline's or arrowline's chart of n rows (Chart.js layout.padding):
@@ -100,58 +100,57 @@ export class CardGraphs
     // title alone; default: the name on the left, the icon on the right; left; right) and
     // alignIcon (right, left — or state: with the values over the graph, see
     // graphStateIcon), in fontSizeHeader px; the name and the icon in the color of the first
-    // curve now with nameAdaptiveColor, iconAdaptiveColor. Each the graph's, else the
-    // card's (graphOption). Updated with the values now (see showValues)
+    // curve now with nameAdaptiveColor, iconAdaptiveColor. Updated with the values now (see showValues)
     updateGraphHeader(g)
     {
         const _h = g?.canvas && this.graphDiv(g)?.querySelector('.hec-graph-header');
         if( !_h ) return;
-        const o = k => this.graphOption(g, k);
+        const o = g.graphConfig;
         const _first = g.entities[0];
         const _title = this.graphConfig(g)?.title;
-        const _name = o('showName') === false ? undefined : _title ?? ( o('showName') === true && _first ? _first.name ?? this.nameOf(_first.entity, _first) : undefined );
-        const _icon = o('showIcon') && o('alignIcon') !== 'state' ? this._graphIconElement(g) : null;
+        const _name = o.showName === false ? undefined : _title ?? ( o.showName === true && _first ? _first.name ?? this.nameOf(_first.entity, _first) : undefined );
+        const _icon = o.showIcon && o.alignIcon !== 'state' ? this._graphIconElement(g) : null;
         _h.textContent = '';
         _h.style.display = ( _name === undefined && !_icon ) ? 'none' : 'flex';
         if( _h.style.display === 'none' ) return;
-        const _align = o('alignHeader');
+        const _align = o.alignHeader;
         Object.assign(_h.style, { alignItems: 'center', gap: '0.6em', padding: '0 10px', minWidth: '0',
             justifyContent: HEADER_ALIGNS[_align],
-            fontSize: o('fontSizeHeader') ? o('fontSizeHeader') + 'px' : '' });
-        const _color = _first ? this.entityColor(_first) : undefined;
+            fontSize: o.fontSizeHeader ? o.fontSizeHeader + 'px' : '' });
+        const _color = _first ? this.shownColor(_first) : undefined;
         if( _name !== undefined ) {
             const n = document.createElement('span');
             n.className = 'hec-graph-name';
             n.textContent = _name;
-            n.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0' + ( o('nameAdaptiveColor') && _color ? ';color:' + _color : '' );
+            n.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0' + ( o.nameAdaptiveColor && _color ? ';color:' + _color : '' );
             _h.appendChild(n);
         }
-        if( _icon ) { if( o('alignIcon') === 'left' ) _icon.style.order = '-1'; _h.appendChild(_icon); }
+        if( _icon ) { if( o.alignIcon === 'left' ) _icon.style.order = '-1'; _h.appendChild(_icon); }
     }
 
     // The icon a graph shows with its values (alignIcon: state, with showIcon), else null
     graphStateIcon(g)
     {
-        const o = k => this.graphOption(g, k);
-        return o('showIcon') && o('alignIcon') === 'state' ? this._graphIconElement(g) : null;
+        const o = g.graphConfig;
+        return o.showIcon && o.alignIcon === 'state' ? this._graphIconElement(g) : null;
     }
 
     // A graph's icon (see updateGraphHeader): an image, or Home Assistant's icon element
     _graphIconElement(g)
     {
-        const o = k => this.graphOption(g, k);
+        const o = g.graphConfig;
         const _first = g.entities[0];
         const _box = document.createElement('div');
         _box.className = 'hec-graph-icon';
         _box.style.cssText = 'flex:0 0 auto;display:flex;align-items:center;color:' +
-            ( o('iconAdaptiveColor') && _first ? this.entityColor(_first) : 'var(--state-icon-color, #44739e)' );
-        if( o('iconImage') ) {
+            ( o.iconAdaptiveColor && _first ? this.shownColor(_first) : 'var(--state-icon-color, #44739e)' );
+        if( o.iconImage ) {
             const i = document.createElement('img');
-            i.src = o('iconImage'); i.height = 25;
+            i.src = o.iconImage; i.height = 25;
             _box.appendChild(i);
         } else {
             const i = document.createElement('ha-icon');
-            i.setAttribute('icon', o('icon') ?? this._entityIcon(_first?.entity));
+            i.setAttribute('icon', o.icon ?? this._entityIcon(_first?.entity));
             _box.appendChild(i);
         }
         return _box;
@@ -319,9 +318,7 @@ export class CardGraphs
     // its chart is built (_chartConfig), kept by _updateGroupLinkMarkers
     linkOptions(g)
     {
-        const _sorted = this.graphsInDisplayOrder(), i = _sorted.indexOf(g);
-        g._above = i > 0 ? _sorted[i - 1] : null;
-        g._linkKey = this._linkKey(g);
+        this._noteAbove(g, this.graphsInDisplayOrder());
         return { linkMarkerVisible: this._linkedAbove(g),
                  chartAbove: () => g._above?.chart ?? null,
                  elementsAbove: () => [this.graphDiv(g)?.querySelector('.hec-graph-header'), g._above ? null : this.byId('tb_0')?.parentElement].filter(Boolean),
@@ -334,11 +331,15 @@ export class CardGraphs
         return !!g._above && this.sameGroup(g._above, g);
     }
 
-    // What graph g's chain icon and floating icons depend on (linkOptions): linked or not, the
-    // graph above by its curves (one built again in its place: the same), first or not
-    _linkKey(g)
+    // The graph above graph g among the graphs in their order (g._above) → whether what its chain
+    // icon and its floating icons depend on (linkOptions) changed: linked or not, the graph above
+    // by its curves (one built again in its place: the same), first or not
+    _noteAbove(g, sorted)
     {
-        return [this._linkedAbove(g), g._above ? g._above.entities.map(e => keyOf(e)).join() : ''].join('|');
+        g._above = sorted[sorted.indexOf(g) - 1] ?? null;
+        const _was = g._linkKey;
+        g._linkKey = [this._linkedAbove(g), g._above ? g._above.entities.map(e => keyOf(e)).join() : ''].join('|');
+        return g._linkKey !== _was;
     }
 
     // Every graph's chain icon and graph above as the graphs are now (their order, their
@@ -347,14 +348,11 @@ export class CardGraphs
     _updateGroupLinkMarkers()
     {
         const _sorted = this.graphsInDisplayOrder();
-        _sorted.forEach((g, i) => {
-            g._above = i > 0 ? _sorted[i - 1] : null;
-            const _key = this._linkKey(g);
-            if( !g.chart || g._linkKey === _key ) return;
-            g._linkKey = _key;
+        for( const g of _sorted ) {
+            if( !this._noteAbove(g, _sorted) || !g.chart ) continue;
             g.chart.options.linkMarkerVisible = this._linkedAbove(g);
             g.chart.render({ duration: 0, lazy: true });
-        });
+        }
     }
 
     // --------------------------------------------------------------------------------------
@@ -524,12 +522,12 @@ export class CardGraphs
 
         const h = this.calcGraphHeight(type, entities.length, entityOptions);
 
-        const e = this._graphElement(type, h, _graphInterval);
+        const e = this._graphElement(type, h, entityOptions);
 
         this._placeGraphElement(e, _below ?? ( before && this.graphDiv(before) ));
 
         // For bar graphs, the interval button opens the interval menu (as the range's)
-        if( type == 'bar' && !this.ui.hideInterval )
+        if( type == 'bar' && entityOptions.intervalSelector !== 'hide' )
             this.listenMenuButton(this.byId(`bd-${this.g_id}`), 'interval', this.g_id);
 
         // The graph, its chart built once the operation knows all its curves (buildingGraphs)
@@ -716,7 +714,7 @@ export class CardGraphs
 
         const _last = this.graphs[this.graphs.length - 1];
         return _last && _free(_last) && _last.type === type && _fits(_last) &&
-               ( type == 'timeline' || this.pconfig.combineSameUnits && areSICompatible(this.valueUnitOf(e), this.valueUnitOf(_last.entities[0])) )
+               ( type == 'timeline' || _last.graphConfig.combineSameUnits && areSICompatible(this.valueUnitOf(e), this.valueUnitOf(_last.entities[0])) )
             ? _last : null;
     }
 
@@ -807,15 +805,15 @@ export class CardGraphs
 
     // The element of a new graph (its header, canvas, interval selector),
     // not yet in the page
-    _graphElement(type, h, graphInterval)
+    _graphElement(type, h, config)
     {
         let html = '';
         // Its header: its title, or its name and its icon (filled by updateGraphHeader)
         html += `<div class='hec-graph-header'></div>`;
         html += `<div style='height:${h}px;position:relative'>`;
         html += `<canvas id="graph${this.g_id}" height="${h}px"></canvas>`;
-        if( type == 'bar' && !this.ui.hideInterval )
-            html += this.createIntervalSelectorHtml(this.g_id, graphInterval);
+        if( type == 'bar' && config.intervalSelector !== 'hide' )
+            html += this.createIntervalSelectorHtml(this.g_id, config);
         html += `</div>`;
 
         const e = document.createElement('div');

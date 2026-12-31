@@ -17,7 +17,7 @@
             "incompatible_type": "Niezgodny",
             "add": "Dodaj",
             "duplicate": "Duplikuj",
-            "infopanel_conflict": "Konflikt parametru YAML defaultInfoPanel:",
+            "options_conflict": "Opcje dla wszystkich kart, ustawione różnie na kilku z nich — ustaw je tylko na jednej karcie:",
             "new_version": "nowa"
         },
         "menu": {
@@ -25,6 +25,7 @@
             "export_entities": "Lista encji",
             "export_all_entities": "Lista wszystkich encji",
             "export_stats": "Statystyki",
+            "export_kept": "Na żywo",
             "export_none": "Brak danych w tym okresie",
             "export_failed": "Eksport nieudany, spróbuj ponownie",
             "export_yaml": "YAML",
@@ -175,5 +176,19 @@
             "monthly": "Miesiąc",
             "rawline": "Surowe"
         }
+    },
+    "colors": {
+        "red": "czerwony, czerwona, czerwone",
+        "green": "zielony, zielona, zielone",
+        "blue": "niebieski, niebieska, niebieskie",
+        "yellow": "żółty, żółta, żółte",
+        "orange": "pomarańczowy, pomarańczowa, pomarańczowe",
+        "purple": "fioletowy, fioletowa, fioletowe",
+        "pink": "różowy, różowa, różowe",
+        "brown": "brązowy, brązowa, brązowe",
+        "white": "biały, biała, białe",
+        "black": "czarny, czarna, czarne",
+        "grey": "szary, szara, szare",
+        "turquoise": "turkusowy, turkusowa, turkusowe"
     }
 }

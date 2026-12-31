@@ -538,7 +538,7 @@ export class CardOperations
     {
         for( const g of gs ) {
             for( const e of g.entities ) Object.assign(e, options);
-            Object.assign(g.chart.options.plugins.hecCursorLine, this.cursorLineOf(g.type, g.entities[0]));
+            Object.assign(g.chart.options.plugins.hecCursorLine, this.cursorLineOf(g));
         }
         this.writeLocalState();
     }
@@ -603,8 +603,7 @@ export class CardOperations
         const v = ranges ?? undefined;
         if( !g || g.entities.every(e => sameValue(e.yAxisLock, v)) ) return;
         for( const e of g.entities ) e.yAxisLock = v;
-        clearTimeout(this._yAxisLockSaveTid);
-        this._yAxisLockSaveTid = setTimeout(() => this.writeLocalState(), YAXIS_LOCK_SAVE_MS);
+        this.later('save', YAXIS_LOCK_SAVE_MS, () => this.writeLocalState());
     }
 
     // Entity idx of graph g shown or hidden, the other way round — saved so (shown: false, said over

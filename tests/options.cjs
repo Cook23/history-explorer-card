@@ -12,7 +12,7 @@ module.exports = async function()
 
     // ── The values of a list (history-options.js oneOf), on their own — no browser ──
     {
-        const { normalizeOptions, withLook } = await import('../src/history-options.js');
+        const { normalizeOptions } = await import('../src/history-options.js');
         const step = (name, fn) => {
             let res;
             try { res = fn(); } catch( ex ) { res = 'EXCEPTION ' + ex.message; }
@@ -22,7 +22,7 @@ module.exports = async function()
         // (what the console is told meanwhile)
         const warned = fn => { const w = [], _w = console.warn; console.warn = (...a) => w.push(a.join(' ')); try { fn(); } finally { console.warn = _w; } return w; };
         step('a value of a list: its case and spaces ignored, its synonyms kept — flat, in a block (uiLayout.interval, statistics.mode too), in a list of values, look', () => {
-            const o = withLook({ look: 'Mini', lineMode: 'Curves', interpolation: ' B-Spline ', yAxis: 'Secondary', showMinMax: 'Both', legendVisible: 'AUTO',
+            const o = normalizeOptions({ look: 'Mini', lineMode: 'Curves', interpolation: ' B-Spline ', yAxis: 'Secondary', showMinMax: 'Both', legendVisible: 'AUTO',
                                  labelsLeft: 'Hover', showStats: ['Min', 'AVG'], aggregateFunc: 'MAX', interval: 'Daily',
                                  tooltip: { size: 'SLIM' }, uiLayout: { toolbar: 'Top' }, cursor: { types: ['Line', 'timeline'] } });
             const r = JSON.stringify([o.lineMode, o.interpolation, o.yAxis, o.showMinMax, o.legendVisible, o.labelsLeft, o.showStats, o.aggregateFunc, o.interval,
@@ -388,9 +388,9 @@ module.exports = async function()
     {
         const read = async (cfg) => {
             const t = await openCard(card({ graphs: [{ type: 'line', entities: [{ entity: 'sensor.power' }] }], ...cfg }), { mock: { series: true } });
-            const v = await t.E(`(()=>{ const P=el.instance.pconfig, d=graphAt(0).chart.data.datasets[0];
-                return { size: P.tooltipSize, dur: P.tooltipShowDuration, colors: P.showTooltipColors.join(), density: P.timeTickDensity,
-                         grid: P.graphGridColor, cursor: P.cursorLineColor, local: [...(P.enablePersistence ?? [])].join(), multi: [...(P.enableMultidevicePersistence ?? [])].join(),
+            const v = await t.E(`(()=>{ const P=el.instance.pconfig, C=graphAt(0).graphConfig, k=el.instance.graphColors(C), d=graphAt(0).chart.data.datasets[0];
+                return { size: C.tooltipSize, dur: C.tooltipShowDuration, colors: [C.showTooltipColorsLine, C.showTooltipColorsTimeline].join(), density: C.timeTickDensity,
+                         grid: k.gridLines, cursor: k.cursorLine, local: [...(P.enablePersistence ?? [])].join(), multi: [...(P.enableMultidevicePersistence ?? [])].join(),
                          tip: d.hecTooltip }; })()`);
             done(await t.close());
             return v;
@@ -420,6 +420,77 @@ module.exports = async function()
         });
         done(await t.close());
     }
+
+    // ── The states' looks, the tooltip, the graph's looks, its header, its data, what's saved: at
+    // every level (the two entities' graphs; the third one's, given nothing, as the card gives it) ──
+    {
+        const O = { stateColors: { on: '#010203' }, stateColorSeed: 7, stateTextMode: 'raw',
+                    tooltip: { stateTextMode: 'hide', size: 'slim', showLabel: false, showDuration: true, showColorsLine: false, showColorsTimeline: false },
+                    labelsVisible: false, timelineBarHeight: 10, timelineBarSpacing: 70, labelAreaWidth: 90, uiLayout: { interval: 'hide' },
+                    height: 123, uiColors: { closeButton: '#445566', gridLines: '#112233', cursorLine: '#223344', labels: '#334455' },
+                    showName: true, showIcon: true, icon: 'mdi:abacus', alignHeader: 'left', alignIcon: 'left', alignState: 'right', fontSize: 31, fontSizeHeader: 17,
+                    nameAdaptiveColor: true, iconAdaptiveColor: true, showState: true,
+                    statistics: { enabled: false, force: true, period: 'day' }, timeTicks: { density: 'highest', dateFormat: 'short' }, csv: { exportAttributes: true }, combineSameUnits: true, enablePersistence: ['color'], enableMultidevicePersistence: ['fill'] };
+        const A = [{ entity: 'binary_sensor.a' }, { entity: 'sensor.power' }, { entity: 'sensor.rain' }], T = ['timeline', 'line', 'bar'];
+        const _g = (k, own = {}, ent = {}) => ({ type: T[k], ...own, entities: [{ ...A[k], ...ent }] }), plain = { type: 'line', entities: ['sensor.tank'] };
+        const LEVELS = {
+            card:          { ...O, enablePersistence: undefined, enableMultidevicePersistence: undefined, graphs: [0, 1, 2].map(k => _g(k)) },
+            entityOptions: { entityOptions: Object.fromEntries(A.map(e => [e.entity, O])), graphs: [...[0, 1, 2].map(k => _g(k)), plain] },
+            group:         { graphs: [{ ...O, group: [0, 1, 2].map(k => _g(k)) }, plain] },
+            item:          { graphs: [...[0, 1, 2].map(k => _g(k, O)), plain] },
+            entity:        { graphs: [...[0, 1, 2].map(k => _g(k, {}, O)), plain] },
+        };
+        for( const [level, cfg] of Object.entries(LEVELS) ) {
+            t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '24', ...cfg }, { mock: { series: true }, height: 1500 });
+            await t.wait(2000);
+            await t.step(`the options at the level: ${level} — each one's effect${level === 'card' ? '' : ', the graph beside untouched'}`, async () => {
+                const r = await t.E(`(()=>{ const I = el.instance, [tl, li, ba, no] = I.graphs, d = tl.chart.data.datasets[0], y = tl.chart.options.scales.yAxes[0], of = g => ({
+                        colors: g.chart.options.tooltips.displayColors, label: g.chart.options.scales.yAxes[0].ticks.fontColor, grid: g.chart.options.scales.yAxes[0].gridLines.color,
+                        cursor: g.chart.options.plugins.hecCursorLine.color, slim: g.chart.options.tooltips.hecFirstOnly, days: g.chart.options.scales.xAxes[0].time.displayFormats.day === 'D', step: g.chart.options.scales.xAxes[0].time.stepSize + g.chart.options.scales.xAxes[0].time.unit,
+                        period: I._sources(g.entities[0].entity).map(x => x.kind).join(), head: I.graphDiv(g).querySelector('.hec-graph-header'),
+                        stats: I._statisticsIds().includes(g.entities[0].entity), force: I.seriesHas(g.entities[0].entity, 'statisticsForce'), csv: I.seriesHas(g.entities[0].entity, 'exportAttributes'),
+                        fits: !!g.graphConfig.combineSameUnits, saved: [...I._persistedFieldSets(g.entities[0], false).local].join(), synced: [...I._persistedFieldSets(g.entities[0], false).multi].join() });
+                    const text = g => { const o = of(g), h = o.head; o.head = h.style.display === 'none' ? null : [h.style.justifyContent, h.style.fontSize, h.firstChild.className, h.querySelector('ha-icon')?.getAttribute('icon'),
+                                                       !!h.querySelector('.hec-graph-name')?.style.color].join(); return o; };
+                    const hash = v => I.getStateColor(d.domain, d.device_class, d.entity_id, v, d);
+                    return { on: hash('on'), seed: hash('zorglub') === hash.call(0, 'zorglub') && d.stateColorSeed, block: [d.stateTextMode, d.tooltipStateTextMode].join(),
+                             rows: [tl.chart.data.labels[0], y.barThickness, tl.graphHeight >= 34 + 70].join(), heights: [li.graphHeight, ba.graphHeight].join(), dur: / \\(/.test(tl.chart.options.tooltips.callbacks.label({ datasetIndex: 0, index: 0, xLabel: 'X' }, tl.chart.data)),
+                             width: li.chart.options.scales.yAxes[0].hecWidth, name: /:/.test(li.chart.options.tooltips.callbacks.title([], li.chart.data)), interval: !!I.byId('bd-' + ba.id),
+                             tl: text(tl), li: text(li), ba: text(ba), no: no ? { ...text(no), interval: no.graphConfig.intervalSelector } : null, values: li.chart.hecValues ?? null }; })()`);
+                const want = o => o.colors === false && o.label === '#334455' && o.cursor === '#223344' && o.slim === true && o.days && o.step === '30minute' && o.period === 'history,5minute,day,week,month' && o.head === 'flex-start,17px,hec-graph-name,mdi:abacus,true'
+                    && o.stats === false && o.force === true && o.csv === true && o.fits === true && ( level === 'card' || o.saved === 'color' && o.synced === 'fill' );
+                const none = o => !o || o.colors === true && o.label !== '#334455' && o.grid !== '#112233' && o.cursor !== '#223344' && !o.slim && !o.days && o.step !== '30minute' && o.period === 'history,5minute,hour,day,week,month' && o.head === null && o.stats === true && !o.force && !o.csv && !o.fits && o.saved === '';
+                return r.on === '#010203' && r.seed === 7 && r.block === 'raw,hide' && r.rows === ',6,true' && r.dur === true && r.heights === '123,147' && r.width === 90 && r.li.grid === '#112233' && !r.interval
+                    && [r.tl, r.li, r.ba].every(want) && none(r.no) && ( level === 'card' ) === !r.no ? true : JSON.stringify(r);
+            });
+            done(await t.close());
+        }
+        t = await openCard(card({ exclude: 'sensor.power*', uiLayout: { interval: 'hide' }, stateColors: { on: '#010203' }, enablePersistence: 'none', enableMultidevicePersistence: 'none',
+            graphs: [{ type: 'line', entities: [{ entity: 'sensor.p*' }, { entity: 'sensor.tank' }] }, { type: 'bar', uiLayout: { interval: 'show' }, entities: [{ entity: 'sensor.rain' }] },
+                     { type: 'timeline', stateColors: { on: '#040506' }, entities: [{ entity: 'binary_sensor.a' }] }] }), { mock: { series: true }, height: 1100 });
+        await t.wait(1500);
+        await t.step('exclude on the card: every wildcard\'s; a graph\'s own value over the card\'s — its interval selector shown again; a curve moved to another graph keeps its states\' colors', async () => {
+            const r = await t.E(`(()=>{ const I = el.instance, d = I.graphs[2]?.chart.data.datasets[0], e = I.graphs[2]?.entities[0];
+                return { ids: I.graphs[0].entities.map(e => e.entity).join(), sel: !!I.byId('bd-' + I.graphs[1].id), own: d.stateColors.on, kept: I.resolveOption({ ...e, groupId: null, graphId: undefined }, 'stateColors').on }; })()`);
+            return !/power/.test(r.ids) && /sensor\.tank/.test(r.ids) && r.sel && /4,\s*5,\s*6|#040506/.test(r.own) && r.kept === '#040506' ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
+    // ── The statistics' period: each curve's own ──
+    t = await openCard({ type: 'custom:history-explorer-card', defaultTimeRange: '3o', statistics: { period: 'day' }, graphs: [
+        { type: 'line', entities: [{ entity: 'sensor.power' }] },
+        { type: 'line', entities: [{ entity: 'sensor.tank', statistics: { period: 'hour' } }] },
+        { type: 'line', statistics: { period: 'week' }, entities: [{ entity: 'sensor.power2' }] },
+        { type: 'bar', entities: [{ entity: 'sensor.power2', statistics: { period: 'hour' } }] }] }, { mock: { series: true }, height: 1500 });
+    await t.wait(3000);
+    await t.step('statistics.period, a curve\'s own: each entity\'s statistics of its period asked, never the others\'; an entity shown twice, the finest of both', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, p = id => [...new Set(window.__ws.filter(w => w.type === 'recorder/statistics_during_period' && w.ids.includes(id)).map(w => w.period))].sort().join();
+            return { day: p('sensor.power'), hour: p('sensor.tank'), both: p('sensor.power2'), own: I._sources('sensor.power2').map(x => x.kind).join(),
+                     drawn: I.graphs.every(g => g.chart.data.datasets[0].data.length > 20) }; })()`);
+        return !/hour/.test(r.day) && /day/.test(r.day) && /hour/.test(r.hour) && /hour/.test(r.both) && r.own === 'history,5minute,hour,day,week,month' && r.drawn ? true : JSON.stringify(r);
+    });
+    done(await t.close());
 
     // ── The info panel reads its configuration as the card does (same code) ──
     t = await openCard({}, { page: 'panel.html', panel: { lineMode: 'curve', ylock: true, showSamples: 3 }, mock: { series: true }, height: 800 });

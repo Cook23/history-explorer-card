@@ -127,19 +127,24 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── Two cards setting defaultInfoPanel differently ──
-    t = await openCard(card({ defaultInfoPanel: true, graphs: [] }), { userData: { 'history-explorer-info-panel-switch': null }, init: `window.__alerts=[]; window.alert=m=>{ __alerts.push(m); };` });
-    await t.step('defaultInfoPanel set otherwise by another card: said, naming the parameter and the cards; the oldest one left out from then on', async () => {
-        const r = await t.E(`(async()=>{ const I = el.instance, before = __alerts.length; const ws = I._hass.callWS, seen = {};
-            I._hass.callWS = d => { if( d.type === 'frontend/get_user_data' ) return Promise.resolve({ value: { registry: { old: { value: false, ts: 1 }, newer: { value: false, ts: 2 } } } }); if( d.type === 'frontend/set_user_data' ) { seen.saved = d.value; return Promise.resolve(); } return ws.call(I._hass, d); };
-            await I._registerInfoPanelDefault(); I._hass.callWS = ws; return { before, alerts: __alerts.slice(before), cards: Object.keys(seen.saved.registry), id: I.id }; })()`);
-        return r.before === 0 && r.alerts.length === 1 && /defaultInfoPanel/.test(r.alerts[0]) && /old: false/.test(r.alerts[0]) && !r.cards.includes('old') && r.cards.includes('newer') && r.cards.includes(r.id) ? true : JSON.stringify(r);
+    // ── Two cards setting an option for all the cards differently ──
+    t = await openCard(card({ defaultInfoPanel: true, infoPanel: { lineMode: 'lines', ylock: true }, gestures: { longPress: 700, precision: 9 }, graphs: [] }), { init: `window.__alerts=[]; window.alert=m=>{ __alerts.push(m); };` });
+    const _with = cards => t.E(`(async()=>{ const I = el.instance, before = __alerts.length, ws = I._hass.callWS, seen = {};
+        I._hass.callWS = d => { if( d.type === 'frontend/get_user_data' ) return Promise.resolve({ value: { enabled: true, cards: ${JSON.stringify(cards)} } }); if( d.type === 'frontend/set_user_data' ) { seen.saved = d.value; return Promise.resolve(); } return ws.call(I._hass, d); };
+        await I._registerOptionsForAll(); I._hass.callWS = ws; return { before, alerts: __alerts.slice(before), cards: Object.keys(seen.saved.cards).map(k => k === I.id ? 'mine' : k).sort().join(), enabled: seen.saved.enabled }; })()`);
+    await t.step('defaultInfoPanel, infoPanel, a gesture set otherwise by another card: said, naming each option and the cards; the oldest one left out from then on', async () => {
+        const r = await _with({ old: { options: { defaultInfoPanel: false }, ts: 1 }, newer: { options: { infoPanel: { lineMode: 'curves' }, 'gestures.longPress': 400 }, ts: 2 } }), a = r.alerts[0] ?? '';
+        return r.before === 0 && r.alerts.length === 1 && /defaultInfoPanel\n  old: false/.test(a) && /infoPanel\n  newer: \{"lineMode":"curves"\}/.test(a) && /gestures\.longPress\n  newer: 400\n  \S+: 700/.test(a) && !/precision/.test(a) && r.cards === 'mine,newer' && r.enabled === true ? true : JSON.stringify(r);
+    });
+    await t.step('the same values, in another order, or other options set by another card: nothing said, every card kept', async () => {
+        const r = await _with({ same: { options: { defaultInfoPanel: true, infoPanel: { ylock: true, lineMode: 'lines' }, 'gestures.longPress': 700 }, ts: 1 }, other: { options: { 'gestures.precisionTouch': 15 }, ts: 2 } });
+        return !r.alerts.length && r.cards === 'mine,other,same' ? true : JSON.stringify(r);
     });
     await t.step('the info panel switched from the menu: the switch saved, what the cards declare beside it kept', async () => {
         const r = await t.E(`(async()=>{ const I = el.instance, ws = I._hass.callWS, seen = [];
-            I._hass.callWS = d => { if( d.key !== 'history-explorer-infopanel-enabled' ) return ws.call(I._hass, d); if( d.type === 'frontend/get_user_data' ) return Promise.resolve({ value: { enabled: true, registry: { other: { value: true, ts: 1 } } } }); seen.push(d.value); return Promise.resolve(); };
+            I._hass.callWS = d => { if( d.key !== 'history-explorer-infopanel-enabled' ) return ws.call(I._hass, d); if( d.type === 'frontend/get_user_data' ) return Promise.resolve({ value: { enabled: true, cards: { other: { options: { defaultInfoPanel: true }, ts: 1 } } } }); seen.push(d.value); return Promise.resolve(); };
             I.toggleInfoPanel(); await new Promise(r => setTimeout(r, 200)); I._hass.callWS = ws; return seen; })()`);
-        return r.length === 1 && typeof r[0].enabled === 'boolean' && r[0].registry?.other?.value === true ? true : JSON.stringify(r);
+        return r.length === 1 && typeof r[0].enabled === 'boolean' && r[0].cards?.other?.options.defaultInfoPanel === true ? true : JSON.stringify(r);
     });
     done(await t.close());
 

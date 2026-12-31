@@ -44,7 +44,7 @@ that session (or to the user), not made from here.
 
 | card (same files as above) | lowpass_dt |
 |---|---|
-| `_applySilencePlateaus` | `injector.py` `_update_dt_stats`, `_compute_limits`, `set_last_source_time` |
+| `_applySilencePlateaus` (1.3: `history-stats.js` `silencesOf`) | `injector.py` `_update_dt_stats`, `_compute_limits`, `set_last_source_time` |
 
 Common rule: the source's usual interval is an EMA (alpha 0.1) of the intervals between
 values, with an EMA of their square for σ. An interval longer than `mean + 3σ + 0.1 s`

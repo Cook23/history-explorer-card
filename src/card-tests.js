@@ -314,7 +314,7 @@ function buildPenEventsTest(body)
     // The tap then drag zone, as the card's graph: a tap (no move) sets touch-action none for
     // the long-press duration; a press within it keeps it to its release — the drag that
     // follows never scrolls —, then for twice the long-press duration: the next drag too
-    // (deps/chart-hec.js _hecTouchClickArmed, _hecTouchDragAllowed, _hecPanArmed)
+    // (deps/chart-hec.js takeTouches)
     let tapArmed = null, tapHeld = false;
     const tapPad = () => $('padTap');
     const tapPadAction = () => { tapPad().style.touchAction = tapArmed || tapHeld ? 'none' : PEN_PAD_TOUCH_ACTION.padTap; };
@@ -633,7 +633,7 @@ function buildPerformanceTest(body, card)
         const points = x => card.pointsShown(x);
         const G = card._geometry();
         out(`Window: ${card.startTime} → ${card.endTime} (${( G.r / 864e5 ).toFixed(1)} days), a column of pixels: ${( G.column / 60e3 ).toFixed(1)} min`);
-        out(`Options: refresh ${P.refreshEnabled ? 'automatic' : 'off'}, statistics ${card.statistics?.enabled ? `on (their period: ${card.statistics.period})` : 'off'}`);
+        out(`Options: refresh ${P.refreshEnabled ? 'automatic' : 'off'}, statistics ${card.resolveOption(null, 'statisticsEnabled') ? `on (their period: ${card.resolveOption(null, 'statisticsPeriod')})` : 'off'}`);
         out(`Graphs: ${g.length}, entities: ${ids.length} (${stats.size} with statistics), points drawn: ${g.reduce((a, x) => a + points(x), 0)}`);
         // (on the screen: its plot area at least in part — drawn first, see card-charts.js graphShown)
         for( const x of g ) out(`  ${x.type} — ${x.entities.length} entities, ${points(x)} points${card.graphShown(x) ? ', on the screen' : ''}`);

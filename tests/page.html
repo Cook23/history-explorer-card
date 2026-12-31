@@ -31,8 +31,8 @@ window.pointPt=(gi,frac)=>{ const c=graphAt(gi).chart; const A=c.chartArea; cons
 window.graphPtAt=(gi,frac)=>{ const g=graphAt(gi); const r=g.canvas.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height*frac}; };
 // The coarsest source that gives each column of pixels its min, mean and max as exactly as the
 // history (to 1 px): of the statistics, the coarsest whose period a column lasts at least
-window.sourceNeeded=c=>{ if(!c.statistics.enabled) return 'history'; const S=c._sources(), column=c._geometry().column;
-  for(let k=S.length-1;k>=1;k--) if(column>=S[k].ms) return S[k].kind; return c.statistics.force&&S[1]?S[1].kind:'history'; };
+window.sourceNeeded=c=>{ const on=k=>c.seriesHas(c.graphs[0]?.entities[0]?.entity,k); if(!on('statisticsEnabled')) return 'history'; const S=c._sources(c.graphs[0]?.entities[0]?.entity), column=c._geometry().column;
+  for(let k=S.length-1;k>=1;k--) if(column>=S[k].ms) return S[k].kind; return on('statisticsForce')&&S[1]?S[1].kind:'history'; };
 window.chainPt=(gi)=>{ const g=graphAt(gi); const r=g.canvas.getBoundingClientRect(); const m=g.chart._hecLinkMarkerRect(); return m?{x:r.left+m.x+m.width/2,y:r.top+m.y+m.height/2}:null; };
 window.moPt=(gi)=>{ const g=graphAt(gi); const r=g.canvas.getBoundingClientRect(); return {x:r.left+g.chart._hecLockAndHandleRect().x+6,y:r.top+14}; };
 window.lockOf=(gi)=>graphAt(gi).chart._hecYAxisLock||0;

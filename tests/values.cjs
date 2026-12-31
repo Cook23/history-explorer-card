@@ -95,19 +95,22 @@ module.exports = async function()
     });
     done(await t.close());
 
-    // ── One mean: the average over a graph and a group's point, over the same day ──
+    // ── The average over a graph and a group's point, over the same day ──
     // (yesterday, from midnight to midnight: a group of a day — groupBy: date — and the
-    // window are the same time; both means are weighted by how long each value lasted)
+    // window are the same time; both means are weighted by how long each value lasted: the group's with
+    // the value in force at midnight, as Home Assistant's; the window's of those measured in it only)
     t = await openCard(card({ defaultTimeOffset: '1D', groupBy: 'date', rounding: 4, graphs: [{ type: 'line', entities: [{ entity: 'sensor.power', showStats: ['average'] }] }] }),
         { mock: { series: true }, height: 700 });
     await t.wait(1500);
     // (yesterday, from the calendar: the window from midnight to midnight)
     await t.E(`el.instance.showDay((d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date(Date.now()-86400e3)))`); await t.wait(1500);
-    await t.step('the average shown over a graph and the point of a day\'s group are the same mean', async () => {
+    await t.step('the average shown over a graph: of the values measured in the window; the point of a day\'s group: with the one in force at its start too', async () => {
         const r = await t.E(`(()=>{ const i=el.instance, s=new Date(i.startTime).getTime(), e=new Date(i.endTime).getTime();
-            const p=i.graphs[0].chart.data.datasets[0].data.find(p=>p.columnFrom===s && p.columnTo===e); return { y: p?.y, s, e }; })()`);
+            const p=i.graphs[0].chart.data.datasets[0].data.find(p=>p.columnFrom===s && p.columnTo===e);
+            const mean=l=>{ let S=0, W=0; for( const v of l ) { const d=Math.min(v.end,e)-Math.max(v.t,s); if( d>0 ) { S+=v.y*d; W+=d; } } return S/W; }, l=i.graphs[0].valueSamples[0];
+            return { y: p?.y, group: mean(l), measured: mean(l.filter(v=>v.t>=s && !v.undated)) }; })()`);
         const avg = num((await values(t)).stats[0], 'average');
-        return r.y !== undefined && Math.abs(r.y - avg) < 0.001 ? true : JSON.stringify({ point: r, average: avg });
+        return Math.abs(r.y - r.group) < 0.001 && Math.abs(avg - r.measured) < 0.001 && Math.abs(r.group - r.measured) > 0.1 ? true : JSON.stringify({ point: r, average: avg });
     });
     done(await t.close());
 

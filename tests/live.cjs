@@ -43,6 +43,13 @@ module.exports = async function()
         await t.page.reload(); await t.wait(3500); await t.E(`setState('sensor.free', 41, { level: 41 })`); await t.wait(1500);
         const r = await rows(t, 'sensor.free'); return has(r, [11, 21, 22, 23, 31, 32]) && r.at(-1) === 41 ? true : JSON.stringify(r);
     });
+    await t.step('Export ▸ Live: every state kept on this device of the entities not recorded — those only —, before the window shown too, in order, a line each', async () => {
+        await t.E(`el.instance.setTimeRangeFromString('10m', true)`); await t.E('captureSave()'); await t.E(`el.querySelector('#bo_0').click()`); await t.wait(300); await t.E(`el.querySelector('#eo_0_export').click()`); await t.wait(300);
+        const label = await t.E(`el.querySelector('#eo_0_kept').textContent.trim()`); await t.E(`el.querySelector('#eo_0_kept').click()`); await t.wait(1000);
+        const s = await t.E('window.__saved'), db = await t.E(`new Promise(res => { const q = indexedDB.open('history-explorer'); q.onsuccess = () => { const g = q.result.transaction('states').objectStore('states').getAll(); g.onsuccess = () => res(g.result.sort((a, b) => a.last_updated < b.last_updated ? -1 : 1).map(x => x.state)); }; })`);
+        const l = ( s?.text ?? '' ).trim().split('\r\n').map(x => x.split(','));
+        return /Live \(1\)$/.test(label) && /^Live - .*\.csv$/.test(s?.name) && l[0].join() === 'Time stamp,State' && l[1][0] === 'sensor.free' && db.length > 6 && l.slice(2).map(x => x[1]).join() === db.join() ? true : JSON.stringify({ label, s, db });
+    });
     await t.step('a curve of another entity not recorded added from the card: listened to too; deleted: no longer', async () => {
         await t.E(`el.instance.addCurves(['sensor.other'], 'line', 'smart')`); await t.wait(800); const s1 = await subs(t);
         await t.E(`(()=>{ const I = el.instance, g = I.graphs.find(g => g.entities[0].entity === 'sensor.other'); I.deleteCurve(g, 0); })()`); await t.wait(800); const s2 = await subs(t);
@@ -62,6 +69,27 @@ module.exports = async function()
     });
     done(await t.close());
 
+    // ── The page closed, or the device asleep: the states missed ──
+    // (heard until `until` seconds ago, a value a minute, the last one `last`; Home Assistant's state since 600 s: 10)
+    for( const [name, until, last, broken] of [['missed for 20 minutes: nothing drawn between the last value heard and the first one after, no mean of them', 1800, 80, true],
+                                               ['the same value again after 20 minutes: broken too', 1800, 10, true], ['less than a minute missed: the curve goes on', 630, 80, false],
+                                               ['the state heard still in force: the curve goes on', 600, 10, false]] ) {
+        t = await openCard({ ...card(), graphs: [{ type: 'line', entities: [{ entity: 'sensor.free', lineMode: 'smart' }] }, { type: 'timeline', entities: [{ entity: 'sensor.free' }] }] },
+            { mock: { ...opts.mock, rows: { 'sensor.free': [[600, '10']] } } });
+        await t.wait(1000);
+        await t.step('an entity not recorded — ' + name, async () => {
+            await t.E(`new Promise(res => { const q = indexedDB.open('history-explorer'); q.onsuccess = () => { const x = q.result.transaction('states', 'readwrite'), s = x.objectStore('states'), at0 = Date.parse(STATES['sensor.free'].last_changed) + 600e3; s.clear();
+                for( let k = 15; k >= 0; k-- ) { const at = new Date(at0 - ( ${until} + k * 60 ) * 1000).toISOString(); s.put({ entity_id: 'sensor.free', state: String(k ? 80 + k % 2 : ${last}), attributes: {}, last_changed: at, last_updated: at }); } x.oncomplete = res; }; })`);
+            await t.page.reload(); await t.wait(3000);
+            const r = await t.E(`(()=>{ const [c, l] = el.instance.graphsInDisplayOrder().map(g => g.chart.data.datasets[0].data), ago = x => ( Date.now() - x ) / 1000, k = c.findIndex(p => p.y === null);
+                return { broken: k > 0, from: k > 0 ? ago(c[k - 1].x) : null, to: k > 0 ? ago(c[k + 1].x) : null, mixed: c.filter(p => p.y !== null && ago(p.x) < 660 && Math.abs(p.y - 10) > 1 && Math.abs(p.y - ${last}) > 2).length,
+                         hole: l.some((b, i) => i && +new Date(b[0]) - +new Date(l[i - 1][1]) > 600e3), text: l.map(b => b[2]).join(), states: el.instance.cache.layers.history.get('sensor.free').rows.length }; })()`);
+            const near = (x, y) => Math.abs(x - y) < 15;
+            return r.broken === broken && r.hole === broken && !/heard/.test(r.text) && !r.mixed && ( !broken || near(r.from, until) && near(r.to, 600) ) ? true : JSON.stringify(r);
+        });
+        done(await t.close());
+    }
+
     // ── No selector: what is recorded asked for the card's entities ──
     t = await openCard(card({ uiLayout: { selector: 'hide' } }), opts);
     await t.wait(1500);
@@ -76,7 +104,7 @@ module.exports = async function()
         await t.wait(1500);
         await t.step(`opened while Home Assistant starts (selector: ${selector}): which entities are recorded asked again once it's started — its recorder had written nothing yet`, async () => {
             const kept = () => t.E(`[...el.instance._recorded].includes('sensor.power')`);
-            const r = { before: await kept(), later: await t.E('!!el.instance._readAgainTid') };
+            const r = { before: await kept(), later: await t.E('el.instance.isWaiting("readAgain")') };
             await t.E(`(()=>{ MOCK.starting = false; el.hass = mkHass(); el.instance.shownAgain(); })()`); await t.wait(5000);
             r.after = await kept(); r.sent = await subs(t);
             return !r.before && r.later && r.after && r.sent.join('|') === 'sensor.free' ? true : JSON.stringify(r);
@@ -133,7 +161,7 @@ module.exports = async function()
         const r = [await title(1, 0)]; for( let k = 0; k < 20 && /</.test(r[0]); k++ ) { await t.wait(1000); r[0] = await title(1, 0); } return Math.abs(await ago(r[0]) - 90) <= 1 && !/</.test(r.join('')) ? true : JSON.stringify(r);
     });
     await t.step('its time not told by Home Assistant (the state in force at a request\'s start): said as earlier, "<"', async () => {
-        const r = await t.E(`(()=>{ const I = el.instance, p = { x: Date.now(), since: Date.now() - 60e3, undated: true }; return [I._tooltipTime({ x: p.x, statistics: false, undated: true }, 'X'), I._tooltipTime([p.since, p.x, 'on', undefined, p], 'X')]; })()`);
+        const r = await t.E(`(()=>{ const I = el.instance, p = { x: Date.now(), since: Date.now() - 60e3, undated: true }; return [I._tooltipTime({ x: p.x, statistics: false, undated: true }, 'X', {}), I._tooltipTime([p.since, p.x, 'on', undefined, p], 'X', {})]; })()`);
         return r.every(x => x.startsWith('< ')) ? true : JSON.stringify(r);
     });
     done(await t.close());
@@ -173,6 +201,17 @@ module.exports = async function()
         window.hassConnection = new Promise(r => document.addEventListener('DOMContentLoaded', () => { window.__subsAtLoad = []; r({ conn: { subscribeMessage: (cb, m) => { window.__subsAtLoad.push(m); return Promise.resolve(() => {}); } } }); }));` });
     await t.step('the file loaded, no card shown yet: every card\'s entities not recorded listened to at once, in one subscription', async () => {
         const s = await t.E('window.__subsAtLoad'); return s.length === 1 && s[0].type === 'subscribe_entities' && s[0].entity_ids.join() === 'sensor.free,sensor.other' ? true : JSON.stringify(s);
+    });
+    done(await t.close());
+
+    // ── The card let go: nothing of it left running ──
+    t = await openCard({ entities: ['sensor.power', 'sensor.energy'], defaultTimeRange: '7d' }, { mock: { series: true } });
+    await t.step('the card let go, a refresh, a background request and a cut waiting: nothing of it runs any more, what waited to be saved saved', async () => {
+        const r = await t.E(`(()=>{ const I = el.instance, log = window.__ran = []; I.startCut(I.graphs[0], null); I.scheduleAutoRefresh(); I._backgroundNext = performance.now() + 500; I._askMissing(); I.keepYAxisLock(I.graphs[0].canvas, [[1, 2]]);
+            for( const m of ['_ask', 'refresh', 'generateGraphDataFromCache', 'writeLocalState', 'closeWhenPointedOut'] ) { const f = I[m]; I[m] = function(...a) { log.push(m); return f.apply(this, a); }; }
+            el._letGo(); log.push('gone'); document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return !!I._cut; })()`);
+        await t.wait(4000); const ran = await t.E('__ran.join()');
+        return !r && ran === 'writeLocalState,gone' ? true : JSON.stringify({ r, ran });
     });
     done(await t.close());
 

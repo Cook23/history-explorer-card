@@ -59,7 +59,9 @@ any other. The rules, checked after each change while the tests run (`_checkCach
   this device's — every time it dates (a state's last update, a value it recorded, the end of a
   period it compiled) its clock there at least, the most it told kept on this device's steady
   clock (never set): never told earlier than before; a span known as of that, asked up to the
-  later of the two clocks — now, for the window in real time too; what the page knows of Home
+  later of the two clocks — now, for the window in real time too —, this device's less what it's
+  ahead of Home Assistant's: told by two new states in a row as old as each other by it, never by
+  one, which may have come late; what the page knows of Home
   Assistant (its clock, what it compiled) one for all its cards; every duration this device
   measures (the background's pace) on its steady clock. Its limit: Home Assistant's own clock
   set back (its host's) — told later than it is until it's caught up again, the states pushed

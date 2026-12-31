@@ -30,7 +30,10 @@ only:
 | Both | `Chart.hecUi` (§7) | Floating elements, messages, outlines |
 | Both | `Chart.hecCircular` (§1) | Values that wrap around (angles): one rule placing them, for the card's samples and Chart.js's view |
 | Card → Chart.js | `Chart.helpers.hecAlpha(color, opacity)` | A CSS color at an opacity, as the min–max band and the fading fills draw it (black for one that can't be read) |
-| Both | `src/history-stats.js`, imported by `deps/timeline.js` | The means — `meanOf`, for an angle Home Assistant's circular mean (`wrapDiff`: the differences to it) —: one rule for the card's columns of pixels and each arrow of an arrowline, which Chart.js averages over its zone (`deps/timeline.js.md`). Data only — no DOM, no Chart, no entity —; the one file of the card Chart.js imports |
+| Card → Chart.js | `Chart.helpers.hecVisibleColors(element)` | A function color → the one drawn on the card there: itself, or, blending into the card's background (`hecBlendsIn`), moved halfway to the page's text color — always seen |
+| Card → Chart.js | `Chart.helpers.hecMainColor(icon)` | The main color of an emoji as this device draws it (its most numerous pixels' mean); undefined for a sign without colors of its own |
+| Both | `src/history-stats.js`, imported by `deps/timeline.js` | The means — `meanOf`, for an angle Home Assistant's circular mean (`wrapDiff`: the differences to it) —: one rule for the card's columns of pixels and each arrow of an arrowline, which Chart.js averages over its zone (`deps/timeline.js.md`). Data only — no DOM, no Chart, no entity |
+| Both | `src/history-arrays.js`, imported by `deps/chart-hec.js` and `deps/timeline.js` | What is worked out once and kept in a map (`entryOf`): the colors drawn. Data only too; with `history-stats.js`, the two files of the card Chart.js imports |
 
 Rules that keep it that way (checked by the `architecture` test):
 
@@ -48,8 +51,9 @@ Rules that keep it that way (checked by the `architecture` test):
   pixels) and never calls or reads anything `_hec`-prefixed. Whatever position it
   needs comes in the payload: a `zone`, an index, a fraction of the time axis
   (`centerFactor`, `deltaFactor`), or client coordinates.
-- Chart.js imports nothing of the card but `src/history-stats.js` (its rules of means: data
-  only), so that a mean it works out is never another one than the card's (`chart-imports`).
+- Chart.js imports nothing of the card but `src/history-stats.js` (its rules of means), so
+  that a mean it works out is never another one than the card's, and `src/history-arrays.js`
+  (its tools for lists and maps), never written a second time: data only, both (`chart-imports`).
 - Chart.js never knows what an entity, a group or a time window is. When a
   gesture's outcome depends on that (may this curve be dropped there?), it asks
   through `customEvent` and reads the answer the card writes in an option.
@@ -127,7 +131,7 @@ standard 2.7.1 options this fork reads/writes but didn't introduce.
 | dataset `hecAxisFactor` | `number` | `1` | From the dataset's unit to its Y axis' (`1000`: a curve in kW on an axis in W): its values stay in their own unit, multiplied only where they're placed on the axis (`Chart.Scale` `hecOnAxis`: its line, its bars, its stacking, its min/max band, its value gradient) |
 | `scales.yAxes[].ticks.hecMinRange` | `number` | none | The smallest range a linear axis shows (the card's `yrange`; without one, 0.01 of the unit its labels are written in): its free sides — not imposed, see `ticks.dataMin` — widened to it, both evenly, a single one when the other is imposed, never across 0 when the values don't cross it. |
 | `scales.yAxes[].ticks.hecMarginMin` / `ticks.hecMarginMax` | `boolean` | `false` | A free side's margin (the card's `axisAddMarginMin` / `axisAddMarginMax`): a step more where its value is within half a step of the axis' end. An imposed side: none. |
-| `scales.yAxes[].ticks.hecGridOf` | axis id | none | A linear axis' ticks tied to another linear axis' (one laid out before it: a left one for a right one): one every 1/2, 2/3, 1, 3/2 or 2 of its own, three at least facing one of them (all where it has fewer), on round steps, its 0 level with that axis' 0 where it shows it (unless its values can't be held so, or on less than half the height they'd have), the axis no higher than it takes — a free side then an edge, without a label where no tick falls on it; the other axis never changes. Its own ticks where none can: both its sides imposed elsewhere than on them (the Y lock's range moved alone), a step given that can't, the other axis' own sides off its step. The card sets it on the right Y axis. |
+| `scales.yAxes[].ticks.hecGridOf` | axis id | none | A linear axis' ticks tied to another linear axis' (one laid out before it: a left one for a right one): one every 1/2, 2/3, 1, 3/2 or 2 of its own, three at least facing one of them (all where it has fewer), on round steps, its 0 level with that axis' 0 where it shows it (unless its values can't be held so, or on less than half the height they'd have), the axis no higher than it takes — a free side then an edge, without a label where no tick falls on it; the other axis takes one tick more (`_hecOneMore`: on top, else at the bottom; never on an imposed side nor across 0), one only, where this one gains more height by it than the other loses — else it never changes. Its own ticks where none can: both its sides imposed elsewhere than on them (the Y lock's range moved alone), a step given that can't, the other axis' own sides off its step. The card sets it on the right Y axis. |
 | `scales.yAxes[].hecWidth` | `number` (px) | none | A vertical axis' width — its labels' column, the plots of the card's charts aligned —, whatever its labels' own (0: none, its labels inside the plot or not shown). |
 | `scales.yAxes[].hecLabelsAbove` | `number` (px) | `0` | What names a vertical axis' labels written above them, in a row that high. A value axis: its unit (`scaleLabel`, shown), across, in a row between the legend and the plot, a line of text above the first graduation, centred on the axis' line — moved from it as the chart's edges (`layout.padding`) and the floating icons there ask. A timeline's or arrowline's axis: each row's name above its band, from the plot's left edge, cut (`…`) to the plot's width; a gesture on it is the row's label's. `0`: the unit along the axis, its letters' top on the axis' outer side; the names in the axis' column. |
 | `hecAxisRoom` | `{ left, right }` (px) | `{}` | The room of the Y axes kept on each side of the plot: on a side, what the boxes there (its Y axes, `hecWidth`) leave the plot made up to it — the card's alignment: on a side, the widest room of the charts it lines up with there (`alignment`, the linked graphs of a block). |
@@ -160,7 +164,7 @@ standard 2.7.1 options this fork reads/writes but didn't introduce.
 
 | Field | Type | Effect |
 |---|---|---|
-| `hecPlateauEnd` | `boolean` | The point ends a flat stretch: drawn from the previous point as a straight, dashed segment (no tension, not stepped). |
+| `hecPlateauEnd` | `true`, `'dotted'` | The point ends a flat stretch: drawn from the previous point as a straight, dashed segment (no tension, not stepped); `'dotted'`: the value coming after one, its segment dotted. |
 | `hecCircularJump` | `boolean` | A circular curve's jump across the edge of its turn (`circularPeriod`), drawn as `hecPlateauEnd`. |
 | `hecVirtual` | `boolean` | The point only shapes the curve — not a value: no dot, never hit, never hovered nor shown in a tooltip. A bar: drawn, never shown in a tooltip. |
 
@@ -280,7 +284,7 @@ card may need, so it never has to compute one from the chart's layout.
                        // 'yAxis' (a Y axis' label column: left of the plot area, or right
                        // of it on a chart with a right axis), 'plot', or 'other' — and
                        // 'value': a value shown over the chart (hecSetValues, §1; with
-                       // curveIndex, no position). A click, a double click or a long
+                       // curveIndex, no label). A click, a double click or a long
                        // press in the legend's band or a Y axis' column: 'plot' when
                        // what's drawn there is picked over the labels (_hecContactAt) —
                        // legendIndex, yAxisIndex -1 —, 'other' about halfway between
@@ -394,10 +398,9 @@ value needs to come back from the card:
   the finger's precision (`slop`), is the only one counted, another only beyond a dead band of 10 % of the
   plot area's smaller side (`pinchDeadBand`) — each only beyond its threshold; applied once per frame, both
   fingers' positions known
-- **Y-axis lock** (the padlock icon) — a lock state (`0`=off, `1`=manually
-  locked, `2`=auto-engaged by a gesture) lives entirely as
-  `chart._hecYAxisLock`, drawn and toggled entirely within Chart.js. Locked,
-  each Y axis keeps the range it shows (`_hecSetYRanges(_hecYRanges())`), so new
+- **Y-axis lock** (the padlock icon) — on or off, by a click on it or
+  by a gesture on the axis, lives entirely as `chart._hecYAxisLock`, drawn and
+  toggled entirely within Chart.js. Locked, each Y axis keeps the range it shows (`_hecSetYRanges(_hecYRanges())`), so new
   data or a time move no longer rescales it; released, it gets its own range back.
   The card never reads or writes `_hecYAxisLock` (see §6 for why that matters): it
   reads it with `hecYAxisLocked()` and sets it with `hecSetYAxisLocked()` (§1).
@@ -410,7 +413,7 @@ value needs to come back from the card:
   zones where a vertical drag is the chart's too). From a tap on it to the end of a drag
   following it (a tap then a press and a drag, the alias of a horizontal swipe: `panX`),
   `none`, as the zones of §5 — the drag is the chart's whatever way the finger goes —; then
-  for twice the long-press duration, the canvas alone (`_hecPanArmed`): the next drag on the
+  for twice the long-press duration, the canvas alone (`_hecCanvasTaken`): the next drag on the
   curves pans too, without a tap; the zones of §5 as they are.
 - **A tap on the curves under WebKit** — with a finger or a pen in Apple's engine (every
   browser on an iPhone or an iPad: `GestureEvent` defined), the tap (`_hecTap`: the
@@ -615,7 +618,7 @@ pointing to `deps/chart-hec.js` or to this file:
 | Platform (DOM) | Canvas `touch-action: pan-y` (§3) — `none` with `zoomSelectMode`, and from a tap to the end of a drag following it, then twice the long-press duration after the time panned so (`_hecUpdateDragTouchOverlays`); pointer and wheel listeners not passive (§5) |
 | Legend | `legend.leftMargin` / `legend.rightMargin` (§1); the room of the lines it had kept while the labels stay the same (the plot not jumping as a value gets shorter): 5 minutes after it needed fewer (`Chart.hecLegendRoom`), or once released (`chart.hecReleaseLegend()`); a dataset whose colors are given per element (arrays: bars colored one by one) shows the last element's in its swatch — on a time axis, the most recent; a point style's dot 0.9 × the font size across, centred on the capitals' middle, ringed 2 px in the line's color, filled as the dataset is (`Chart.hecLegendFill`: `showMinMax` — the line's color at 30 % —, else its fill color — `hecFillColor` with `hecFillFade`, else its `backgroundColor`) |
 | Linear scale | `ticks.period` labels, `ticks.hecFormat` (§1); the default formatter's decimals: a step of 0.01 read as such, not as 0.0099999 |
-| Linear scale, `buildTicks` | The ticks are `Chart.hecAxisTicks(parameters, maxTicks)` (`deps/chart-hec.js`), from the axis' parameters (§1). Each side: the lowest of `ticks.dataMin` and `ticks.min` (the highest of `ticks.dataMax` and `ticks.max`); imposed as it is — even off the grid of the step — where `dataMin` is not given or is above `min` (`dataMax` not given or below `max`); else rounded out to a multiple of the step — but one it goes past by less than a pixel of the axis (`length`). A side given neither: the data's (`dataMin`). The step: `ticks.stepSize` (the card's `ystepSize`), unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ whose labels don't, of `ticks.hecDigits` significant digits at most (but between two imposed sides) — two labels never nearer than the axis' length over `maxTicks - 1`: a multiple of the step that near an imposed side is left out; two intervals at least when a free side is across 0 (a tick on the grid). Each tick the exact decimal of its multiple. The stock rule — the span rounded up, then the step rounded to the nearest — went past `maxTicks` or widened the axis. The step applied (`_hecStep`) is told once the layout is done (`ticks.hecTicksApplied`, §1) |
+| Linear scale, `buildTicks` | The ticks are `Chart.hecAxisTicks(parameters, maxTicks)` (`deps/chart-hec.js`), from the axis' parameters (§1). Each side: the lowest of `ticks.dataMin` and `ticks.min` (the highest of `ticks.dataMax` and `ticks.max`); imposed as it is — even off the grid of the step — where `dataMin` is not given or is above `min` (`dataMax` not given or below `max`); else rounded out to a multiple of the step — but one it goes past by less than a pixel of the axis (`length`). A side given neither: the data's (`dataMin`). The step: `ticks.stepSize` (the card's `ystepSize`), unless its labels would overlap; else the smallest of 1, 2, 5 × 10ⁿ whose labels don't, of `ticks.hecDigits` significant digits at most (but between two imposed sides) — two labels never nearer than the axis' length over `maxTicks - 1`: a multiple of the step that near an imposed side is left out; two intervals at least when a free side is across 0 (a tick on the grid). Each tick the exact decimal of its multiple. One tick more for the axis tied to it, where it gains (`_hecOneMore`, `ticks.hecGridOf`, §1). The stock rule — the span rounded up, then the step rounded to the nearest — went past `maxTicks` or widened the axis. The step applied (`_hecStep`) is told once the layout is done (`ticks.hecTicksApplied`, §1) |
 | Linear scale, `getTickLimit` (vertical) | `maxTicks` from the length the axis is drawn over: its height less the half label the layout keeps above and below it (its `fit`'s `paddingTop` / `paddingBottom`, past the boxes there), which it takes off once the ticks are made — its height over twice the font size — more when its labels take several lines (`Chart.hecTickLinesMax`) —, 11 at most |
 | Time scale, `buildTicks` | An axis given a unit and a step (`time.unit`, `time.stepSize` — the card's, from its range and `timeTicks.density`): its ticks are `Chart.hecTimeTicks` (`deps/chart-hec.js`) — that step, the first of `Chart.hecTimeSteps` at least as long, unless its labels, each measured in its font (a day's, major, in the major one), with the room between two (`ticks.autoSkipPadding`), are wider than a step along the axis (as wide as it's drawn, or the chart less `time.hecStepRoom`, the narrower, §1); then the next longer one, the longest at last. The step applied (`_hecTimeStep`) is told once the layout is done (`time.hecTicksApplied`, §1); its labels fitting, none is left out when drawn |
 | Scale, `fit` | A vertical axis given `hecWidth` (§1) takes that width; a horizontal axis keeps no room at its ends: the plot takes the whole width the vertical axes leave it (its labels: see `draw`) |

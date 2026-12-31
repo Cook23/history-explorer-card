@@ -17,7 +17,7 @@
             "incompatible_type": "Incompatible",
             "add": "Añadir",
             "duplicate": "Duplicar",
-            "infopanel_conflict": "Conflicto del parámetro YAML defaultInfoPanel:",
+            "options_conflict": "Opciones para todas las tarjetas, configuradas de forma distinta en varias de ellas — configúrelas en una sola tarjeta:",
             "new_version": "nuevo"
         },
         "menu": {
@@ -25,6 +25,7 @@
             "export_entities": "Lista de entidades",
             "export_all_entities": "Lista de todas las entidades",
             "export_stats": "Estadísticas",
+            "export_kept": "En vivo",
             "export_none": "Sin datos en este periodo",
             "export_failed": "Error al exportar, reinténtelo",
             "export_yaml": "YAML",
@@ -175,5 +176,19 @@
             "monthly": "Mes",
             "rawline": "Bruto"
         }
+    },
+    "colors": {
+        "red": "rojo, roja",
+        "green": "verde",
+        "blue": "azul",
+        "yellow": "amarillo, amarilla",
+        "orange": "naranja",
+        "purple": "morado, morada, violeta, púrpura",
+        "pink": "rosa",
+        "brown": "marrón",
+        "white": "blanco, blanca",
+        "black": "negro, negra",
+        "grey": "gris",
+        "turquoise": "turquesa, cian"
     }
 }

@@ -17,7 +17,7 @@
             "incompatible_type": "Nekompatibilné",
             "add": "Pridať",
             "duplicate": "Duplikovať",
-            "infopanel_conflict": "Konflikt parametra YAML defaultInfoPanel:",
+            "options_conflict": "Možnosti pre všetky karty, nastavené rôzne na viacerých z nich — nastavte ich len na jednej karte:",
             "new_version": "nová"
         },
         "menu": {
@@ -25,6 +25,7 @@
             "export_entities": "Zoznam entít",
             "export_all_entities": "Zoznam všetkých entít",
             "export_stats": "Štatistiky",
+            "export_kept": "Naživo",
             "export_none": "Žiadne údaje v tomto období",
             "export_failed": "Export zlyhal, skúste znova",
             "export_yaml": "YAML",
@@ -175,5 +176,19 @@
             "monthly": "Mesiac",
             "rawline": "Surové"
         }
+    },
+    "colors": {
+        "red": "červený, červená, červené",
+        "green": "zelený, zelená, zelené",
+        "blue": "modrý, modrá, modré",
+        "yellow": "žltý, žltá, žlté",
+        "orange": "oranžový, oranžová, oranžové",
+        "purple": "fialový, fialová, fialové",
+        "pink": "ružový, ružová, ružové",
+        "brown": "hnedý, hnedá, hnedé",
+        "white": "biely, biela, biele",
+        "black": "čierny, čierna, čierne",
+        "grey": "sivý, sivá, sivé, šedý, šedá, šedé",
+        "turquoise": "tyrkysový, tyrkysová, tyrkysové"
     }
 }

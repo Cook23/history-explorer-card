@@ -42,7 +42,7 @@ module.exports = async function()
         await t.step('values narrower than a column: a row a column — their circular mean, weighted by how long each lasts, with their lowest and highest around it (350° and 10° each a minute, 20-minute columns: 0°, −10°, +10°)', async () => {
             const r = await t.E(`(()=>{ const t0=Date.parse('2026-01-01T00:00:00Z'), t1=t0+7*86400e3, data=[];
                 for( let t=t0, k=0; t<t1; t+=60e3, k++ ) data.push({ last_changed: t, state: String(k % 2 ? 10 : 350) });
-                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, el.instance._heldValues(data, t1).values, { start: t0, end: t1, until: t1, column: ( t1 - t0 ) / 504 });
+                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, el.instance._heldValues({ entity: 'sensor.wind' }, data, t1).values, { start: t0, end: t1, until: t1, column: ( t1 - t0 ) / 504 });
                 const d=v=>Math.min(Math.abs(v), Math.abs(360-v));
                 return { n: o.length, mean: Math.max(...o.map(x=>d(x[2]))), lo: Math.max(...o.map(x=>Math.abs(x[4].lo+10))), hi: Math.max(...o.map(x=>Math.abs(x[4].hi-10))) }; })()`);
             return r.n === 504 && r.mean < 1e-6 && r.lo < 1e-6 && r.hi < 1e-6 ? true : JSON.stringify(r);
@@ -50,15 +50,24 @@ module.exports = async function()
         await t.step('an entity that isn\'t circular (circular: false): a number\'s mean, lowest and highest — 350 and 10: 180, 10, 350; circular: 400 (grads) — 390 and 10: 0, in its own period', async () => {
             const r = await t.E(`(()=>{ const t0=Date.parse('2026-01-01T00:00:00Z'), t1=t0+7*86400e3, mk=(a,b)=>{ const d=[]; for( let t=t0, k=0; t<t1; t+=60e3, k++ ) d.push({ last_changed: t, state: String(k % 2 ? b : a) }); return d; };
                 const w={ start: t0, end: t1, until: t1, column: ( t1 - t0 ) / 504 }, I=el.instance;
-                const p=I._arrowColumns({ entity: 'sensor.wind', circular: false }, I._heldValues(mk(350, 10), t1).values, w)[3];
-                const g=I._arrowColumns({ entity: 'sensor.wind_grad', circular: 400 }, I._heldValues(mk(390, 10), t1).values, w)[3];
+                const p=I._arrowColumns({ entity: 'sensor.wind', circular: false }, I._heldValues({ entity: 'sensor.wind' }, mk(350, 10), t1).values, w)[3];
+                const g=I._arrowColumns({ entity: 'sensor.wind_grad', circular: 400 }, I._heldValues({ entity: 'sensor.wind_grad' }, mk(390, 10), t1).values, w)[3];
                 return { plain: [p[2], p[2]+p[4].lo, p[2]+p[4].hi].map(v=>Math.round(v*1000)/1000), grads: Math.round(Math.min(g[2], 400-g[2])*1000)/1000 }; })()`);
             return JSON.stringify(r.plain) === '[180,10,350]' && r.grads === 0 ? true : JSON.stringify(r);
+        });
+        await t.step('an arrow: the mean of the directions measured in its zone, never the one in force since before — held there when none is', async () => {
+            const r = await t.E(`(()=>{ const I=el.instance, c=graphAt(0).chart, ds=c.data.datasets[0], X=c.scales['x-axis-0'], Z=ds.arrowSpacing*( +new Date(I.endTime)-new Date(I.startTime) )/c.hecPlotWidth();
+                const t0=Math.ceil(+new Date(I.startTime)/Z)*Z, w={ start: +new Date(I.startTime), end: +new Date(I.endTime), until: +new Date(I.endTime), column: Z/ds.arrowSpacing }, e={ entity: 'sensor.wind' };
+                const vals=[[t0-9*Z, 180], [t0+10.75*Z, 90]], data=vals.map(([t,s])=>({ last_changed: t, state: String(s) }));
+                ds.data=I._arrowColumns(e, I._heldValues(e, data, w.until).values, w); ds.arrowColors=undefined; ds.arrowBackgrounds=undefined; c.update(0);
+                const ctx=c.ctx, turns=[], o=ctx.rotate; ctx.rotate=function(a){ turns.push(Math.round(( a*180/Math.PI+180 )%360)); return o.call(this,a); }; c.render(0); delete ctx.rotate; return turns; })()`);
+            const k = r.findIndex(a => a !== r[0]);
+            return k > 5 && new Set(r).size === 2 ? true : JSON.stringify(r);
         });
         await t.step('a value alone over several columns: one row, as long as it lasts (its own, as the tooltip shows it)', async () => {
             const r = await t.E(`(()=>{ const t0=Date.parse('2026-01-01T00:00:00Z'), t1=t0+86400e3, h=3600e3;
                 const data=[{ last_changed: t0, state: '90' }, { last_changed: t0+6*h, state: '180' }, { last_changed: t0+6*h+60e3, state: '270' }];
-                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, el.instance._heldValues(data, t1).values, { start: t0, end: t1, until: t1, column: ( t1 - t0 ) / 480 });
+                const o=el.instance._arrowColumns({ entity: 'sensor.wind' }, el.instance._heldValues({ entity: 'sensor.wind' }, data, t1).values, { start: t0, end: t1, until: t1, column: ( t1 - t0 ) / 480 });
                 return o.map(x=>[(x[0]-t0)/60e3, (x[1]-t0)/60e3, Math.round(x[2])]); })()`);
             // (480 columns of 3 min: 90 alone to 6 h; the column of 6 h — 180 a minute, then 270 —, one row; 270 alone after it)
             const s = JSON.stringify(r);
@@ -78,7 +87,7 @@ module.exports = async function()
             { type: 'arrowline', arrowLength: 0, entities: [{ entity: 'sensor.wind' }] },
             { type: 'arrowline', entities: [{ entity: 'sensor.wind', color: { entity: 'sensor.power', 0: '#0000ff', 400: '#ff0000' },
                                               fill: { entity: 'sensor.power', 0: false, 400: 'rgba(255,0,0,0.25)' } }] },
-        ] }, { mock: { series: true }, height: 1600 });
+        ] }, { mock: { series: true, historyStep: 40 }, height: 1600 });
         await t.wait(1500);
         // (how graph gi's arrows are drawn: their scales — each arrow's length, 1 its whole
         // length —, the dashed ones, the points)
